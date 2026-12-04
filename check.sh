@@ -47,7 +47,7 @@ if want t390; then o=$(run t390); echo "$o" | grep -q 'role dialog true labelled
 if want t320; then o=$(run t320); echo "$o" | grep -q 'after \["فريق الصقور","فريق النمور"\] rm=true' && ok "t320 backup round trip" || { bad "t320 backup"; echo "$o"|tail -4; }; fi
 if want t430; then o=$(run t430); echo "$o" | grep -q "ALL BACKUP TESTS PASSED" && ok "t430 backup schema, newer refused, safety snapshot, undo, share, copy" || { bad "t430 backup 9.17"; echo "$o"|tail -5; }; fi
 if want t420; then o=$(run t420); echo "$o" | grep -q "ALL PASSED" && ok "t420 flow screens keep scroll when a tap re-renders" || { bad "t420 scroll"; echo "$o"|tail -5; }; fi
-if want t450; then o=$(run t450); echo "$o" | grep -q "ALL PASSED" && ok "t450 credits screen (17 photos, safe links, no names, 44px)" || { bad "t450 credits"; echo "$o"|tail -5; }; fi
+if want t450; then o=$(run t450); echo "$o" | grep -q "ALL PASSED" && ok "t450 credits screen (46 photos, safe links, no names, 44px)" || { bad "t450 credits"; echo "$o"|tail -5; }; fi
 if want t460; then o=$(run t460); echo "$o" | grep -q "ALL PASSED" && ok "t460 pictures not listed are never dealt; portrait gets taller box" || { bad "t460 pictures"; echo "$o"|tail -6; }; fi
 pkill -f chrome 2>/dev/null
 [ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F
