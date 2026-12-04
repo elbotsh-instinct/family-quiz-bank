@@ -21,8 +21,8 @@
   margin-left: -14px;
   border-left: 14px solid transparent;
   border-right: 14px solid transparent;
-  border-top: 26px solid var(--gold, #e3a857);
-  filter: drop-shadow(0 2px 0 #2a211b);
+  border-top: 26px solid var(--gold, var(--fq-honey));
+  filter: drop-shadow(0 2px 0 var(--fq-cocoa));
   z-index: 2;
 }
 .whwho {

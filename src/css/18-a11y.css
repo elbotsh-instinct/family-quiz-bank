@@ -5,7 +5,7 @@ summary:focus-visible,
 input:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid var(--gold, #e3a857);
+  outline: 3px solid var(--gold, var(--fq-honey));
   outline-offset: 2px;
 }
 .md .bx:focus {

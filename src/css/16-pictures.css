@@ -34,7 +34,7 @@
   flex: none;
   font-size: 28px;
   font-weight: 800;
-  color: var(--accent, #e3a857);
+  color: var(--accent, var(--fq-honey));
   line-height: 1;
 }
 .pic.nopic {
