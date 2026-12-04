@@ -36,8 +36,7 @@ const CATS = [
     'أمثال شعبية مصرية',
   ],
   WHO = 6,
-  NRMAX = 7,
-  TIME = 60;
+  NRMAX = 7;
 const BASE = [10, 20, 30, 40, 50, 60, 70],
   WP = BASE.map((b) => [b, Math.round(b / 2), Math.round(b * 0.27)]),
   DN3 = ['سهل', 'وسط', 'صعب'];

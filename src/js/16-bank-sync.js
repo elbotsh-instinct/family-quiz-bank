@@ -89,6 +89,20 @@ function bankSync(manual) {
       bankStatusRender(true);
     });
 }
+function bankWhen() {
+  try {
+    const d = new Date(BB.at),
+      n = new Date(),
+      t = d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }),
+      day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
+      diff = Math.round((day(n) - day(d)) / 864e5);
+    if (diff <= 0) return 'الأسئلة اتحدّثت النهارده ' + t;
+    if (diff === 1) return 'الأسئلة اتحدّثت إمبارح ' + t;
+    return 'الأسئلة اتحدّثت ' + d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
+  } catch (e) {
+    return 'الأسئلة اتحدّثت';
+  }
+}
 function bankStatusHTML(id) {
   let cls = 'off',
     txt;
@@ -100,26 +114,13 @@ function bankStatusHTML(id) {
     txt = 'مفيش أسئلة محمّلة';
   } else if (BB.src === 'online') {
     cls = 'ok';
-    txt =
-      'متزامن' +
-      v +
-      ' · ' +
-      (() => {
-        try {
-          return new Date(BB.at).toLocaleTimeString('ar-EG', {
-            hour: 'numeric',
-            minute: '2-digit',
-          });
-        } catch (e) {
-          return '';
-        }
-      })();
+    txt = bankWhen();
   } else if (BB.src === 'manual') {
-    txt = 'ملف اخترتوه بإيدكم' + v;
+    txt = 'ملف اخترتوه بإيدكم';
   } else if (BB.src === 'cache') {
-    txt = 'نسخة محفوظة على الجهاز (أوفلاين)' + v;
+    txt = 'نسخة محفوظة على الجهاز (من غير نت)';
   } else {
-    txt = 'النسخة المدمجة (أوفلاين)' + v;
+    txt = 'الأسئلة المدمجة في اللعبة (من غير نت)';
   }
   return `<div class="fsync" id="${id}"><i class="sdot ${cls}"></i><span>${txt}</span><button type="button" class="fref" ${BB.busy ? 'disabled' : ''} onclick="bankSync(true)">تحديث</button></div>`;
 }

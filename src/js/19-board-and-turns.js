@@ -45,18 +45,24 @@ function qView() {
     who = c.cat === WHO,
     l = S.lf[c.team];
   const ch = c.chal;
-  let h = toolbar() + topbar();
-  h += `<div class="q t${ch === 2 ? 1 - c.team : c.team}"><div class="qhead"><div class="qsp"></div><div class="qmid"><div class="meta"><span class="qn">سؤال ${Math.min(2 * TOT(), S.log.length + 1)} من ${2 * TOT()}</span> · ${CATS[c.cat]} · ${dnl(c.d)} · ${ch === 2 ? `<span class="chb">تحدي</span> يجاوب: <b>${bn(1 - at)}</b>` : ch === 1 ? `إجابة <b>${bn(at)}</b> غلط` : `يجاوب: <b>${bn(at)}</b> (${E(c.who || player(at))})`}</div><div class="pts">${ch ? c.cp : pts()} نقطة${c.halved || c.hint ? `<small>${c.halved ? ' اختيارات' : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? ' تلميح -5' : ''}</small>` : ''}</div>
-</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="إعادة الوقت" title="إعادة الوقت" onclick="tStart();paintTimer()">${IRST}</button></div></div></div><div id="tz" class="tz">خلص الوقت!</div>`;
+  let h = toolbar() + topbarSlim();
+  const dots = Array.from({ length: NR() }, (_, i) => `<i class="${i <= c.d ? 'on' : ''}"></i>`).join('');
+  const whoTxt =
+    ch === 2
+      ? `<span class="chb">تحدي</span> يجاوب: <b>${bn(1 - at)}</b>`
+      : ch === 1
+        ? `إجابة <b>${bn(at)}</b> غلط`
+        : `يجاوب: <b>${bn(at)}</b> <span class="pn2">(${E(c.who || player(at))})</span>`;
+  h += `<div class="q q2 t${ch === 2 ? 1 - c.team : c.team}"><div class="qtop"><div class="qm"><span class="cb">${CATS[c.cat]}</span><span class="dd" role="img" aria-label="${dnl(c.d)}">${dots}</span><span class="wh">${whoTxt}</span></div><div class="qside"><div class="pts">${ch ? c.cp : pts()} نقطة${c.halved || c.hint ? `<small>${c.halved ? ' اختيارات' : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? ' تلميح -5' : ''}</small>` : ''}</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="إعادة الوقت" title="إعادة الوقت" onclick="tStart();paintTimer()">${IRST}</button></div></div></div></div><div class="qn2">سؤال ${Math.min(2 * TOT(), S.log.length + 1)} من ${2 * TOT()}</div><div id="tz" class="tz">خلص الوقت!</div>`;
   if (who) {
-    h += `<div class="text">من أنا؟ ${E(q.q)}</div>`;
+    h += `<div class="text qtext">من أنا؟ ${E(q.q)}</div>`;
     for (let i = 0; i <= c.stage; i++)
       h += `<div class="clue"><small>معلومة ${i + 1}</small>${E(q.clues[i] || '—')}</div>`;
     h += `<div style="color:#94a3b8">النقط لو جاوب دلوقتي: ${WP[c.d][c.stage]}</div>`;
   } else {
     h +=
       (q.ty ? `<div class="tyb">${TYL[q.ty]}</div>` : '') +
-      `<div class="text tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}">${q.q.trim() ? E(q.q) : '(سؤال فاضي)'}</div>` +
+      `<div class="text qtext tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}">${q.q.trim() ? E(q.q) : '(سؤال فاضي)'}</div>` +
       (q.it && q.it.length
         ? `<div class="its">${q.it.map((x, i) => `<span>${q.ty === 'ord' ? '' : ''}${E(x)}</span>`).join('')}</div>`
         : '');
@@ -68,11 +74,11 @@ function qView() {
   }
   h += ch
     ? ''
-    : `<div class="btns ansrow">${c.ans ? `<div class="box answer rev" style="margin:0">الإجابة: ${E(q.a || '—')}${q.ex ? `<div class="exn">${E(q.ex)}</div>` : ''}</div>` : `<button class="ans2" onclick="toggleAns()">اظهر الإجابة (للمُجهّز)</button>`}</div>`;
+    : `<div class="btns ansrow">${c.ans ? `<div class="box answer rev" style="margin:0">الإجابة: ${E(q.a || '—')}${q.ex ? `<div class="exn">${E(q.ex)}</div>` : ''}</div>` : `<button class="ans2" onclick="toggleAns()">${ico('lock')} اظهر الإجابة</button>`}</div>`;
   if (ch);
   else {
     const LK = (dis, fn, ic, nm, sub, left, st) =>
-      `<button type="button" class="lfk ${st}" ${dis ? 'disabled' : ''} onclick="${fn}"><i>${ic}</i><b>${nm}</b><small>${sub}</small><em>${st === 'on' ? 'متاح' + (left > 1 ? ' ×' + left : '') : st === 'act' ? 'شغال دلوقتي' : 'اتستخدم'}</em></button>`;
+      `<button type="button" class="lfk ${st}" ${dis ? 'disabled' : ''} onclick="${fn}"><i>${ic}</i><b>${nm}</b><small>${sub}</small><em>${st === 'on' ? (left > 1 ? '×' + left : '') : st === 'act' ? 'شغال' : 'اتستخدم'}</em></button>`;
     const I1 =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
       I2 =
@@ -80,7 +86,7 @@ function qView() {
       I3 =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>';
     h +=
-      '<div class="lfp"><div class="lft">الوسائل المساعدة</div><div class="lfrow">' +
+      '<div class="lfp"><div class="lfrow">' +
       (who
         ? ''
         : LK(
@@ -114,9 +120,9 @@ function qView() {
   }
   h +=
     ch === 1
-      ? `<div class="box" style="margin:0">الفريق التاني ممكن يجاوب نفس السؤال ويكسب نص النقط (${c.cp}). لو غلط مش بيخسر حاجة. الإجابة لسه مخفية.</div><div class="btns act"><button class="ok" onclick="startChal()">تحدي ${bn(1 - at)} (نص النقط: ${c.cp})</button><button class="no" onclick="skipChal()">كمّل من غير تحدي</button></div></div>`
+      ? `<div class="box" style="margin:0">الفريق التاني ممكن يجاوب نفس السؤال ويكسب نص النقط (${c.cp}). لو غلط مش بيخسر حاجة. الإجابة لسه مخفية.</div><div class="btns act"><button class="ok" onclick="startChal()">تحدي ${bn(1 - at)}</button><button class="no" onclick="skipChal()">من غير تحدي</button></div></div>`
       : ch === 2
-        ? `<div class="btns act"><button class="ok" onclick="chalRight()">صح +${c.cp} لـ ${bn(1 - at)}</button><button class="no" onclick="chalWrong()">غلط</button></div></div>`
+        ? `<div class="btns act"><button class="ok" onclick="chalRight()">صح +${c.cp}</button><button class="no" onclick="chalWrong()">غلط</button></div></div>`
         : `<div class="btns act"><button class="ok" onclick="award()">صح +${pts()}</button><button class="no" onclick="wrong()">غلط${who && c.stage < 2 ? ' (معلومة تالية)' : ''}</button></div></div>`;
   return h;
 }
@@ -171,6 +177,12 @@ function hlHTML() {
     return '';
   }
 }
+// Winner screen art: drawn trophy with soft light rays, and a small crown
+function trophySVG() {
+  return `<svg class="trsvg" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="tgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#f2b73a"/><stop offset="1" stop-color="#b9780f"/></linearGradient><linearGradient id="tgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4a2b"/><stop offset="1" stop-color="#3c2814"/></linearGradient><radialGradient id="tgR" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd35e" stop-opacity=".55"/><stop offset="1" stop-color="#ffd35e" stop-opacity="0"/></radialGradient></defs><circle cx="60" cy="58" r="58" fill="url(#tgR)"/><g class="rays" fill="#ffd35e" opacity=".16"><path d="M60 58L52 0h16zM60 58L104 12l8 10zM60 58L120 52v14zM60 58L104 104l-8 10zM60 58L68 120H52zM60 58L16 104l-8-10zM60 58L0 66V52zM60 58L16 12l8-10z"/></g><path d="M28 24c-14 0-18 14-12 24s16 12 22 12M92 24c14 0 18 14 12 24s-16 12-22 12" fill="none" stroke="url(#tgG)" stroke-width="7" stroke-linecap="round"/><path d="M30 18h60c0 30-4 50-18 58-4 2-6 4-6 8H54c0-4-2-6-6-8C34 68 30 48 30 18z" fill="url(#tgG)"/><path d="M40 24c0 22 4 36 12 44" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/><path d="M60 32l5 10 11 1.6-8 7.8 1.9 11L60 57l-9.900 5.200 1.900-11-8-7.800 11-1.600z" fill="#fff6cf" opacity=".9"/><rect x="54" y="84" width="12" height="12" fill="url(#tgG)"/><rect x="38" y="96" width="44" height="12" rx="4" fill="url(#tgB)"/><rect x="38" y="96" width="44" height="3" rx="1.500" fill="#fff" opacity=".2"/><rect x="46" y="100" width="28" height="4" rx="2" fill="#ffd35e" opacity=".8"/><g fill="#fff"><circle class="trsp" cx="22" cy="20" r="2.600" style="--d:0s"/><circle class="trsp" cx="100" cy="30" r="2.200" style="--d:-1.100s"/><circle class="trsp" cx="14" cy="70" r="1.800" style="--d:-2.200s"/><circle class="trsp" cx="108" cy="78" r="2.400" style="--d:-.6s"/><circle class="trsp" cx="76" cy="8" r="1.800" style="--d:-1.700s"/></g></svg>`;
+}
+const crownSVG = () =>
+  `<svg class="crsvg" viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true"><path d="M3 18l-1-11 5.500 4L12 4l4.500 7L22 7l-1 11z" fill="#ffd35e" stroke="#7a5200" stroke-width="1.200" stroke-linejoin="round"/><rect x="3" y="19" width="18" height="2.400" rx="1" fill="#b8860b"/></svg>`;
 function overView() {
   const s = S.score;
   let w = s[0] === s[1] ? null : s[0] > s[1] ? 0 : 1;
@@ -178,12 +190,12 @@ function overView() {
     return (
       toolbar() +
       topbar() +
-      `<div class="over"><div class="trophy">⚖️</div><div class="big">تعادل!</div><div class="tie">سؤال فاصل: اسأل سؤال واحد للفريقين، وأسرع فريق يجاوب صح يكسب.<br>اضغط على الفريق اللي جاوب صح أولاً:</div><div class="btns"><button class="ok" style="background:linear-gradient(135deg,#0891b2,#164e63)" onclick="tieWin(0)">${bn(0)}</button><button class="ok" style="background:linear-gradient(135deg,#ea580c,#7c2d12)" onclick="tieWin(1)">${bn(1)}</button></div></div>`
+      `<div class="over"><div class="trophy">${ico('scale')}</div><div class="big">تعادل!</div><div class="tie">سؤال فاصل: اسأل سؤال واحد للفريقين، وأسرع فريق يجاوب صح يكسب.<br>اضغط على الفريق اللي جاوب صح أولاً:</div><div class="btns"><button class="ok" style="background:linear-gradient(135deg,#0891b2,#164e63)" onclick="tieWin(0)">${bn(0)}</button><button class="ok" style="background:linear-gradient(135deg,#ea580c,#7c2d12)" onclick="tieWin(1)">${bn(1)}</button></div></div>`
     );
   return (
     toolbar() +
     topbar() +
-    `<div class="over res"><div class="trophy">🏆</div><div class="big">الفايز: ${bn(w)}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b>${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>👑 ${bn(w)}</span><b>${s[w]}</b><em>1</em></div></div>${hlHTML()}<div class="final">${S.tiebreak != null ? '(بعد السؤال الفاصل) ' : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML()}<div class="foot"><button onclick="confetti()" class="sm">🎉 احتفال</button><button onclick="playAgain()" class="sm">🔁 العب تاني</button><button onclick="toHome()" class="sm">رجوع للتجهيز</button></div></div>`
+    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="big">الفايز: ${bn(w)}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<div class="final">${S.tiebreak != null ? '(بعد السؤال الفاصل) ' : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML()}<div class="foot"><button onclick="confetti()" class="sm">${ico('party')} احتفال</button><button onclick="playAgain()" class="sm">${ico('replay')} العب تاني</button><button onclick="toHome()" class="sm">رجوع للتجهيز</button></div></div>`
   );
 }
 function playAgain() {
@@ -248,6 +260,17 @@ function render() {
   });
   if (S.view === 'over' && !cfShown) {
     cfShown = true;
+    document.querySelectorAll('.podium b[data-n]').forEach((el, i) => {
+      const to = +el.dataset.n;
+      const t0 = performance.now() + 350 + i * 250;
+      el.textContent = 0;
+      const step = (n) => {
+        const k = Math.max(0, Math.min(1, (n - t0) / 900));
+        el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
     setTimeout(() => {
       if (S.view === 'over' && S.score[0] !== S.score[1]) confetti();
     }, 250);

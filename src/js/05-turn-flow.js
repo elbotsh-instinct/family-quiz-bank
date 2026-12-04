@@ -121,7 +121,7 @@ function pick(c, d) {
   S.view = 'q';
   save();
   const sp =
-    !window.__skipCount && !DISPLAY && !matchMedia('(prefers-reduced-motion:reduce)').matches;
+    !window.__skipCount && !DISPLAY && !rmOn();
   if (sp) {
     tStop();
     tmr.left = TIME;

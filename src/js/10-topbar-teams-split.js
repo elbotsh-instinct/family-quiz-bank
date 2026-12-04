@@ -45,6 +45,18 @@ function lfInfo(k) {
     `<h3>${LFT[k][0]}</h3><div style="text-align:right;line-height:1.9;font-size:clamp(16px,2.4vw,22px)">${LFT[k][1]}</div><div class="btns"><button class="ok" onclick="closeModal()">تمام</button></div>`,
   );
 }
+function topbarSlim() {
+  return (
+    '<div class="sbar">' +
+    [0, 1]
+      .map(
+        (t) =>
+          `<div class="sb t${t} ${S.turn === t ? 'on' : ''}"><i class="sd"></i><span class="sn">${bn(t)}</span><b class="sc" id="sc${t}" onclick="bigScore()">${shown[t]}</b></div>`,
+      )
+      .join('') +
+    '</div>'
+  );
+}
 function topbar() {
   return (
     '<div class="top">' +
@@ -52,7 +64,7 @@ function topbar() {
       .map((t) => {
         const l = S.lf[t];
         const z = (n) => (n < 1 ? ' z' : '');
-        return `<div class="team t${t} ${S.turn === t && S.view !== 'over' ? 'on' : ''}"><div class="head"><div class="nm">${bn(t)}${S.turn === t && S.view !== 'over' ? '<span class="yt">دورك</span>' : ''}${streak(t) >= 3 ? `<span class="stk">🔥 على نار! ${streak(t)} ورا بعض</span>` : ''}</div><div class="sc" id="sc${t}" onclick="bigScore()" style="cursor:pointer">${shown[t]}</div></div>${S.view === 'over' ? `<div class="info"><div class="pl">أجاب ${done(t)}/${TOT()}</div></div>` : `<div class="info"><div class="pl">اللاعب الحالي: <b>${E(player(t))}</b> · أجاب ${done(t)}/${TOT()}</div><div class="ll">${LFC(0, l.ch, 2)}${LFC(1, l.chg, 1)}${LFC(2, l.hint, 1)}</div></div>`}<div class="prog"><i style="width:${(done(t) / TOT()) * 100}%"></i></div></div>`;
+        return `<div class="team t${t} ${S.turn === t && S.view !== 'over' ? 'on' : ''}"><div class="head"><div class="nm">${bn(t)}${S.turn === t && S.view !== 'over' ? '<span class="yt">دورك</span>' : ''}${streak(t) >= 3 ? `<span class="stk">${ico('flame')} على نار! ${streak(t)} ورا بعض</span>` : ''}</div><div class="sc" id="sc${t}" onclick="bigScore()" style="cursor:pointer">${shown[t]}</div></div>${S.view === 'over' ? `<div class="info"><div class="pl">أجاب ${done(t)}/${TOT()}</div></div>` : `<div class="info"><div class="pl">اللاعب الحالي: <b>${E(player(t))}</b> · أجاب ${done(t)}/${TOT()}</div><div class="ll">${LFC(0, l.ch, 2)}${LFC(1, l.chg, 1)}${LFC(2, l.hint, 1)}</div></div>`}<div class="prog"><i style="width:${(done(t) / TOT()) * 100}%"></i></div></div>`;
       })
       .join('') +
     '</div>' +
@@ -188,7 +200,7 @@ function doSplit() {
     SPLIT.shuf = false;
     spRender();
   };
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  if (rmOn()) {
     fin();
     return;
   }
@@ -247,7 +259,7 @@ function splInner() {
           R[k]
             .map(
               (n, i) =>
-                `<div class="chp ${SPLIT.lock[n] === k ? 'lk' : ''}"><span>${E(n)}</span>${SPLIT.shuf ? '' : `<button type="button" onclick="spLock(${k},${i})" title="ثبّت اللاعب في الفريق">${SPLIT.lock[n] === k ? 'مثبّت' : 'ثبّت'}</button><button type="button" onclick="spMove(${k},${i})" title="انقل للفريق التاني">نقل ⇄</button>`}</div>`,
+                `<div class="chp ${SPLIT.lock[n] === k ? 'lk' : ''}"><span>${E(n)}</span>${SPLIT.shuf ? '' : `<button type="button" onclick="spLock(${k},${i})" title="ثبّت اللاعب في الفريق">${SPLIT.lock[n] === k ? 'مثبّت' : 'ثبّت'}</button><button type="button" onclick="spMove(${k},${i})" title="انقل للفريق التاني">نقل ${ico('swap')}</button>`}</div>`,
             )
             .join('') +
           '</div>',

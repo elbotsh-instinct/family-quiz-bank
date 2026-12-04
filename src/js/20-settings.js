@@ -1,0 +1,221 @@
+// SETTINGS
+// Round 4: category list (phone) / two panes (TV). Every control writes the same CFG / S values as before.
+
+let SXC = null; // open category on phone (TV always shows one)
+let SXK = ''; // key of the row that just changed (gets a small tick)
+const SXCATS = [
+  ['snd', 'الصوت والاهتزاز', 'vol'],
+  ['app', 'الشكل والشاشة', 'palette'],
+  ['rules', 'قواعد اللعب', 'sliders'],
+  ['data', 'الأسئلة والبيانات', 'db'],
+  ['about', 'عن اللعبة والتحديث', 'info'],
+];
+const sxTV = () => {
+  try {
+    return matchMedia('(min-width: 901px) and (orientation: landscape)').matches;
+  } catch (e) {
+    return false;
+  }
+};
+const sxTick = (k) =>
+  SXK === k
+    ? `<svg class="sxtk" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO.tick}"/></svg>`
+    : '';
+function sxDo(k, f) {
+  f();
+  SXK = k;
+  hShow('set');
+  clearTimeout(sxDo.t);
+  sxDo.t = setTimeout(() => {
+    SXK = '';
+    document.querySelectorAll('.sxtk').forEach((e) => e.remove());
+  }, 1600);
+}
+function utoast(msg, undo) {
+  document.querySelectorAll('.utoast').forEach((e) => e.remove());
+  const d = document.createElement('div');
+  d.className = 'utoast';
+  d.setAttribute('role', 'status');
+  d.innerHTML = `<span>${E(msg)}</span><button type="button">تراجع</button>`;
+  d.querySelector('button').onclick = () => {
+    clearTimeout(d.t);
+    d.remove();
+    try {
+      undo();
+    } catch (e) {}
+  };
+  document.body.appendChild(d);
+  d.t = setTimeout(() => d.remove(), 7000);
+}
+const sxName = (k) => (SXCATS.find((c) => c[0] === k) || [])[1] || '';
+const sxRow = (k, t, d, ctl, extra) =>
+  `<div class="sxr ${extra || ''}" data-k="${k}"><span class="sxt"><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span><span class="sxc">${ctl}${sxTick(k)}</span></div>`;
+const sxSw = (k, on, fn, t, d, badge) =>
+  `<button type="button" class="sxr sxs" data-k="${k}" role="switch" aria-checked="${on}" onclick="sxDo('${k}',()=>{${fn}})"><span class="sxt"><b>${t}${badge ? `<em class="sxbd">${badge}</em>` : ''}</b>${d ? `<small>${d}</small>` : ''}</span><span class="sxc"><i class="sw ${on ? 'on' : ''}"><u></u></i>${sxTick(k)}</span></button>`;
+const sxBtn = (fn, t, cls) => `<button type="button" class="sxb ${cls || ''}" onclick="${fn}">${t}</button>`;
+const sxSeg = (k, opts, cur, fn) =>
+  `<span class="sxseg" role="group">${opts.map((o) => `<button type="button" class="${o[0] === cur ? 'on' : ''}" aria-pressed="${o[0] === cur}" onclick="sxDo('${k}',()=>{${fn}(${o[0]})})">${o[1]}</button>`).join('')}</span>`;
+
+function sxThemeCard(x) {
+  const cols = (THSW[x[0]] || '').match(/#[0-9a-f]{6}/gi) || ['#e08a6a', '#e3a857', '#79b7ab'];
+  const on = (CFG.theme || 'warm') === x[0];
+  const tiles = [0, 1, 2, 1, 2, 0]
+    .map((c) => `<i style="background:${cols[c]}"></i>`)
+    .join('');
+  return `<button type="button" class="sxth ${on ? 'on' : ''}" aria-pressed="${on}" onclick="sxDo('theme',()=>setTheme('${x[0]}'))"><span class="sxmb" data-t="${x[0]}"><s style="background:${cols[0]}"></s><span>${tiles}</span></span><b>${x[1]}</b></button>`;
+}
+function sxSizeNow() {
+  const v = CFG.ts || 1;
+  return v < 0.95 ? 0.9 : v > 1.05 ? 1.2 : 1;
+}
+function sxSetTs(v) {
+  CFG.ts = v;
+  saveCfg();
+  applyTs();
+}
+function sxSetTl(v) {
+  CFG.tl = v;
+  TIME = v;
+  saveCfg();
+}
+function sxVolLive(el) {
+  CFG.vol = el.value / 100;
+  const o = el.parentNode.querySelector('.sxv');
+  if (o) o.textContent = el.value + '%';
+}
+function sxVolEnd() {
+  saveCfg();
+  if (!CFG.mute) beep(880, 0.15, 'triangle');
+  SXK = 'vol';
+  const r = document.querySelector('[data-k="vol"] .sxc');
+  if (r && !r.querySelector('.sxtk')) r.insertAdjacentHTML('beforeend', sxTick('vol'));
+  clearTimeout(sxDo.t);
+  sxDo.t = setTimeout(() => {
+    SXK = '';
+    document.querySelectorAll('.sxtk').forEach((e) => e.remove());
+  }, 1600);
+}
+function sxClearAll() {
+  ask('تمسح كل حاجة (الأسماء والأسئلة والنقط)؟', 'امسح الكل', () => {
+    const bak = JSON.stringify(S);
+    S = fresh();
+    tStop();
+    save();
+    try {
+      render();
+    } catch (e) {}
+    utoast('اتمسح كل حاجة', () => {
+      S = JSON.parse(bak);
+      save();
+      try {
+        render();
+      } catch (e) {}
+    });
+  });
+}
+function sxCurrent(k) {
+  if (k === 'snd') return CFG.mute ? 'مكتوم' : 'شغّال · ' + Math.round(CFG.vol * 100) + '%';
+  if (k === 'app') {
+    const t = THEMES.find((x) => x[0] === CFG.theme) || THEMES[0];
+    return t[1] + ' · خط ' + { 0.9: 'صغير', 1: 'عادي', 1.2: 'كبير' }[sxSizeNow()];
+  }
+  if (k === 'rules') return NR() + ' صفوف · ' + TIME + ' ثانية';
+  if (k === 'data') return bankWhen().replace('الأسئلة ', '');
+  return 'الإصدار ' + VER;
+}
+function sxPane(k) {
+  const live = hLive();
+  if (k === 'snd')
+    return (
+      sxSw('mute', !CFG.mute, "CFG.mute=!CFG.mute;saveCfg();if(!CFG.mute)beep(880,.15,'triangle')", 'الصوت', 'أصوات الوقت والإجابات والألعاب') +
+      sxRow(
+        'vol',
+        'مستوى الصوت',
+        'اسمعوا صوت تجريبي لما تسيبوا الشريط',
+        `<input type="range" min="0" max="100" value="${Math.round(CFG.vol * 100)}" aria-label="مستوى الصوت" oninput="sxVolLive(this)" onchange="sxVolEnd()"><b class="sxv">${Math.round(CFG.vol * 100)}%</b>`,
+        'sxvol sxcol',
+      ) +
+      sxSw('hap', CFG.hap !== false, 'CFG.hap=CFG.hap===false;saveCfg();if(CFG.hap!==false)buzz(30)', 'الاهتزاز', 'اهتزاز خفيف مع الإجابة الصح والغلط (على التابلت)')
+    );
+  if (k === 'app')
+    return (
+      `<div class="sxsec">شكل اللعبة</div><div class="sxthg">${THEMES.map(sxThemeCard).join('')}</div>` +
+      sxSw('light', !!CFG.light, "CFG.light=!CFG.light;saveCfg();applyTheme()", 'الوضع الفاتح', 'خلفية فاتحة للنهار، بالألوان الدافية بس', 'تجريبي') +
+      sxRow(
+        'ts',
+        'حجم الخط',
+        'اللعبة كلها بتكبر أو تصغر',
+        sxSeg('ts', [[0.9, 'صغير'], [1, 'عادي'], [1.2, 'كبير']], sxSizeNow(), 'sxSetTs'),
+        'sxcol',
+      ) +
+      `<div class="sxprev" aria-hidden="true">مين بنى أول مسجد في الإسلام؟</div>` +
+      sxSw('rm', rmOn(), "CFG.rm=!rmOn();saveCfg();applyRm()", 'تقليل الحركة', 'يوقّف الحركات والتأثيرات. لو ما لمستوش بيمشي حسب إعدادات الجهاز') +
+      sxSw('wk', CFG.wk !== false, "CFG.wk=CFG.wk===false;saveCfg();if(CFG.wk===false){try{__wl&&__wl.release()}catch(e){}}else wake()", 'خلّي الشاشة منوّرة', 'الشاشة متطفيش وانتوا بتلعبوا') +
+      `<div class="sxsec">الشاشة</div>` +
+      sxRow('fs', 'ملء الشاشة', 'يخفي أشرطة الجهاز', sxBtn('fs()', 'شغّل / وقّف')) +
+      sxRow('disp', 'شاشة العرض (للتلفزيون)', 'تفتح نافذة تانية بالنتيجة والسؤال', sxBtn('openDisplay()', 'افتح'))
+    );
+  if (k === 'rules')
+    return (
+      sxRow(
+        'rows',
+        'عدد الأسئلة في كل موضوع',
+        live ? 'غير متاح وفي مسابقة شغالة' : 'كل صف أصعب من اللي قبله، والنقط بتزيد 10',
+        `<span class="sxstep"><button type="button" aria-label="أقل" ${live || NR() <= 1 ? 'disabled' : ''} onclick="sxDo('rows',()=>hRows0(-1))">−</button><b>${NR()}</b><button type="button" aria-label="أكتر" ${live || NR() >= NRMAX ? 'disabled' : ''} onclick="sxDo('rows',()=>hRows0(1))">+</button></span>`,
+      ) +
+      sxSw('chal', !!S.chal, 'S.chal=!S.chal;save()', 'تحدي الفريق التاني', 'لو الإجابة غلط، الفريق التاني يجاوب بنص النقط') +
+      sxSw('mrw', CFG.mrw !== false, "CFG.mrw=CFG.mrw===false;saveCfg()", '+10 للفايز في الألعاب السريعة', 'بعد اللعبة السريعة نسألكم لو الفايز ياخد +10') +
+      sxRow(
+        'tl',
+        'وقت السؤال',
+        'بالثواني. يبدأ من السؤال الجاي',
+        sxSeg('tl', [[30, '30'], [45, '45'], [60, '60'], [90, '90']], TIME, 'sxSetTl'),
+        'sxcol',
+      )
+    );
+  if (k === 'data')
+    return (
+      `<div class="sxsec">الأسئلة</div>` +
+      sxRow('bank', 'الأسئلة الجاهزة', 'بتتحدّث من الإنترنت وبتتحفظ على الجهاز', bankStatusHTML('fsync2'), 'sxcol') +
+      sxRow('exp', 'حفظ الأسئلة اللي كتبتوها', 'ملف تحفظوه وتفتحوه بعدين', sxBtn('exp()', 'حفظ ملف')) +
+      sxRow('imp', 'فتح ملف أسئلة', 'يرجّع أسئلة كنتوا حفظتوها', sxBtn("document.getElementById('f').click()", 'اختار ملف') + `<input type="file" id="f" hidden accept=".json" onchange="imp(this.files[0])">`) +
+      `<div class="sxsec dng">مسح (ينفع ترجعوا في آخر لحظة)</div>` +
+      sxRow('hist', 'سجل الألعاب السابقة', 'كل الألعاب اللي خلصت', sxBtn('hClear()', `${ico('trash')} امسح`, 'dng'), 'dng') +
+      sxRow('seen', 'سجل الأسئلة اللي اتسألت', 'مش بتتكرر لحد ما الموضوع يخلص', sxBtn('hSeen()', `${ico('trash')} صفّر`, 'dng'), 'dng') +
+      sxRow('all', 'مسح كل حاجة', 'الأسماء والأسئلة والنقط', sxBtn('sxClearAll()', `${ico('trash')} امسح الكل`, 'dng'), 'dng')
+    );
+  return (
+    sxRow('ver', 'مسابقة العيلة', 'الإصدار ' + E(VER) + ' (نسخة التحرير)', '') +
+    sxRow('upd', 'تحديث اللعبة', 'بيجيب الجديد من الإنترنت. السجل والإعدادات والأسئلة بتفضل زي ما هي', appStatusHTML() + apkHTML(), 'sxcol') +
+    sxRow('news', 'إيه الجديد', '', sxBtn("hShow('news')", 'اقرأ')) +
+    sxRow('how', 'إزاي تلعب', 'طريقة اللعب والقواعد', sxBtn("hShow('how')", 'اقرأ')) +
+    sxRow('about', 'عن اللعبة', '', sxBtn("hShow('about')", 'اقرأ')) +
+    `<details class="sxadv"><summary>أدوات متقدمة</summary><div class="hbtns2"><button type="button" onclick="sample()">أسئلة تجريبية</button><button type="button" onclick="document.getElementById('bbf3').click()">اختار ملف أسئلة جاهزة</button><input type="file" id="bbf3" hidden accept=".json,application/json" onchange="bbFile(this.files[0]);toast('اتحمّل الملف')"><button type="button" onclick="exportFinal()">حفظ نسخة نهائية (أسئلة مخفية)</button></div><div id="exr"></div></details>`
+  );
+}
+function hRows0(d) {
+  setRows(NR() + d);
+}
+function sxOpen(k) {
+  SXC = k;
+  hShow('set');
+}
+function sxBack() {
+  if (SXC && !sxTV()) {
+    SXC = null;
+    hShow('set');
+  } else hShow('main');
+}
+function sxPage() {
+  const tv = sxTV();
+  const cat = SXC || (tv ? 'snd' : null);
+  const nav = SXCATS.map(
+    (c) =>
+      `<button type="button" class="sxn ${cat === c[0] ? 'on' : ''}" onclick="sxOpen('${c[0]}')"><span class="sxi">${ico(c[2])}</span><span class="sxt"><b>${c[1]}</b><small>${sxCurrent(c[0])}</small></span><span class="sxch">${ico('chev')}</span></button>`,
+  ).join('');
+  const title = !tv && cat ? sxName(cat) : 'الإعدادات';
+  return `<div class="hpage sxp ${cat ? 'open' : ''}"><div class="hphead"><button type="button" class="hback" onclick="sxBack()">رجوع ›</button><h2>${title}</h2></div><div class="sxwrap"><div class="sxnav">${nav}</div>${cat ? `<div class="sxbody" data-cat="${cat}">${tv ? `<h3 class="sxh">${sxName(cat)}</h3>` : ''}${sxPane(cat)}</div>` : ''}</div></div>`;
+}
+function hSet() {
+  return sxPage();
+}

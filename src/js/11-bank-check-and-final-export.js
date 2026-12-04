@@ -332,7 +332,7 @@ function pstInner() {
             const s = r.st[c][d];
             const bk = R.both ? PST.both[bi] : PST.bank;
             const q = bk[c][d];
-            return `<i class="${s.s}">${s.s === 'x' ? '✗' : s.s === 'w' ? '⚠' : '✓'}${s.alt ? ' +بديل' : ''}${PST.show && q && q.a ? `<small>${E(q.a)}</small>` : ''}</i>`;
+            return `<i class="${s.s}">${s.s === 'x' ? '✗' : s.s === 'w' ? ico('warn') : '✓'}${s.alt ? ' +بديل' : ''}${PST.show && q && q.a ? `<small>${E(q.a)}</small>` : ''}</i>`;
           })
           .join('');
     });
@@ -351,7 +351,7 @@ function pstInner() {
         `<div class="warl"><b>تنبيهات (${r.w.length}):</b>` +
         r.w
           .slice(0, 12)
-          .map((x) => `<div>⚠ ${E(x)}</div>`)
+          .map((x) => `<div>${ico('warn')} ${E(x)}</div>`)
           .join('') +
         (r.w.length > 12 ? `<div>… و${r.w.length - 12} كمان</div>` : '') +
         '</div>';

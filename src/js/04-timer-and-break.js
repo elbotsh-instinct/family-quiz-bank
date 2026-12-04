@@ -89,7 +89,7 @@ function pauseOv(on) {
   o.id = 'pz';
   o.className = 'pz';
   o.innerHTML =
-    '<div><div class="pi">⏸</div><div class="pt">استراحة</div><div class="ph">الوقت واقف · دوس في أي مكان للمتابعة</div></div>';
+    '<div><div class="pi">'+ico('pause')+'</div><div class="pt">استراحة</div><div class="ph">الوقت واقف · دوس في أي مكان للمتابعة</div></div>';
   o.addEventListener('pointerdown', () => {
     pauseOv(false);
     if (BRK && S.view === 'q' && !tmr.run) tResume();
@@ -116,7 +116,7 @@ function paintTimer() {
     w.className =
       'ring' + (tmr.left === 0 ? ' zero' : tmr.left <= 10 ? ' low' : tmr.left <= 20 ? ' mid' : '');
   const br = document.getElementById('bar');
-  if (br) br.style.strokeDashoffset = String(339.3 * (1 - tmr.left / TIME));
+  if (br) br.style.strokeDashoffset = String(339.3 * (1 - Math.min(1, Math.max(0, tmr.left / TIME))));
   const z = document.getElementById('tz');
   if (z) z.style.display = tmr.left === 0 ? 'block' : 'none';
   const b = document.getElementById('tg');

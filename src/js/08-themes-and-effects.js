@@ -84,7 +84,7 @@ function postRender() {
       a.classList.remove('noanim');
     }
     [0, 1].forEach((t) => {
-      const e = document.querySelector('.team.t' + t + ' .sc');
+      const e = document.querySelector('.team.t' + t + ' .sc, .sb.t' + t + ' .sc');
       if (!e) return;
       const to = parseInt(e.textContent, 10);
       const from = __sc[t];
@@ -106,7 +106,7 @@ function postRender() {
 function flyPts(p, t) {
   try {
     if (t == null) return;
-    const dst = document.querySelector('.team.t' + t + ' .sc');
+    const dst = document.querySelector('.team.t' + t + ' .sc, .sb.t' + t + ' .sc');
     if (!dst || !dst.animate) return;
     const r = dst.getBoundingClientRect();
     const d = document.createElement('div');
@@ -136,6 +136,6 @@ function flyPts(p, t) {
 }
 const buzz = (n) => {
   try {
-    navigator.vibrate && navigator.vibrate(n);
+    CFG.hap !== false && navigator.vibrate && navigator.vibrate(n);
   } catch (e) {}
 };

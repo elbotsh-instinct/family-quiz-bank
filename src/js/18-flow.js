@@ -418,7 +418,7 @@ applyTheme = function () {
 // ---- 6.1 motion: view transitions between screens, flying points
 const RM = () => {
   try {
-    return matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return rmOn();
   } catch (e) {
     return false;
   }
