@@ -1,7 +1,7 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='7.5';
+const VER='7.7';
 function openSplash() {
   if (DISPLAY || document.getElementById('osp')) return;
   const o = document.createElement('div');
