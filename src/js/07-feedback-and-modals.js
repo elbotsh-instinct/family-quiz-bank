@@ -23,6 +23,7 @@ function toast(m) {
   islandMsg(m);
   const d = document.createElement('div');
   d.className = 'fx';
+  d.setAttribute('role', 'status');
   d.style.fontSize = 'clamp(26px,5vw,48px)';
   d.style.color = '#fde68a';
   d.style.top = '20%';
@@ -91,9 +92,17 @@ function fx(ok, p, msg, tm) {
     }
   }
 }
+let MDPREV = null;
 function closeModal() {
   const m = document.getElementById('md');
   if (m) m.remove();
+  // give the focus back to what opened the dialog (keyboard and TV remote users)
+  if (MDPREV && document.contains(MDPREV)) {
+    try {
+      MDPREV.focus({ preventScroll: true });
+    } catch (e) {}
+  }
+  MDPREV = null;
 }
 function modal(h) {
   closeModal();
@@ -101,10 +110,42 @@ function modal(h) {
   m.id = 'md';
   m.className = 'md';
   m.innerHTML = '<div class="bx">' + h + '</div>';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-modal', 'true');
+  const hd = m.querySelector('h3');
+  if (hd) {
+    hd.id = 'mdt';
+    m.setAttribute('aria-labelledby', 'mdt');
+  }
+  m.addEventListener('keydown', (e) => {
+    // keep Tab inside the dialog
+    if (e.key !== 'Tab') return;
+    const f = [...m.querySelectorAll('button:not([disabled]),textarea,input,select,[tabindex]:not([tabindex="-1"])')];
+    if (!f.length) return;
+    const a = document.activeElement,
+      i = f.indexOf(a);
+    if (e.shiftKey && i <= 0) {
+      e.preventDefault();
+      f[f.length - 1].focus();
+    } else if (!e.shiftKey && (i === -1 || i === f.length - 1)) {
+      e.preventDefault();
+      f[0].focus();
+    }
+  });
   m.addEventListener('pointerdown', (e) => {
     if (e.target === m) closeModal();
   });
+  const prev = document.activeElement;
   document.body.appendChild(m);
+  MDPREV = prev && prev !== document.body ? prev : MDPREV;
+  // focus the dialog box itself, not a button: a habitual Enter must never confirm a destructive question
+  const bx = m.querySelector('.bx');
+  if (bx) {
+    bx.setAttribute('tabindex', '-1');
+    try {
+      bx.focus({ preventScroll: true });
+    } catch (e) {}
+  }
 }
 function ask(msg, okl, cb) {
   window.__cb = cb;
