@@ -201,6 +201,52 @@ const CHL = [
 let M = null,
   MTM = null;
 const mR = (a) => a[Math.floor(Math.random() * a.length)];
+// Remember which quick-game prompts this device already showed, so families do not see repeats night after night.
+// Saved under its own key (fqemseen). A pool resets by itself when every item has been shown.
+const MSEENK = 'fqemseen';
+let MSEEN = {};
+try {
+  MSEEN = JSON.parse(localStorage.getItem(MSEENK) || '{}') || {};
+} catch (e) {
+  MSEEN = {};
+}
+const mSeenSave = () => {
+  try {
+    localStorage.setItem(MSEENK, JSON.stringify(MSEEN));
+  } catch (e) {}
+};
+// Pick n indexes of pool `name` (length len) that were not shown yet; marks them shown.
+function mFresh(name, len, n) {
+  const key = name + ':' + len;
+  let used = Array.isArray(MSEEN[key]) ? MSEEN[key].filter((i) => i < len) : [];
+  let free = [];
+  for (let i = 0; i < len; i++) if (!used.includes(i)) free.push(i);
+  if (free.length < n) {
+    used = []; // everything was shown: start the pool again
+    free = Array.from({ length: len }, (_, i) => i);
+  }
+  const out = free.sort(() => Math.random() - 0.5).slice(0, n);
+  MSEEN[key] = used.concat(out);
+  mSeenSave();
+  return out;
+}
+// Order of a long pool: not-yet-shown first, then the rest. Words are marked as shown one by one with mMark.
+function mOrder(name, len) {
+  const used = Array.isArray(MSEEN[name + ':' + len]) ? MSEEN[name + ':' + len] : [];
+  const all = Array.from({ length: len }, (_, i) => i).sort(() => Math.random() - 0.5);
+  return all.filter((i) => !used.includes(i)).concat(all.filter((i) => used.includes(i)));
+}
+function mMark(name, len, i) {
+  const key = name + ':' + len;
+  let used = Array.isArray(MSEEN[key]) ? MSEEN[key] : [];
+  if (!used.includes(i)) used.push(i);
+  if (used.length >= len) used = [];
+  MSEEN[key] = used;
+  mSeenSave();
+}
+const mPick = (name, arr) => arr[mFresh(name, arr.length, 1)[0]];
+// "name: 3 · name: 1" with each name isolated, so a number inside a name never runs into the score
+const mScore = (a, b) => '\u2068' + nm(0) + '\u2069: ' + a + '  ·  \u2068' + nm(1) + '\u2069: ' + b;
 const mnm = (p) => (M.names[p] || '').trim() || 'لاعب ' + (p + 1);
 function mStop() {
   if (MTM) {
@@ -388,7 +434,7 @@ const MF = {
 };
 // ---- 1 bid
 function mBidNew() {
-  M.t = { topic: mR(BIDT), bid: 0, turn: Math.random() < 0.5 ? 0 : 1, phase: 'bid', bidder: null };
+  M.t = { topic: mPick('bid', BIDT), bid: 0, turn: Math.random() < 0.5 ? 0 : 1, phase: 'bid', bidder: null };
 }
 function mBidView() {
   const t = M.t;
@@ -411,7 +457,7 @@ function mBidView() {
 }
 MF.bidnew = () => {
   if (M.t.phase !== 'bid') return;
-  M.t.topic = mR(BIDT);
+  M.t.topic = mPick('bid', BIDT);
   M.t.bid = 0;
   mRender();
 };
@@ -447,7 +493,7 @@ MF.bidres = (ok) => {
 function mTurnNew(k) {
   M.t = {
     kind: k,
-    topic: k === 'mara' ? mR(MARAT) : '',
+    topic: k === 'mara' ? mPick('mara', MARAT) : '',
     letter: k === 'chain' ? mR(CHL) : '',
     turn: Math.random() < 0.5 ? 0 : 1,
     count: 0,
@@ -492,7 +538,7 @@ MF.tnew = () => {
   const t = M.t;
   if (t.phase !== 'ready') return;
   if (t.kind === 'chain') t.letter = mR(CHL);
-  else t.topic = mR(MARAT);
+  else t.topic = mPick('mara', MARAT);
   mRender();
 };
 function mTurnTimer() {
@@ -538,15 +584,7 @@ function mBuzzNew() {
 }
 function mBuzzQ() {
   const t = M.t;
-  let i;
-  let n = 0;
-  do {
-    i = Math.floor(Math.random() * MQS.length);
-    n++;
-  } while (t.used.includes(i) && n < 60);
-  t.used.push(i);
-  if (t.used.length >= MQS.length) t.used = [];
-  t.q = MQS[i];
+  t.q = MQS[mFresh('buzz', MQS.length, 1)[0]];
 }
 function mBuzzView() {
   const t = M.t;
@@ -660,9 +698,7 @@ MF.bres = (ok) => {
 };
 // ---- 4 true/false speed
 function mTfNew() {
-  const idx = TFS.map((_, i) => i)
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 10);
+  const idx = mFresh('tf', TFS.length, 10);
   M.t = { idx, i: 0, s: [0, 0], phase: 'ready', locked: [false, false], res: '' };
 }
 function mTfView() {
@@ -837,7 +873,7 @@ function mWhoNew() {
     order: [first, 1 - first],
     ri: 0,
     got: [0, 0],
-    words: WHOW.slice().sort(() => Math.random() - 0.5),
+    words: mOrder('who', WHOW.length).map((i) => WHOW[i]),
     wi: 0,
     cur: '',
     sk: 0,
@@ -861,6 +897,7 @@ function mWhoView() {
 function mWhoWord() {
   const t = M.t;
   t.cur = t.words[t.wi++ % t.words.length];
+  mMark('who', WHOW.length, WHOW.indexOf(t.cur));
 }
 const MF2 = {
   whostart: () => {
@@ -897,7 +934,7 @@ const MF2 = {
     } else {
       const a = t.got[0],
         b = t.got[1];
-      mWin(a > b ? 0 : b > a ? 1 : -1, `${nm(0)} ${a} · ${nm(1)} ${b}`);
+      mWin(a > b ? 0 : b > a ? 1 : -1, mScore(a, b));
     }
   },
   busstart: () => {
@@ -933,7 +970,7 @@ const MF2 = {
     const t = M.t;
     const a = t.sc.reduce((x, r) => x + r[0], 0),
       b = t.sc.reduce((x, r) => x + r[1], 0);
-    mWin(a > b ? 0 : b > a ? 1 : -1, `${nm(0)} ${a} · ${nm(1)} ${b}`);
+    mWin(a > b ? 0 : b > a ? 1 : -1, mScore(a, b));
   },
 };
 Object.assign(MF, MF2);

@@ -55,6 +55,10 @@ const seenMark = (c, q) => {
 function seenClear() {
   SEEN = {};
   try {
+    MSEEN = {};
+    localStorage.removeItem(MSEENK);
+  } catch (e) {}
+  try {
     localStorage.removeItem(SEENK);
   } catch (e) {}
   BB.msg = 'اتصفّر سجل الأسئلة اللي اتسألت قبل كده';

@@ -102,7 +102,7 @@ function sxVolEnd() {
   }, 1600);
 }
 // ===== Full backup: one file with everything saved on this device (game, settings, history, seen questions)
-const BKKEYS = () => [SK, 'fqecfg', HK, SEENK];
+const BKKEYS = () => [SK, 'fqecfg', HK, SEENK, MSEENK];
 function bkExport() {
   const keys = {};
   BKKEYS().forEach((k) => {
