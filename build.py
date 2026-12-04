@@ -54,6 +54,8 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     assert '/*@CSS@*/' in tpl and '/*@JS@*/' in tpl
     ver = re.search(r"const VER='([^']+)'", js).group(1)
     build_no = int(re.search(r'const APP_BUILD=(\d+)', js).group(1))
+    name = re.search(r"const APP_NAME = '([^']+)';", js).group(1)  # the one place the name is written
+    tpl = tpl.replace('%%APP_NAME%%', name)
     if protect:
         css, parts = protect_parts(css, js)
         js = '</script><script>'.join(parts)
@@ -79,7 +81,11 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     with open(os.path.join(out_dir, 'version.json'), 'w', encoding='utf-8') as f:
         json.dump({'version': ver, 'build': build_no, 'file': 'index.html'}, f, separators=(',', ':'))
     for p in glob.glob(os.path.join(SRC, 'static', '*')):
-        shutil.copy(p, out_dir)
+        if p.endswith('.webmanifest'):
+            with open(os.path.join(out_dir, os.path.basename(p)), 'w', encoding='utf-8', newline='') as f:
+                f.write(read(p).replace('%%APP_NAME%%', name))
+        else:
+            shutil.copy(p, out_dir)
     if keep_stage1:
         with open(os.path.join(out_dir, '_stage1.html'), 'w', encoding='utf-8', newline='') as f:
             f.write(stage1)

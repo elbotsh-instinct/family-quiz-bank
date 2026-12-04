@@ -24,12 +24,16 @@ print(('PASS' if 300000<big<4000000 else 'FAIL')+'  size %d'%big)
 sys.exit(0 if not miss and 300000<big<4000000 else 1)
 PY
 [ $? -ne 0 ] && F=1
+# name written once: only src/js/02 may hold the literal game name
+n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/02-state-and-storage.js " ] && ok "game name written in one place (APP_NAME)" || bad "game name found in: $n"
 # 2 play tests
 R=$PWD; run(){ pkill -f chrome 2>/dev/null; sleep 3; r=$(cd $T && timeout 110 node $1.js "$R/dist/index.html" 2>&1);  echo "$r"; }
 o=$(run t63); echo "$o" | tail -1 | grep -q '"v":"over"' && echo "$o" | tail -1 | grep -q '"e":""' && ok "t63 full game to the end" || { bad "t63 full game"; echo "$o"|tail -3; }
 o=$(run t66); echo "$o" | grep -q 'played 42 over' && echo "$o" | grep -q 'e= done' && ok "t66 final export + play" || { bad "t66 final export"; echo "$o"|tail -3; }
 o=$(run t74); echo "$o" | grep -q 'tf end' && ! echo "$o" | grep -q '"e":"[^"]' && ok "t74 mini games (buzz, tf)" || { bad "t74 mini games"; echo "$o"|tail -3; }
 o=$(run t330); echo "$o" | grep -q '1d undo to board board n=0 hsv=0' && echo "$o" | grep -q '2a before {"a":"","ex":""' && echo "$o" | grep -q '2b after reveal {"a":true}' && echo "$o" | grep -q '3 pic صورة غير متاحة' && echo "$o" | grep -q '4 repeat ignored true' && echo "$o" | grep -q '6 saves in 10 ticks [012]$' && echo "$o" | grep -q '^errors $' && ok "t330 trust fixes (history, TV answer, pictures, keys, save rate)" || { bad "t330 trust fixes"; echo "$o"|tail -8; }
+o=$(run t340); [ "$(echo "$o" | grep -c ' true$')" -ge 5 ] && ok "t340 name shows in title, home, about, settings, toolbar" || { bad "t340 name"; echo "$o"|tail -6; }
+o=$(run t350); echo "$o" | grep -q 'who end {"g":"who","ph":"end"' && echo "$o" | grep -q 'bus end {"g":"bus","ph":"end"' && echo "$o" | grep -q 'bus timed auto-stop score' && echo "$o" | grep -q '^errors $' && ok "t350 who + bus end to end (timers, scoring, end)" || { bad "t350 who/bus"; echo "$o"|tail -6; }
 o=$(run t320); echo "$o" | grep -q 'after \["فريق الصقور","فريق النمور"\] rm=true' && ok "t320 backup round trip" || { bad "t320 backup"; echo "$o"|tail -4; }
 pkill -f chrome 2>/dev/null
 [ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F
