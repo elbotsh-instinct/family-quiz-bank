@@ -249,7 +249,7 @@ h1 {
   background: linear-gradient(135deg, #f43f5e, #9f1239);
 }
 .tile.used {
-  background: #111827 !important;
+  background: #111827;
   color: #334155;
   box-shadow: none;
   text-shadow: none;
@@ -570,7 +570,7 @@ h1 {
 }
 
 .tile {
-  padding: 4px 8px !important;
+  padding: 4px 8px;
   min-height: 44px;
 }
 .timer {
@@ -734,7 +734,7 @@ body::before {
   font-weight: 900;
   border-radius: 12px;
   min-height: 0;
-  padding: 0 !important;
+  padding: 0;
   color: #fde68a;
   text-shadow:
     0 3px 0 #0006,
@@ -769,10 +769,10 @@ body::before {
   z-index: 2;
 }
 .col .tile.used {
-  background: #0b1230 !important;
-  color: transparent !important;
+  background: #0b1230;
+  color: transparent;
   text-shadow: none;
-  box-shadow: inset 0 0 0 1px #ffffff0d !important;
+  box-shadow: inset 0 0 0 1px #ffffff0d;
   text-decoration: none;
 }
 .tile.used::after {
