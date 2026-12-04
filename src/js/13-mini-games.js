@@ -298,7 +298,7 @@ function mHead() {
     who: 'مين أنا؟',
     bus: 'أتوبيس كومبليت',
   }[M.g];
-  return `<div class="mt"><button type="button" class="mx" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">القائمة</button>' : ''}<b class="mtt">${T}</b><span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span><button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="قلب نص الشاشة التاني (للاعبين قدام بعض)">⟲ قدام بعض</button></div>`;
+  return `<div class="mt"><button type="button" class="mx" aria-label="إغلاق" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">القائمة</button>' : ''}<b class="mtt">${T}</b><span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span><button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="قلب نص الشاشة التاني (للاعبين قدام بعض)">⟲ قدام بعض</button></div>`;
 }
 function mSide(p, inner, act) {
   return `<div class="ms s${p} ${p === 1 && M.flip ? 'flip' : ''} ${act ? 'act' : ''}"><div class="mn2">${E(mnm(p))}</div>${inner}</div>`;
@@ -403,7 +403,7 @@ function mBidView() {
     const a = t.turn === p;
     return mSide(
       p,
-      `<div class="mbs v"><button type="button" class="mbtn" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},1)">+1</button><button type="button" class="mbtn" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},2)">+2</button><button type="button" class="mbtn" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},5)">+5</button><button type="button" class="mbtn no" ${a && t.bid > 0 ? '' : 'disabled'} onpointerdown="MA(event,'bidpass',${p})">أوقف</button></div>`,
+      `<div class="mbs v"><button type="button" class="mbtn" aria-label="زوّد 1" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},1)">+1</button><button type="button" class="mbtn" aria-label="زوّد 2" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},2)">+2</button><button type="button" class="mbtn" aria-label="زوّد 5" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},5)">+5</button><button type="button" class="mbtn no" ${a && t.bid > 0 ? '' : 'disabled'} onpointerdown="MA(event,'bidpass',${p})">أوقف</button></div>`,
       a,
     );
   };

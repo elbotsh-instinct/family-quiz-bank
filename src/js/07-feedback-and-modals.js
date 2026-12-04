@@ -154,6 +154,7 @@ document.addEventListener('keydown', (e) => {
   const tg = e.target && e.target.tagName;
   if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey)
     return;
+  if (e.repeat) return; // holding a key must not judge twice
   const k = e.key;
   if (document.getElementById('md')) {
     if (k === 'Escape') closeModal();

@@ -19,9 +19,24 @@ const curLeft = () => (tmr.run ? Math.max(0, Math.ceil((tmr.end - Date.now()) / 
 function keepLeft() {
   if (S.cur) {
     S.cur.left = tmr.left;
-    save();
+    // saving every second wrote the whole game (with undo history) each time: save every 5 s, and when the page is hidden
+    if (Date.now() - (window.__lastLeftSave || 0) >= 5000) {
+      window.__lastLeftSave = Date.now();
+      save();
+    }
   }
 }
+window.addEventListener('pagehide', () => {
+  try {
+    save();
+  } catch (e) {}
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden)
+    try {
+      save();
+    } catch (e) {}
+});
 function tick() {
   const l = Math.max(0, Math.ceil((tmr.end - Date.now()) / 1000));
   if (l !== tmr.left) {

@@ -40,9 +40,12 @@ function pubState() {
   try {
     const st = (q) =>
       q
-        ? Object.assign({}, q, { a: '', alt: q.alt ? Object.assign({}, q.alt, { a: '' }) : q.alt })
+        ? Object.assign({}, q, { a: '', ex: '', alt: q.alt ? Object.assign({}, q.alt, { a: '', ex: '' }) : q.alt })
         : q;
     const bank = S.bank.map((t) => t.map((c) => c.map(st)));
+    // Once the organizer shows the answer, the TV gets that one question's answer (and note) back.
+    if (S.view === 'q' && S.cur && S.cur.ans && !S.cur.chal && S.bank[S.cur.team] && S.bank[S.cur.team][S.cur.cat])
+      bank[S.cur.team][S.cur.cat][S.cur.d] = S.bank[S.cur.team][S.cur.cat][S.cur.d];
     pub({ type: 'state', S: Object.assign({}, S, { bank, hist: [] }), theme: CFG.theme });
   } catch (e) {}
 }

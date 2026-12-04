@@ -294,6 +294,37 @@ function openHome() {
     } catch (e) {}
   };
 })();
+// History must match the final result: undo from the result screen removes the entry (it is written again when the game ends again),
+// and a tie-break win updates it.
+function histSync() {
+  try {
+    if (!S.hsv) return;
+    if (S.view !== 'over') {
+      HIST.shift();
+      hSave();
+      S.hsv = 0;
+      save();
+    } else if (HIST[0]) {
+      HIST[0].s = S.score.slice();
+      HIST[0].w = S.score[0] === S.score[1] ? -1 : S.score[0] > S.score[1] ? 0 : 1;
+      hSave();
+    }
+  } catch (e) {}
+}
+(() => {
+  const u = undo,
+    t = tieWin;
+  undo = function () {
+    const r = u.apply(this, arguments);
+    histSync();
+    return r;
+  };
+  tieWin = function () {
+    const r = t.apply(this, arguments);
+    histSync();
+    return r;
+  };
+})();
 (() => {
   const o = start;
   start = function () {

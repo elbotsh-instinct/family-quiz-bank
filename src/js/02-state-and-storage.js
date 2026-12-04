@@ -110,7 +110,7 @@ const saveCfg = () => {
 let CFGTH = 1;
 let storageOk = true;
 const save = () => {
-  if (DISPLAY) return;
+  if (DISPLAY || window.__noSave) return; // __noSave: a restore is reloading the page, do not overwrite it
   try {
     localStorage.setItem(SK, JSON.stringify(S));
     storageOk = true;

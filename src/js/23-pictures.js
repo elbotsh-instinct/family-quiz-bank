@@ -4,7 +4,7 @@
 //   {"fl/eg":"fl/eg.svg","lm/eiffel":"lm/eiffel.webp","rb/leaf_0":"rb/leaf_0.webp"}
 // The game keeps each file in the browser's Cache API ("fq-img") so pictures work offline after the first load.
 // A missing picture shows its description in a box, so nothing breaks.
-const PIC = { idx: null, urls: {}, busy: {}, tried: false, cache: 'fq-img' };
+const PIC = { idx: null, urls: {}, busy: {}, tried: false, at: 0, cache: 'fq-img' };
 async function picFetch(url, asJson) {
   let c = null;
   try {
@@ -25,8 +25,9 @@ async function picFetch(url, asJson) {
 }
 async function picIndex() {
   if (PIC.idx) return PIC.idx;
-  if (PIC.tried) return null;
+  if (PIC.tried && Date.now() - PIC.at < 20000) return null; // after a failed try, ask again later
   PIC.tried = true;
+  PIC.at = Date.now();
   try {
     PIC.idx = await picFetch('img/index.json', true);
   } catch (e) {
@@ -53,7 +54,8 @@ async function picGet(id) {
 function picErr(el) {
   const d = document.createElement('div');
   d.className = 'pic nopic';
-  d.textContent = el.getAttribute('alt') || '';
+  d.textContent = 'صورة غير متاحة'; // never show the description: it can hold the answer
+  d.setAttribute('role', 'img');
   el.replaceWith(d);
 }
 function picNeed(ids) {
@@ -100,6 +102,12 @@ async function picKeepAll() {
   };
   await Promise.all([w(), w(), w()]);
 }
+window.addEventListener('online', () => {
+  PIC.tried = false;
+  picIndex().then((ix) => {
+    if (ix) picKeepAll();
+  });
+});
 setTimeout(() => {
   picIndex().then((ix) => {
     if (ix) picKeepAll();

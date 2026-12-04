@@ -101,8 +101,76 @@ function sxVolEnd() {
     document.querySelectorAll('.sxtk').forEach((e) => e.remove());
   }, 1600);
 }
+// ===== Full backup: one file with everything saved on this device (game, settings, history, seen questions)
+const BKKEYS = () => [SK, 'fqecfg', HK, SEENK];
+function bkExport() {
+  const keys = {};
+  BKKEYS().forEach((k) => {
+    try {
+      const v = localStorage.getItem(k);
+      if (v != null) keys[k] = v;
+    } catch (e) {}
+  });
+  const d = new Date(),
+    p2 = (n) => String(n).padStart(2, '0');
+  const stamp = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify({ app: 'fq-backup', v: 1, ver: VER, at: d.toISOString(), sk: SK, keys })], {
+      type: 'application/json',
+    }),
+  );
+  a.download = 'family-quiz-backup-' + stamp + '.json';
+  a.click();
+  try {
+    toast('اتحفظت نسخة احتياطية');
+  } catch (e) {}
+}
+function bkImport(f) {
+  if (!f) return;
+  const r = new FileReader();
+  r.onerror = () => toast('الملف مااتفتحش');
+  r.onload = () => {
+    let j = null;
+    try {
+      j = JSON.parse(String(r.result || ''));
+      if (!j || j.app !== 'fq-backup' || !j.keys || typeof j.keys !== 'object') throw 0;
+      const st = JSON.parse(j.keys[SK] || 'null');
+      if (!st || typeof st !== 'object') throw 0;
+    } catch (e) {
+      toast('ده مش ملف نسخة احتياطية بتاعة اللعبة');
+      return;
+    }
+    window.__bk = j;
+    ask('ترجّع النسخة الاحتياطية؟ اللي على الجهاز دلوقتي (الأسماء والنقط والأسئلة والسجل) هيتبدل بيها.', 'رجّع النسخة', () => {
+      const b = window.__bk;
+      try {
+        const old = {};
+        BKKEYS().forEach((k) => {
+          const v = localStorage.getItem(k);
+          if (v != null) old[k] = v;
+        });
+        try {
+          BKKEYS().forEach((k) => {
+            if (typeof b.keys[k] === 'string') localStorage.setItem(k, b.keys[k]);
+            else localStorage.removeItem(k);
+          });
+        } catch (e) {
+          Object.keys(old).forEach((k) => localStorage.setItem(k, old[k]));
+          throw e;
+        }
+        window.__noSave = true;
+        toast('اترجّعت النسخة');
+        setTimeout(() => location.reload(), 500);
+      } catch (e) {
+        toast('الرجوع ماتمش، مفيش حاجة اتغيرت');
+      }
+    });
+  };
+  r.readAsText(f);
+}
 function sxClearAll() {
-  ask('تمسح كل حاجة (الأسماء والأسئلة والنقط)؟', 'امسح الكل', () => {
+  ask('تمسح كل حاجة (الأسماء والأسئلة والنقط)؟ الأحسن تحفظ نسخة احتياطية الأول.', 'امسح الكل', () => {
     const bak = JSON.stringify(S);
     S = fresh();
     tStop();
@@ -186,10 +254,13 @@ function sxPane(k) {
       sxRow('bank', 'الأسئلة الجاهزة', 'بتتحدّث من الإنترنت وبتتحفظ على الجهاز', bankStatusHTML('fsync2'), 'sxcol') +
       sxRow('exp', 'حفظ الأسئلة اللي كتبتوها', 'ملف تحفظوه وتفتحوه بعدين', sxBtn('exp()', 'حفظ ملف')) +
       sxRow('imp', 'فتح ملف أسئلة', 'يرجّع أسئلة كنتوا حفظتوها', sxBtn("document.getElementById('f').click()", 'اختار ملف') + `<input type="file" id="f" hidden accept=".json" onchange="imp(this.files[0])">`) +
+      `<div class="sxsec">نسخة احتياطية</div>` +
+      sxRow('bke', 'احفظ نسخة احتياطية', 'ملف واحد فيه كل حاجة: الأسماء والنقط والأسئلة والسجل والإعدادات', sxBtn('bkExport()', 'حفظ ملف')) +
+      sxRow('bki', 'رجّع نسخة احتياطية', 'بيبدّل اللي على الجهاز بالنسخة، وبيسألك الأول', sxBtn("document.getElementById('bkf').click()", 'اختار ملف') + `<input type="file" id="bkf" hidden accept=".json,application/json" onchange="bkImport(this.files[0]);this.value=''">`) +
       `<div class="sxsec dng">مسح (ينفع ترجعوا في آخر لحظة)</div>` +
       sxRow('hist', 'سجل الألعاب السابقة', 'كل الألعاب اللي خلصت', sxBtn('hClear()', `${ico('trash')} امسح`, 'dng'), 'dng') +
       sxRow('seen', 'سجل الأسئلة اللي اتسألت', 'مش بتتكرر لحد ما الموضوع يخلص', sxBtn('hSeen()', `${ico('trash')} صفّر`, 'dng'), 'dng') +
-      sxRow('all', 'مسح كل حاجة', 'الأسماء والأسئلة والنقط', sxBtn('sxClearAll()', `${ico('trash')} امسح الكل`, 'dng'), 'dng')
+      sxRow('all', 'مسح كل حاجة', 'الأسماء والأسئلة والنقط. احفظ نسخة احتياطية الأول', sxBtn('sxClearAll()', `${ico('trash')} امسح الكل`, 'dng'), 'dng')
     );
   return (
     sxRow('ver', 'مسابقة العيلة', 'الإصدار ' + E(VER) + ' (نسخة التحرير)', '') +
