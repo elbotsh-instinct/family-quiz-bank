@@ -732,7 +732,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
     font-size: 30px;
   }
   body:has(.q) .team .pl {
-    font-size: 12px;
+    font-size: 14px;
   }
 }
 
@@ -1034,7 +1034,7 @@ html[data-light] .ftc.on {
   margin-inline-end: 4px;
 }
 .fsel small {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mut);
   font-weight: 600;
 }

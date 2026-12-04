@@ -434,13 +434,13 @@ h1 {
   padding-bottom: 8px;
 }
 .qrow label {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--mut);
   display: block;
   margin-top: 4px;
 }
 .sm {
-  font-size: 13px;
+  font-size: 14px;
   padding: 7px 12px;
 }
 .tabs {
@@ -514,7 +514,7 @@ h1 {
   }
   
   .cat {
-    font-size: 13px;
+    font-size: 14px;
     padding: 6px 2px;
     flex-direction: column;
     gap: 2px;
@@ -605,7 +605,7 @@ h1 {
 }
 .ll {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 .ll span {
   padding: 2px 9px;
@@ -991,7 +991,7 @@ body::before {
   }
   .col .cat {
     flex-direction: column;
-    font-size: 13px;
+    font-size: 14px;
     padding: 4px 2px;
   }
   .col .cat .ic {
@@ -1079,7 +1079,7 @@ h1 {
   margin: 0 0 6px;
 }
 .tb button {
-  font-size: 13px;
+  font-size: 14px;
   padding: 5px 11px;
   background: var(--fq-w08);
   border: 1px solid var(--fq-w12);
@@ -1360,7 +1360,7 @@ input[type='range'] {
     grid-template-columns: 1fr;
   }
   .tb button {
-    font-size: 12px;
+    font-size: 14px;
     padding: 4px 9px;
   }
 }
@@ -1369,7 +1369,7 @@ input[type='range'] {
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .chips span {
   background: #ffffff12;
@@ -1411,6 +1411,6 @@ input[type='range'] {
     margin: 4px 0;
   }
   .st table {
-    font-size: 13px;
+    font-size: 14px;
   }
 }

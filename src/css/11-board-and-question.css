@@ -53,7 +53,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .team
   font-weight: 900;
 }
 .team .pl {
-  font-size: clamp(12px, 1.7vmin, 17px);
+  font-size: clamp(14px, 1.7vmin, 17px);
   color: var(--mut);
   white-space: nowrap;
   overflow: hidden;
@@ -81,7 +81,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .team
   border-radius: 12px;
   background: #ffffff10;
   border: 1px solid var(--fq-w08);
-  font-size: clamp(10px, 1.5vmin, 14px);
+  font-size: clamp(14px, 1.5vmin, 14px);
   text-align: center;
   position: relative;
 }
@@ -220,7 +220,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .q {
   flex-wrap: nowrap;
 }
 .q .meta {
-  font-size: clamp(13px, 2vmin, 20px);
+  font-size: clamp(14px, 2vmin, 20px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -294,14 +294,14 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .q {
   padding: 6px;
 }
 .lfk b {
-  font-size: clamp(13px, 1.8vmin, 18px);
+  font-size: clamp(14px, 1.8vmin, 18px);
   line-height: 1.1;
 }
 .lfk em {
   position: absolute;
   top: 4px;
   inset-inline-end: 8px;
-  font-size: 11px;
+  font-size: 14px;
 }
 /* answer: bottom sheet above the action bar */
 .q .box.answer.rev {
@@ -399,7 +399,7 @@ html[data-light] .q .box.answer.rev {
   }
   .q .meta {
     white-space: normal;
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 @media (max-height: 820px) {
@@ -527,7 +527,7 @@ select {
 }
 @media (min-width: 701px) {
   .team .lfc {
-    font-size: clamp(13px, 1.9vmin, 17px);
+    font-size: clamp(14px, 1.9vmin, 17px);
   }
   .team .lfc i {
     width: clamp(26px, 4vmin, 38px);

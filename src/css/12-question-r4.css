@@ -121,7 +121,7 @@ html[data-view='q'] .q.q2 .pts {
   border-radius: 999px;
 }
 html[data-view='q'] .q.q2 .pts small {
-  font-size: 13px;
+  font-size: 14px;
 }
 html[data-view='q'] .q.q2 .tw2 {
   display: flex;
@@ -202,7 +202,7 @@ html[data-view='q'] .q.q2 .lfk em {
   position: absolute;
   top: 4px;
   inset-inline-start: 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-style: normal;
 }
 html[data-view='q'] .q.q2 .btns.act {
@@ -288,7 +288,7 @@ html[data-view='q'] .q.q2 .pts {
 }
 html[data-view='q'] .q.q2 .pts small {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
 }
 html[data-view='q'] .q.q2 .text.qtext.tl1 {
   font-size: clamp(24px, 6.4vw, 30px);
