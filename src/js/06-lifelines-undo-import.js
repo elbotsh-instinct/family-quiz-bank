@@ -1,14 +1,14 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.3';
+const VER='9.4';
 function openSplash() {
   if (DISPLAY || document.getElementById('osp')) return;
   const o = document.createElement('div');
   o.id = 'osp';
   o.className = 'osp';
   o.innerHTML =
-    '<div class="oc"><svg class="olg" viewBox="0 0 120 120" width="120" height="120"><defs><linearGradient id="og" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1fb28a"/><stop offset="1" stop-color="#0b6b52"/></linearGradient><linearGradient id="og2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#e0a21b"/></linearGradient></defs><rect x="6" y="6" width="108" height="108" rx="30" fill="url(#og)" stroke="#ffe08a" stroke-width="3"/><path d="M92 22l3.5 8.500 8.500 3.500-8.500 3.500L92 46l-3.500-8.500L80 34l8.500-3.500z" fill="#fff6cf" opacity=".95"/><text x="56" y="92" text-anchor="middle" font-size="84" font-weight="900" fill="url(#og2)" font-family="CairoQ,Cairo,sans-serif">؟</text></svg><div class="on">مسابقة العيلة</div><div class="ov">الإصدار ' +
+    '<div class="oc"><svg class="olg" viewBox="0 0 120 120" width="120" height="120"><defs><linearGradient id="og" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1fb28a"/><stop offset="1" stop-color="#0b6b52"/></linearGradient><linearGradient id="og2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#e0a21b"/></linearGradient></defs><rect x="6" y="6" width="108" height="108" rx="30" fill="url(#og)" stroke="#ffe08a" stroke-width="3"/><path d="M92 22l3.5 8.500 8.500 3.500-8.500 3.500L92 46l-3.500-8.500L80 34l8.500-3.500z" fill="#fff6cf" opacity=".95"/><text x="56" y="92" text-anchor="middle" font-size="84" font-weight="900" fill="url(#og2)" font-family="CairoQ,Cairo,sans-serif">؟</text></svg><div class="on">'+APP_NAME+'</div><div class="ov">الإصدار ' +
     VER +
     '</div><div class="oh">دوس للتخطي</div></div>';
   const kill = () => {

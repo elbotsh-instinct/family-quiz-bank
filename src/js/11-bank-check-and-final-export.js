@@ -425,7 +425,7 @@ function exportFinal() {
 function hiddenSetup() {
   const live = S.used && S.score && rem(0) + rem(1) > 0 && rem(0) + rem(1) < 2 * TOT();
   const dup = (S.names[0] || '').trim() && (S.names[0] || '').trim() === (S.names[1] || '').trim();
-  return `<div class="setup"><h1>مسابقة العيلة</h1>${dup ? '<div class="dupw">اسم الفريقين متشابه، غيّر واحد منهم عشان متتلخبطوش</div>' : ''}<div class="rules">كل فريق بيجاوب أسئلة الفريق التاني · 60 ثانية للسؤال · غلط = صفر ومفيش سرقة · مساعدات: اختيارات (نص النقط)، تغيير سؤال، تلميح (-5)</div>${live ? `<div class="btns"><button class="ok resume" onclick="resume()">كمّل المسابقة (${S.score[0]} - ${S.score[1]})</button></div>` : ''}${themeRow()}${chalBox()}${hidCfg()}${splitBox()}${teamCards()}<div class="foot"><button type="button" onclick="miniOpen()">ألعاب سريعة (دويلو)</button><button class="ok" onclick="start()">ابدأ المسابقة</button></div></div>`;
+  return `<div class="setup"><h1>${APP_NAME}</h1>${dup ? '<div class="dupw">اسم الفريقين متشابه، غيّر واحد منهم عشان متتلخبطوش</div>' : ''}<div class="rules">كل فريق بيجاوب أسئلة الفريق التاني · 60 ثانية للسؤال · غلط = صفر ومفيش سرقة · مساعدات: اختيارات (نص النقط)، تغيير سؤال، تلميح (-5)</div>${live ? `<div class="btns"><button class="ok resume" onclick="resume()">كمّل المسابقة (${S.score[0]} - ${S.score[1]})</button></div>` : ''}${themeRow()}${chalBox()}${hidCfg()}${splitBox()}${teamCards()}<div class="foot"><button type="button" onclick="miniOpen()">ألعاب سريعة (دويلو)</button><button class="ok" onclick="start()">ابدأ المسابقة</button></div></div>`;
 }
 
 function chalBox() {

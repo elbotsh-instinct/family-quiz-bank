@@ -228,7 +228,7 @@ function render() {
   a.innerHTML =
     S.view === 'setup'
       ? DISPLAY
-        ? '<div class="setup"><h1>مسابقة العيلة</h1><div class="rules">في انتظار البدء...</div></div>'
+        ? '<div class="setup"><h1>'+APP_NAME+'</h1><div class="rules">في انتظار البدء...</div></div>'
         : setupView()
       : S.view === 'board'
         ? boardView()

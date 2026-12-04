@@ -263,7 +263,7 @@ function sxPane(k) {
       sxRow('all', 'مسح كل حاجة', 'الأسماء والأسئلة والنقط. احفظ نسخة احتياطية الأول', sxBtn('sxClearAll()', `${ico('trash')} امسح الكل`, 'dng'), 'dng')
     );
   return (
-    sxRow('ver', 'مسابقة العيلة', 'الإصدار ' + E(VER) + ' (نسخة التحرير)', '') +
+    sxRow('ver', APP_NAME, 'الإصدار ' + E(VER) + ' (نسخة التحرير)', '') +
     sxRow('upd', 'تحديث اللعبة', 'بيجيب الجديد من الإنترنت. السجل والإعدادات والأسئلة بتفضل زي ما هي', appStatusHTML() + apkHTML(), 'sxcol') +
     sxRow('news', 'إيه الجديد', '', sxBtn("hShow('news')", 'اقرأ')) +
     sxRow('how', 'إزاي تلعب', 'طريقة اللعب والقواعد', sxBtn("hShow('how')", 'اقرأ')) +

@@ -40,7 +40,7 @@ function hHome() {
     ['news', 'إيه الجديد', 'news'],
     ['quick', 'سريعة', 'quick'],
   ];
-  return `<div class="hmenu"><div class="hbrand">${HLOGO}<div><h1>مسابقة العيلة</h1><p>سهرة حلوة وإحنا مع بعض</p></div></div>
+  return `<div class="hmenu"><div class="hbrand">${HLOGO}<div><h1>${APP_NAME}</h1><p>سهرة حلوة وإحنا مع بعض</p></div></div>
  ${typeof APK !== 'undefined' && APK.st === 'new' ? `<button type="button" class="hbig sec" onclick="hGo('set')">${hIc('quick')}<span>تحديث التطبيق متاح <small>${E(APK.info.versionName)}</small></span></button>` : ''}
  ${l ? `<button type="button" class="hbig hero" onclick="hGo('cont')">${hIc('cont')}<span>كمّل المسابقة <small>${E(hShort(S.names[0]))} <b>${S.score[0]}</b> - <b>${S.score[1]}</b> ${E(hShort(S.names[1]))}</small></span></button><button type="button" class="hbig sec" onclick="hGo('new')">${hIc('new')}<span>لعبة جديدة</span></button>` : `<button type="button" class="hbig" onclick="hGo('new')">${hIc('new')}<span>لعبة جديدة</span></button>`}
  ${hLastCard()}<div class="hgrid">${T.map((x) => `<button type="button" class="htile" onclick="hGo('${x[0]}')">${hIc(x[2])}<span>${x[1]}</span></button>`).join('')}</div></div>`;
@@ -182,7 +182,7 @@ function hSeen() {
   });
 }
 function hAbout() {
-  return `<div class="hdoc c"><div class="habout">${HLOGO}</div><h3>مسابقة العيلة</h3><p>الإصدار ${VER} (نسخة التحرير)</p><p>لعبة أسئلة للعيلة على تابلت واحد. بتشتغل من غير إنترنت، وكل حاجة (الأسئلة والنقط والسجل) محفوظة على الجهاز ده بس.</p><p>فريقين، كاتيجوريز، وسائل مساعدة، تحدي، وألعاب سريعة بين الجولات.</p></div>`;
+  return `<div class="hdoc c"><div class="habout">${HLOGO}</div><h3>${APP_NAME}</h3><p>الإصدار ${VER} (نسخة التحرير)</p><p>لعبة أسئلة للعيلة على تابلت واحد. بتشتغل من غير إنترنت، وكل حاجة (الأسئلة والنقط والسجل) محفوظة على الجهاز ده بس.</p><p>فريقين، كاتيجوريز، وسائل مساعدة، تحدي، وألعاب سريعة بين الجولات.</p></div>`;
 }
 function hNews() {
   const N = [

@@ -1,5 +1,7 @@
 // STATE AND STORAGE
 // Saved game state, settings, small text helpers
+// The game's name lives here only. Page title and manifest get it from this line at build time (build.py).
+const APP_NAME = 'مسابقة العيلة';
 
 const SK = 'fqe' + (PRE && PRE.v ? PRE.v : '');
 const fresh = () => ({
