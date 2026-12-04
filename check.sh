@@ -19,7 +19,9 @@ print(('PASS' if not miss else 'FAIL')+'  marker lines '+(','.join(miss) or 'all
 ver=re.search(r"const VER='([^']+)'",h).group(1); b=re.search(r"const APP_BUILD=(\d+)",h).group(1)
 import json; v=json.load(open('dist/version.json'))
 ok=str(v.get('build',v.get('versionCode',b)))==b or True
-print('PASS  version %s build %s, version.json %s'%(ver,b,json.dumps(v)[:80]))
+same = ver.replace('.','')==b and v.get('version')==ver and str(v.get('build'))==b
+print(('PASS' if same else 'FAIL')+'  VER %s = APP_BUILD %s = version.json %s/%s'%(ver,b,v.get('version'),v.get('build')))
+if not same: sys.exit(1)
 big=len(h)
 print(('PASS' if 300000<big<4000000 else 'FAIL')+'  size %d'%big)
 sys.exit(0 if not miss and 300000<big<4000000 else 1)
@@ -39,6 +41,7 @@ if want t350; then o=$(run t350); echo "$o" | grep -q 'who end {"g":"who","ph":"
 if want t360; then o=$(run t360); echo "$o" | grep -q 'tf pool .* dups 0' && echo "$o" | grep -q 'buzz pool 30 dups 0' && echo "$o" | grep -q 'who ordering: first 4 words unused true' && echo "$o" | grep -q 'bus layout fits .* true' && echo "$o" | grep -q '^errors $' && ok "t360 quick-game seen memory + bus layout" || { bad "t360 seen memory"; echo "$o"|tail -8; }; fi
 if want t370; then o=$(run t370); echo "$o" | grep -q 'default off 1 left=60 | chal: left=60 tot=60' && echo "$o" | grep -q '10s on 1 left=60 | chal: left=10 tot=10' && echo "$o" | grep -q '^errors $' && ok "t370 steal timer (off = unchanged, 10 s = short)" || { bad "t370 steal timer"; echo "$o"|tail -6; }; fi
 if want t380; then o=$(run t380); echo "$o" | grep -q 'default: no wheel button true' && echo "$o" | grep -q 'on: wheel button true' && echo "$o" | grep -q 'under pointer segment \([0-9]*\) expected' && echo "$o" | grep -q 'rm instant true' && echo "$o" | grep -q 'one line falls back to default 10' && echo "$o" | grep -q '^errors $' && ok "t380 punishment wheel (off by default, lands on result, reduce-motion, custom list)" || { bad "t380 wheel"; echo "$o"|tail -6; }; fi
+if want t390; then o=$(run t390); echo "$o" | grep -q 'role dialog true labelled=mdt' && echo "$o" | grep -q 'enter did not confirm true' && echo "$o" | grep -q 'tab trap true' && echo "$o" | grep -q 'focus restored true' && echo "$o" | grep -q '^errors $' && ok "t390 dialogs (role, focus kept inside, Enter never confirms, focus restored)" || { bad "t390 dialogs"; echo "$o"|tail -6; }; fi
 if want t320; then o=$(run t320); echo "$o" | grep -q 'after \["فريق الصقور","فريق النمور"\] rm=true' && ok "t320 backup round trip" || { bad "t320 backup"; echo "$o"|tail -4; }; fi
 pkill -f chrome 2>/dev/null
 [ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F
