@@ -17,6 +17,11 @@
   --fq-honey:#e3a857;--fq-terracotta:#e08a6a;--fq-mint:#79b7ab;--fq-teal:#6aa0b5;--fq-sand:#d4b57a;--fq-gold:#c49a45;
   /* warm theme readability lifts (9.26): team names, scores and the player line */
   --fq-warm-mut:#cdc2b2;--fq-warm-terra-2:#e39679;--fq-warm-mint-2:#86beb3;
+  /* emerald readability lifts (9.27) */
+  --fq-em-mut:#b8d4ca;--fq-em-gold-2:#ffe299;--fq-em-pink-2:#ff95a8;
+  /* matte and majlis readability lifts (9.27) */
+  --fq-ma-mut:#bfc4cb;--fq-ma-red-2:#e57e77;--fq-ma-blue-2:#83b5e5;
+  --fq-mj-mut:#d9c0ca;--fq-mj-teal-2:#5fe2d1;--fq-mj-orange-2:#ff9971;
   /* state */
   --fq-ok:#5fa36f;--fq-ok-2:#3fd68a;--fq-bad:#ef4444;--fq-bad-2:#e0675f;--fq-warn:#fbbf24;
   /* white and black overlays (alpha) */

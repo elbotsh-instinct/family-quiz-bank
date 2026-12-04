@@ -966,3 +966,40 @@ html:not([data-theme='warm']):not([data-theme='tiles']):not([data-theme='lantern
   --sc-cur: #6a5a4a;
   --sc-lamp: #f0c27a;
 }
+
+/* 9.27 contrast: emerald team names, scores and the player line */
+html[data-theme='emerald'] .team .pl {
+  color: var(--fq-em-mut);
+}
+html[data-theme='emerald'] .team.t0 bdi,
+html[data-theme='emerald'] .team.t0 .sc {
+  color: var(--fq-em-gold-2);
+}
+html[data-theme='emerald'] .team.t1 bdi,
+html[data-theme='emerald'] .team.t1 .sc {
+  color: var(--fq-em-pink-2);
+}
+
+/* 9.27 contrast: matte and majlis team names, scores and the player line */
+html[data-theme='matte'] .team .pl {
+  color: var(--fq-ma-mut);
+}
+html[data-theme='matte'] .team.t0 bdi,
+html[data-theme='matte'] .team.t0 .sc {
+  color: var(--fq-ma-red-2);
+}
+html[data-theme='matte'] .team.t1 bdi,
+html[data-theme='matte'] .team.t1 .sc {
+  color: var(--fq-ma-blue-2);
+}
+html[data-theme='majlis'] .team .pl {
+  color: var(--fq-mj-mut);
+}
+html[data-theme='majlis'] .team.t0 bdi,
+html[data-theme='majlis'] .team.t0 .sc {
+  color: var(--fq-mj-teal-2);
+}
+html[data-theme='majlis'] .team.t1 bdi,
+html[data-theme='majlis'] .team.t1 .sc {
+  color: var(--fq-mj-orange-2);
+}
