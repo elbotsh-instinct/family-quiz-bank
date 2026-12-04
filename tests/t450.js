@@ -5,7 +5,7 @@ let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
  await J("openHome();hShow('about');0");await sl(300);
  ok('about has credits button',await J("!!document.querySelector('.hcredb')"));
  await J("document.querySelector('.hcredb').click();0");await sl(300);
- ok('credits page lists 17 photos',(await J("document.querySelectorAll('.hcred li').length"))===17);
+ ok('credits page lists 46 photos',(await J("document.querySelectorAll('.hcred li').length"))===46);
  ok('links safe',await J("[...document.querySelectorAll('.hdoc a')].every(a=>a.rel.includes('noopener')&&a.target==='_blank')"));
  ok('no landmark names leak',await J("!/Eiffel|Louvre|Brandenburg|Petronas|Fuji/i.test(document.getElementById('home').innerText)"));
  ok('tap targets >=44',await J("[...document.querySelectorAll('.hdoc a')].every(a=>a.getBoundingClientRect().height>=44)"));
