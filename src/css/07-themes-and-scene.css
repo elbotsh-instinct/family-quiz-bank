@@ -24,7 +24,15 @@ html[data-theme='warm'] .team {
   border-color: var(--fq-w12);
 }
 html[data-theme='warm'] .team .pl {
-  color: #b9ab9a;
+  color: var(--fq-warm-mut);
+}
+/* 9.26 contrast: team names and scores lifted so they clear 3:1 on the warm card, muted player line kept warm */
+html[data-theme='warm'] .team.t0 bdi,
+html[data-theme='warm'] .team.t0 .sc {
+  color: var(--fq-warm-terra-2);
+}
+html[data-theme='warm'] .team.t1 bdi {
+  color: var(--fq-warm-mint-2);
 }
 html[data-theme='warm'] .team .pl b {
   color: #1f1b18;
