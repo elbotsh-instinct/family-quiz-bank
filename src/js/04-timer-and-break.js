@@ -1,0 +1,128 @@
+// TIMER AND BREAK
+// Question timer and break screen
+
+// ---------- timer
+let tmr = { t: null, left: TIME, run: false, end: 0 };
+function tStart() {
+  tStop();
+  tmr.left = TIME;
+  tmr.end = Date.now() + TIME * 1000;
+  tmr.run = true;
+  tmr.t = setInterval(tick, 250);
+  keepLeft();
+}
+function tStop() {
+  clearInterval(tmr.t);
+  tmr.run = false;
+}
+const curLeft = () => (tmr.run ? Math.max(0, Math.ceil((tmr.end - Date.now()) / 1000)) : tmr.left);
+function keepLeft() {
+  if (S.cur) {
+    S.cur.left = tmr.left;
+    save();
+  }
+}
+function tick() {
+  const l = Math.max(0, Math.ceil((tmr.end - Date.now()) / 1000));
+  if (l !== tmr.left) {
+    tmr.left = l;
+    if (l <= 5 && l > 0) beep(1150, 0.11, 'square', 0.55);
+    else if (l <= 10 && l > 0) beep(800, 0.06, 'triangle', 0.35);
+    if (l === 0) {
+      beep(300, 0.9, 'sawtooth');
+      buzz(300);
+      tStop();
+    }
+    keepLeft();
+    paintTimer();
+  }
+}
+function tResume() {
+  if (tmr.left > 0) {
+    tmr.end = Date.now() + tmr.left * 1000;
+    tmr.run = true;
+    clearInterval(tmr.t);
+    tmr.t = setInterval(tick, 250);
+  }
+}
+function lfTime() {
+  if (S.view !== 'q' || !S.cur) return;
+  if (!tmr.run && tmr.left > 0) {
+    tmr.left = TIME;
+    keepLeft();
+  } else tStart();
+  paintTimer();
+}
+function tToggle() {
+  if (S.view !== 'q' || SPL) return;
+  if (tmr.run) {
+    tmr.left = curLeft();
+    tStop();
+    keepLeft();
+  } else tResume();
+  paintTimer();
+}
+let BRK = false;
+function breakUI() {
+  if (SPL) return;
+  if (S.view !== 'q') {
+    toast('الاستراحة وقت السؤال');
+    return;
+  }
+  BRK = tmr.run;
+  if (tmr.run) {
+    tmr.left = curLeft();
+    tStop();
+    keepLeft();
+  }
+  pauseOv(true);
+  paintTimer();
+}
+function pauseOv(on) {
+  let o = document.getElementById('pz');
+  if (!on) {
+    if (o) o.remove();
+    return;
+  }
+  if (o) return;
+  o = document.createElement('div');
+  o.id = 'pz';
+  o.className = 'pz';
+  o.innerHTML =
+    '<div><div class="pi">⏸</div><div class="pt">استراحة</div><div class="ph">الوقت واقف · دوس في أي مكان للمتابعة</div></div>';
+  o.addEventListener('pointerdown', () => {
+    pauseOv(false);
+    if (BRK && S.view === 'q' && !tmr.run) tResume();
+    BRK = false;
+    paintTimer();
+  });
+  document.body.appendChild(o);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && tmr.run) tick();
+});
+function paintTimer() {
+  if (S.view !== 'q') pauseOv(false);
+  if (!DISPLAY) pub({ type: 't', left: tmr.left, run: tmr.run });
+  document.documentElement.classList.toggle(
+    'urgent',
+    S.view === 'q' && !!S.cur && tmr.run && tmr.left > 0 && tmr.left <= 10,
+  );
+  const t = document.getElementById('tm');
+  if (!t) return;
+  t.textContent = String(tmr.left);
+  const w = document.getElementById('tw');
+  if (w)
+    w.className =
+      'ring' + (tmr.left === 0 ? ' zero' : tmr.left <= 10 ? ' low' : tmr.left <= 20 ? ' mid' : '');
+  const br = document.getElementById('bar');
+  if (br) br.style.strokeDashoffset = String(339.3 * (1 - tmr.left / TIME));
+  const z = document.getElementById('tz');
+  if (z) z.style.display = tmr.left === 0 ? 'block' : 'none';
+  const b = document.getElementById('tg');
+  if (b) {
+    b.innerHTML = tmr.run ? IPAU : IPLY;
+    b.setAttribute('aria-label', tmr.run ? 'إيقاف الوقت' : 'تشغيل الوقت');
+    b.title = tmr.run ? 'إيقاف الوقت' : 'تشغيل الوقت';
+  }
+}

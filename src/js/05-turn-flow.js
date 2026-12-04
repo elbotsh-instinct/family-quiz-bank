@@ -1,0 +1,276 @@
+// TURN FLOW
+// Scoring, picking a question, awarding points, challenge round
+
+// ---------- game logic
+const rem = (t) => {
+  let n = 0;
+  for (const c of ACT()) for (let d = 0; d < NR(); d++) if (!S.used[t][c][d]) n++;
+  return n;
+};
+const done = (t) => TOT() - rem(t);
+const pts = () => {
+  const c = S.cur;
+  if (c.cat === WHO) return WP[c.d][c.stage];
+  let v = c.halved ? Math.floor(BASE[c.d] / 2) : BASE[c.d];
+  return c.hint ? Math.max(0, v - 5) : v;
+};
+const player = (t) => pn(t, done(t) % Math.max(1, S.pl[t].length));
+let SPL = 0;
+const inQ = () => S.view === 'q' && S.cur && !S.changing && !SPL;
+const snap = () => {
+  S.hist.push(
+    JSON.stringify({
+      score: S.score,
+      used: S.used,
+      lf: S.lf,
+      turn: S.turn,
+      view: S.view,
+      cur: S.cur,
+      changing: S.changing,
+      log: S.log,
+      left: curLeft(),
+      tb: S.tiebreak,
+    }),
+  );
+  if (S.hist.length > 40) S.hist.shift();
+};
+function doStart() {
+  S.score = [0, 0];
+  S.used = [0, 1].map(() => CATS.map(() => Array(NRMAX).fill(false)));
+  S.lf = [0, 1].map(() => ({ ch: 2, chg: 1, hint: 1 }));
+  S.turn = 0;
+  S.cur = null;
+  S.changing = false;
+  S.log = [];
+  S.hist = [];
+  S.w3 = 0;
+  S.tiebreak = null;
+  S.view = 'board';
+  shown = [0, 0];
+  enter = true;
+  tStop();
+  save();
+  render();
+  splash();
+}
+function start() {
+  const miss = [];
+  for (let t = 0; t < 2; t++)
+    for (const c of ACT())
+      for (let d = 0; d < NR(); d++) {
+        const q = S.bank[t][c][d];
+        if ((!q.q.trim() && !(c === WHO && q.clues.some((x) => x.trim()))) || !q.a.trim())
+          miss.push(`${nm(t)} / ${CATS[c]} / ${dnl(d)}`);
+      }
+  const inprog =
+    S.used && S.view === 'setup' && S.score && rem(0) + rem(1) > 0 && rem(0) + rem(1) < 2 * TOT();
+  const go = () => doStart();
+  if (inprog)
+    ask('في مسابقة شغالة. تبدأ مسابقة جديدة وتمسح النقط الحالية؟', 'ابدأ من الأول', () =>
+      miss.length
+        ? ask(
+            'ناقص ' +
+              miss.length +
+              ' سؤال/إجابة (مثلاً: ' +
+              miss.slice(0, 3).join('، ') +
+              '). تبدأ برضه؟',
+            'ابدأ برضه',
+            go,
+          )
+        : go(),
+    );
+  else if (miss.length)
+    ask(
+      'ناقص ' + miss.length + ' سؤال/إجابة (مثلاً: ' + miss.slice(0, 3).join('، ') + '). تبدأ برضه؟',
+      'ابدأ برضه',
+      go,
+    );
+  else go();
+}
+function resume() {
+  S.view = S.cur && !S.changing ? 'q' : 'board';
+  if (rem(0) + rem(1) === 0) S.view = 'over';
+  if (S.view === 'q') {
+    tmr.left = S.cur.left ?? TIME;
+    tStop();
+  }
+  enter = true;
+  save();
+  render();
+}
+function pick(c, d) {
+  if (S.view !== 'board' || S.used[S.turn][c][d]) return;
+  if (S.changing) {
+    const o = S.cur;
+    if (c !== o.cat || (c === o.cat && d === o.d)) return;
+    S.lf[o.team].chg--;
+    S.changing = false;
+  }
+  S.cur = {
+    team: S.turn,
+    cat: c,
+    d,
+    stage: 0,
+    halved: false,
+    hint: false,
+    ans: false,
+    who: player(S.turn),
+    left: TIME,
+  };
+  beep(640, 0.06, 'triangle', 0.5);
+  S.view = 'q';
+  save();
+  const sp =
+    !window.__skipCount && !DISPLAY && !matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (sp) {
+    tStop();
+    tmr.left = TIME;
+    render();
+    const cu = S.cur;
+    SPL = 1;
+    catSplash(c, d, () => {
+      SPL = 0;
+      if (S.view === 'q' && S.cur === cu) {
+        tStart();
+        render();
+      }
+    });
+  } else {
+    tStart();
+    render();
+  }
+}
+function catSplash(c, d, cb) {
+  try {
+    const o = document.createElement('div');
+    o.className = 'csp';
+    o.style.setProperty('--h', HUE[c]);
+    o.innerHTML =
+      '<div class="ci">' +
+      ICON[c] +
+      '</div><div class="cn">' +
+      CATS[c] +
+      '</div><div class="cd">' +
+      dnl(d) +
+      ' · ' +
+      BASE[d] +
+      ' نقطة</div>';
+    document.body.appendChild(o);
+    setTimeout(() => {
+      o.classList.add('out');
+      setTimeout(() => {
+        o.remove();
+        cb();
+      }, 220);
+    }, 800);
+  } catch (e) {
+    SPL = 0;
+    cb();
+  }
+}
+function finish(ok, p, x) {
+  const c = S.cur;
+  try {
+    const q0 = S.bank[c.team][c.cat][c.d],
+      qq = c.alt && q0.alt ? q0.alt : q0;
+    window.__lastA = qq.a || '';
+    seenMark(c.cat, qq);
+  } catch (e) {}
+  S.log.push({
+    t: c.team,
+    p: c.who,
+    c: c.cat,
+    d: c.d,
+    ok: !!ok,
+    pts: p || 0,
+    x: x || null,
+    s: Math.max(0, TIME - (tmr.left == null ? TIME : tmr.left)),
+  });
+  S.used[c.team][c.cat][c.d] = true;
+  const o = 1 - c.team;
+  S.turn = rem(o) > 0 ? o : c.team;
+  S.cur = null;
+  S.changing = false;
+  tStop();
+  {
+    const m = Math.min(rem(0), rem(1));
+    if (m === 3 && !S.w3) {
+      S.w3 = 1;
+      setTimeout(() => toast('آخر 3 أسئلة!'), 1300);
+    }
+  }
+  if (rem(0) + rem(1) === 0) S.view = 'over';
+  else S.view = 'board';
+  if (S.view === 'board') enter = false;
+  save();
+  render();
+}
+function award() {
+  if (!inQ() || S.cur.chal) return;
+  snap();
+  const t = S.cur.team,
+    p = pts();
+  S.score[t] += p;
+  finish(true, p);
+  fx(true, p, undefined, t);
+  buzz(40);
+}
+function wrong() {
+  if (!inQ() || S.cur.chal) return;
+  const c = S.cur;
+  snap();
+  if (c.cat === WHO && c.stage < 2) {
+    c.stage++;
+    jingle(0);
+    tStart();
+    save();
+    render();
+    fx(false, 0, 'معلومة تالية');
+  } else if (S.chal && !c.ans && pts() > 0) {
+    c.cp = Math.max(1, Math.ceil(pts() / 2));
+    c.chal = 1;
+    tStop();
+    c.left = tmr.left;
+    jingle(0);
+    save();
+    render();
+    fx(false, 0, 'غلط');
+  } else {
+    finish(false, 0);
+    jingle(0);
+    fx(false, 0);
+  }
+}
+function startChal() {
+  if (!inQ() || S.cur.chal !== 1) return;
+  snap();
+  S.cur.chal = 2;
+  tStart();
+  save();
+  render();
+}
+function skipChal() {
+  if (!inQ() || S.cur.chal !== 1) return;
+  snap();
+  finish(false, 0);
+  jingle(0);
+  fx(false, 0);
+}
+function chalRight() {
+  if (!inQ() || S.cur.chal !== 2) return;
+  snap();
+  const c = S.cur,
+    o = 1 - c.team,
+    p = c.cp;
+  S.score[o] += p;
+  finish(false, 0, { t: o, pts: p });
+  fx(true, p, undefined, o);
+  buzz(40);
+}
+function chalWrong() {
+  if (!inQ() || S.cur.chal !== 2) return;
+  snap();
+  finish(false, 0);
+  jingle(0);
+  fx(false, 0);
+}

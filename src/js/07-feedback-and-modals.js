@@ -1,0 +1,245 @@
+// FEEDBACK AND MODALS
+// Toasts, cheer lines, modals, settings dialogs, confetti
+
+// ---------- UI helpers
+let shown = [0, 0],
+  enter = false,
+  cfShown = false;
+function islandMsg(m) {
+  const t = document.getElementById('ist');
+  if (!t) return;
+  t.textContent = m;
+  t.parentNode.classList.add('flash');
+  clearTimeout(window.__ist);
+  window.__ist = setTimeout(() => {
+    const u = document.getElementById('ist');
+    if (u) {
+      u.textContent = 'القائمة';
+      u.parentNode.classList.remove('flash');
+    }
+  }, 1800);
+}
+function toast(m) {
+  islandMsg(m);
+  const d = document.createElement('div');
+  d.className = 'fx';
+  d.style.fontSize = 'clamp(26px,5vw,48px)';
+  d.style.color = '#fde68a';
+  d.style.top = '20%';
+  d.textContent = m;
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 1100);
+}
+const CHG = [
+    'عاش يا بطل',
+    'تمام كده',
+    'ماشاء الله عليك',
+    'إنت فاهم',
+    'برافو عليك',
+    'يا سلام عليك',
+    'جامد جداً',
+  ],
+  CHB = ['أسطورة!', 'ضربة معلم!', 'إيه الجمال ده!'],
+  CHW = ['معلش، الجاية أحسن', 'حظ أوفر المرة دي', 'قريب والله', 'ولا يهمك'];
+let __ch = -1;
+function cheerLine(ok, p) {
+  const a = ok ? (p >= 20 ? CHB.concat(CHG) : CHG) : CHW;
+  let i;
+  do {
+    i = Math.floor(Math.random() * a.length);
+  } while (i === __ch && a.length > 1);
+  __ch = i;
+  return a[i];
+}
+function fx(ok, p, msg, tm) {
+  const LA = window.__lastA || '';
+  if (!DISPLAY) {
+    pub({ type: 'fx', ok, p, msg, tm, ans: msg ? '' : window.__lastA || '' });
+    window.__lastA = '';
+  }
+  if (ok && p > 0) setTimeout(() => flyPts(p, tm), 50);
+  if (!ok) buzz([60, 40, 60]);
+  const d = document.createElement('div');
+  d.className = 'fx ' + (ok ? 'good' : 'bad') + (ok && p >= 30 ? ' big' : '');
+  d.innerHTML =
+    (ok ? (p > 0 ? '+' + p : '0') : msg || 'غلط') +
+    ((ok && p > 0) || (!ok && !msg) ? '<div class="cheer">' + cheerLine(ok, p) + '</div>' : '');
+  document.body.appendChild(d);
+  let life = 1200;
+  if (!ok && !msg && LA) {
+    const r = document.createElement('div');
+    r.className = 'ansrev';
+    const l = document.createElement('small');
+    l.textContent = 'الإجابة الصحيحة';
+    const v = document.createElement('b');
+    v.textContent = LA;
+    r.append(l, v);
+    d.appendChild(r);
+    life = 2800;
+    d.classList.add('long');
+    for (let i = 0; i < 7; i++)
+      setTimeout(() => beep(200 + i * 18, 0.05, 'triangle', 0.45), i * 85);
+    setTimeout(() => beep(520, 0.3, 'triangle', 0.7), 700);
+  }
+  setTimeout(() => d.remove(), life);
+  if (ok) {
+    jingle(1);
+    if (p > 0) burst(p >= 30 ? 90 : 36);
+    if (p >= 30) {
+      setTimeout(() => burst(60), 300);
+      buzz([50, 30, 50, 30, 90]);
+    }
+  }
+}
+function closeModal() {
+  const m = document.getElementById('md');
+  if (m) m.remove();
+}
+function modal(h) {
+  closeModal();
+  const m = document.createElement('div');
+  m.id = 'md';
+  m.className = 'md';
+  m.innerHTML = '<div class="bx">' + h + '</div>';
+  m.addEventListener('pointerdown', (e) => {
+    if (e.target === m) closeModal();
+  });
+  document.body.appendChild(m);
+}
+function ask(msg, okl, cb) {
+  window.__cb = cb;
+  modal(
+    `<h3>${E(msg)}</h3><div class="btns"><button class="ok" style="font-size:18px;padding:10px 26px" onclick="closeModal();window.__cb()">${E(okl || 'تمام')}</button><button onclick="closeModal()">إلغاء</button></div>`,
+  );
+}
+function adjUI() {
+  modal(
+    `<h3>تعديل النقط (للمنظم)</h3>` +
+      [0, 1]
+        .map(
+          (t) =>
+            `<div class="adj"><div class="n tn${t}">${bn(t)}</div><div class="v">${S.score[t]}</div><div class="k">${[-10, -5, -1, 1, 5, 10].map((n) => `<button onclick="adj(${t},${n})">${n > 0 ? '+' + n : n}</button>`).join('')}</div></div>`,
+        )
+        .join('') +
+      `<div class="btns"><button onclick="closeModal()">تمام</button></div>`,
+  );
+}
+function soundUI() {
+  modal(
+    `<h3>الصوت</h3><div class="adj"><div class="n">مستوى الصوت</div><input type="range" min="0" max="100" value="${Math.round(CFG.vol * 100)}" oninput="CFG.vol=this.value/100;saveCfg()" onchange="beep(880,.2,'triangle')"><div class="k"><button onclick="toggleMute();soundUI()">${CFG.mute ? 'تشغيل الصوت' : 'كتم الصوت'}</button></div></div><div class="btns"><button onclick="closeModal()">تمام</button></div>`,
+  );
+}
+function applyTs() {
+  document.documentElement.style.setProperty('--ts', CFG.ts || 1);
+}
+function tsz(k) {
+  CFG.ts = Math.min(1.2, Math.max(0.9, Math.round(((CFG.ts || 1) + k * 0.1) * 10) / 10));
+  saveCfg();
+  applyTs();
+}
+applyTs();
+function toggleMute() {
+  CFG.mute = !CFG.mute;
+  saveCfg();
+  if (!CFG.mute) beep(880, 0.15, 'triangle');
+  render();
+}
+function keysUI() {
+  modal(
+    `<h3>اختصارات الكيبورد</h3><div class="keys"><kbd>Enter</kbd><span>صح</span><kbd>Backspace / X</kbd><span>غلط</span><kbd>Space</kbd><span>إيقاف / تشغيل الوقت</span><kbd>A</kbd><span>إظهار الإجابة</span><kbd>C</kbd><span>اختيارات</span><kbd>H</kbd><span>تلميح</span><kbd>G</kbd><span>غيّر السؤال</span><kbd>Z</kbd><span>تراجع</span><kbd>M</kbd><span>كتم / تشغيل الصوت</span><kbd>F</kbd><span>ملء الشاشة</span><kbd>Esc</kbd><span>إغلاق / إلغاء تغيير السؤال</span></div><div class="btns"><button onclick="closeModal()">تمام</button></div>`,
+  );
+}
+document.addEventListener('keydown', (e) => {
+  if (DISPLAY) return;
+  const tg = e.target && e.target.tagName;
+  if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey)
+    return;
+  const k = e.key;
+  if (document.getElementById('md')) {
+    if (k === 'Escape') closeModal();
+    return;
+  }
+  if (S.view === 'setup') return;
+  const kk = k.length === 1 ? k.toLowerCase() : k;
+  const m = {
+    Enter: award,
+    Backspace: wrong,
+    x: wrong,
+    ء: 0,
+    ' ': tToggle,
+    a: toggleAns,
+    c: useCh,
+    h: useHint,
+    g: change,
+    z: undo,
+    m: toggleMute,
+    f: fs,
+    Escape: cancelChange,
+    ش: toggleAns,
+    ؤ: 0,
+  };
+  const fn = m[kk];
+  if (typeof fn === 'function') {
+    e.preventDefault();
+    if (e.repeat && kk !== 'z') return;
+    fn();
+  }
+});
+function confetti(n) {
+  n = n || 60;
+  const cs = ['#fbbf24', '#22d3ee', '#fb923c', '#a78bfa', '#34d399', '#f43f5e'];
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement('i');
+    e.className = 'cf';
+    e.style.left = Math.random() * 100 + 'vw';
+    e.style.background = cs[i % 6];
+    e.style.animationDuration = 2.5 + Math.random() * 3 + 's';
+    e.style.animationDelay = Math.random() * 1.5 + 's';
+    document.body.appendChild(e);
+    setTimeout(() => e.remove(), 7500);
+  }
+}
+function burst(n) {
+  const cs = ['#fbbf24', '#22d3ee', '#fb923c', '#a78bfa', '#34d399'];
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement('i');
+    e.className = 'cf';
+    e.style.left = 30 + Math.random() * 40 + 'vw';
+    e.style.background = cs[i % 5];
+    e.style.animationDuration = 1.2 + Math.random() * 1.4 + 's';
+    document.body.appendChild(e);
+    setTimeout(() => e.remove(), 3000);
+  }
+}
+function splash() {
+  const d = document.createElement('div');
+  d.className = 'splash';
+  d.innerHTML = `<div class="sp"><div class="spt t0n">${bn(0)}</div><div class="vs">VS</div><div class="spt t1n">${bn(1)}</div></div>`;
+  document.body.appendChild(d);
+  beep(520, 0.15, 'triangle');
+  setTimeout(() => beep(780, 0.3, 'triangle'), 180);
+  setTimeout(() => d.remove(), 2300);
+  if (!window.__skipCount) setTimeout(startCount, 2300);
+}
+function startCount() {
+  if (window.__beat) return;
+  window.__beat = 1;
+  const d = document.createElement('div');
+  d.className = 'beat';
+  document.body.appendChild(d);
+  const seq = ['3', '2', '1', 'يلا!'];
+  let i = 0;
+  const st = () => {
+    if (i >= seq.length) {
+      d.remove();
+      window.__beat = 0;
+      return;
+    }
+    d.innerHTML =
+      '<b' + (i === 3 ? ' style="font-size:clamp(70px,20vh,180px)"' : '') + '>' + seq[i] + '</b>';
+    beep(i === 3 ? 880 : 440 + i * 90, 0.2, 'triangle');
+    i++;
+    setTimeout(st, i === 4 ? 600 : 800);
+  };
+  st();
+}
