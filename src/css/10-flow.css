@@ -658,10 +658,10 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   }
 }
 .md {
-  z-index: 1000 !important;
+  z-index: 1000;
 }
 .fx {
-  z-index: 1100 !important;
+  z-index: 1100;
 }
 
 .fsync {
@@ -673,20 +673,20 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   flex-wrap: wrap;
 }
 .fsync i.sdot {
-  display: inline-block !important;
-  width: 12px !important;
-  height: 12px !important;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
   min-width: 12px;
   max-width: 12px;
-  padding: 0 !important;
-  margin: 0 !important;
-  box-shadow: none !important;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
   border-radius: 50%;
   background: #8a7f72;
   flex: none;
 }
 .fsync i.sdot.ok {
-  background: var(--fq-mint) !important;
+  background: var(--fq-mint);
 }
 .fsync i.sdot.wait {
   background: var(--gold);
@@ -720,7 +720,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
     border-radius: 16px;
   }
   body:has(.q) .team .info > :not(.pl) {
-    display: none !important;
+    display: none;
   }
   body:has(.q) .team .head {
     gap: 4px;
@@ -749,7 +749,7 @@ html[data-light] {
   color-scheme: light;
 }
 html[data-light] body {
-  background: #f6efe4 !important;
+  background: #f6efe4;
   color: var(--fq-cocoa);
 }
 html[data-light] .q .text {
@@ -782,7 +782,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) {
   background: #1a1512;
 }
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) body {
-  background: transparent !important;
+  background: transparent;
 }
 #amb {
   position: fixed;
@@ -901,7 +901,7 @@ html[data-light]:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lant
 }
 /* glass */
 .flow {
-  background: transparent !important;
+  background: transparent;
 }
 .fbar {
   background: rgba(35, 30, 27, 0.72);

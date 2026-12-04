@@ -68,3 +68,13 @@
     font-size: 20px;
   }
 }
+.pics.one .pic.tall {
+  max-height: 44vh;
+  max-width: min(60vw, 420px);
+}
+@media (min-width: 901px) {
+  .pics.one .pic.tall {
+    max-height: 24vh;
+    max-width: min(30vw, 420px);
+  }
+}

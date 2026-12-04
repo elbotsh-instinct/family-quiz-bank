@@ -615,10 +615,10 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .no {
 }
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   button[onclick^='start('] {
-  background: var(--gold) !important;
-  color: #2a1d0c !important;
-  text-shadow: none !important;
-  box-shadow: 0 4px 0 var(--fq-k40) !important;
+  background: var(--gold);
+  color: #2a1d0c;
+  text-shadow: none;
+  box-shadow: 0 4px 0 var(--fq-k40);
 }
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .thb.on {
   border-color: var(--gold);
@@ -759,4 +759,40 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) #app 
 }
 .home .hlast {
   margin-bottom: 12px;
+}
+.hcred {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 1.7;
+}
+.hcred li {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-wrap: anywhere;
+}
+.hcred span {
+  color: var(--gold);
+  font-weight: 700;
+}
+.hdoc a {
+  color: var(--gold);
+  display: inline-block;
+  min-height: 44px;
+  line-height: 44px;
+}
+.hcredb {
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.hcred a {
+  display: block;
+  width: fit-content;
 }

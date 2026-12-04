@@ -131,11 +131,11 @@ html[data-theme='warm'] .col .tile.d2 {
     inset 0 12px 18px var(--fq-w08) !important;
 }
 html[data-theme='warm'] .col .tile.used {
-  background: var(--fq-ink-950) !important;
-  box-shadow: inset 0 0 0 1px var(--fq-w05) !important;
+  background: var(--fq-ink-950);
+  box-shadow: inset 0 0 0 1px var(--fq-w05);
 }
 html[data-theme='warm'] .tile.used::after {
-  background: #ffffff22 !important;
+  background: #ffffff22;
 }
 html[data-theme='warm'] .q {
   background: linear-gradient(170deg, #2a2420, #231e1b);
@@ -218,18 +218,18 @@ html[data-theme='warm'] .splash {
 html[data-theme='warm'] .top .team.on {
   box-shadow:
     0 0 0 2px var(--gold),
-    0 8px 20px var(--fq-k65) !important;
+    0 8px 20px var(--fq-k65);
 }
 html[data-theme='warm'] .team.on .sc,
 html[data-theme='warm'] .team .sc {
-  text-shadow: none !important;
+  text-shadow: none;
 }
 html[data-theme='warm'] .yt {
   box-shadow: none !important;
   animation: ytin 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
 html[data-theme='warm'] .stk {
-  box-shadow: none !important;
+  box-shadow: none;
   background: #b9553a;
 }
 html[data-theme='warm'] .q {
@@ -280,12 +280,12 @@ html[data-theme='warm'] .bar i {
   background: var(--fq-ok);
 }
 html[data-theme='warm'] .q .pts {
-  box-shadow: 0 3px 0 #5a4210 !important;
+  box-shadow: 0 3px 0 #5a4210;
 }
 html[data-theme='warm'] .race *,
 html[data-theme='warm'] .race {
-  filter: none !important;
-  box-shadow: none !important;
+  filter: none;
+  box-shadow: none;
 }
 html[data-theme='warm'] body {
   font-family:
@@ -293,7 +293,7 @@ html[data-theme='warm'] body {
     Tahoma, sans-serif;
 }
 html[data-theme='warm'] .bigsc {
-  background: #1f1b18 !important;
+  background: #1f1b18;
 }
 html[data-theme='warm'] .card,
 html[data-theme='warm'] .q,
@@ -448,8 +448,8 @@ html[data-theme='tiles'] .col .tile.d2 {
     inset 0 12px 18px var(--fq-w08) !important;
 }
 html[data-theme='tiles'] .col .tile.used {
-  background: var(--fq-ink-950) !important;
-  box-shadow: inset 0 0 0 1px var(--fq-w05) !important;
+  background: var(--fq-ink-950);
+  box-shadow: inset 0 0 0 1px var(--fq-w05);
 }
 html[data-theme='tiles'] .tile.used::after {
   background: #ffffff22 !important;
@@ -546,7 +546,7 @@ html[data-theme='tiles'] .yt {
   animation: ytin 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
 html[data-theme='tiles'] .stk {
-  box-shadow: none !important;
+  box-shadow: none;
   background: #b9553a;
 }
 html[data-theme='tiles'] .q {
@@ -584,7 +584,7 @@ html[data-theme='tiles'] .bs .bv {
   text-shadow: none;
 }
 html[data-theme='tiles'] h1 {
-  background-image: linear-gradient(90deg, #f0a45a, #f4c999) !important;
+  background-image: linear-gradient(90deg, #f0a45a, #f4c999);
 }
 html[data-theme='tiles'] .top .team.t0 .sc,
 html[data-theme='tiles'] .team.t0 .sc {
@@ -601,8 +601,8 @@ html[data-theme='tiles'] .q .pts {
 }
 html[data-theme='tiles'] .race *,
 html[data-theme='tiles'] .race {
-  filter: none !important;
-  box-shadow: none !important;
+  filter: none;
+  box-shadow: none;
 }
 html[data-theme='tiles'] body {
   font-family:
@@ -619,9 +619,9 @@ html[data-theme='tiles'] .team {
 }
 html[data-theme='tiles'] .md .box,
 html[data-theme='tiles'] .cfm {
-  background: #1f2840 !important;
-  border: 1px solid var(--fq-w12) !important;
-  box-shadow: 0 10px 30px #0007 !important;
+  background: #1f2840;
+  border: 1px solid var(--fq-w12);
+  box-shadow: 0 10px 30px #0007;
 }
 html[data-theme='tiles'] {
   --sc-wall: #2a3350;
@@ -647,7 +647,7 @@ html[data-theme='lantern'] body {
   background:
     radial-gradient(1000px 520px at 50% -15%, #ffffff08, transparent),
     radial-gradient(800px 500px at 100% 100%, #ffffff05, transparent),
-    radial-gradient(700px 500px at 0% 100%, #ffffff05, transparent), #1c1626 !important;
+    radial-gradient(700px 500px at 0% 100%, #ffffff05, transparent), #1c1626;
 }
 html[data-theme='lantern'] meta {
 }
@@ -765,8 +765,8 @@ html[data-theme='lantern'] .col .tile.d2 {
     inset 0 12px 18px var(--fq-w08) !important;
 }
 html[data-theme='lantern'] .col .tile.used {
-  background: var(--fq-ink-950) !important;
-  box-shadow: inset 0 0 0 1px var(--fq-w05) !important;
+  background: var(--fq-ink-950);
+  box-shadow: inset 0 0 0 1px var(--fq-w05);
 }
 html[data-theme='lantern'] .tile.used::after {
   background: #ffffff22 !important;
@@ -852,7 +852,7 @@ html[data-theme='lantern'] .splash {
 html[data-theme='lantern'] .top .team.on {
   box-shadow:
     0 0 0 2px var(--gold),
-    0 8px 20px var(--fq-k65) !important;
+    0 8px 20px var(--fq-k65);
 }
 html[data-theme='lantern'] .team.on .sc,
 html[data-theme='lantern'] .team .sc {
@@ -867,7 +867,7 @@ html[data-theme='lantern'] .stk {
   background: #b9553a;
 }
 html[data-theme='lantern'] .q {
-  box-shadow: 0 12px 28px #0009 !important;
+  box-shadow: 0 12px 28px #0009;
   border-width: 2px;
 }
 html[data-theme='lantern'] .fx.good {
@@ -901,7 +901,7 @@ html[data-theme='lantern'] .bs .bv {
   text-shadow: none;
 }
 html[data-theme='lantern'] h1 {
-  background-image: linear-gradient(90deg, #f2c14e, #f6d98f) !important;
+  background-image: linear-gradient(90deg, #f2c14e, #f6d98f);
 }
 html[data-theme='lantern'] .top .team.t0 .sc,
 html[data-theme='lantern'] .team.t0 .sc {
@@ -914,12 +914,12 @@ html[data-theme='lantern'] .bar i {
   background: var(--fq-ok);
 }
 html[data-theme='lantern'] .q .pts {
-  box-shadow: 0 3px 0 #5a4210 !important;
+  box-shadow: 0 3px 0 #5a4210;
 }
 html[data-theme='lantern'] .race *,
 html[data-theme='lantern'] .race {
-  filter: none !important;
-  box-shadow: none !important;
+  filter: none;
+  box-shadow: none;
 }
 html[data-theme='lantern'] body {
   font-family:
