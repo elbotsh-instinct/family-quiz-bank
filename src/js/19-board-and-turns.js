@@ -196,7 +196,7 @@ function overView() {
   return (
     toolbar() +
     topbar() +
-    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="big">الفايز: ${bn(w)}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<div class="final">${S.tiebreak != null ? '(بعد السؤال الفاصل) ' : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML()}<div class="foot"><button onclick="confetti()" class="sm">${ico('party')} احتفال</button><button onclick="playAgain()" class="sm">${ico('replay')} العب تاني</button><button onclick="toHome()" class="sm">رجوع للتجهيز</button></div></div>`
+    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="big">الفايز: ${bn(w)}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<div class="final">${S.tiebreak != null ? '(بعد السؤال الفاصل) ' : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML()}<div class="foot"><button onclick="confetti()" class="sm">${ico('party')} احتفال</button><button onclick="playAgain()" class="sm">${ico('replay')} العب تاني</button><button onclick="toHome()" class="sm">رجوع للتجهيز</button>${CFG.wh ? '<button onclick="wheelOpen()" class="sm">عجلة العقاب</button>' : ''}</div></div>`
   );
 }
 function playAgain() {
