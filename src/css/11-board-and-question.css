@@ -662,3 +662,58 @@ html[data-light] #app .stats .chips span {
 html[data-light] #app .over.res .final {
   color: #2a211b;
 }
+
+/* winner screen art */
+.over .trophy .trsvg {
+  width: 1.5em;
+  height: 1.5em;
+  display: block;
+  margin: 0 auto;
+  overflow: visible;
+}
+.over .trophy {
+  filter: drop-shadow(0 6px 18px #fbbf2455);
+  animation: pop 1s;
+}
+.trsvg .rays {
+  transform-box: view-box;
+  transform-origin: 60px 58px;
+  animation: trspin 40s linear infinite;
+}
+.trsvg .trsp {
+  animation: trtw 2.4s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.crsvg {
+  vertical-align: -0.15em;
+}
+@keyframes trspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes trtw {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trsvg .rays,
+  .trsvg .trsp {
+    animation: none;
+  }
+}
+
+.ico {
+  vertical-align: -0.14em;
+  flex: none;
+}
+.over .trophy > .ico {
+  width: 1em;
+  height: 1em;
+  color: var(--gold);
+}

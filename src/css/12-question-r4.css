@@ -1,0 +1,315 @@
+/* Round 4 B2: slim team bar and question screen. Scoped to .q2 / .sbar so other screens stay as they are. */
+.sbar {
+  display: flex;
+  gap: 10px;
+  width: min(100% - 24px, 1100px);
+  margin: 6px auto 0;
+}
+.sb {
+  --c: var(--t0);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--txt);
+  opacity: 0.72;
+}
+.sb.t1 {
+  --c: var(--t1);
+}
+.sb.on {
+  opacity: 1;
+  border-color: var(--c);
+}
+.sb .sd {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: transparent;
+  flex: none;
+}
+.sb.on .sd {
+  background: var(--c);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 28%, transparent);
+}
+.sb .sn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 700;
+}
+.sb .sc {
+  margin-inline-start: auto;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--c);
+}
+html[data-view='q'] .wrap .q.q2 {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: none;
+  border: 0 !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  width: 100%;
+  max-width: 1100px;
+  padding: 8px 16px calc(96px + env(safe-area-inset-bottom));
+  margin-inline: auto;
+}
+html[data-view='q'] .q.q2 .qtop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+html[data-view='q'] .q.q2 .qm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  font-size: 18px;
+  color: var(--mut);
+}
+html[data-view='q'] .q.q2 .cb {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--txt);
+  font-weight: 800;
+}
+html[data-view='q'] .q.q2 .dd {
+  display: inline-flex;
+  gap: 5px;
+}
+html[data-view='q'] .q.q2 .dd i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line);
+}
+html[data-view='q'] .q.q2 .dd i.on {
+  background: var(--gold);
+}
+html[data-view='q'] .q.q2 .wh b {
+  color: var(--c, var(--t0));
+}
+.q2.t0 .wh b {
+  color: var(--t0);
+}
+.q2.t1 .wh b {
+  color: var(--t1);
+}
+html[data-view='q'] .q.q2 .qside {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+html[data-view='q'] .q.q2 .pts {
+  font-size: 18px;
+  padding: 4px 14px;
+  border-radius: 999px;
+}
+html[data-view='q'] .q.q2 .pts small {
+  font-size: 13px;
+}
+html[data-view='q'] .q.q2 .tw2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html[data-view='q'] .q.q2 .ring {
+  width: 104px;
+  height: 104px;
+}
+html[data-view='q'] .q.q2 .ring .num {
+  font-size: 38px;
+}
+html[data-view='q'] .q.q2 .qn2 {
+  text-align: center;
+  font-size: 14px;
+  color: var(--mut);
+  margin-top: 6px;
+}
+html[data-view='q'] .q.q2 .text.qtext {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  text-align: center;
+  min-height: 0;
+  padding: 14px 4px 10px;
+  font-size: clamp(26px, 7.4vw, 36px);
+  line-height: 1.5;
+  font-weight: 800;
+}
+html[data-view='q'] .q.q2 .btns.ansrow {
+  justify-content: center;
+}
+html[data-view='q'] .q.q2 .ans2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 28px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--txt);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 800;
+}
+html[data-view='q'] .q.q2 .lfp {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin-top: 14px;
+}
+html[data-view='q'] .q.q2 .lfrow {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+html[data-view='q'] .q.q2 .lfk {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 92px;
+  min-height: 80px;
+  padding: 8px 4px;
+  border-radius: 18px;
+}
+html[data-view='q'] .q.q2 .lfk small {
+  display: none;
+}
+html[data-view='q'] .q.q2 .lfk b {
+  font-size: 14px;
+}
+html[data-view='q'] .q.q2 .lfk em {
+  position: absolute;
+  top: 4px;
+  inset-inline-start: 6px;
+  font-size: 13px;
+  font-style: normal;
+}
+html[data-view='q'] .q.q2 .btns.act {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 40;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 70%, transparent);
+}
+html[data-view='q'] .q.q2 .btns.act button {
+  flex: 1;
+  min-height: 64px;
+  border-radius: 18px;
+  font-size: 24px;
+  font-weight: 800;
+}
+@media (orientation: landscape) and (min-width: 901px) {
+  .sb .sn {
+    font-size: 20px;
+  }
+  html[data-view='q'] .q.q2 .qm {
+    font-size: 20px;
+  }
+  html[data-view='q'] .q.q2 .qn2,
+  html[data-view='q'] .q.q2 .pts small {
+    font-size: 18px;
+  }
+  html[data-view='q'] .q.q2 .lfk em {
+    font-size: 16px;
+  }
+  html[data-view='q'] .q.q2 .text.qtext {
+    min-height: 30vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  html[data-view='q'] .q.q2 .qtext {
+    font-size: clamp(48px, 5vw, 80px);
+    line-height: 1.4;
+    padding: 28px 24px 20px;
+  }
+  html[data-view='q'] .q.q2 .ring {
+    width: 128px;
+    height: 128px;
+  }
+  html[data-view='q'] .q.q2 .ring .num {
+    font-size: 46px;
+  }
+  html[data-view='q'] .q.q2 .lfk {
+    width: 116px;
+    min-height: 92px;
+  }
+  html[data-view='q'] .q.q2 .lfk b {
+    font-size: 18px;
+  }
+  html[data-view='q'] .q.q2 .btns.act {
+    padding-inline: max(14px, calc(50% - 540px));
+  }
+}
+
+@media (max-width: 600px) {
+  .sb {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .sb .sn {
+    font-size: 16px;
+  }
+  .sb .sc {
+    font-size: 24px;
+  }
+}
+html[data-view='q'] .q.q2 .pts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 18px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+html[data-view='q'] .q.q2 .pts small {
+  display: block;
+  font-size: 13px;
+}
+html[data-view='q'] .q.q2 .text.qtext.tl1 {
+  font-size: clamp(24px, 6.4vw, 30px);
+}
+html[data-view='q'] .q.q2 .text.qtext.tl2 {
+  font-size: clamp(21px, 5.6vw, 26px);
+}
+html[data-view='q'] .q.q2 .btns.act button {
+  font-size: 20px;
+}
+@media (orientation: landscape) and (min-width: 901px) {
+  html[data-view='q'] .q.q2 .text.qtext {
+    min-height: 24vh;
+  }
+  html[data-view='q'] .q.q2 .text.qtext.tl1 {
+    font-size: clamp(40px, 4vw, 64px);
+  }
+  html[data-view='q'] .q.q2 .text.qtext.tl2 {
+    font-size: clamp(34px, 3.2vw, 52px);
+  }
+  html[data-view='q'] .q.q2 .btns.act button {
+    font-size: 26px;
+  }
+}
