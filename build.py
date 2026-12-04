@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Build the quiz game from src/ into dist/.
+
+Usage:  python3 build.py [--bank PATH_TO_bank.json]
+
+Output (dist/):
+  index.html     the whole game in ONE file (css + js + fonts + built-in question bank)
+  version.json   what the in-game "update" button looks for
+  sw.js, manifest.webmanifest, icon-*.png   copied from src/static/
+
+The game stays a single file on purpose: the service worker, the update
+button, offline use and the Android app's bundled copy all rely on that.
+"""
+import argparse, base64, glob, json, os, re, shutil, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, 'src')
+
+
+def read(path):
+    with open(path, encoding='utf-8', newline='') as f:
+        return f.read()
+
+
+def join_dir(sub, ext):
+    """Concatenate src/<sub>/*.<ext> in name order, with nothing added between files."""
+    files = sorted(glob.glob(os.path.join(SRC, sub, '*.' + ext)))
+    return ''.join(read(p) for p in files)
+
+
+def build(bank_path, out_dir, keep_stage1=False):
+    tpl = read(os.path.join(SRC, 'index.template.html'))
+    css, js = join_dir('css', 'css'), join_dir('js', 'js')
+    assert '/*@CSS@*/' in tpl and '/*@JS@*/' in tpl
+    # the template holds the two placeholders; use lambdas so backslashes in css/js stay as they are
+    stage1 = tpl.replace('/*@CSS@*/', css, 1).replace('/*@JS@*/', js, 1)
+
+    # "export a copy of the game" needs the game's own source: stored once, base64, inside the file
+    src_b64 = base64.b64encode(stage1.encode('utf-8')).decode()
+    page = stage1.replace("const SRCB='';", "const SRCB='" + src_b64 + "';", 1)
+
+    # built-in question bank (offline fallback when the online bank was never fetched)
+    bank = json.dumps(json.load(open(bank_path, encoding='utf-8')), ensure_ascii=False,
+                      separators=(',', ':')).replace('</', '<\\/')
+    page = re.sub(r'(<body[^>]*>)',
+                  lambda m: m.group(1) + '<script type="application/json" id="bbemb">' + bank + '</script>',
+                  page, count=1)
+    assert 'id="bbemb"' in page
+
+    ver = re.search(r"const VER='([^']+)'", js).group(1)
+    build_no = int(re.search(r'const APP_BUILD=(\d+)', js).group(1))
+
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8', newline='') as f:
+        f.write(page)
+    with open(os.path.join(out_dir, 'version.json'), 'w', encoding='utf-8') as f:
+        json.dump({'version': ver, 'build': build_no, 'file': 'index.html'}, f, separators=(',', ':'))
+    for p in glob.glob(os.path.join(SRC, 'static', '*')):
+        shutil.copy(p, out_dir)
+    if keep_stage1:
+        with open(os.path.join(out_dir, '_stage1.html'), 'w', encoding='utf-8', newline='') as f:
+            f.write(stage1)
+    return ver, build_no, len(page)
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--bank', default=os.path.join(HERE, 'bank.json'))
+    ap.add_argument('--out', default=os.path.join(HERE, 'dist'))
+    ap.add_argument('--keep-stage1', action='store_true')
+    a = ap.parse_args()
+    print('built %s (build %d), %d bytes -> %s' % (*build(a.bank, a.out, a.keep_stage1), a.out))

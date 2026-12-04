@@ -1,0 +1,18 @@
+
+.ans2{background:transparent;color:#b9ab9a;border:2px dashed #ffffff40;border-radius:14px;padding:8px 16px;font-size:15px;min-height:44px;font-weight:700}
+.ansrow{justify-content:flex-start}
+.lfp{margin-top:4px;padding:8px 14px 12px;border-radius:24px;background:linear-gradient(160deg,#ffffff14,#ffffff06);border:1px solid #ffffff26}
+.lft{font-weight:800;font-size:15px;color:var(--gold);margin-bottom:8px;letter-spacing:.3px}
+.lfrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,340px));justify-content:center;gap:12px}
+.lfk{all:unset;box-sizing:border-box;display:grid;grid-template-columns:52px 1fr;grid-template-rows:auto auto auto;column-gap:12px;align-items:center;min-height:72px;padding:8px 14px;border-radius:20px;background:linear-gradient(145deg,#ffffff22,#ffffff0c);border:2px solid var(--gold);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s,filter .2s}
+.lfk i{grid-row:1/4;width:52px;height:52px;border-radius:16px;background:var(--gold);color:#2b1a00;display:flex;align-items:center;justify-content:center}
+.lfk i svg{width:30px;height:30px}.lfk b{font-size:19px;font-weight:800}.lfk small{font-size:13px;opacity:.8}.lfk em{font-style:normal;font-size:12px;font-weight:800;color:var(--gold)}
+.lfk:active{transform:scale(.97)}
+.lfk.off{opacity:.4;border-color:#ffffff30;filter:grayscale(.7);cursor:default}.lfk.off i{background:#ffffff30;color:#fff}.lfk.off em{color:#b9ab9a}
+.lfk.act{border-color:#86bb8b;background:#86bb8b22;cursor:default}.lfk.act i{background:#86bb8b}.lfk.act em{color:#86bb8b}
+.setup{padding-bottom:120px}
+.setup .foot::after{content:'';position:fixed;left:0;right:0;bottom:0;height:88px;background:var(--bg);border-top:1px solid #ffffff22;box-shadow:0 -10px 30px #0008;z-index:29;pointer-events:none}
+.setup .foot .ok{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:30;min-height:64px;font-size:24px;padding:10px 60px}
+.q .text.tl1{font-size:clamp(26px,3.2vw,36px)!important;line-height:1.5!important;padding:12px 18px!important}
+.q .text.tl2{font-size:clamp(22px,2.6vw,29px)!important;line-height:1.5!important;padding:10px 16px!important}
+.q .text.tl2~.ch div,.q .text.tl1~.ch div{font-size:clamp(18px,2.2vw,24px)!important;padding:8px 14px!important;min-height:0!important}

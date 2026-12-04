@@ -1,2 +1,43 @@
-# family-quiz-bank
-Question bank for the family quiz game
+# مسابقة العيلة (Family Quiz)
+
+Offline Arabic (RTL) quiz game for one shared tablet, two teams. The game is **one HTML file** (`index.html`) on purpose: the service worker, the in-game update button, offline use and the Android app's bundled copy all depend on that.
+
+## Layout
+
+```
+index.html            built game (generated, do not edit by hand)
+version.json          what the "update" button reads: {"version","build","file"}
+sw.js, manifest.webmanifest, icon-*.png   web app files
+bank.json             question bank (separate project, loaded online by the game)
+build.py              builds the game from src/
+src/
+  index.template.html page shell with two placeholders (/*@CSS@*/ and /*@JS@*/)
+  css/NN-name.css     style files, joined in name order
+  js/NN-name.js       script files, joined in name order
+  static/             files copied as-is next to index.html
+```
+
+CSS and JS files are joined in file-name order with nothing added between them, so the number prefix is the load order.
+
+## Build
+
+```
+python3 build.py --bank bank.json --out dist
+```
+
+Writes `dist/index.html` (game with the built-in offline bank), `dist/version.json` and the static files.
+Version: `const VER` in `src/js/01-core.js` and `const APP_BUILD` in `src/js/06-app-update.js`. Raise both for every release; `build` must always grow, or the update button will not offer it.
+
+## Publish (order matters)
+
+1. `bank.json` (if changed) can go any time, it is independent.
+2. Upload `index.html` (and `sw.js` etc. only if changed).
+3. Upload `version.json` **last**. Players see the update only after this file changes, so the new `index.html` is always already there.
+
+## Rules for private questions
+
+Private question sets stay on the device (browser storage). They must never be added to this repo or to any file that is published.
+
+## Status
+
+The code is being cleaned in small phases (split into files, formatting, dead CSS removal, fewer `!important`). Every phase must keep the screens pixel-identical and pass the tests before it ships.
