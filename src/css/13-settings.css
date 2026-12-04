@@ -421,3 +421,9 @@ html[data-rm='1'] *::after {
   width: auto;
   min-width: 0;
 }
+.sxrp {
+  padding: 0 4px 10px;
+}
+.sxseg button:disabled {
+  opacity: 0.5;
+}
