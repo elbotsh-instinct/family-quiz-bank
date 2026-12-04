@@ -188,7 +188,7 @@ const CRED_PHOTOS = [["Marcin Konsek", "CC BY-SA 4.0", "https://commons.wikimedi
 function hCredits() {
   const L = CRED_PHOTOS.map(
     (r, i) =>
-      `<li><span>صورة ${i + 1}</span> <bdi dir="ltr">${E(r[0])}</bdi> · <bdi dir="ltr">${E(r[1])}</bdi> · <a href="${E(r[2])}" target="_blank" rel="noopener noreferrer" dir="ltr">Wikimedia Commons</a></li>`
+      `<li><span>صورة ${i + 1}</span> <bdi dir="ltr">${E(r[0])}</bdi> · <bdi dir="ltr">${E(r[1])}</bdi><a href="${E(r[2])}" target="_blank" rel="noopener noreferrer" dir="ltr">Wikimedia Commons</a></li>`
   ).join('');
   return `<div class="hdoc"><h3>الشكر والمصادر</h3><p>صور الأماكن في أسئلة الصور من Wikimedia Commons، وكل صورة تحت رخصتها وصاحبها مذكور تحت. الصور اتصغّرت فقط ومفيش تعديل غيره.</p><ul class="hcred">${L}</ul><h3>صور الكلمات المرسومة</h3><p>معظمها من Twemoji (حقوق Twitter, Inc والمساهمين، رخصة CC BY 4.0، <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener noreferrer" dir="ltr">github.com/jdecked/twemoji</a>). باقي الأشكال رسم أصلي.</p><h3>تراخيص</h3><p dir="ltr" style="text-align:left">${E([...new Set(CRED_PHOTOS.map((r) => r[1]).concat(["CC BY 4.0"]))].sort().join(", "))} (creativecommons.org)</p></div>`;
 }

@@ -61,8 +61,65 @@ async function picGet(id) {
 function picFit(el) {
   try {
     el.classList.toggle('tall', el.naturalHeight > el.naturalWidth * 1.2);
+    picFitRetry();
   } catch (e) {}
 }
+// A picture must never push the help buttons under the fixed answer bar. If it does, shrink the picture by the overlap
+// (down to 120 px); what is still too tall stays reachable by scrolling. Measured on the screen, no device checks.
+function picFitRetry() {
+  [0, 120, 350, 700].forEach((t) => setTimeout(picFitView, t));
+}
+function picFitView() {
+  try {
+    const ps = document.querySelectorAll('.pics .pic');
+    const lfp = document.querySelector('.q .lfp');
+    const bar = document.querySelector('.btns.act');
+    if (!ps.length || !lfp || !bar) return;
+    const qt = document.querySelector('.q .qtext');
+    ps.forEach((e) => (e.style.maxHeight = ''));
+    if (qt) {
+      qt.style.removeProperty('font-size');
+      qt.style.removeProperty('min-height');
+    }
+    const lfks = () => [...document.querySelectorAll('.lfk')].filter((b) => b.offsetParent);
+    const over = () => {
+      let b = lfp.getBoundingClientRect().bottom;
+      lfks().forEach((e) => (b = Math.max(b, e.getBoundingClientRect().bottom)));
+      return b - bar.getBoundingClientRect().top + 4;
+    };
+    const shrink = (min) => {
+      const o = over();
+      if (o <= 0) return;
+      const h = ps[0].getBoundingClientRect().height;
+      const nh = Math.max(min, Math.floor(h - o));
+      if (nh < h) ps.forEach((e) => (e.style.maxHeight = nh + 'px'));
+    };
+    // 1: lift the help row instead of shrinking the picture
+    const row = document.querySelector('.q .lfrow');
+    const pics = document.querySelector('.q .pics');
+    if (row && pics) {
+      const o = over();
+      if (o > 0) {
+        const ans = document.querySelector('.q .ansrow');
+        const low = Math.max(pics.getBoundingClientRect().bottom, ans ? ans.getBoundingClientRect().bottom : 0);
+        const room = row.getBoundingClientRect().top - low - 8;
+        const lift = Math.min(o, Math.max(0, room));
+        if (lift > 0) row.style.marginTop = -Math.round(lift) + 'px';
+      }
+    }
+    shrink(180); // 2: a smaller picture (not below 180 px)
+    if (over() > 0 && qt) {
+      // 3: a smaller question text (never below 40 px)
+      const f = parseFloat(getComputedStyle(qt).fontSize);
+      if (f * 0.72 >= 40) {
+        qt.style.setProperty('font-size', Math.round(f * 0.72) + 'px', 'important');
+        qt.style.setProperty('min-height', '0', 'important');
+      }
+    }
+    shrink(120); // 4: the picture once more (not below 120 px)
+  } catch (e) {}
+}
+window.addEventListener('resize', () => { setTimeout(picFitView, 150); setTimeout(picFitView, 450); });
 function picErr(el) {
   const d = document.createElement('div');
   d.className = 'pic nopic';
@@ -94,7 +151,10 @@ function qPics(q) {
     const op = i > 0 ? `<span class="pop" aria-hidden="true">${E((q.ops && q.ops[i - 1]) || (q.ops && q.ops.length ? '' : '+'))}</span>` : '';
     return `${op}<img class="pic" data-pid="${E(id)}" alt="${alt}" ${u ? `src="${u}"` : ''} draggable="false" onload="picFit(this)" onerror="picErr(this)">`;
   });
-  setTimeout(() => picNeed(need), 0);
+  setTimeout(() => {
+    picNeed(need);
+    picFitRetry();
+  }, 0);
   return `<div class="pics ${one ? 'one' : 'multi'} n${q.imgs.length}">${parts.join('')}</div>`;
 }
 // Keep every picture of the loaded bank on the device (quietly, a few at a time, only when online).
