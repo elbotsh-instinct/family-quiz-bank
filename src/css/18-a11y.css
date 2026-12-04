@@ -1,0 +1,10 @@
+/* One focus ring for keyboard and TV remote users. Outline only, so theme rules for background and shadow are untouched. */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--gold, #e3a857);
+  outline-offset: 2px;
+}
