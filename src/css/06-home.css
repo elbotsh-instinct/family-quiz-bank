@@ -340,7 +340,7 @@ button.hset {
   width: 58px;
   height: 32px;
   border-radius: 16px;
-  background: #ffffff26;
+  background: var(--fq-w15);
   position: relative;
   flex: none;
   display: block;
@@ -618,7 +618,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   background: var(--gold) !important;
   color: #2a1d0c !important;
   text-shadow: none !important;
-  box-shadow: 0 4px 0 #0006 !important;
+  box-shadow: 0 4px 0 var(--fq-k40) !important;
 }
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .thb.on {
   border-color: var(--gold);
@@ -626,7 +626,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .thb.
 }
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .board {
   background: var(--card2);
-  box-shadow: 0 10px 30px #0006;
+  box-shadow: 0 10px 30px var(--fq-k40);
 }
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .col .cat {
   background: var(--card);
@@ -638,7 +638,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .vs2 
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) #app .board {
   background: var(--card2) !important;
   border: 1px solid var(--line) !important;
-  box-shadow: 0 10px 30px #0006 !important;
+  box-shadow: 0 10px 30px var(--fq-k40) !important;
 }
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .col .cat,
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .col .cat.who {

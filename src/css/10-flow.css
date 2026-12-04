@@ -686,7 +686,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   flex: none;
 }
 .fsync i.sdot.ok {
-  background: #79b7ab !important;
+  background: var(--fq-mint) !important;
 }
 .fsync i.sdot.wait {
   background: var(--gold);
@@ -741,7 +741,7 @@ html[data-light] {
   --card: #fffaf2;
   --card2: #f0e6d6;
   --line: #3a2a1a26;
-  --txt: #2a211b;
+  --txt: var(--fq-cocoa);
   --mut: #6f6354;
   --gold: #b87a1f;
   --t0: #c4603f;
@@ -750,11 +750,11 @@ html[data-light] {
 }
 html[data-light] body {
   background: #f6efe4 !important;
-  color: #2a211b;
+  color: var(--fq-cocoa);
 }
 html[data-light] .q .text {
   background: #fffdf8;
-  color: #2a211b;
+  color: var(--fq-cocoa);
   border-color: #3a2a1a22;
 }
 html[data-light] .btns.act {
@@ -762,7 +762,7 @@ html[data-light] .btns.act {
 }
 
 html[data-light] .q .ib {
-  color: #2a211b;
+  color: var(--fq-cocoa);
   background: #eadfcc;
   border-color: #3a2a1a22;
 }
