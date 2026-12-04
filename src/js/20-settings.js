@@ -316,6 +316,7 @@ function sxPane(k) {
       ) +
       `<div class="sxprev" aria-hidden="true">مين بنى أول مسجد في الإسلام؟</div>` +
       sxSw('rm', rmOn(), "CFG.rm=!rmOn();saveCfg();applyRm()", 'تقليل الحركة', 'يوقّف الحركات والتأثيرات. لو ما لمستوش بيمشي حسب إعدادات الجهاز') +
+      sxRow('perf', 'سرعة الجهاز', 'خفيف بيشيل التغبيش والضلال التقيلة لو التابلت بطيء. تلقائي بيختبر الجهاز', sxSeg('perf', [[0, 'تلقائي'], [1, 'خفيف'], [2, 'كامل']], perfMode(), 'sxSetPerf'), 'sxcol') +
       sxSw('wk', CFG.wk !== false, "CFG.wk=CFG.wk===false;saveCfg();if(CFG.wk===false){try{__wl&&__wl.release()}catch(e){}}else wake()", 'خلّي الشاشة منوّرة', 'الشاشة متطفيش وانتوا بتلعبوا') +
       sxSw('wh', !!CFG.wh, "CFG.wh=!CFG.wh;saveCfg()", 'عجلة العقاب', 'زرار في شاشة النتيجة يلفّ عقوبة للفريق الخسران') +
       (CFG.wh ? sxRow('whe', 'عقوبات العجلة', 'اكتبوا عقوباتكم أو سيبوها الجاهزة', sxBtn('wheelEdit()', 'عدّل')) : '') +
