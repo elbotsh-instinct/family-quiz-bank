@@ -78,3 +78,44 @@
     max-width: min(30vw, 420px);
   }
 }
+/* 9.24: on wide screens the picture sits beside the question text, so it can stay big. */
+@media (min-width: 1100px) {
+  .q.q2.picside {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 2.4vw;
+  }
+  .q.q2.picside > .qtext {
+    flex: 1 1 46%;
+    min-width: 0;
+    margin-inline: 0;
+  }
+  .q.q2.picside > .pics {
+    flex: 0 0 auto;
+    margin: 0;
+    width: auto;
+    max-width: none;
+  }
+  .q.q2.picside > .qtop,
+  .q.q2.picside > .qn2,
+  .q.q2.picside > .tz,
+  .q.q2.picside > .ansrow,
+  .q.q2.picside > .lfp,
+  .q.q2.picside > .btns.act {
+    flex: 1 1 100%;
+  }
+  .q.q2.picside .pics.one .pic {
+    max-height: 46vh;
+    max-width: min(38vw, 620px);
+  }
+  .q.q2.picside .pics.one .pic.tall {
+    max-height: 54vh;
+    max-width: min(34vw, 460px);
+  }
+  .q.q2.picside .pics.multi .pic {
+    max-height: 30vh;
+    max-width: 18vw;
+  }
+}
