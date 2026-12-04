@@ -1,8 +1,8 @@
-// build: 921
+// build: 922
 // Family quiz service worker. It opens the saved game offline AND is the main updater:
 // its bytes change every build, so the browser itself notices a new release even if the page code is broken.
 // Install downloads the new index.html, checks it, and only then replaces the saved copy. The old copy stays as fq-prev.
-const BUILD=921,C='fq-app',P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html';
+const BUILD=922,C='fq-app',P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html';
 const done=t=>t.length>200000&&t.lastIndexOf('</html>')>t.length-40;
 const good=t=>{const m=/const APP_BUILD=(\d+)/.exec(t);return done(t)&&!!m&&+m[1]===BUILD};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
