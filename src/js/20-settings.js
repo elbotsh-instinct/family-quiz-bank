@@ -107,7 +107,9 @@ function sxVolEnd() {
 }
 // ===== Full backup: one file with everything saved on this device (game, settings, history, seen questions)
 const BKKEYS = () => [SK, 'fqecfg', HK, SEENK, MSEENK];
-function bkExport() {
+const BK_SCHEMA = 1;
+const BKPREV = 'fqebkprev';
+function bkBuild() {
   const keys = {};
   BKKEYS().forEach((k) => {
     try {
@@ -118,17 +120,118 @@ function bkExport() {
   const d = new Date(),
     p2 = (n) => String(n).padStart(2, '0');
   const stamp = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  return {
+    text: JSON.stringify({ app: 'fq-backup', v: 1, schemaVersion: BK_SCHEMA, ver: VER, at: d.toISOString(), sk: SK, keys }),
+    name: 'family-quiz-backup-' + stamp + '.json',
+  };
+}
+// primary path on every browser: a normal file download
+function bkExport() {
+  const o = bkBuild();
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify({ app: 'fq-backup', v: 1, ver: VER, at: d.toISOString(), sk: SK, keys })], {
-      type: 'application/json',
-    }),
-  );
-  a.download = 'family-quiz-backup-' + stamp + '.json';
+  a.href = URL.createObjectURL(new Blob([o.text], { type: 'application/json' }));
+  a.download = o.name;
   a.click();
   try {
     toast('اتحفظت نسخة احتياطية');
   } catch (e) {}
+}
+// secondary path: the system share sheet, only where the browser can share files (feature detection)
+function bkCanShare() {
+  try {
+    if (!navigator.share || !navigator.canShare || typeof File !== 'function') return false;
+    if (!(window.matchMedia && matchMedia('(pointer:coarse)').matches)) return false;
+    return navigator.canShare({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] });
+  } catch (e) {
+    return false;
+  }
+}
+function bkShare() {
+  const o = bkBuild();
+  let f;
+  try {
+    f = new File([o.text], o.name, { type: 'application/json' });
+    navigator
+      .share({ files: [f], title: 'نسخة ' + APP_NAME })
+      .then(() => toast('اتبعتت النسخة'))
+      .catch((e) => {
+        if (e && e.name === 'AbortError') return;
+        toast('المشاركة ماتمتش، استخدم حفظ ملف');
+      });
+  } catch (e) {
+    toast('المشاركة ماتمتش، استخدم حفظ ملف');
+  }
+}
+function bkCopy() {
+  const t = bkBuild().text;
+  const done = () => toast('اتنسخت النسخة كنص');
+  const fb = () => {
+    try {
+      const x = document.createElement('textarea');
+      x.value = t;
+      x.setAttribute('readonly', '');
+      x.style.cssText = 'position:fixed;top:0;opacity:0';
+      document.body.appendChild(x);
+      x.select();
+      const ok = document.execCommand('copy');
+      x.remove();
+      ok ? done() : toast('النسخ ماتمش، استخدم حفظ ملف');
+    } catch (e) {
+      toast('النسخ ماتمش، استخدم حفظ ملف');
+    }
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fb);
+    else fb();
+  } catch (e) {
+    fb();
+  }
+}
+// write a set of keys over the device data; the old data is first saved as a safety snapshot
+function bkApply(b, quiet) {
+  const old = {};
+  BKKEYS().forEach((k) => {
+    const v = localStorage.getItem(k);
+    if (v != null) old[k] = v;
+  });
+  try {
+    localStorage.setItem(BKPREV, JSON.stringify({ at: new Date().toISOString(), ver: VER, keys: old }));
+  } catch (e) {
+    toast('مفيش مكان لنسخة أمان قبل الاستيراد، مفيش حاجة اتغيرت');
+    return false;
+  }
+  try {
+    BKKEYS().forEach((k) => {
+      if (typeof b.keys[k] === 'string') localStorage.setItem(k, b.keys[k]);
+      else localStorage.removeItem(k);
+    });
+  } catch (e) {
+    try {
+      BKKEYS().forEach((k) => localStorage.removeItem(k));
+      Object.keys(old).forEach((k) => localStorage.setItem(k, old[k]));
+    } catch (e2) {}
+    toast('الرجوع ماتمش، مفيش حاجة اتغيرت');
+    return false;
+  }
+  window.__noSave = true;
+  toast(quiet || 'اترجّعت النسخة');
+  setTimeout(() => location.reload(), 500);
+  return true;
+}
+function bkPrevInfo() {
+  try {
+    const j = JSON.parse(localStorage.getItem(BKPREV) || 'null');
+    return j && j.keys && typeof j.keys === 'object' ? j : null;
+  } catch (e) {
+    return null;
+  }
+}
+function bkUndoImport() {
+  const j = bkPrevInfo();
+  if (!j) return;
+  ask('ترجّع اللي كان على الجهاز قبل آخر استيراد؟ اللي عليه دلوقتي هيتحفظ كنسخة أمان بدالها.', 'رجّع اللي قبل', () => {
+    bkApply(j, 'اترجّع اللي كان قبل الاستيراد');
+  });
 }
 function bkImport(f) {
   if (!f) return;
@@ -145,30 +248,14 @@ function bkImport(f) {
       toast('ده مش ملف نسخة احتياطية بتاعة اللعبة');
       return;
     }
+    const sv = +(j.schemaVersion || j.v || 1);
+    if (!(sv <= BK_SCHEMA)) {
+      toast('النسخة دي من إصدار أحدث من اللعبة. حدّث اللعبة الأول وبعدين رجّعها');
+      return;
+    }
     window.__bk = j;
-    ask('ترجّع النسخة الاحتياطية؟ اللي على الجهاز دلوقتي (الأسماء والنقط والأسئلة والسجل) هيتبدل بيها.', 'رجّع النسخة', () => {
-      const b = window.__bk;
-      try {
-        const old = {};
-        BKKEYS().forEach((k) => {
-          const v = localStorage.getItem(k);
-          if (v != null) old[k] = v;
-        });
-        try {
-          BKKEYS().forEach((k) => {
-            if (typeof b.keys[k] === 'string') localStorage.setItem(k, b.keys[k]);
-            else localStorage.removeItem(k);
-          });
-        } catch (e) {
-          Object.keys(old).forEach((k) => localStorage.setItem(k, old[k]));
-          throw e;
-        }
-        window.__noSave = true;
-        toast('اترجّعت النسخة');
-        setTimeout(() => location.reload(), 500);
-      } catch (e) {
-        toast('الرجوع ماتمش، مفيش حاجة اتغيرت');
-      }
+    ask('ترجّع النسخة الاحتياطية؟ اللي على الجهاز دلوقتي (الأسماء والنقط والأسئلة والسجل) هيتبدل بيها. هنحتفظ بنسخة أمان من اللي عندك الأول.', 'رجّع النسخة', () => {
+      bkApply(window.__bk);
     });
   };
   r.readAsText(f);
@@ -269,7 +356,10 @@ function sxPane(k) {
       sxRow('imp', 'فتح ملف أسئلة', 'يرجّع أسئلة كنتوا حفظتوها', sxBtn("document.getElementById('f').click()", 'اختار ملف') + `<input type="file" id="f" hidden accept=".json" onchange="imp(this.files[0])">`) +
       `<div class="sxsec">نسخة احتياطية</div>` +
       sxRow('bke', 'احفظ نسخة احتياطية', 'ملف واحد فيه كل حاجة: الأسماء والنقط والأسئلة والسجل والإعدادات', sxBtn('bkExport()', 'حفظ ملف')) +
+      (bkCanShare() ? sxRow('bks', 'ابعت النسخة', 'واتساب أو أي تطبيق على الجهاز', sxBtn('bkShare()', 'مشاركة')) : '') +
+      sxRow('bkc', 'انسخ النسخة كنص', 'تلزق النص في ملاحظة أو رسالة تحفظها', sxBtn('bkCopy()', 'نسخ')) +
       sxRow('bki', 'رجّع نسخة احتياطية', 'بيبدّل اللي على الجهاز بالنسخة، وبيسألك الأول', sxBtn("document.getElementById('bkf').click()", 'اختار ملف') + `<input type="file" id="bkf" hidden accept=".json,application/json" onchange="bkImport(this.files[0]);this.value=''">`) +
+      (bkPrevInfo() ? sxRow('bku', 'رجّع اللي قبل آخر استيراد', 'نسخة أمان اتحفظت لوحدها قبل الاستيراد (<bdi dir="ltr">' + E(String(bkPrevInfo().at || '').slice(0, 10)) + '</bdi>)', sxBtn('bkUndoImport()', 'رجّع')) : '') +
       `<div class="sxsec dng">مسح (ينفع ترجعوا في آخر لحظة)</div>` +
       sxRow('hist', 'سجل الألعاب السابقة', 'كل الألعاب اللي خلصت', sxBtn('hClear()', `${ico('trash')} امسح`, 'dng'), 'dng') +
       sxRow('seen', 'سجل الأسئلة اللي اتسألت', 'مش بتتكرر لحد ما الموضوع يخلص', sxBtn('hSeen()', `${ico('trash')} صفّر`, 'dng'), 'dng') +
