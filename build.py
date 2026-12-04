@@ -79,11 +79,16 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8', newline='') as f:
         f.write(page)
     with open(os.path.join(out_dir, 'version.json'), 'w', encoding='utf-8') as f:
-        json.dump({'version': ver, 'build': build_no, 'file': 'index.html'}, f, separators=(',', ':'))
+        mv = os.path.join(HERE, 'minversion.txt')  # lowest build that must update; 0 = none
+        minv = int(read(mv).strip() or 0) if os.path.exists(mv) else 0
+        json.dump({'version': ver, 'build': build_no, 'minVersion': minv, 'file': 'index.html'}, f, separators=(',', ':'))
     for p in glob.glob(os.path.join(SRC, 'static', '*')):
         if p.endswith('.webmanifest'):
             with open(os.path.join(out_dir, os.path.basename(p)), 'w', encoding='utf-8', newline='') as f:
                 f.write(read(p).replace('%%APP_NAME%%', name))
+        elif p.endswith('sw.js'):
+            with open(os.path.join(out_dir, 'sw.js'), 'w', encoding='utf-8', newline='') as f:
+                f.write(read(p).replace('%%BUILD%%', str(build_no)))
         else:
             shutil.copy(p, out_dir)
     if keep_stage1:
