@@ -246,6 +246,7 @@ function startChal() {
   snap();
   S.cur.chal = 2;
   tStart();
+  // the optional short steal timer (settings > قواعد اللعب) is applied inside tStart through tTot()
   save();
   render();
 }

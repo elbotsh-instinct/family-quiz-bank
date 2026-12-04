@@ -79,6 +79,10 @@ function sxSetTs(v) {
   saveCfg();
   applyTs();
 }
+function sxSetSt(v) {
+  CFG.st = v;
+  saveCfg();
+}
 function sxSetTl(v) {
   CFG.tl = v;
   TIME = v;
@@ -239,6 +243,13 @@ function sxPane(k) {
         `<span class="sxstep"><button type="button" aria-label="أقل" ${live || NR() <= 1 ? 'disabled' : ''} onclick="sxDo('rows',()=>hRows0(-1))">−</button><b>${NR()}</b><button type="button" aria-label="أكتر" ${live || NR() >= NRMAX ? 'disabled' : ''} onclick="sxDo('rows',()=>hRows0(1))">+</button></span>`,
       ) +
       sxSw('chal', !!S.chal, 'S.chal=!S.chal;save()', 'تحدي الفريق التاني', 'لو الإجابة غلط، الفريق التاني يجاوب بنص النقط') +
+      sxRow(
+        'st',
+        'وقت التحدي (الفريق التاني)',
+        S.chal ? 'لما الفريق التاني يجاوب بعد الغلط. مقفول يعني نفس وقت السؤال' : 'بيشتغل لما تشغّل "تحدي الفريق التاني"',
+        sxSeg('st', [[0, 'مقفول'], [10, '10 ثواني'], [15, '15 ثانية']], CFG.st || 0, 'sxSetSt'),
+        'sxcol',
+      ) +
       sxSw('mrw', CFG.mrw !== false, "CFG.mrw=CFG.mrw===false;saveCfg()", '+10 للفايز في الألعاب السريعة', 'بعد اللعبة السريعة نسألكم لو الفايز ياخد +10') +
       sxRow(
         'tl',

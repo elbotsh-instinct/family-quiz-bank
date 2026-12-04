@@ -5,8 +5,8 @@
 let tmr = { t: null, left: TIME, run: false, end: 0 };
 function tStart() {
   tStop();
-  tmr.left = TIME;
-  tmr.end = Date.now() + TIME * 1000;
+  tmr.left = tTot();
+  tmr.end = Date.now() + tTot() * 1000;
   tmr.run = true;
   tmr.t = setInterval(tick, 250);
   keepLeft();
@@ -15,6 +15,8 @@ function tStop() {
   clearInterval(tmr.t);
   tmr.run = false;
 }
+// length of the running countdown: the steal timer (when set) during a challenge, else the question time
+const tTot = () => (S.cur && S.cur.chal === 2 && CFG.st > 0 ? CFG.st : TIME);
 const curLeft = () => (tmr.run ? Math.max(0, Math.ceil((tmr.end - Date.now()) / 1000)) : tmr.left);
 function keepLeft() {
   if (S.cur) {
@@ -63,7 +65,7 @@ function tResume() {
 function lfTime() {
   if (S.view !== 'q' || !S.cur) return;
   if (!tmr.run && tmr.left > 0) {
-    tmr.left = TIME;
+    tmr.left = tTot();
     keepLeft();
   } else tStart();
   paintTimer();
@@ -131,7 +133,7 @@ function paintTimer() {
     w.className =
       'ring' + (tmr.left === 0 ? ' zero' : tmr.left <= 10 ? ' low' : tmr.left <= 20 ? ' mid' : '');
   const br = document.getElementById('bar');
-  if (br) br.style.strokeDashoffset = String(339.3 * (1 - Math.min(1, Math.max(0, tmr.left / TIME))));
+  if (br) br.style.strokeDashoffset = String(339.3 * (1 - Math.min(1, Math.max(0, tmr.left / tTot()))));
   const z = document.getElementById('tz');
   if (z) z.style.display = tmr.left === 0 ? 'block' : 'none';
   const b = document.getElementById('tg');
