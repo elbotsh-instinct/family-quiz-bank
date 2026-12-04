@@ -8,3 +8,6 @@ select:focus-visible,
   outline: 3px solid var(--gold, #e3a857);
   outline-offset: 2px;
 }
+.md .bx:focus {
+  outline: none;
+}
