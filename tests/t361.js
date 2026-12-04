@@ -1,0 +1,1 @@
+const {launch}=require('./cdp.js');(async()=>{const b=await launch(800,600,process.argv[2],true);await new Promise(r=>setTimeout(r,1200));console.log(await b.ev("JSON.stringify({bid:BIDT.length,mara:MARAT.length,mq:MQS.length,tf:TFS.length,who:WHOW.length})"));b.close()})();
