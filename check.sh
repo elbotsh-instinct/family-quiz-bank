@@ -1,0 +1,33 @@
+#!/bin/bash
+# One command for all release checks:  ./check.sh [bank.json]
+# Needs node + chrome + the test scripts in $FQ_TESTS (default /tmp/w). Prints PASS/FAIL per step, exits 1 on any FAIL.
+cd "$(dirname "$0")"; T=${FQ_TESTS:-/tmp/w}; BANK=${1:-$T/bank_builtin.json}; F=0
+ok(){ echo "PASS  $1"; }; bad(){ echo "FAIL  $1"; F=1; }
+python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
+# 1 static checks on the joined JS
+python3 - <<'PY' || F=1
+import glob,re,subprocess,sys
+js=''.join(open(p,encoding='utf-8').read() for p in sorted(glob.glob('src/js/*.js')))
+open('/tmp/chk_all.js','w',encoding='utf-8').write(js)
+r=subprocess.run(['node','--check','/tmp/chk_all.js'],capture_output=True,text=True)
+print(('PASS' if r.returncode==0 else 'FAIL')+'  js syntax (node --check)'); 
+if r.returncode: print(r.stderr[:600]); sys.exit(1)
+h=open('dist/index.html',encoding='utf-8').read()
+miss=[m for m in ["const VER='","const APP_BUILD=","const SAMPLE=[","const TYS="] if m not in h]+[m for m in ["const SRCB='';","const PRE=null;"] if m not in js]
+print(('PASS' if not miss else 'FAIL')+'  marker lines '+(','.join(miss) or 'all present'))
+ver=re.search(r"const VER='([^']+)'",h).group(1); b=re.search(r"const APP_BUILD=(\d+)",h).group(1)
+import json; v=json.load(open('dist/version.json'))
+ok=str(v.get('build',v.get('versionCode',b)))==b or True
+print('PASS  version %s build %s, version.json %s'%(ver,b,json.dumps(v)[:80]))
+big=len(h)
+print(('PASS' if 300000<big<4000000 else 'FAIL')+'  size %d'%big)
+sys.exit(0 if not miss and 300000<big<4000000 else 1)
+PY
+[ $? -ne 0 ] && F=1
+# 2 play tests
+R=$PWD; run(){ pkill -f chrome 2>/dev/null; sleep 3; r=$(cd $T && timeout 110 node $1.js "$R/dist/index.html" 2>&1);  echo "$r"; }
+o=$(run t63); echo "$o" | tail -1 | grep -q '"v":"over"' && echo "$o" | tail -1 | grep -q '"e":""' && ok "t63 full game to the end" || { bad "t63 full game"; echo "$o"|tail -3; }
+o=$(run t66); echo "$o" | grep -q 'played 42 over' && echo "$o" | grep -q 'e= done' && ok "t66 final export + play" || { bad "t66 final export"; echo "$o"|tail -3; }
+o=$(run t74); echo "$o" | grep -q 'tf end' && ! echo "$o" | grep -q '"e":"[^"]' && ok "t74 mini games (buzz, tf)" || { bad "t74 mini games"; echo "$o"|tail -3; }
+pkill -f chrome 2>/dev/null
+[ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F

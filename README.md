@@ -66,3 +66,6 @@ Running a code formatter over them breaks the update check or the final-file exp
 - Question fields: q, a, ch, hint, ex as before, plus imgs (ids), alt (descriptions, kept as ialt; an array, not the old replacement-question object), ops (shown between pictures, default "+").
 - Pictures are files in img/ with img/index.json mapping id to file. They are kept in the Cache API (fq-img), fetched in the background when online. A missing picture shows its description.
 - qPics(q) in js/23-pictures.js builds the pictures block; styles in css/16-pictures.css.
+
+## Release check
+`./check.sh` builds, checks JS syntax and marker lines, then runs the play tests (t63 full game, t66 final export, t74 mini games). Test scripts are copied in tests/ (t66 also needs final_bank.json, kept out of the repo on purpose).
