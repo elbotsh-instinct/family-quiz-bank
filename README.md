@@ -51,3 +51,12 @@ Running a code formatter over them breaks the update check or the final-file exp
 - Room: set `--home-room-img: url(...)` on `.home` and `data-room="img"` on the `.home` element; the drawn SVG scene is then hidden.
 - Logo: `HLOGO` in src/js/15-home.js is the only place the logo markup lives.
 - Icons: use `ico('name')` (src/js/02-state-and-storage.js) for drawn icons. Do not use emoji as icons.
+
+## Room styles (8.6)
+- Settings > Appearance > Room style: "drawn room" (the SVG room, default and fallback) or "image room".
+- The image room reads `room/pack.json` (same folder as index.html): `{"v":1,"layers":{"cat":{"src":"room/cat.png"}, ...}}`.
+  `src` is a file path or a data URI. Optional `x,y,w,h` (room space 800x700) overrides the default spot in `ROOMLAY` (js/22-room-layers.js).
+- Layer ids: window, curtains, art, clock, shelf, lamp, armchair, sofa, cushions, throw, rug, table, tea, bowl, cat, plant.
+- Pictures are drawn on solid green. The game keys the green out once. A layer with no picture stays as the SVG drawing.
+- Animations stay attached to the layer: lamp glow, tea steam, cat breathing and zz, clock second hand, plant sway, curtain sway.
+- The "image room" button is disabled until a pack exists.
