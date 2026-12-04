@@ -404,3 +404,25 @@
   color: #e3a857;
   margin: 16px 4px 8px;
 }
+
+/* Bus scoring table fits a small phone without scrolling: shorter rows, still 44px or more to tap */
+@media (max-width: 600px) {
+  .busg {
+    gap: 5px;
+    margin: 4px auto;
+    grid-template-columns: 92px 1fr 1fr;
+  }
+  .busg .bc,
+  .busg .bh,
+  .busg .bt {
+    min-height: 36px;
+    font-size: 18px;
+  }
+  .busg .bt {
+    font-size: 24px;
+  }
+  .busg .bs {
+    min-height: 44px;
+    font-size: 22px;
+  }
+}
