@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اختبار الربط</title>
+<style>
+body{font:18px/1.7 system-ui,Tahoma,Arial,sans-serif;background:#f6ead3;color:#2a211b;margin:0;padding:16px;max-width:640px}
+h1{font-size:24px;margin:0 0 8px}button{min-height:52px;font:inherit;font-weight:700;border-radius:14px;border:2px solid #2a211b;background:#fff;padding:6px 14px;margin:4px 0;width:100%}
+button.go{background:#e3a857}textarea{width:100%;box-sizing:border-box;font:14px/1.4 monospace;padding:8px;border-radius:12px;border:2px solid #aaa;min-height:90px;word-break:break-all;direction:ltr}
+.box{background:#fff8;border-radius:14px;padding:12px;margin:12px 0}.ok{color:#176b3a;font-weight:700}.bad{color:#a3261b;font-weight:700}
+small{display:block;color:#5b4a3a}pre{direction:ltr;text-align:left;font-size:13px;white-space:pre-wrap;margin:0}
+</style></head><body>
+<h1>اختبار ربط الموبايل بالتابلت</h1>
+<small>صفحة تجربة بس، مفيهاش لعبة ولا بيانات. لازم الجهازين على نفس الواي فاي (مش شبكة الضيوف). افتح نفس الصفحة على الاتنين.</small>
+<div class="box" id="s0">
+<button class="go" onclick="startHost()">أنا التابلت: اعمل كود</button>
+<button onclick="startGuest()">أنا الموبايل: هلصق كود</button>
+<label><input type="checkbox" id="stun"> استخدم خادم STUN (محتاج إنترنت، يساعد أحياناً)</label>
+</div>
+<div class="box" id="h" hidden>
+<b>1) كود التابلت</b><textarea id="o" readonly></textarea><button onclick="cp('o')">انسخ الكود</button>
+<b>2) الصق كود الموبايل هنا</b><textarea id="a"></textarea><button class="go" onclick="fin()">اربط</button></div>
+<div class="box" id="g" hidden>
+<b>1) الصق كود التابلت هنا</b><textarea id="i"></textarea><button class="go" onclick="join()">اعمل كود الرد</button>
+<b>2) انسخ كود الرد وارجع الصقه في التابلت</b><textarea id="r" readonly></textarea><button onclick="cp('r')">انسخ الكود</button></div>
+<div class="box" id="live" hidden><div id="st" class="ok"></div><button class="go" onclick="ping()">ابعت إشارة</button><div id="log"></div></div>
+<div class="box"><b>الحالة</b><div id="msg">لسه ما بدأناش</div><pre id="cand"></pre></div>
+<script>
+let pc,dc,role,t0=0,cands=[];
+const $=id=>document.getElementById(id);
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const dec=s=>JSON.parse(decodeURIComponent(escape(atob(String(s).replace(/\s+/g,'')))));
+const say=(t,c)=>{$('msg').textContent=t;$('msg').className=c||''};
+function mk(){if(!window.RTCPeerConnection){say('المتصفح ده مش بيدعم الربط. جرّب كروم أو سفاري حديث.','bad');throw 0}
+ cands=[];const ice=$('stun').checked?[{urls:'stun:stun.l.google.com:19302'}]:[];
+ pc=new RTCPeerConnection({iceServers:ice});
+ pc.onicecandidate=e=>{if(e.candidate){const c=e.candidate.candidate;const m=/ typ (\w+)/.exec(c);const a=c.split(' ')[4]||'';cands.push((m?m[1]:'?')+' '+(/\.local$/.test(a)?'(اسم محلي mDNS)':a.replace(/^(\d+\.\d+)\.\d+\.\d+$/,'$1.x.x')));$('cand').textContent='عناوين الاتصال: \n'+cands.join('\n')}};
+ pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='failed')say('الاتصال ما نفعش. تأكدوا إن الاتنين على نفس الواي فاي (مش شبكة الضيوف) وجرّبوا كود جديد.','bad');if(s==='disconnected'||s==='closed')say('الاتصال اتقطع.','bad')};
+ return pc}
+function wire(c){dc=c;c.onopen=()=>{say('اتربطنا ✓','ok');$('live').hidden=false;$('st').textContent='متصل. دوس "ابعت إشارة" على أي جهاز.'};
+ c.onmessage=e=>{const m=JSON.parse(e.data);if(m.k==='ping'){c.send(JSON.stringify({k:'pong',t:m.t}));log('وصلتني إشارة من الجهاز التاني')}else if(m.k==='pong'){log('الرد رجع في '+(Date.now()-m.t)+' ملّي ثانية ✓')}};
+ c.onclose=()=>say('الاتصال اتقطع.','bad')}
+function log(t){const d=document.createElement('div');d.textContent=t;$('log').prepend(d)}
+function ping(){if(dc&&dc.readyState==='open'){dc.send(JSON.stringify({k:'ping',t:Date.now()}));log('بعتّ إشارة...')}else say('الاتصال مش شغال.','bad')}
+function cp(id){const t=$(id);t.focus();t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}if(!ok&&navigator.clipboard)navigator.clipboard.writeText(t.value);say('اتنسخ. الصقه في الجهاز التاني.')}
+function gathered(p){return new Promise(r=>{if(p.iceGatheringState==='complete')return r();const t=setTimeout(r,4000);p.onicegatheringstatechange=()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);r()}}})}
+async function startHost(){role='h';$('s0').hidden=true;$('h').hidden=false;try{const p=mk();wire(p.createDataChannel('t'));await p.setLocalDescription(await p.createOffer());await gathered(p);$('o').value=enc({t:'o',s:p.localDescription.sdp});say('انسخ الكود وابعته للموبايل (واتساب لنفسك يشتغل)')}catch(e){}}
+function startGuest(){role='g';$('s0').hidden=true;$('g').hidden=false;say('الصق كود التابلت')}
+async function join(){try{const o=dec($('i').value);if(o.t!=='o')throw 0;const p=mk();p.ondatachannel=e=>wire(e.channel);await p.setRemoteDescription({type:'offer',sdp:o.s});await p.setLocalDescription(await p.createAnswer());await gathered(p);$('r').value=enc({t:'a',s:p.localDescription.sdp});say('انسخ كود الرد وارجع الصقه في التابلت');setTimeout(()=>{if(pc&&pc.connectionState!=='connected')say('لسه ما اتربطناش. تأكدوا إن الاتنين على نفس الواي فاي وإن كود الرد اتلصق في التابلت.','bad')},40000)}catch(e){say('الكود مش مظبوط. انسخه كله من غير مسافات زيادة وجرّب تاني.','bad')}}
+async function fin(){try{const o=dec($('a').value);if(o.t!=='a')throw 0;await pc.setRemoteDescription({type:'answer',sdp:o.s});say('بنربط...');setTimeout(()=>{if(pc.connectionState!=='connected')say('الاتصال ما نفعش. تأكدوا إن الاتنين على نفس الواي فاي (مش شبكة الضيوف) وجرّبوا كود جديد.','bad')},15000)}catch(e){say('الكود مش مظبوط. انسخه كله من غير مسافات زيادة وجرّب تاني.','bad')}}
+</script></body></html>
