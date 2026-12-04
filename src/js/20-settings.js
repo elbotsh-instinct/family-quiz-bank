@@ -371,6 +371,7 @@ function sxPane(k) {
     sxRow('news', 'إيه الجديد', '', sxBtn("hShow('news')", 'اقرأ')) +
     sxRow('how', 'إزاي تلعب', 'طريقة اللعب والقواعد', sxBtn("hShow('how')", 'اقرأ')) +
     sxRow('about', 'عن اللعبة', '', sxBtn("hShow('about')", 'اقرأ')) +
+    sxRow('cred', 'الشكر والمصادر', 'أصحاب الصور والتراخيص', sxBtn("hShow('credits')", 'اقرأ')) +
     `<details class="sxadv"><summary>أدوات متقدمة</summary><div class="hbtns2"><button type="button" onclick="sample()">أسئلة تجريبية</button><button type="button" onclick="document.getElementById('bbf3').click()">اختار ملف أسئلة جاهزة</button><input type="file" id="bbf3" hidden accept=".json,application/json" onchange="bbFile(this.files[0]);toast('اتحمّل الملف')"><button type="button" onclick="exportFinal()">حفظ نسخة نهائية (أسئلة مخفية)</button></div><div id="exr"></div></details>`
   );
 }

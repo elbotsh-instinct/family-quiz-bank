@@ -10,6 +10,7 @@ const W = {
   err: '',
 };
 function flowGo(s) {
+  W.nav = (W.nav || 0) + 1;
   W.step = s;
   W.anim = true;
   W.err = '';

@@ -182,7 +182,15 @@ function hSeen() {
   });
 }
 function hAbout() {
-  return `<div class="hdoc c"><div class="habout">${HLOGO}</div><h3>${APP_NAME}</h3><p>الإصدار ${VER} (نسخة التحرير)</p><p>لعبة أسئلة للعيلة على تابلت واحد. بتشتغل من غير إنترنت، وكل حاجة (الأسئلة والنقط والسجل) محفوظة على الجهاز ده بس.</p><p>فريقين، كاتيجوريز، وسائل مساعدة، تحدي، وألعاب سريعة بين الجولات.</p></div>`;
+  return `<div class="hdoc c"><div class="habout">${HLOGO}</div><h3>${APP_NAME}</h3><p>الإصدار ${VER} (نسخة التحرير)</p><p>لعبة أسئلة للعيلة على تابلت واحد. بتشتغل من غير إنترنت، وكل حاجة (الأسئلة والنقط والسجل) محفوظة على الجهاز ده بس.</p><p><button type="button" class="hcredb" onclick="hShow('credits')">الشكر والمصادر</button></p><p>فريقين، كاتيجوريز، وسائل مساعدة، تحدي، وألعاب سريعة بين الجولات.</p></div>`;
+}
+const CRED_PHOTOS = [["Marcin Konsek", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:2016_Kuala_Lumpur,_Petronas_Towers_(21).jpg"], ["Jebulon", "CC0", "https://commons.wikimedia.org/wiki/File:Acropolis_Parthenon_Athens_Greece.jpg"], ["Satdeep Gill", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Angkor_Wat_with_its_reflection_(cropped).jpg"], ["Wilfredo Rodríguez (Wilfredor)", "CC0", "https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_de_l%27%C3%89toile_at_night_vertical_fix.jpg"], ["Thomas Wolf, www.foto-tw.de", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Brandenburger_Tor_morgens.jpg"], ["Daniel Schwen", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Chichen_Itza_3.jpg"], ["Argenberg", "CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Citadel_of_Qaitbay,_Alexandria,_Egypt.jpg"], ["Axel Tschentscher", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Empire_State_Building_From_Rooftop_2019-10-05_19-11.jpg"], ["Cary Bass", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_Yang_Ming_Line.jpg"], ["Daniel Case", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Hall_of_Supreme_Harmony,_Forbidden_City,_Beijing,_with_tourists.jpg"], ["Benh LIEU SONG (Flickr)", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Louvre_Museum_Wikimedia_Commons.jpg"], ["Юрий Д.К.", "CC BY 4.0", "https://commons.wikimedia.org/wiki/File:Moscow_-_2025_-_Daytime_view_of_St._Basil%27s_Cathedral_from_Vasilyevsky_Spusk.jpg"], ["Romain Guy from San Francisco, USA", "CC0", "https://commons.wikimedia.org/wiki/File:Mount_Fuji_at_sunset,_March_2025.jpg"], ["kallerna", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Muhammad_Ali_Mosque_1.jpg"], ["Wilfredo Rodríguez (Wilfredor)", "CC0", "https://commons.wikimedia.org/wiki/File:Neuschwanstein_Castle_2024-02.jpg"], ["Wladyslaw", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Toronto_-_ON_-_Toronto_Harbourfront7.jpg"], ["Bernard Gagnon", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Victoria_Falls,_Zimbabwe_01.jpg"]];
+function hCredits() {
+  const L = CRED_PHOTOS.map(
+    (r, i) =>
+      `<li><span>صورة ${i + 1}</span> <bdi dir="ltr">${E(r[0])}</bdi> · <bdi dir="ltr">${E(r[1])}</bdi> · <a href="${E(r[2])}" target="_blank" rel="noopener noreferrer" dir="ltr">Wikimedia Commons</a></li>`
+  ).join('');
+  return `<div class="hdoc"><h3>الشكر والمصادر</h3><p>صور الأماكن في أسئلة الصور من Wikimedia Commons، وكل صورة تحت رخصتها وصاحبها مذكور تحت. الصور اتصغّرت فقط ومفيش تعديل غيره.</p><ul class="hcred">${L}</ul><h3>صور الكلمات المرسومة</h3><p>معظمها من Twemoji (حقوق Twitter, Inc والمساهمين، رخصة CC BY 4.0، <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener noreferrer" dir="ltr">github.com/jdecked/twemoji</a>). باقي الأشكال رسم أصلي.</p><h3>تراخيص</h3><p dir="ltr" style="text-align:left">CC BY 4.0, CC BY 2.0, CC BY-SA 3.0, CC BY-SA 4.0, CC0 (creativecommons.org)</p></div>`;
 }
 function hNews() {
   const N = [
@@ -211,6 +219,7 @@ const HT = {
   how: ['إزاي تلعب', hHow],
   set: ['الإعدادات', hSet],
   about: ['عن اللعبة', hAbout],
+  credits: ['الشكر والمصادر', hCredits],
   news: ['إيه الجديد', hNews],
 };
 function hShow(p) {

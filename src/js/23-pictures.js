@@ -35,6 +35,12 @@ async function picIndex() {
   }
   return PIC.idx;
 }
+// A question with pictures is only dealt when every picture is listed in img/index.json (so none shows "unavailable").
+function picReady(q) {
+  if (!q || !q.imgs || !q.imgs.length) return true;
+  const ix = PIC.idx;
+  return !!ix && q.imgs.every((id) => !!ix[id]);
+}
 async function picGet(id) {
   if (PIC.urls[id]) return PIC.urls[id];
   if (PIC.busy[id]) return PIC.busy[id];
@@ -50,6 +56,12 @@ async function picGet(id) {
     delete PIC.busy[id];
     throw e;
   }
+}
+// Portrait pictures (a tall tower) get a taller box; decided from the loaded image size, not from the file name.
+function picFit(el) {
+  try {
+    el.classList.toggle('tall', el.naturalHeight > el.naturalWidth * 1.2);
+  } catch (e) {}
 }
 function picErr(el) {
   const d = document.createElement('div');
@@ -80,7 +92,7 @@ function qPics(q) {
     const u = PIC.urls[id];
     if (!u) need.push(id);
     const op = i > 0 ? `<span class="pop" aria-hidden="true">${E((q.ops && q.ops[i - 1]) || (q.ops && q.ops.length ? '' : '+'))}</span>` : '';
-    return `${op}<img class="pic" data-pid="${E(id)}" alt="${alt}" ${u ? `src="${u}"` : ''} draggable="false" onerror="picErr(this)">`;
+    return `${op}<img class="pic" data-pid="${E(id)}" alt="${alt}" ${u ? `src="${u}"` : ''} draggable="false" onload="picFit(this)" onerror="picErr(this)">`;
   });
   setTimeout(() => picNeed(need), 0);
   return `<div class="pics ${one ? 'one' : 'multi'} n${q.imgs.length}">${parts.join('')}</div>`;
@@ -108,6 +120,7 @@ window.addEventListener('online', () => {
     if (ix) picKeepAll();
   });
 });
+picIndex();
 setTimeout(() => {
   picIndex().then((ix) => {
     if (ix) picKeepAll();

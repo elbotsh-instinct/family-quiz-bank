@@ -114,6 +114,7 @@ function bbApply() {
           .map((x) => normQ(x))
           .filter((q) => {
             if (!valid(q, c)) return false;
+            if (!picReady(q)) return false;
             const k = (c === WHO ? q.clues[0] : q.q) + (q.imgs.length ? '#' + q.imgs.join(',') : '');
             if (seen[k]) return false;
             seen[k] = 1;

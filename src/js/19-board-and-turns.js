@@ -223,8 +223,12 @@ function playAgain() {
     start();
   });
 }
+let flowKeep = null;
 function render() {
   const a = document.getElementById('app');
+  const fk = S.view === 'setup' && !DISPLAY && typeof W !== 'undefined' ? W.step + ':' + (W.nav || 0) : '';
+  const fw0 = fk ? a.querySelector('.flow .fwrap') : null;
+  const keepTop = fw0 && flowKeep === fk ? fw0.scrollTop : 0;
   a.innerHTML =
     S.view === 'setup'
       ? DISPLAY
@@ -235,6 +239,11 @@ function render() {
         : S.view === 'q'
           ? qView()
           : overView();
+  flowKeep = fk;
+  if (keepTop) {
+    const fw1 = a.querySelector('.flow .fwrap');
+    if (fw1) fw1.scrollTop = keepTop;
+  }
   paintTimer();
   document.documentElement.setAttribute('data-view', S.view);
   document.documentElement.setAttribute('data-turn', S.view === 'q' && S.cur ? S.cur.team : S.turn);
