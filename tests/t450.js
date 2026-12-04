@@ -1,0 +1,15 @@
+const {launch}=require('./cdp.js');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
+(async()=>{const tag=process.argv[3]||'x',W=+process.argv[4]||820,H=+process.argv[5]||1180;
+ const b=await launch(W,H,process.argv[2],true);const J=b.ev;await sl(1500);
+ await J("openHome();hShow('about');0");await sl(300);
+ ok('about has credits button',await J("!!document.querySelector('.hcredb')"));
+ await J("document.querySelector('.hcredb').click();0");await sl(300);
+ ok('credits page lists 17 photos',(await J("document.querySelectorAll('.hcred li').length"))===17);
+ ok('links safe',await J("[...document.querySelectorAll('.hdoc a')].every(a=>a.rel.includes('noopener')&&a.target==='_blank')"));
+ ok('no landmark names leak',await J("!/Eiffel|Louvre|Brandenburg|Petronas|Fuji/i.test(document.getElementById('home').innerText)"));
+ ok('tap targets >=44',await J("[...document.querySelectorAll('.hdoc a')].every(a=>a.getBoundingClientRect().height>=44)"));
+ await b.shot('/tmp/w/cred_'+tag+'.png');
+ await J("hShow('set');sxOpen('about');0");await sl(300);
+ ok('settings row exists',await J("document.getElementById('home').innerText.includes('الشكر والمصادر')"));
+ b.close();console.log(fails?'FAILED '+fails:'ALL PASSED');process.exit(fails?1:0)})();

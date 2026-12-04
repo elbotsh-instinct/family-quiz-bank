@@ -3,6 +3,7 @@ const {launch}=require('./cdp.js');const fs=require('fs');
 const [,,file,out,vp,thArg]=process.argv;const V={phone:[390,844,true],tablet:[820,1180,true],tv:[1920,1080,false]}[vp];
 (async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));fs.mkdirSync(out,{recursive:true});
 const b=await launch(V[0],V[1],file,V[2]);const J=b.ev;await sl(1500);
+await J("(()=>{const D=Date;const T=1796400000000;class FD extends D{constructor(...a){a.length?super(...a):super(T)}static now(){return T}}window.Date=FD;try{BB.at=T}catch(e){}return 0})()");
 await J("window.__skipCount=1;window.__e='';window.onerror=m=>{window.__e+=m+';'};CFG.rm=true;if(window.applyRm)applyRm();sample();start();0");
 await J("(()=>{let x=12345;window.__sr=()=>{x=(x*1103515245+12345)&0x7fffffff;return x/0x7fffffff};Math.random=window.__sr;const st=document.createElement('style');st.textContent='*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}';document.head.appendChild(st);return 0})()");
 const themes=thArg?thArg.split(','):JSON.parse(await J("JSON.stringify(THEMES.map(t=>t[0]))"));
@@ -15,9 +16,17 @@ const S={
  mini:"tStop();S.view='board';S.cur=null;render();miniOpen();0",
  mgame:"miniOpen();MF.go('tf');0",
  settings:"openHome();hShow('set');sxOpen('app');0",
+ set_snd:"openHome();hShow('set');sxOpen('snd');0",
+ set_rules:"openHome();hShow('set');sxOpen('rules');0",
+ set_data:"openHome();hShow('set');sxOpen('data');0",
+ set_about:"openHome();hShow('set');sxOpen('about');0",
+ home:"openHome();0",
+ f_mode:"W.mode='own';W.step='mode';S.view='setup';render();0",
+ f_topics:"W.mode='own';W.step='topics';S.view='setup';render();0",
+ f_teams:"W.mode='own';W.step='teams';S.view='setup';render();0",
 };
 for(const th of [themes[0],...themes]){await J(`setTheme('${th}');0`);
- for(const [n,code] of Object.entries(S)){try{await J("(()=>{try{document.getElementById('home')&&document.getElementById('home').remove()}catch(e){};document.querySelectorAll('.md').forEach(e=>e.remove());return 0})()");}catch(e){}
+ for(const [n,code] of Object.entries(S)){try{await J("(()=>{try{document.getElementById('home')&&document.getElementById('home').remove();W.step='mode'}catch(e){};document.querySelectorAll('.md').forEach(e=>e.remove());return 0})()");}catch(e){}
   try{await J('(()=>{let x=12345;Math.random=()=>{x=(x*1103515245+12345)&0x7fffffff;return x/0x7fffffff};return 0})()');await J(code)}catch(e){console.log('ERR',th,n,(String(e).match(/description":"[^\\]*/)||[''])[0].slice(0,160))}
   await sl(450);await b.shot(`${out}/${vp}_${th}_${n}.png`);}
 }
