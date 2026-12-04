@@ -69,3 +69,9 @@ Running a code formatter over them breaks the update check or the final-file exp
 
 ## Release check
 `./check.sh` builds, checks JS syntax and marker lines, then runs the play tests (t63 full game, t66 final export, t74 mini games). Test scripts are copied in tests/ (t66 also needs final_bank.json, kept out of the repo on purpose).
+
+## Design tokens and the hex ratchet (cleanup stage 1, build 9.10)
+src/css/00-tokens.css holds the colour, spacing, radius, shadow and type-size tokens (`--fq-*`). They are not used yet.
+`python3 hexcheck.py` (run by check.sh) fails when a css file gets a hex colour it did not have before. As hex values
+are replaced by tokens, run `python3 hexcheck.py --update` to lower tests/hex-baseline.json. Visual check for every
+cleanup stage: `allshots.sh` (tests/shots.js) takes all screens x 7 themes x phone/tablet/TV, `pdiff.py` compares two sets.

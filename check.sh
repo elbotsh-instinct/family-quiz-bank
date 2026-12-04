@@ -27,6 +27,8 @@ print(('PASS' if 300000<big<4000000 else 'FAIL')+'  size %d'%big)
 sys.exit(0 if not miss and 300000<big<4000000 else 1)
 PY
 [ $? -ne 0 ] && F=1
+# colours: no new hex outside the tokens file (ratchet, see hexcheck.py)
+python3 hexcheck.py || F=1
 # name written once: only src/js/02 may hold the literal game name
 n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/02-state-and-storage.js " ] && ok "game name written in one place (APP_NAME)" || bad "game name found in: $n"
 # 2 play tests
