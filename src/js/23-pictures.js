@@ -67,11 +67,13 @@ function picFit(el) {
 // A picture must never push the help buttons under the fixed answer bar. If it does, shrink the picture by the overlap
 // (down to 120 px); what is still too tall stays reachable by scrolling. Measured on the screen, no device checks.
 function picFitRetry() {
-  [0, 120, 350, 700].forEach((t) => setTimeout(picFitView, t));
+  [0, 120, 350, 700, 1200, 2000].forEach((t) => setTimeout(picFitView, t));
 }
 function picFitView() {
   try {
     const ps = document.querySelectorAll('.pics .pic');
+    const qEl = document.querySelector('.q');
+    if (qEl) qEl.classList.toggle('picside', ps.length > 0 && window.innerWidth >= 1100);
     const lfp = document.querySelector('.q .lfp');
     const bar = document.querySelector('.btns.act');
     if (!ps.length || !lfp || !bar) return;
