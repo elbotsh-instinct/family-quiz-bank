@@ -46,3 +46,8 @@ The code is being cleaned in small phases (split into files, formatting, dead CS
 The game reads its own source text, so these lines must stay exactly as written (no spaces around `=`):
 `const VER='..';`, `const APP_BUILD=..;`, `const SRCB='';`, `const PRE=null;`, `const SAMPLE=[`, `const TYS=`.
 Running a code formatter over them breaks the update check or the final-file export. build.py and the tests catch it.
+
+## Home slots (Round 5 art drop-in)
+- Room: set `--home-room-img: url(...)` on `.home` and `data-room="img"` on the `.home` element; the drawn SVG scene is then hidden.
+- Logo: `HLOGO` in src/js/15-home.js is the only place the logo markup lives.
+- Icons: use `ico('name')` (src/js/02-state-and-storage.js) for drawn icons. Do not use emoji as icons.
