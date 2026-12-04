@@ -25,7 +25,7 @@ function loadState() {
   let x = null;
   try {
     x = JSON.parse(localStorage.getItem(SK) || 'null');
-  } catch (e) {}
+  } catch (e) { diag('02-state-and-storage.js:28', e); }
   try {
     if (!x || !Array.isArray(x.names) || !Array.isArray(x.pl) || !x.bank) return fresh();
     const f = fresh();
@@ -80,7 +80,7 @@ let S = loadState();
 let CFG = { mute: false, vol: 0.6, ts: 1 };
 try {
   Object.assign(CFG, JSON.parse(localStorage.getItem('fqecfg') || '{}'));
-} catch (e) {}
+} catch (e) { diag('02-state-and-storage.js:83', e); }
 let TIME = [30, 45, 60, 90].includes(CFG.tl) ? CFG.tl : 60;
 const rmOn = () => {
   if (typeof CFG.rm === 'boolean') return CFG.rm;
@@ -102,12 +102,12 @@ if (PRE && PRE.names && CFG.nmv !== PRE.v) {
     S.names = PRE.names.slice(0, 2).map(String);
     localStorage.setItem('fqecfg', JSON.stringify(CFG));
     localStorage.setItem(SK, JSON.stringify(S));
-  } catch (e) {}
+  } catch (e) { diag('02-state-and-storage.js:105', e); }
 }
 const saveCfg = () => {
   try {
     localStorage.setItem('fqecfg', JSON.stringify(CFG));
-  } catch (e) {}
+  } catch (e) { diag('02-state-and-storage.js:110', e); }
 };
 let CFGTH = 1;
 let storageOk = true;

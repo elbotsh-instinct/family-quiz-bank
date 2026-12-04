@@ -31,10 +31,10 @@ function pub(m) {
   m.id = Date.now() + '.' + ++__mid + Math.random();
   try {
     if (DW && !DW.closed) DW.postMessage(m, '*');
-  } catch (e) {}
+  } catch (e) { diag('09-display-sync-and-toolbar.js:34', e); }
   try {
     CH && CH.postMessage(m);
-  } catch (e) {}
+  } catch (e) { diag('09-display-sync-and-toolbar.js:37', e); }
 }
 function pubState() {
   try {
@@ -47,7 +47,7 @@ function pubState() {
     if (S.view === 'q' && S.cur && S.cur.ans && !S.cur.chal && S.bank[S.cur.team] && S.bank[S.cur.team][S.cur.cat])
       bank[S.cur.team][S.cur.cat][S.cur.d] = S.bank[S.cur.team][S.cur.cat][S.cur.d];
     pub({ type: 'state', S: Object.assign({}, S, { bank, hist: [] }), theme: CFG.theme });
-  } catch (e) {}
+  } catch (e) { diag('09-display-sync-and-toolbar.js:50', e); }
 }
 function openDisplay() {
   try {
@@ -56,7 +56,7 @@ function openDisplay() {
       pubState();
       pub({ type: 't', left: tmr.left, run: tmr.run });
     }, 1200);
-  } catch (e) {}
+  } catch (e) { diag('09-display-sync-and-toolbar.js:59', e); }
 }
 function showRev(a) {
   if (!a) return;
@@ -96,7 +96,7 @@ function onMsg(m) {
       fx(m.ok, m.p, m.msg, m.tm);
       if (m.ok !== undefined && !m.msg) showRev(m.ans);
     }
-  } catch (e) {}
+  } catch (e) { diag('09-display-sync-and-toolbar.js:99', e); }
 }
 window.addEventListener('message', (e) => onMsg(e.data));
 if (CH) CH.onmessage = (e) => onMsg(e.data);
@@ -105,10 +105,10 @@ if (DISPLAY) {
     const o = window.parent !== window ? window.parent : window.opener;
     try {
       o && o.postMessage({ type: 'ready' }, '*');
-    } catch (e) {}
+    } catch (e) { diag('09-display-sync-and-toolbar.js:108', e); }
     try {
       CH && CH.postMessage({ type: 'ready' });
-    } catch (e) {}
+    } catch (e) { diag('09-display-sync-and-toolbar.js:111', e); }
   });
 }
 let TBOPEN = false;

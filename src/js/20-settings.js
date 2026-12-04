@@ -42,7 +42,7 @@ function utoast(msg, undo) {
     d.remove();
     try {
       undo();
-    } catch (e) {}
+    } catch (e) { diag('20-settings.js:45', e); }
   };
   document.body.appendChild(d);
   d.t = setTimeout(() => d.remove(), 7000);
@@ -115,7 +115,7 @@ function bkBuild() {
     try {
       const v = localStorage.getItem(k);
       if (v != null) keys[k] = v;
-    } catch (e) {}
+    } catch (e) { diag('20-settings.js:118', e); }
   });
   const d = new Date(),
     p2 = (n) => String(n).padStart(2, '0');
@@ -134,7 +134,7 @@ function bkExport() {
   a.click();
   try {
     toast('اتحفظت نسخة احتياطية');
-  } catch (e) {}
+  } catch (e) { diag('20-settings.js:137', e); }
 }
 // secondary path: the system share sheet, only where the browser can share files (feature detection)
 function bkCanShare() {
@@ -268,13 +268,13 @@ function sxClearAll() {
     save();
     try {
       render();
-    } catch (e) {}
+    } catch (e) { diag('20-settings.js:271', e); }
     utoast('اتمسح كل حاجة', () => {
       S = JSON.parse(bak);
       save();
       try {
         render();
-      } catch (e) {}
+      } catch (e) { diag('20-settings.js:277', e); }
     });
   });
 }

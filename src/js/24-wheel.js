@@ -64,7 +64,7 @@ function wheelSpin() {
     }
     try {
       jingle(1);
-    } catch (e) {}
+    } catch (e) { diag('24-wheel.js:67', e); }
   };
   if (!g) return;
   if (rmOn()) {

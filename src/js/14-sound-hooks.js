@@ -6,7 +6,7 @@
       const r = o.apply(this, arguments);
       try {
         f();
-      } catch (e) {}
+      } catch (e) { diag('14-sound-hooks.js:9', e); }
       return r;
     };
   };

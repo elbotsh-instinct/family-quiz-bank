@@ -296,7 +296,7 @@ render();
 try {
   if (PRE === null && !DISPLAY && !window.__noHome) openHome();
   else openSplash();
-} catch (e) {}
+} catch (e) { diag('19-board-and-turns.js:299', e); }
 window.addEventListener('beforeunload', (e) => {
   if (S.view === 'board' || S.view === 'q') {
     e.preventDefault();

@@ -101,7 +101,7 @@ function postRender() {
         requestAnimationFrame(st);
       }
     });
-  } catch (e) {}
+  } catch (e) { diag('08-themes-and-effects.js:104', e); }
 }
 function flyPts(p, t) {
   try {
@@ -132,10 +132,10 @@ function flyPts(p, t) {
     );
     an.onfinish = () => d.remove();
     setTimeout(() => d.remove(), 1500);
-  } catch (e) {}
+  } catch (e) { diag('08-themes-and-effects.js:135', e); }
 }
 const buzz = (n) => {
   try {
     CFG.hap !== false && navigator.vibrate && navigator.vibrate(n);
-  } catch (e) {}
+  } catch (e) { diag('08-themes-and-effects.js:140', e); }
 };

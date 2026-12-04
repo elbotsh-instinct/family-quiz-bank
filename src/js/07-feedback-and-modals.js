@@ -100,7 +100,7 @@ function closeModal() {
   if (MDPREV && document.contains(MDPREV)) {
     try {
       MDPREV.focus({ preventScroll: true });
-    } catch (e) {}
+    } catch (e) { diag('07-feedback-and-modals.js:103', e); }
   }
   MDPREV = null;
 }
@@ -144,7 +144,7 @@ function modal(h) {
     bx.setAttribute('tabindex', '-1');
     try {
       bx.focus({ preventScroll: true });
-    } catch (e) {}
+    } catch (e) { diag('07-feedback-and-modals.js:147', e); }
   }
 }
 function ask(msg, okl, cb) {

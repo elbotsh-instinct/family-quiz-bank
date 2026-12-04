@@ -17,7 +17,7 @@ function flowGo(s) {
   render();
   try {
     window.scrollTo(0, 0);
-  } catch (e) {}
+  } catch (e) { diag('18-flow.js:20', e); }
 }
 function cells() {
   const o = [];
@@ -395,7 +395,7 @@ applyTheme = function () {
     );
     const m = document.querySelector('meta[name=theme-color]');
     if (m && document.documentElement.hasAttribute('data-light')) m.content = '#f6efe4';
-  } catch (e) {}
+  } catch (e) { diag('18-flow.js:398', e); }
 };
 // ---- 6.1 ambience layer
 (function () {
@@ -477,7 +477,7 @@ function flyPts(txt, from, t) {
       }),
     );
     setTimeout(() => d.remove(), 750);
-  } catch (e) {}
+  } catch (e) { diag('18-flow.js:480', e); }
 }
 (function () {
   if (typeof award !== 'function') return;
@@ -493,7 +493,7 @@ function flyPts(txt, from, t) {
         t = S.cur.team;
         tx = '+' + (parseInt(p.textContent) || '');
       }
-    } catch (e) {}
+    } catch (e) { diag('18-flow.js:496', e); }
     const x = _a.apply(this, arguments);
     if (r) setTimeout(() => flyPts(tx, r, t), 30);
     return x;

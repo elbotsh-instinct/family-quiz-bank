@@ -9,7 +9,7 @@ async function picFetch(url, asJson) {
   let c = null;
   try {
     c = await caches.open(PIC.cache);
-  } catch (e) {}
+  } catch (e) { diag('23-pictures.js:12', e); }
   let r = null;
   try {
     r = await fetch(url);
@@ -62,7 +62,7 @@ function picFit(el) {
   try {
     el.classList.toggle('tall', el.naturalHeight > el.naturalWidth * 1.2);
     picFitRetry();
-  } catch (e) {}
+  } catch (e) { diag('23-pictures.js:65', e); }
 }
 // A picture must never push the help buttons under the fixed answer bar. If it does, shrink the picture by the overlap
 // (down to 120 px); what is still too tall stays reachable by scrolling. Measured on the screen, no device checks.
@@ -119,7 +119,7 @@ function picFitView() {
       }
     }
     shrink(120); // 4: the picture once more (not below 120 px)
-  } catch (e) {}
+  } catch (e) { diag('23-pictures.js:122', e); }
 }
 window.addEventListener('resize', () => { setTimeout(picFitView, 150); setTimeout(picFitView, 450); });
 function picErr(el) {
@@ -171,7 +171,7 @@ async function picKeepAll() {
       const id = ids[i++];
       try {
         await picGet(id);
-      } catch (e) {}
+      } catch (e) { diag('23-pictures.js:174', e); }
     }
   };
   await Promise.all([w(), w(), w()]);

@@ -274,7 +274,7 @@ try {
 const mSeenSave = () => {
   try {
     localStorage.setItem(MSEENK, JSON.stringify(MSEEN));
-  } catch (e) {}
+  } catch (e) { diag('13-mini-games.js:277', e); }
 };
 // Pick n indexes of pool `name` (length len) that were not shown yet; marks them shown.
 function mFresh(name, len, n) {

@@ -175,7 +175,7 @@ function finish(ok, p, x) {
       qq = c.alt && q0.alt ? q0.alt : q0;
     window.__lastA = qq.a || '';
     seenMark(c.cat, qq);
-  } catch (e) {}
+  } catch (e) { diag('05-turn-flow.js:178', e); }
   S.log.push({
     t: c.team,
     p: c.who,

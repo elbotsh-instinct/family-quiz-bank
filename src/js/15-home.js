@@ -3,11 +3,11 @@ const HK = 'fqehist';
 let HIST = [];
 try {
   HIST = JSON.parse(localStorage.getItem(HK) || '[]');
-} catch (e) {}
+} catch (e) { diag('15-home.js:6', e); }
 const hSave = () => {
   try {
     localStorage.setItem(HK, JSON.stringify(HIST.slice(0, 50)));
-  } catch (e) {}
+  } catch (e) { diag('15-home.js:10', e); }
 };
 let HP = 'main';
 const hLive = () =>
@@ -139,7 +139,7 @@ function pushHist() {
       pl,
     });
     hSave();
-  } catch (e) {}
+  } catch (e) { diag('15-home.js:142', e); }
 }
 function hHow() {
   return `<div class="hdoc"><h3>اللعبة في دقيقة</h3><ul><li>فريقين، وكل فريق بيجاوب أسئلة الفريق التاني.</li><li>اختاروا كاتيجوري ومستوى، والمستوى الأعلى بنقط أكتر.</li><li>عندكم 60 ثانية للسؤال، والمنظم يدوس صح أو غلط.</li><li>الغلط بصفر ومفيش سرقة. لو التحدي شغال، الفريق التاني يقدر يجاوب بنص النقط.</li></ul><h3>الوسائل المساعدة</h3><ul><li><b>اختيارات:</b> بتظهر الاختيارات والنقط بتقل.</li><li><b>تلميح:</b> بينزل من النقط.</li><li><b>غيّر السؤال:</b> سؤال بديل في نفس الخانة.</li></ul><h3>ألعاب سريعة</h3><ul><li>دويلو بين لاعبين، وألعاب للفرق زي مين أنا؟ وأتوبيس كومبليت.</li><li>الفايز يقدر ياخد +10 في نقط المسابقة (من الإعدادات).</li></ul><h3>نصايح</h3><ul><li>حطوا التابلت في النص وكل واحد يمسكه بدوره.</li><li>زر "تراجع" فوق بيرجّع آخر خطوة.</li></ul></div>`;
@@ -172,17 +172,17 @@ function hSeen() {
     SEEN = {};
     try {
       localStorage.removeItem(SEENK);
-    } catch (e) {}
+    } catch (e) { diag('15-home.js:175', e); }
     utoast('اتصفّر سجل الأسئلة', () => {
       SEEN = JSON.parse(bak);
       try {
         localStorage.setItem(SEENK, bak);
-      } catch (e) {}
+      } catch (e) { diag('15-home.js:180', e); }
     });
   });
 }
 function hAbout() {
-  return `<div class="hdoc c"><div class="habout">${HLOGO}</div><h3>${APP_NAME}</h3><p>الإصدار ${VER} (نسخة التحرير)</p><p>لعبة أسئلة للعيلة على تابلت واحد. بتشتغل من غير إنترنت، وكل حاجة (الأسئلة والنقط والسجل) محفوظة على الجهاز ده بس.</p><p><button type="button" class="hcredb" onclick="hShow('credits')">الشكر والمصادر</button></p><p>فريقين، كاتيجوريز، وسائل مساعدة، تحدي، وألعاب سريعة بين الجولات.</p></div>`;
+  return `<div class="hdoc c"><div class="habout">${HLOGO}</div><h3>${APP_NAME}</h3><p id="verLine" role="button" tabindex="0" onclick="diagTap()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();diagTap()}">الإصدار ${VER} (نسخة التحرير)</p><p>لعبة أسئلة للعيلة على تابلت واحد. بتشتغل من غير إنترنت، وكل حاجة (الأسئلة والنقط والسجل) محفوظة على الجهاز ده بس.</p><p><button type="button" class="hcredb" onclick="hShow('credits')">الشكر والمصادر</button></p><p>فريقين، كاتيجوريز، وسائل مساعدة، تحدي، وألعاب سريعة بين الجولات.</p></div>`;
 }
 const CRED_PHOTOS = [["Marcin Konsek", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:2016_Kuala_Lumpur,_Petronas_Towers_(21).jpg"], ["Jebulon", "CC0", "https://commons.wikimedia.org/wiki/File:Acropolis_Parthenon_Athens_Greece.jpg"], ["Konevi", "CC0", "https://commons.wikimedia.org/wiki/File:Al-Masjid_An-Nabawi_(Bird%27s_Eye_View).jpg"], ["Ahmedsalahemam", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Alexandria_library_(1).jpg"], ["Ricardo Liberato", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:All_Gizah_Pyramids.jpg"], ["Satdeep Gill", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Angkor_Wat_with_its_reflection_(cropped).jpg"], ["Wilfredo Rodríguez (Wilfredor)", "CC0", "https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_de_l%27%C3%89toile_at_night_vertical_fix.jpg"], ["CEphoto, Uwe Aranas", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Badaling_China_Great-Wall-of-China-01.jpg"], ["Thomas Wolf, www.foto-tw.de", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Brandenburger_Tor_morgens.jpg"], ["Laika ac", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Burj_Khalifa_(16260269606).jpg"], ["BavKraft", "CC0", "https://commons.wikimedia.org/wiki/File:Cairo_Tower_in_2025.jpg"], ["Daniel Schwen", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Chichen_Itza_3.jpg"], ["Arne Müseler", "CC BY-SA 3.0 de", "https://commons.wikimedia.org/wiki/File:Christ_the_Redeemer_-_Cristo_Redentor.jpg"], ["Argenberg", "CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Citadel_of_Qaitbay,_Alexandria,_Egypt.jpg"], ["لا روسا", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Citadel_of_Qaitbay_014.JPG"], ["Diliff", "CC BY 3.0", "https://commons.wikimedia.org/wiki/File:Clock_Tower_-_Palace_of_Westminster,_London_-_September_2006-2.jpg"], ["Diliff", "CC BY-SA 2.5", "https://commons.wikimedia.org/wiki/File:Colosseum_in_Rome-April_2007-1-_copie_2B.jpg"], ["Jebulon", "CC0", "https://commons.wikimedia.org/wiki/File:Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg"], ["Axel Tschentscher", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Empire_State_Building_From_Rooftop_2019-10-05_19-11.jpg"], ["Moonik", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Exterior_of_Sultan_Ahmed_I_Mosque_in_Istanbul,_Turkey_002.jpg"], ["PaestumPaestum", "CC BY 4.0", "https://commons.wikimedia.org/wiki/File:Exterior_of_the_Leaning_Tower_(Pisa)_in_April_2024.jpg"], ["Ahmed Al.Badawy from Cairo, Egypt", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Flickr_-_HuTect_ShOts_-_Citadel_of_Salah_El.Din_and_Masjid_Muhammad_Ali_%D9%82%D9%84%D8%B9%D8%A9_%D8%B5%D9%84%D8%A7%D8%AD_%D8%A7%D9%84%D8%AF%D9%8A%D9%86_%D8%A7%D9%84%D8%A3%D9%8A%D9%88%D8%A8%D9%8A_%D9%88%D9%85%D8%B3%D8%AC%D8%AF_%D9%85%D8%AD%D9%85%D8%AF_%D8%B9%D9%84%D9%8A_-_Cairo_-_Egypt_-_17_04_2010_(4).jpg"], ["Cary Bass", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_Yang_Ming_Line.jpg"], ["Petar Milošević", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Great_Sphinx_of_Giza_(%D8%A3%D8%A8%D9%88_%D8%A7%D9%84%D9%87%D9%88%D9%84).jpg"], ["Arild Vågen", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Hagia_Sophia_Mars_2013.jpg"], ["Daniel Case", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Hall_of_Supreme_Harmony,_Forbidden_City,_Beijing,_with_tourists.jpg"], ["Godot13", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Jerusalem-2013-Al-Aqsa_Mosque_04.jpg"], ["Godot13", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Jerusalem-2013-Temple_Mount-Dome_of_the_Rock_%26_Chain_02.jpg"], ["Benh LIEU SONG (Flickr)", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Louvre_Museum_Wikimedia_Commons.jpg"], ["Юрий Д.К.", "CC BY 4.0", "https://commons.wikimedia.org/wiki/File:Moscow_-_2025_-_Daytime_view_of_St._Basil%27s_Cathedral_from_Vasilyevsky_Spusk.jpg"], ["Romain Guy from San Francisco, USA", "CC0", "https://commons.wikimedia.org/wiki/File:Mount_Fuji_at_sunset,_March_2025.jpg"], ["kallerna", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Muhammad_Ali_Mosque_1.jpg"], ["Wilfredo Rodríguez (Wilfredor)", "CC0", "https://commons.wikimedia.org/wiki/File:Neuschwanstein_Castle_2024-02.jpg"], ["Allard Schmidt (The Netherlands)", "Public domain", "https://commons.wikimedia.org/wiki/File:Peru_Machu_Picchu_Sunrise.jpg"], ["Bernard Gagnon", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Sagrada_Familia_03.jpg"], ["William Warby", "CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Statue_of_Liberty,_NY.jpg"], ["Diego Delso", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Stonehenge,_Condado_de_Wiltshire,_Inglaterra,_2014-08-12,_DD_18.JPG"], ["Mfield, Matthew Field, http://www.photography.mattfield.com", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Sydney_opera_house_side_view.jpg"], ["Dhirad, picture edited by J. A. Knudsen", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Taj_Mahal_in_March_2004.jpg"], ["Diego Delso", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Templo_de_Karnak,_Luxor,_Egipto,_2022-04-03,_DD_144.jpg"], ["Diego Delso", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Templo_de_Rams%C3%A9s_II,_Abu_Simbel,_Egipto,_2022-04-02,_DD_03.jpg"], ["Adli Wahid Minor modifications made by Basile Morin, from the original version.", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj_-_edited.jpg"], ["Diego Delso", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:The_Treasury,_Petra,_Jordan5.jpg"], ["Wladyslaw", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Toronto_-_ON_-_Toronto_Harbourfront7.jpg"], ["Benh LIEU SONG", "Public domain", "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg"], ["Bernard Gagnon", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Victoria_Falls,_Zimbabwe_01.jpg"]];
 function hCredits() {
@@ -281,7 +281,7 @@ function openHome() {
   if (DISPLAY || PRE !== null || document.getElementById('home')) return;
   try {
     closeModal();
-  } catch (e) {}
+  } catch (e) { diag('15-home.js:284', e); }
   const h = document.createElement('div');
   h.id = 'home';
   h.className = 'home';
@@ -300,7 +300,7 @@ function openHome() {
         save();
         pushHist();
       }
-    } catch (e) {}
+    } catch (e) { diag('15-home.js:303', e); }
   };
 })();
 // History must match the final result: undo from the result screen removes the entry (it is written again when the game ends again),
@@ -318,7 +318,7 @@ function histSync() {
       HIST[0].w = S.score[0] === S.score[1] ? -1 : S.score[0] > S.score[1] ? 0 : 1;
       hSave();
     }
-  } catch (e) {}
+  } catch (e) { diag('15-home.js:321', e); }
 }
 (() => {
   const u = undo,

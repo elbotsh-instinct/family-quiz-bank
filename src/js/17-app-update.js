@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=926;
+const APP_BUILD=927;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const AU = {
   st: 'idle',
@@ -14,7 +14,7 @@ function appBase() {
 }
 try {
   AU.at = +localStorage.getItem('fqeupdchk') || 0;
-} catch (e) {}
+} catch (e) { diag('17-app-update.js:17', e); }
 function appStatusHTML() {
   let cls = 'off',
     txt,
@@ -92,7 +92,7 @@ function appCheck(manual) {
       AU.at = Date.now();
       try {
         localStorage.setItem('fqeupdchk', AU.at);
-      } catch (e) {}
+      } catch (e) { diag('17-app-update.js:95', e); }
       if (j && +j.build > APP_BUILD) {
         const first = !AU.latest || +AU.latest.build !== +j.build;
         AU.st = 'new';
@@ -102,12 +102,12 @@ function appCheck(manual) {
         let tried = '';
         try {
           tried = localStorage.getItem('fqeupdtry') || '';
-        } catch (e) {}
+        } catch (e) { diag('17-app-update.js:105', e); }
         const loop = tried.split(':')[0] === String(j.build) && Date.now() - +tried.split(':')[1] < 600000;
         if (!manual && !loop && first)
           try {
             toast(AU.must ? 'فيه تحديث مهم للعبة، افتح الإعدادات' : 'فيه إصدار جديد، افتح الإعدادات');
-          } catch (e) {}
+          } catch (e) { diag('17-app-update.js:110', e); }
         if (AU.must) mustBanner();
         swKick(first);
         swRetry();
@@ -134,7 +134,7 @@ async function appApply() {
     if (t.length < 200000 || !bm || +bm[1] !== +AU.latest.build || t.lastIndexOf('</html>') < t.length - 40) throw 0;
     try {
       localStorage.setItem('fqeupdtry', AU.latest.build + ':' + Date.now());
-    } catch (e) {}
+    } catch (e) { diag('17-app-update.js:137', e); }
     if (window.caches) {
       const c = await caches.open('fq-app');
       await c.put(
@@ -144,7 +144,7 @@ async function appApply() {
     }
     try {
       toast('اتحدّثت اللعبة');
-    } catch (e) {}
+    } catch (e) { diag('17-app-update.js:147', e); }
     setTimeout(() => location.reload(), 600);
   } catch (e) {
     AU.st = 'offline';
@@ -164,7 +164,7 @@ function swKick(force) {
   AU.kickAt = Date.now();
   try {
     AU.reg.update().catch(() => {});
-  } catch (e) {}
+  } catch (e) { diag('17-app-update.js:167', e); }
 }
 function swRetry() {
   if (AU.ready || AU.st !== 'new') return;
@@ -210,7 +210,7 @@ if (AU.web && 'serviceWorker' in navigator) {
       .catch(() => {});
     try {
       navigator.storage && navigator.storage.persist && navigator.storage.persist();
-    } catch (e) {}
+    } catch (e) { diag('17-app-update.js:213', e); }
   });
 }
 setTimeout(() => {
@@ -230,7 +230,7 @@ function apkHTML() {
   let cur = '';
   try {
     cur = FQApp.versionName();
-  } catch (e) {}
+  } catch (e) { diag('17-app-update.js:233', e); }
   if (APK.st === 'new') {
     cls = 'wait';
     txt =
@@ -281,7 +281,7 @@ function apkCheck(manual) {
         if (!manual)
           try {
             toast('فيه تحديث للتطبيق، افتح الإعدادات');
-          } catch (e) {}
+          } catch (e) { diag('17-app-update.js:284', e); }
       } else APK.st = 'ok';
       apkRender();
     })
@@ -298,7 +298,7 @@ function apkInstall() {
   if (APK.st === 'ready') {
     try {
       if (FQApp.reopen()) return;
-    } catch (e) {}
+    } catch (e) { diag('17-app-update.js:301', e); }
   }
   APK.st = 'dl';
   APK.p = 0;

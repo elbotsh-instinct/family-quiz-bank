@@ -17,7 +17,7 @@ function bbFile(f) {
           'fqebankmeta',
           JSON.stringify({ at: Date.now(), v: j.version || '', src: 'manual' }),
         );
-      } catch (e) {}
+      } catch (e) { diag('12-bank-backup-and-seen.js:20', e); }
       BB.msg =
         'اتحمّل ملف البنك (' +
         String(j.version || '') +
@@ -43,24 +43,24 @@ const SEENK = 'fqeseen';
 let SEEN = {};
 try {
   SEEN = JSON.parse(localStorage.getItem(SEENK) || '{}');
-} catch (e) {}
+} catch (e) { diag('12-bank-backup-and-seen.js:46', e); }
 const seenKey = (c, q) =>
   c + '|' + ((c === WHO ? q.clues && q.clues[0] : q.q) || '').trim().slice(0, 80) + (q.imgs && q.imgs.length ? '#' + q.imgs.join(',') : '');
 const seenMark = (c, q) => {
   try {
     SEEN[seenKey(c, q)] = 1;
     localStorage.setItem(SEENK, JSON.stringify(SEEN));
-  } catch (e) {}
+  } catch (e) { diag('12-bank-backup-and-seen.js:53', e); }
 };
 function seenClear() {
   SEEN = {};
   try {
     MSEEN = {};
     localStorage.removeItem(MSEENK);
-  } catch (e) {}
+  } catch (e) { diag('12-bank-backup-and-seen.js:60', e); }
   try {
     localStorage.removeItem(SEENK);
-  } catch (e) {}
+  } catch (e) { diag('12-bank-backup-and-seen.js:63', e); }
   BB.msg = 'اتصفّر سجل الأسئلة اللي اتسألت قبل كده';
   BB.ok = true;
   render();
@@ -132,7 +132,7 @@ function bbApply() {
           pool.forEach((q) => delete SEEN[seenKey(c, q)]);
           try {
             localStorage.setItem(SEENK, JSON.stringify(SEEN));
-          } catch (e) {}
+          } catch (e) { diag('12-bank-backup-and-seen.js:135', e); }
           BB.reset = (BB.reset || 0) + 1;
         }
       }

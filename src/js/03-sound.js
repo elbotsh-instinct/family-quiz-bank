@@ -37,7 +37,7 @@ function beep(f, d, type, gain) {
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.start(t);
     o.stop(t + d + 0.02);
-  } catch (e) {}
+  } catch (e) { diag('03-sound.js:40', e); }
 }
 function jingle(ok) {
   if (ok) {

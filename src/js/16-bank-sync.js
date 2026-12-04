@@ -27,7 +27,7 @@ function bankMeta() {
         src = bankMeta().src === 'manual' ? 'manual' : 'cache';
       }
     }
-  } catch (e) {}
+  } catch (e) { diag('16-bank-sync.js:30', e); }
   if (!j) {
     try {
       const el = document.getElementById('bbemb');
@@ -38,7 +38,7 @@ function bankMeta() {
           src = 'builtin';
         }
       }
-    } catch (e) {}
+    } catch (e) { diag('16-bank-sync.js:41', e); }
   }
   BB.snap = j;
   BB.src = src;
@@ -76,7 +76,7 @@ function bankSync(manual) {
           'fqebankmeta',
           JSON.stringify({ at: BB.at, v: j.version || '', src: 'online' }),
         );
-      } catch (e) {}
+      } catch (e) { diag('16-bank-sync.js:79', e); }
       if (manual) toast('اتحدّثت الأسئلة');
     })
     .catch(() => {
@@ -132,7 +132,7 @@ function bankStatusRender(full) {
   if (full && S.view === 'setup' && W.step === 'topics' && !document.getElementById('home')) {
     try {
       render();
-    } catch (e) {}
+    } catch (e) { diag('16-bank-sync.js:135', e); }
   }
 }
 setTimeout(() => bankSync(false), 300);

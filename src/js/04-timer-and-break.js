@@ -31,13 +31,13 @@ function keepLeft() {
 window.addEventListener('pagehide', () => {
   try {
     save();
-  } catch (e) {}
+  } catch (e) { diag('04-timer-and-break.js:34', e); }
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden)
     try {
       save();
-    } catch (e) {}
+    } catch (e) { diag('04-timer-and-break.js:40', e); }
 });
 function tick() {
   const l = Math.max(0, Math.ceil((tmr.end - Date.now()) / 1000));

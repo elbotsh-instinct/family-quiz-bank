@@ -97,10 +97,10 @@ async function roomLoad() {
         const sc = pk.layers[id].src;
         const u = /^data:/.test(sc) ? sc : URL.createObjectURL(await picFetch(sc));
         ROOM.urls[id] = roomKey(await roomLoadImg(u), pk.layers[id].key, pk.layers[id].trim);
-      } catch (e) {}
+      } catch (e) { diag('22-room-layers.js:100', e); }
     }
     ROOM.ok = Object.keys(ROOM.urls).length > 0;
-  } catch (e) {}
+  } catch (e) { diag('22-room-layers.js:103', e); }
   return ROOM.ok;
 }
 // Replace SVG groups with pictures. Groups without a picture stay as drawn.
