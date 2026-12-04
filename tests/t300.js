@@ -1,0 +1,11 @@
+const {launch}=require('./cdp.js');const {execSync}=require('child_process');
+(async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
+const c=await launch(1340,800,'http://127.0.0.1:8765/index.html',false);const J=c.ev;await sl(3500);
+console.log('old',await J("VER"));
+await J("sample();S.names=['فريق الصقور','فريق النمور'];save();start();pick(0,0);0");await sl(500);
+await J("S.used[0][1][1]=true;save();0");
+console.log('before',await J("S.view+' '+S.used[0].length+' '+S.score"));
+execSync('cp /tmp/w/pg_new/index.html /tmp/w/pg_new/version.json /tmp/w/site/');
+await J("appCheck(true);0");await sl(1500);await J("appApply();0");await sl(3500);
+console.log('after',await J("VER+' '+S.view+' '+S.used[0].length+' '+S.used[0][1][1]+' '+S.used[1].length+' '+JSON.stringify(S.score)+' cur='+JSON.stringify(S.cur&&[S.cur.cat,S.cur.d])"));
+c.close()})();
