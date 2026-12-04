@@ -26,7 +26,7 @@ python3 build.py --bank bank.json --out dist
 ```
 
 Writes `dist/index.html` (game with the built-in offline bank), `dist/version.json` and the static files.
-Version: `const VER` in `src/js/01-core.js` and `const APP_BUILD` in `src/js/06-app-update.js`. Raise both for every release; `build` must always grow, or the update button will not offer it.
+Version: `const VER` in `src/js/06-lifelines-undo-import.js` and `const APP_BUILD` in `src/js/17-app-update.js`. Raise both for every release; `build` must always grow, or the update button will not offer it.
 
 ## Publish (order matters)
 
@@ -41,3 +41,8 @@ Private question sets stay on the device (browser storage). They must never be a
 ## Status
 
 The code is being cleaned in small phases (split into files, formatting, dead CSS removal, fewer `!important`). Every phase must keep the screens pixel-identical and pass the tests before it ships.
+
+## Do not reformat these lines
+The game reads its own source text, so these lines must stay exactly as written (no spaces around `=`):
+`const VER='..';`, `const APP_BUILD=..;`, `const SRCB='';`, `const PRE=null;`, `const SAMPLE=[`, `const TYS=`.
+Running a code formatter over them breaks the update check or the final-file export. build.py and the tests catch it.
