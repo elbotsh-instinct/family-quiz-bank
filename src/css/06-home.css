@@ -436,6 +436,49 @@ button.hset {
     transform: translateY(-8px);
   }
 }
+/* extra scene motion: lights, stars, clock, plant */
+.hscene .bl {
+  animation: hbulb 3.6s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.hscene .tw {
+  animation: htwk 4.5s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.hscene .hand {
+  transform-box: view-box;
+  transform-origin: 610px 128px;
+  animation: hclock 120s linear infinite;
+}
+.hscene .plant {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: hplant 8s ease-in-out infinite;
+}
+@keyframes hbulb {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes htwk {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes hclock {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hplant {
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .hscene * {
     animation: none !important;
