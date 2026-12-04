@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=915;
+const APP_BUILD=916;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const AU = {
   st: 'idle',
@@ -46,7 +46,21 @@ function appStatusHTML() {
       '<button type="button" class="fref" ' +
       (AU.st === 'busy' || AU.st === 'applying' ? 'disabled' : '') +
       ' onclick="appCheck(true)">شوف فيه تحديث؟</button>';
-  return `<div class="fsync" id="fupd"><i class="sdot ${cls}"></i><span>${txt}</span>${btn}</div>`;
+  const last = AU.at ? new Date(AU.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '—';
+  const info = `<small class="fbld" dir="rtl">البيلد <bdi>${APP_BUILD}</bdi> · آخر فحص ${last} · التحديث التلقائي: ${swState()}</small>`;
+  return `<div class="fsync" id="fupd"><i class="sdot ${cls}"></i><span>${txt}${info}</span>${btn}</div>`;
+}
+function mustBanner() {
+  if (document.getElementById('fqmust')) return;
+  const d = document.createElement('div');
+  d.id = 'fqmust';
+  d.className = 'fqmust';
+  d.setAttribute('role', 'status');
+  d.innerHTML = '<span>فيه تحديث مهم للعبة</span><button type="button" class="fgo">حدّث دلوقتي</button><button type="button" aria-label="إخفاء">×</button>';
+  const b = d.querySelectorAll('button');
+  b[0].onclick = () => appApply();
+  b[1].onclick = () => d.remove();
+  document.body.appendChild(d);
 }
 function appRender() {
   const e = document.getElementById('fupd');
@@ -80,12 +94,23 @@ function appCheck(manual) {
         localStorage.setItem('fqeupdchk', AU.at);
       } catch (e) {}
       if (j && +j.build > APP_BUILD) {
+        const first = !AU.latest || +AU.latest.build !== +j.build;
         AU.st = 'new';
         AU.latest = j;
-        if (!manual)
+        if (first) AU.rt = 0;
+        AU.must = +j.minVersion > APP_BUILD;
+        let tried = '';
+        try {
+          tried = localStorage.getItem('fqeupdtry') || '';
+        } catch (e) {}
+        const loop = tried.split(':')[0] === String(j.build) && Date.now() - +tried.split(':')[1] < 600000;
+        if (!manual && !loop && first)
           try {
-            toast('فيه إصدار جديد، افتح الإعدادات');
+            toast(AU.must ? 'فيه تحديث مهم للعبة، افتح الإعدادات' : 'فيه إصدار جديد، افتح الإعدادات');
           } catch (e) {}
+        if (AU.must) mustBanner();
+        swKick(first);
+        swRetry();
       } else AU.st = 'ok';
       appRender();
     })
@@ -104,7 +129,12 @@ async function appApply() {
     const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw 0;
     const t = await r.clone().text();
-    if (t.length < 200000 || t.indexOf('const APP_BUILD=') < 0) throw 0;
+    const bm = /const APP_BUILD=(\d+)/.exec(t);
+    // the file must be whole, end with the closing tag, and carry the build that version.json announced
+    if (t.length < 200000 || !bm || +bm[1] !== +AU.latest.build || t.lastIndexOf('</html>') < t.length - 40) throw 0;
+    try {
+      localStorage.setItem('fqeupdtry', AU.latest.build + ':' + Date.now());
+    } catch (e) {}
     if (window.caches) {
       const c = await caches.open('fq-app');
       await c.put(
@@ -124,12 +154,58 @@ async function appApply() {
     } catch (x) {}
   }
 }
+// The service worker is the main updater (its bytes change every build). The page only nudges it and shows a notice.
+// Kick = ask the browser to look for a new sw.js. At most once a minute. Retry steps while a newer build is announced
+// but not delivered yet: 15 s, 45 s, 120 s, 300 s, then only on return to the page or when the network comes back.
+const SW_RETRY = [15, 45, 120, 300];
+function swKick(force) {
+  if (!AU.reg || !AU.web) return;
+  if (!force && Date.now() - (AU.kickAt || 0) < 60000) return;
+  AU.kickAt = Date.now();
+  try {
+    AU.reg.update().catch(() => {});
+  } catch (e) {}
+}
+function swRetry() {
+  if (AU.ready || AU.st !== 'new') return;
+  const d = SW_RETRY[AU.rt || 0];
+  if (d === undefined) return;
+  AU.rt = (AU.rt || 0) + 1;
+  setTimeout(() => {
+    if (AU.ready || AU.st !== 'new') return;
+    swKick(true);
+    appCheck(false);
+    swRetry();
+  }, d * 1000);
+}
+function swState() {
+  if (!('serviceWorker' in navigator) || !AU.web) return 'مش متاحة';
+  return navigator.serviceWorker.controller ? 'شغّالة' : 'لسه بتشتغل';
+}
+if (AU.web && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || d.type !== 'UPDATE_READY' || !(+d.build > APP_BUILD)) return;
+    AU.ready = true;
+    AU.latest = AU.latest && +AU.latest.build >= +d.build ? AU.latest : { version: 'بيلد ' + d.build, build: +d.build, file: 'index.html' };
+    AU.st = 'new';
+    try {
+      toast('اللعبة نزّلت إصدار جديد. هيشتغل لما تفتحها تاني، أو حدّث من الإعدادات');
+    } catch (x) {}
+    appRender();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') swKick();
+  });
+  window.addEventListener('online', () => swKick());
+}
 if (AU.web && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('sw.js')
-      .then(() => {
+      .register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
         AU.sw = true;
+        AU.reg = reg;
       })
       .catch(() => {});
     try {
