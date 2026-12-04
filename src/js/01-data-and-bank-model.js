@@ -3,7 +3,7 @@
 
 const DISPLAY = location.hash === '#display';
 if (DISPLAY) document.documentElement.classList.add('display');
-const HUE = [150, 195, 32, 120, 350, 48, 18, 205, 12, 92, 215, 58, 172];
+const HUE = [150, 195, 32, 120, 350, 48, 18, 205, 12, 92, 215, 58, 172, 38, 5, 165, 285];
 const ICON = [
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.5 2.2 4 3.200 4 6a4 4 0 01-8 0c0-2.800 2.500-3.800 4-6zM5 21V12h14v9M9 21v-5a3 3 0 016 0v5"/></svg>',
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
@@ -18,6 +18,10 @@ const ICON = [
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="12" r="3"/><circle cx="17" cy="12" r="3"/><path d="M12 4v4M12 16v4"/></svg>',
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 007 0M9 9.5v.01M15 9.5v.01"/></svg>',
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19L12 4l7 15M8 14h8"/></svg>',
+  '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5zM12 6v13"/></svg>',
+  '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 5h13l-3 4 3 4H5"/></svg>',
+  '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7M12 3l9 6H3z"/></svg>',
+  '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><path d="M12 15v5M9.5 17.5h5"/></svg>',
 ];
 const CATS = [
     'دين',
@@ -34,6 +38,9 @@ const CATS = [
     'إيموجي',
     'رتب الحروف',
     'أمثال شعبية مصرية',
+    'أعلام',
+    'معالم حول العالم',
+    'صور وكلمة',
   ],
   WHO = 6,
   NRMAX = 7;
@@ -228,7 +235,7 @@ const normQ = (o, top = 1) => {
   o = o || {};
   return {
     alt:
-      top && o.alt && (String(o.alt.q || '').trim() || String(o.alt.a || '').trim())
+      top && o.alt && !Array.isArray(o.alt) && (String(o.alt.q || '').trim() || String(o.alt.a || '').trim())
         ? normQ(o.alt, 0)
         : null,
     q: String(o.q || ''),
@@ -238,6 +245,9 @@ const normQ = (o, top = 1) => {
     it: Array.isArray(o.it) ? o.it.map(String).filter(Boolean) : [],
     ch: tych({ ty: tyOf(o.ty), ch: o.ch, it: o.it }),
     hint: String(o.hint || ''),
+    imgs: Array.isArray(o.imgs) ? o.imgs.map(String).filter(Boolean).slice(0, 5) : [],
+    ialt: Array.isArray(o.alt) ? o.alt.map(String) : Array.isArray(o.ialt) ? o.ialt.map(String) : [],
+    ops: Array.isArray(o.ops) ? o.ops.map(String).slice(0, 4) : [],
     clues: [0, 1, 2].map((i) => String((o.clues || [])[i] || '')),
   };
 };

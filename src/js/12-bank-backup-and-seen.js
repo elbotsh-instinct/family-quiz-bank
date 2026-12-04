@@ -45,7 +45,7 @@ try {
   SEEN = JSON.parse(localStorage.getItem(SEENK) || '{}');
 } catch (e) {}
 const seenKey = (c, q) =>
-  c + '|' + ((c === WHO ? q.clues && q.clues[0] : q.q) || '').trim().slice(0, 80);
+  c + '|' + ((c === WHO ? q.clues && q.clues[0] : q.q) || '').trim().slice(0, 80) + (q.imgs && q.imgs.length ? '#' + q.imgs.join(',') : '');
 const seenMark = (c, q) => {
   try {
     SEEN[seenKey(c, q)] = 1;
@@ -110,7 +110,7 @@ function bbApply() {
           .map((x) => normQ(x))
           .filter((q) => {
             if (!valid(q, c)) return false;
-            const k = c === WHO ? q.clues[0] : q.q;
+            const k = (c === WHO ? q.clues[0] : q.q) + (q.imgs.length ? '#' + q.imgs.join(',') : '');
             if (seen[k]) return false;
             seen[k] = 1;
             return true;

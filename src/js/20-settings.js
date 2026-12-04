@@ -64,6 +64,12 @@ function sxThemeCard(x) {
     .join('');
   return `<button type="button" class="sxth ${on ? 'on' : ''}" aria-pressed="${on}" onclick="sxDo('theme',()=>setTheme('${x[0]}'))"><span class="sxmb" data-t="${x[0]}"><s style="background:${cols[0]}"></s><span>${tiles}</span></span><b>${x[1]}</b></button>`;
 }
+function sxRoomPick() {
+  const cur = CFG.room === 'img' && ROOM.ok ? 'img' : 'svg';
+  const b = (k, t, off) =>
+    `<button type="button" class="${k === cur ? 'on' : ''}" ${off ? 'disabled' : ''} aria-pressed="${k === cur}" onclick="sxDo('room',()=>setRoomStyle('${k}'))">${t}</button>`;
+  return `<div class="sxrp"><span class="sxseg" role="group">${b('svg', 'غرفة مرسومة')}${b('img', ROOM.ok ? 'غرفة بالصور' : 'غرفة بالصور (قريباً)', !ROOM.ok)}</span></div>`;
+}
 function sxSizeNow() {
   const v = CFG.ts || 1;
   return v < 0.95 ? 0.9 : v > 1.05 ? 1.2 : 1;
@@ -140,6 +146,7 @@ function sxPane(k) {
   if (k === 'app')
     return (
       `<div class="sxsec">شكل اللعبة</div><div class="sxthg">${THEMES.map(sxThemeCard).join('')}</div>` +
+      `<div class="sxsec">شكل الغرفة</div>${sxRoomPick()}` +
       sxSw('light', !!CFG.light, "CFG.light=!CFG.light;saveCfg();applyTheme()", 'الوضع الفاتح', 'خلفية فاتحة للنهار، بالألوان الدافية بس', 'تجريبي') +
       sxRow(
         'ts',

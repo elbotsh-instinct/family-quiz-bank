@@ -23,7 +23,7 @@ function boardView() {
               ? '<span class="mk okm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.500l5 5L20 6.500"/></svg></span>'
               : '<span class="mk nom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>'
             : '';
-          return `<button class="tile d${d} ${u ? 'used' : ''}" style="--i:${ACT().indexOf(c) + d * 3 + 2}" ${u || dis ? 'disabled' : ''} onclick="pick(${c},${d})">${u ? mk + (lg && lg.p != null ? '<small class="pn">' + E(String(lg.p)) + '</small>' : '') : BASE[d]}</button>`;
+          return `<button class="tile d${d} ${u ? 'used' : ''}${lg ? (lg.ok ? ' won' : ' lost') : ''}" style="--i:${ACT().indexOf(c) + d * 3 + 2}" ${u || dis ? 'disabled' : ''} onclick="pick(${c},${d})">${u ? mk + (lg && lg.p != null ? '<small class="pn">' + E(String(lg.p)) + '</small>' : '') : BASE[d]}</button>`;
         })
         .join('') +
       '</div>';
@@ -63,6 +63,7 @@ function qView() {
     h +=
       (q.ty ? `<div class="tyb">${TYL[q.ty]}</div>` : '') +
       `<div class="text qtext tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}">${q.q.trim() ? E(q.q) : '(سؤال فاضي)'}</div>` +
+      (typeof qPics === 'function' ? qPics(q) : '') +
       (q.it && q.it.length
         ? `<div class="its">${q.it.map((x, i) => `<span>${q.ty === 'ord' ? '' : ''}${E(x)}</span>`).join('')}</div>`
         : '');

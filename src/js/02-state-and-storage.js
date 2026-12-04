@@ -38,6 +38,12 @@ function loadState() {
     x.hist = Array.isArray(x.hist) ? x.hist : [];
     x.log = Array.isArray(x.log) ? x.log : [];
     x.tab = x.tab === 1 ? 1 : 0;
+    // Categories were added at the end of the list: pad older saved boards so they keep working.
+    if (Array.isArray(x.used))
+      x.used.forEach((a) => {
+        if (Array.isArray(a) && a.length >= 14)
+          while (a.length < CATS.length) a.push(Array(NRMAX).fill(false));
+      });
     if (x.view !== 'setup') {
       const ok =
         Array.isArray(x.score) &&
