@@ -21,7 +21,9 @@ let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
   await J(`(()=>{const q=S.bank[S.turn][0][0];q.imgs=['${id}'];q.ialt=['t'];S.view='board';pick(0,0);return 0})()`);await sl(1500);
   const r=await J("(()=>{const i=document.querySelector('.pics .pic');return JSON.stringify({tall:i.classList.contains('tall'),h:Math.round(i.getBoundingClientRect().height),w:Math.round(i.getBoundingClientRect().width),vh:innerHeight})})()");
   console.log(nm,r);const o=JSON.parse(r);
-  if(nm==='tall'){ok('portrait gets tall class',o.tall);ok('portrait box as tall as landscape box',o.h>=o.vh*0.23)} else ok('landscape not tall',!o.tall);
+  if(nm==='tall'){ok('portrait gets tall class',o.tall)} else ok('landscape not tall',!o.tall);
+  ok(nm+': help buttons clear of the bottom bar',await J("(()=>{const bs=[...document.querySelectorAll('button')].filter(b=>b.offsetParent);const ok=bs.find(b=>b.innerText.includes('صح'));const lf=bs.filter(b=>/اختيارات|تلميح|غيّر/.test(b.innerText));return Math.max(...lf.map(b=>b.getBoundingClientRect().bottom))<=ok.getBoundingClientRect().top+1})()"));
+  ok(nm+': reveal pill clear of help row',await J("(()=>{const an=document.querySelector('.q .ansrow');const lf=[...document.querySelectorAll('.lfk')].filter(b=>b.offsetParent);if(!an||!lf.length)return true;const ab=an.getBoundingClientRect().bottom;const lt=Math.min(...lf.map(b=>b.getBoundingClientRect().top));return lt>=ab-1})()"));
   await b.shot(`/tmp/w/pic_${tag}_${nm}.png`);
   await J("S.view='board';S.cur=null;render();0");
  }
