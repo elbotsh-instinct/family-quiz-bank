@@ -60,3 +60,9 @@ Running a code formatter over them breaks the update check or the final-file exp
 - Pictures are drawn on solid green. The game keys the green out once. A layer with no picture stays as the SVG drawing.
 - Animations stay attached to the layer: lamp glow, tea steam, cat breathing and zz, clock second hand, plant sway, curtain sway.
 - The "image room" button is disabled until a pack exists.
+
+## Picture questions (8.7)
+- Categories added at the end: أعلام (14), معالم حول العالم (15), صور وكلمة (16). Old saved boards are padded, nothing is lost.
+- Question fields: q, a, ch, hint, ex as before, plus imgs (ids), alt (descriptions, kept as ialt; an array, not the old replacement-question object), ops (shown between pictures, default "+").
+- Pictures are files in img/ with img/index.json mapping id to file. They are kept in the Cache API (fq-img), fetched in the background when online. A missing picture shows its description.
+- qPics(q) in js/23-pictures.js builds the pictures block; styles in css/16-pictures.css.

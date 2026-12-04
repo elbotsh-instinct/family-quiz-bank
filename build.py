@@ -11,7 +11,7 @@ Output (dist/):
 The game stays a single file on purpose: the service worker, the update
 button, offline use and the Android app's bundled copy all rely on that.
 """
-import argparse, base64, glob, json, os, re, shutil, sys
+import argparse, base64, glob, json, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'src')
@@ -28,10 +28,36 @@ def join_dir(sub, ext):
     return ''.join(read(p) for p in files)
 
 
-def build(bank_path, out_dir, keep_stage1=False):
+HEADER = '<!-- All rights reserved. (c) 2026 Abdelrahman Shaaban. Family quiz game "Mosabaqat El-Eila". Copying or reuse without written permission is not allowed. -->\n'
+GUARD_DIR = os.environ.get('FQ_GUARD_DIR', '/tmp/w/guard')
+
+
+def protect_parts(css, js):
+    """Minify the CSS and minify + obfuscate the JS. The three marker blocks the in-game export looks for by text
+    (const SAMPLE=[ ... const TYS=, const PRE=null;, const SRCB='';) stay plain, in their own script tags."""
+    i, j = js.index('const SAMPLE=['), js.index('const TYS=')
+    pre = "const PRE=null;\nconst SRCB='';\n"
+    k = js.index(pre)
+    assert 0 < i < j < k
+    segs = [(js[:i], False), (js[i:j], True), (js[j:k], False), (js[k:k + len(pre)], True), (js[k + len(pre):], False)]
+    with tempfile.TemporaryDirectory() as td:
+        fi, fo = os.path.join(td, 'in.json'), os.path.join(td, 'out.json')
+        json.dump({'css': css, 'parts': [{'code': c, 'plain': p} for c, p in segs]}, open(fi, 'w', encoding='utf-8'))
+        subprocess.run(['node', os.path.join(GUARD_DIR, 'protect.js'), fi, fo], check=True, cwd=GUARD_DIR)
+        out = json.load(open(fo, encoding='utf-8'))
+    return out['css'], out['parts']
+
+
+def build(bank_path, out_dir, keep_stage1=False, protect=False):
     tpl = read(os.path.join(SRC, 'index.template.html'))
     css, js = join_dir('css', 'css'), join_dir('js', 'js')
     assert '/*@CSS@*/' in tpl and '/*@JS@*/' in tpl
+    ver = re.search(r"const VER='([^']+)'", js).group(1)
+    build_no = int(re.search(r'const APP_BUILD=(\d+)', js).group(1))
+    if protect:
+        css, parts = protect_parts(css, js)
+        js = '</script><script>'.join(parts)
+        tpl = tpl.replace('<!DOCTYPE html>\n', '<!DOCTYPE html>\n' + HEADER, 1)
     # the template holds the two placeholders; use lambdas so backslashes in css/js stay as they are
     stage1 = tpl.replace('/*@CSS@*/', css, 1).replace('/*@JS@*/', js, 1)
 
@@ -46,9 +72,6 @@ def build(bank_path, out_dir, keep_stage1=False):
                   lambda m: m.group(1) + '<script type="application/json" id="bbemb">' + bank + '</script>',
                   page, count=1)
     assert 'id="bbemb"' in page
-
-    ver = re.search(r"const VER='([^']+)'", js).group(1)
-    build_no = int(re.search(r'const APP_BUILD=(\d+)', js).group(1))
 
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8', newline='') as f:
@@ -68,5 +91,6 @@ if __name__ == '__main__':
     ap.add_argument('--bank', default=os.path.join(HERE, 'bank.json'))
     ap.add_argument('--out', default=os.path.join(HERE, 'dist'))
     ap.add_argument('--keep-stage1', action='store_true')
+    ap.add_argument('--protect', action='store_true', help='minify + obfuscate, add the copyright header')
     a = ap.parse_args()
-    print('built %s (build %d), %d bytes -> %s' % (*build(a.bank, a.out, a.keep_stage1), a.out))
+    print('built %s (build %d), %d bytes -> %s' % (*build(a.bank, a.out, a.keep_stage1, a.protect), a.out))
