@@ -68,8 +68,8 @@ No licence has been chosen yet, so treat the code as all rights reserved until a
 Third-party images, flags and fonts keep their own licences: [CREDITS.md](CREDITS.md).
 
 
-## Two things a clean clone cannot reproduce
-- **The protect pass.** The shipped file is built with `--protect`, and that step runs `protect.js` from `FQ_GUARD_DIR` (default `/tmp/w/guard`), which is deliberately not published. So the exact shipped file cannot be rebuilt from the repo alone: `build.py` prints `protect: skipped` and builds without it. Everything else builds and passes from a clean clone.
+## Two things about a clean clone
+- **The protect pass.** The shipped file is the plain build. `build.py` has a `--protect` option that runs `protect.js` from `FQ_GUARD_DIR` (default `/tmp/w/guard`), which is deliberately not published, and it is not used for the shipped build: on a clean clone `--protect` prints `protect: skipped` and builds without it, so the `index.html` in this repo is exactly what is served.
 - **The export test.** `t66` needs a real bank file (`final_bank.json`) that is not published either. Without it the test prints `SKIP t66` with the reason and `check.sh` records a skip, not a pass. Set `FQ_FINAL_BANK=/path/to/final_bank.json` to run it.
 
 
