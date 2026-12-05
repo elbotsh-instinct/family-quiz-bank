@@ -63,7 +63,8 @@ const BANK_RETRY = 60000;
 function bankFetch(cap) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const tm = ctl ? setTimeout(() => ctl.abort(), cap) : 0;
-  return fetch(BANK_URL, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+  // 9.53: a unique URL per build, so an edge cache can never pin an old bank on a player.
+  return fetch(BANK_URL + '?v=' + APP_BUILD, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
     .then((r) => {
       if (!r.ok) throw 0;
       return r.text();
