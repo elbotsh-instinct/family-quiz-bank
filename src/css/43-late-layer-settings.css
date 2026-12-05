@@ -3,7 +3,7 @@
    42-question-r4) on the same settings containers. They win by coming later in the file order, not by
    specificity, so this file must stay after those files: moving it earlier breaks every settings screen
    (measured: 15 of 240 shots, settings frames only, worst frame 216/255). Fix an order problem with order,
-   not with !important or a heavier selector. */
+   not with a forced rule or a heavier selector. */
 /* Round 4 item 9: Settings. Phone = category list, then one screen per category. TV = two panes. */
 .home.setx {
   grid-template-columns: 1fr;

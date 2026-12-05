@@ -1,0 +1,68 @@
+{
+  "groups": [
+    {
+      "name": "1 foundation",
+      "why": "tokens, base and fonts load first: nothing else can use a variable or a font before they exist",
+      "files": [
+        "10-tokens.css",
+        "11-base.css",
+        "12-font-arabic.css",
+        "13-font-ext.css",
+        "14-font-latin.css"
+      ]
+    },
+    {
+      "name": "2 screens",
+      "why": "the shape of each screen, before anything colours or animates it",
+      "files": [
+        "20-screens-details.css",
+        "21-mini-games.css",
+        "22-question-fixes.css",
+        "23-home.css"
+      ]
+    },
+    {
+      "name": "3 theme",
+      "why": "colours, shadows and scene backgrounds for the one theme that ships",
+      "files": [
+        "30-themes-scene.css"
+      ]
+    },
+    {
+      "name": "4 flow and play",
+      "why": "the running game: board, question and round 4 layout",
+      "files": [
+        "40-flow.css",
+        "41-board-question.css",
+        "42-question-r4.css"
+      ]
+    },
+    {
+      "name": "5 late layer",
+      "why": "settings only. It overrides theme and flow on the same containers, so it must load after them. Do not add other files here, and do not move this file earlier",
+      "files": [
+        "43-late-layer-settings.css"
+      ]
+    },
+    {
+      "name": "6 components and scene",
+      "why": "pieces used across screens: room motion, type scale, pictures, board outcome",
+      "files": [
+        "44-room-scene.css",
+        "50-type-scale.css",
+        "51-pictures.css",
+        "52-board-outcome.css"
+      ]
+    },
+    {
+      "name": "7 support",
+      "why": "accessibility, wheel, update and performance mode, last because they adjust what is already there",
+      "files": [
+        "60-a11y.css",
+        "61-wheel.css",
+        "62-update.css",
+        "70-perf.css"
+      ]
+    }
+  ]
+}
