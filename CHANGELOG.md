@@ -37,15 +37,21 @@ Question bank: v112, 1,971 questions (unchanged).
 
 ## [9.49] - 2026-12-05 (build 949)
 
+### Added
+
+- The modes registry (seam 2), with the contract that a mode may not write score, log or turn state and has to award through one centre function.
+
 ### Changed
 
 - The built-in question bank was refreshed to v112, 1,971 questions.
+
+Question bank: v112, 1,971 questions.
 
 ## [9.48] - 2026-12-05 (build 948)
 
 ### Added
 
-- The action registry: a new `00b-actions.js`, one listener on the document, and `data-action` names that cannot be registered twice. Old screens keep their inline handlers and a ratchet stops that number from growing, so new work has one clean place to go without a rewrite.
+- The action registry (seam 1): a new `00b-actions.js`, one listener on the document, and `data-action` names that cannot be registered twice. Old screens keep their inline handlers and a ratchet stops that number from growing, so new work has one clean place to go without a rewrite.
 
 Question bank: v100, 1,955 questions (unchanged).
 
