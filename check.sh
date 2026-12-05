@@ -14,6 +14,52 @@ if [ -f "$PIN" ] && [ -f "$PINSHA" ]; then
   a=$(sha256sum "$PIN" | cut -d' ' -f1); b=$(head -1 "$PINSHA" | tr -d '[:space:]')
   [ "$a" = "$b" ] && ok "bank pin: snapshot sha256 ${a:0:12} matches tests/fixtures/bank-pinned.sha256" || bad "bank pin: snapshot sha256 $a does not match the recorded $b (the pin was edited without saying so)"
 else bad "bank pin: tests/fixtures/bank-pinned.json or its .sha256 is missing"; fi
+# 0c the served page must be this src rebuilt: the committed index.html may carry a different
+# embedded bank than the pinned snapshot (an embed refresh moves only that block), but nothing
+# outside the bbemb block may differ. A page built somewhere else is a page nobody gated.
+python3 - <<'PYC' || F=1
+import re, json, sys
+BLOCK = re.compile(r'<script type="application/json" id="bbemb">(.*?)</script>', re.S)
+def ver(txt):
+    m = BLOCK.search(txt)
+    if not m:
+        return None, 0
+    j = json.loads(m.group(1))
+    n = sum(len(c.get(t) or []) for c in j.get('cats', []) for t in ('easy', 'medium', 'hard'))
+    return j.get('version'), n
+try:
+    root = open('index.html', encoding='utf-8').read()
+    dist = open('dist/index.html', encoding='utf-8').read()
+except OSError as e:
+    print('FAIL  page drift: %s' % e); sys.exit(1)
+a = BLOCK.sub('<BBEMB>', root); b = BLOCK.sub('<BBEMB>', dist)
+if a != b:
+    print('FAIL  page drift: index.html differs from the build outside the embedded bank block')
+    al, bl = a.splitlines(), b.splitlines()
+    shown = 0
+    for i in range(max(len(al), len(bl))):
+        x = al[i] if i < len(al) else '<missing line>'
+        y = bl[i] if i < len(bl) else '<missing line>'
+        if x != y:
+            print('        line %d committed: %r' % (i + 1, x[:110]))
+            print('        line %d build    : %r' % (i + 1, y[:110]))
+            shown += 1
+            if shown >= 3:
+                break
+    sys.exit(1)
+print('PASS  page drift: index.html matches the build from src outside the embedded bank block')
+ev, en = ver(root)
+try:
+    cb = json.load(open('bank.json', encoding='utf-8'))
+    cv = cb.get('version')
+    cn = sum(len(c.get(t) or []) for c in cb.get('cats', []) for t in ('easy', 'medium', 'hard'))
+except Exception:
+    cv, cn = None, 0
+if ev != cv:
+    print('WARN  embedded fallback: index.html carries %s (%d questions), the committed bank.json is %s (%d) - the offline fallback is behind the served bank' % (ev, en, cv, cn))
+else:
+    print('PASS  embedded fallback: index.html carries the committed bank %s (%d questions)' % (ev, en))
+PYC
 python3 - "$BANK" <<'PYB' || F=1
 import json,re,sys,urllib.request,hashlib,os
 path=sys.argv[1]
