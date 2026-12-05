@@ -98,8 +98,10 @@ function qView() {
             'النقط تنزل للنص',
             l.ch,
             c.halved ? 'act' : l.ch < 1 ? 'off' : 'on',
-          ) +
-          LK(
+          )) +
+      (who || !!q.ty
+        ? ''
+        : LK(
             l.hint < 1 || c.hint,
             'askLf(1)',
             I2,

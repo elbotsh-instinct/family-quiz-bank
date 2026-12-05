@@ -1,7 +1,8 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.31';
+const VER='9.32';
+const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
 function openSplash() {
   if (DISPLAY || document.getElementById('osp')) return;
   const o = document.createElement('div');
@@ -32,7 +33,7 @@ function askLf(k) {
     ttl = 'استخدام الاختيارات';
     msg = 'الاختيارات هتظهر، والنقط بتقل للنص.';
   } else {
-    if (!(S.lf[t].hint > 0 && !c.hint)) return;
+    if (!(S.lf[t].hint > 0 && !c.hint) || noHintCat(c)) return;
     a = Math.max(0, b - 5);
     ttl = 'استخدام التلميح';
     msg = 'التلميح هيظهر، وبيتخصم 5 نقط.';
@@ -59,7 +60,7 @@ function useHint() {
   if (!inQ() || S.cur.chal) return;
   const c = S.cur,
     t = c.team;
-  if (S.lf[t].hint > 0 && !c.hint && c.cat !== WHO) {
+  if (S.lf[t].hint > 0 && !c.hint && !noHintCat(c)) {
     snap();
     S.lf[t].hint--;
     c.hint = true;
