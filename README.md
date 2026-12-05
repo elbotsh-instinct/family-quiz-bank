@@ -1,77 +1,68 @@
 # مسابقة العيلة (Family Quiz)
 
-Offline Arabic (RTL) quiz game for one shared tablet, two teams. The game is **one HTML file** (`index.html`) on purpose: the service worker, the in-game update button, offline use and the Android app's bundled copy all depend on that.
+An Arabic (RTL) quiz game for two teams on one shared tablet, built and shipped as a single HTML file.
 
-## Layout
+**Play:** https://elbotsh-instinct.github.io/family-quiz-bank/
 
-```
-index.html            built game (generated, do not edit by hand)
-version.json          what the "update" button reads: {"version","build","file"}
-sw.js, manifest.webmanifest, icon-*.png   web app files
-bank.json             question bank (separate project, loaded online by the game)
-build.py              builds the game from src/
-src/
-  index.template.html page shell with two placeholders (/*@CSS@*/ and /*@JS@*/)
-  css/NN-name.css     style files, joined in name order
-  js/NN-name.js       script files, joined in name order
-  static/             files copied as-is next to index.html
-```
+![Home screen](docs/screenshot.png)
 
-CSS and JS files are joined in file-name order with nothing added between them, so the number prefix is the load order.
+## Features
 
-## Build
+- Two teams on one screen: a category board worth 10, 20 or 30 points, turn tracking, and undo of the last move.
+- 1,800+ questions in 14 categories, plus picture rounds: flags, landmarks, and drawn word pictures.
+- Lifelines: choices (halves the points), a hint, and a question swap.
+- Seven mini games between rounds: bidding, taking turns, speed question, speed true/false, word chain, "who am I", and complete the bus.
+- Offline first: one file plus a service worker, all state on the device, with backup and restore.
 
-```
-python3 build.py --bank bank.json --out dist
+## Quick start
+
+```bash
+python3 build.py --bank bank.json --out dist      # build into dist/
+FQ_TESTS=$PWD/tests bash check.sh bank.json       # build, static checks, play tests
+python3 build.py --bank bank.json --out .         # release build in place
 ```
 
-Writes `dist/index.html` (game with the built-in offline bank), `dist/version.json` and the static files.
-Version: `const VER` in `src/js/06-lifelines-undo-import.js` and `const APP_BUILD` in `src/js/17-app-update.js`. Raise both for every release; `build` must always grow, or the update button will not offer it.
+`check.sh` needs Node and Chrome, and a full run takes about two and a half minutes. `FQ_ONLY="t63 t74"` runs only the named tests. The t66 test needs `final_bank.json`, which is kept out of this repo. Run it as `bash check.sh`: the file is stored without the executable bit, so `./check.sh` does not work on a fresh clone. That is cosmetic and does not change the results.
 
-## Publish (order matters)
+## What is where
 
-1. `bank.json` (if changed) can go any time, it is independent.
-2. Upload `index.html` (and `sw.js` etc. only if changed).
-3. Upload `version.json` **last**. Players see the update only after this file changes, so the new `index.html` is always already there.
+```
+index.html          the built game (generated; do not edit by hand)
+version.json        what the update button reads: {"version","build","minVersion","file"}
+sw.js               service worker: the offline copy and the updater
+manifest.webmanifest, icon-192.png, icon-512.png   web app files
+bank.json           the shared question bank
+build.py            builds src/ into one index.html
+check.sh            build, static checks and play tests
+hexcheck.py         colour ratchet: no new hex outside src/css/00-tokens.css
+src/                53 files: index.template.html, css/ (22), js/ (26), static/ (4)
+tests/              browser tests (t*.js) and their helpers, run by check.sh
+img/                fl/ flags, lm/ landmark photos, rb/ word pictures, index.json
+room/               image-room layer pack
+docs/               the screenshot, and the art drop-in notes
+```
 
-## Rules for private questions
+## Why one HTML file
 
-Private question sets stay on the device (browser storage). They must never be added to this repo or to any file that is published.
+The service worker saves one file for offline play, the update button replaces that one file, the "export a copy" feature writes the game's own source back out of it, and the Android app bundles the same file. Splitting the build into many requests would break all four.
 
-## Status
+## Version and build number
 
-The code is being cleaned in small phases (split into files, formatting, dead CSS removal, fewer `!important`). Every phase must keep the screens pixel-identical and pass the tests before it ships.
+`const VER` in `src/js/06-lifelines-undo-import.js` and `const APP_BUILD` in `src/js/17-app-update.js` carry the release. The build number is the version with the dot removed (`9.29` becomes `929`), it must always grow, and `check.sh` fails when the two disagree. Those lines, and the other marker lines the tests look for, must keep their exact spacing: a formatter breaks the update check and the export.
 
-## Do not reformat these lines
-The game reads its own source text, so these lines must stay exactly as written (no spaces around `=`):
-`const VER='..';`, `const APP_BUILD=..;`, `const SRCB='';`, `const PRE=null;`, `const SAMPLE=[`, `const TYS=`.
-Running a code formatter over them breaks the update check or the final-file export. build.py and the tests catch it.
+## Publishing
 
-## Home slots (Round 5 art drop-in)
-- Room: set `--home-room-img: url(...)` on `.home` and `data-room="img"` on the `.home` element; the drawn SVG scene is then hidden.
-- Logo: `HLOGO` in src/js/15-home.js is the only place the logo markup lives.
-- Icons: use `ico('name')` (src/js/02-state-and-storage.js) for drawn icons. Do not use emoji as icons.
+1. `bank.json`, if it changed. It is independent: the game fetches it at runtime.
+2. `index.html`, plus `sw.js`, `manifest.webmanifest` or the icons if they changed.
+3. `version.json` **last**.
 
-## Room styles (8.6)
-- Settings > Appearance > Room style: "drawn room" (the SVG room, default and fallback) or "image room".
-- The image room reads `room/pack.json` (same folder as index.html): `{"v":1,"layers":{"cat":{"src":"room/cat.png"}, ...}}`.
-  `src` is a file path or a data URI. Optional `x,y,w,h` (room space 800x700) overrides the default spot in `ROOMLAY` (js/22-room-layers.js).
-- Layer ids: window, curtains, art, clock, shelf, lamp, armchair, sofa, cushions, throw, rug, table, tea, bowl, cat, plant.
-- Pictures are drawn on solid green. The game keys the green out once. A layer with no picture stays as the SVG drawing.
-- Animations stay attached to the layer: lamp glow, tea steam, cat breathing and zz, clock second hand, plant sway, curtain sway.
-- The "image room" button is disabled until a pack exists.
+Players are offered an update only after `version.json` changes, so the new `index.html` is always in place before they take it.
 
-## Picture questions (8.7)
-- Categories added at the end: أعلام (14), معالم حول العالم (15), صور وكلمة (16). Old saved boards are padded, nothing is lost.
-- Question fields: q, a, ch, hint, ex as before, plus imgs (ids), alt (descriptions, kept as ialt; an array, not the old replacement-question object), ops (shown between pictures, default "+").
-- Pictures are files in img/ with img/index.json mapping id to file. They are kept in the Cache API (fq-img), fetched in the background when online. A missing picture shows its description.
-- qPics(q) in js/23-pictures.js builds the pictures block; styles in css/16-pictures.css.
+## Private questions
 
-## Release check
-`./check.sh` builds, checks JS syntax and marker lines, then runs the play tests (t63 full game, t66 final export, t74 mini games). Test scripts are copied in tests/ (t66 also needs final_bank.json, kept out of the repo on purpose).
+Private question sets stay on the device, in browser storage. They are never added to this repo, and never to any published file. The only bank in the repo is the shared `bank.json`.
 
-## Design tokens and the hex ratchet (cleanup stage 1, build 9.10)
-src/css/00-tokens.css holds the colour, spacing, radius, shadow and type-size tokens (`--fq-*`). They are not used yet.
-`python3 hexcheck.py` (run by check.sh) fails when a css file gets a hex colour it did not have before. As hex values
-are replaced by tokens, run `python3 hexcheck.py --update` to lower tests/hex-baseline.json. Visual check for every
-cleanup stage: `allshots.sh` (tests/shots.js) takes all screens x 7 themes x phone/tablet/TV, `pdiff.py` compares two sets.
+## Licence
+
+No licence has been chosen yet, so treat the code as all rights reserved until a `LICENSE` file is added.
+Third-party images, flags and fonts keep their own licences: [CREDITS.md](CREDITS.md).
