@@ -45,7 +45,7 @@ html[data-theme='warm'] .team.t1 .sc {
 }
 html[data-theme='warm'] #app .board,
 html[data-theme='warm'] .board {
-  background: linear-gradient(180deg, #2a2f36, var(--fq-ink-950));
+  background: linear-gradient(180deg, var(--fq-ink-700), var(--fq-ink-950));
   border-color: #4a505a;
   box-shadow:
     0 0 0 4px var(--fq-ink-950),
@@ -362,7 +362,7 @@ html[data-theme='tiles'] .team.t1 .sc {
 }
 html[data-theme='tiles'] #app .board,
 html[data-theme='tiles'] .board {
-  background: linear-gradient(180deg, #2a2f36, var(--fq-ink-950));
+  background: linear-gradient(180deg, var(--fq-ink-700), var(--fq-ink-950));
   border-color: #4a505a;
   box-shadow:
     0 0 0 4px var(--fq-ink-950),
@@ -375,7 +375,7 @@ html[data-theme='tiles'] .board .col:nth-child(1) .cat {
   box-shadow:
     0 4px 0 var(--fq-ink-950),
     inset 0 1px 0 var(--fq-w15) !important;
-  color: #f3efe4;
+  color: var(--fq-cream);
 }
 html[data-theme='tiles'] .board .col:nth-child(2) .cat {
   background: linear-gradient(180deg, var(--fq-ink-600), var(--fq-ink-700)) !important;
@@ -384,7 +384,7 @@ html[data-theme='tiles'] .board .col:nth-child(2) .cat {
   box-shadow:
     0 4px 0 var(--fq-ink-950),
     inset 0 1px 0 var(--fq-w15) !important;
-  color: #f3efe4;
+  color: var(--fq-cream);
 }
 html[data-theme='tiles'] .board .col:nth-child(3) .cat {
   background: linear-gradient(180deg, var(--fq-ink-600), var(--fq-ink-700)) !important;
@@ -393,7 +393,7 @@ html[data-theme='tiles'] .board .col:nth-child(3) .cat {
   box-shadow:
     0 4px 0 var(--fq-ink-950),
     inset 0 1px 0 var(--fq-w15) !important;
-  color: #f3efe4;
+  color: var(--fq-cream);
 }
 html[data-theme='tiles'] .board .col:nth-child(4) .cat {
   background: linear-gradient(180deg, var(--fq-ink-600), var(--fq-ink-700)) !important;
@@ -402,7 +402,7 @@ html[data-theme='tiles'] .board .col:nth-child(4) .cat {
   box-shadow:
     0 4px 0 var(--fq-ink-950),
     inset 0 1px 0 var(--fq-w15) !important;
-  color: #f3efe4;
+  color: var(--fq-cream);
 }
 html[data-theme='tiles'] .board .col:nth-child(5) .cat {
   background: linear-gradient(180deg, var(--fq-ink-600), var(--fq-ink-700)) !important;
@@ -411,7 +411,7 @@ html[data-theme='tiles'] .board .col:nth-child(5) .cat {
   box-shadow:
     0 4px 0 var(--fq-ink-950),
     inset 0 1px 0 var(--fq-w15) !important;
-  color: #f3efe4;
+  color: var(--fq-cream);
 }
 html[data-theme='tiles'] .board .col:nth-child(6) .cat {
   background: linear-gradient(180deg, var(--fq-ink-600), var(--fq-ink-700)) !important;
@@ -420,7 +420,7 @@ html[data-theme='tiles'] .board .col:nth-child(6) .cat {
   box-shadow:
     0 4px 0 var(--fq-ink-950),
     inset 0 1px 0 var(--fq-w15) !important;
-  color: #f3efe4;
+  color: var(--fq-cream);
 }
 html[data-theme='tiles'] .board .col:nth-child(7) .cat {
   background: linear-gradient(180deg, var(--fq-ink-600), var(--fq-ink-700)) !important;
@@ -429,7 +429,7 @@ html[data-theme='tiles'] .board .col:nth-child(7) .cat {
   box-shadow:
     0 4px 0 var(--fq-ink-950),
     inset 0 1px 0 var(--fq-w15) !important;
-  color: #f3efe4;
+  color: var(--fq-cream);
 }
 html[data-theme='tiles'] .col .tile.d0 {
   background: linear-gradient(180deg, #6d9a78, #486f55) !important;
@@ -577,7 +577,7 @@ html[data-theme='tiles'] .ring .fg {
   filter: none;
 }
 html[data-theme='tiles'] .pn {
-  color: #f3efe4;
+  color: var(--fq-cream);
 }
 html[data-theme='tiles'] .idot {
   box-shadow: none;
@@ -679,7 +679,7 @@ html[data-theme='lantern'] .team.t1 .sc {
 }
 html[data-theme='lantern'] #app .board,
 html[data-theme='lantern'] .board {
-  background: linear-gradient(180deg, #2a2f36, var(--fq-ink-950));
+  background: linear-gradient(180deg, var(--fq-ink-700), var(--fq-ink-950));
   border-color: #4a505a;
   box-shadow:
     0 0 0 4px var(--fq-ink-950),

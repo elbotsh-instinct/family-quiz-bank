@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 300;
-  background: var(--bg, #17191d);
+  background: var(--bg, var(--fq-ink-900));
   color: var(--txt, #eee);
   display: flex;
   flex-direction: column;

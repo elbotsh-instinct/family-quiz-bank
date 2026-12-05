@@ -1074,7 +1074,7 @@ html[data-theme='matte'] body {
   background:
     radial-gradient(1000px 520px at 50% -15%, #ffffff08, transparent),
     radial-gradient(800px 500px at 100% 100%, #ffffff05, transparent),
-    radial-gradient(700px 500px at 0% 100%, #ffffff05, transparent), #17191d;
+    radial-gradient(700px 500px at 0% 100%, #ffffff05, transparent), var(--fq-ink-900);
 }
 html[data-theme='matte'] meta {
 }
@@ -1088,7 +1088,7 @@ html[data-theme='matte'] .team .pl {
   color: #a8aeb8;
 }
 html[data-theme='matte'] .team .pl b {
-  color: #17191d;
+  color: var(--fq-ink-900);
 }
 html[data-theme='matte'] .team.t0 .sc {
   color: var(--fq-bad-2);
@@ -1098,7 +1098,7 @@ html[data-theme='matte'] .team.t1 .sc {
 }
 html[data-theme='matte'] #app .board,
 html[data-theme='matte'] .board {
-  background: linear-gradient(180deg, #2a2f36, var(--fq-ink-950));
+  background: linear-gradient(180deg, var(--fq-ink-700), var(--fq-ink-950));
   border-color: #4a505a;
   box-shadow:
     0 0 0 4px var(--fq-ink-950),
@@ -2973,7 +2973,7 @@ html[data-theme='matte'] body {
     Tahoma, sans-serif;
 }
 html[data-theme='matte'] .bigsc {
-  background: #1a1c20 !important;
+  background: var(--fq-ink-850) !important;
 }
 html[data-theme='matte'] .card,
 html[data-theme='matte'] .q,

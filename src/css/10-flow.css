@@ -749,7 +749,7 @@ html[data-light] {
   color-scheme: light;
 }
 html[data-light] body {
-  background: #f6efe4;
+  background: var(--fq-paper-2);
   color: var(--fq-cocoa);
 }
 html[data-light] .q .text {
@@ -758,7 +758,7 @@ html[data-light] .q .text {
   border-color: #3a2a1a22;
 }
 html[data-light] .btns.act {
-  background: linear-gradient(0deg, #f6efe4 70%, #f6efe400);
+  background: linear-gradient(0deg, var(--fq-paper-2) 70%, #f6efe400);
 }
 
 html[data-light] .q .ib {
@@ -873,10 +873,10 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) body 
   }
 }
 html[data-light] #amb {
-  background: #f6efe4;
+  background: var(--fq-paper-2);
 }
 html[data-light] #amb .a-room {
-  background: radial-gradient(120% 80% at 50% 0%, #fff6e6 0%, #f6efe4 60%, #eadcc4 100%);
+  background: radial-gradient(120% 80% at 50% 0%, #fff6e6 0%, var(--fq-paper-2) 60%, #eadcc4 100%);
 }
 html[data-light] #amb .a-cone {
   background: conic-gradient(
@@ -897,7 +897,7 @@ html[data-light] #amb .a-dust {
   background: #c4954a;
 }
 html[data-light]:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) {
-  background: #f6efe4;
+  background: var(--fq-paper-2);
 }
 /* glass */
 .flow {
