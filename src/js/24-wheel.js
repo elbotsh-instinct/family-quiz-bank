@@ -37,7 +37,7 @@ function wheelOpen() {
   const who = w === null ? '' : `<div class="whwho">العقاب على: ${bn(1 - w)}</div>`;
   WHS = { spin: false, i: -1, rot: 0 };
   modal(
-    `<h3>عجلة العقاب</h3>${who}<div class="whbox"><div class="whptr" aria-hidden="true"></div>${wheelSVG(wheelList().length)}</div><div class="whres" id="whres" aria-live="polite">دوس لفّ</div><div class="btns"><button class="ok" id="whgo" onclick="wheelSpin()">لفّ</button><button onclick="closeModal()">تمام</button></div>`,
+    `<h3>عجلة العقاب</h3>${who}<div class="whbox"><div class="whptr" aria-hidden="true"></div>${wheelSVG(wheelList().length)}</div><div class="whres" id="whres" aria-live="polite">دوس لفّ</div><div class="btns"><button class="ok" id="whgo" data-action="wheel.spin">لفّ</button><button data-action="modal.close">تمام</button></div>`,
   );
 }
 function wheelSpin() {
@@ -85,7 +85,7 @@ function wheelSpin() {
 }
 function wheelEdit() {
   modal(
-    `<h3>عقوبات العجلة</h3><div class="hintx">كل سطر عقوبة (من 2 لـ 12). سيبها فاضية للعقوبات الجاهزة.</div><textarea id="whta" class="whta" rows="9" maxlength="900" aria-label="عقوبات العجلة">${E((Array.isArray(CFG.whl) ? CFG.whl : []).join('\n'))}</textarea><div class="btns"><button class="ok" onclick="wheelSave()">احفظ</button><button onclick="closeModal()">إلغاء</button></div>`,
+    `<h3>عقوبات العجلة</h3><div class="hintx">كل سطر عقوبة (من 2 لـ 12). سيبها فاضية للعقوبات الجاهزة.</div><textarea id="whta" class="whta" rows="9" maxlength="900" aria-label="عقوبات العجلة">${E((Array.isArray(CFG.whl) ? CFG.whl : []).join('\n'))}</textarea><div class="btns"><button class="ok" data-action="wheel.save">احفظ</button><button data-action="modal.close">إلغاء</button></div>`,
   );
 }
 function wheelSave() {
@@ -104,3 +104,8 @@ function wheelSave() {
   closeModal();
   toast(l.length ? 'اتحفظت العقوبات' : 'رجعت العقوبات الجاهزة');
 }
+
+// The wheel's own buttons, through the action registry (00b-actions.js). The names are registered once, in
+// the file that owns the screen, and a second registration throws instead of silently replacing this one.
+FQ.act('wheel.spin', () => wheelSpin());
+FQ.act('wheel.save', () => wheelSave());

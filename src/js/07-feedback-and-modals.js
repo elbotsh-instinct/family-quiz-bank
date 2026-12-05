@@ -304,3 +304,7 @@ function startCount() {
   };
   st();
 }
+
+// Shared action, registered by the file that owns modals, so any screen can put data-action="modal.close"
+// on a button without knowing how the dialog is built.
+FQ.act('modal.close', () => closeModal());
