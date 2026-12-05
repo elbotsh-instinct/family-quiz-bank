@@ -1,0 +1,60 @@
+/* @owner fq-wh
+   Punishment wheel (opt-in, off by default). Settings > الشكل والشاشة > "عجلة العقاب".
+   Seam 3 rule: a new CSS file declares its owner here and every selector in it carries a class from
+   that owner (fq-wh-*), so a new file can only restyle its own subtree. css_scope.py enforces this,
+   and the ratchet in tests/css-scope-baseline.txt keeps the unprefixed count from growing.
+   The phone wrap rule for the four result buttons is not here: it targets the result screen, so it
+   cannot carry this prefix. It lives in 61-result-foot-phone.css, where 61-wheel.css used to load. */
+.fq-wh-box {
+  position: relative;
+  width: min(300px, 72vw);
+  margin: 10px auto 6px;
+}
+.fq-wh-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.fq-wh-svg #whg {
+  transform-origin: 0 0;
+}
+.fq-wh-ptr {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -14px;
+  border-left: 14px solid transparent;
+  border-right: 14px solid transparent;
+  border-top: 26px solid var(--gold, var(--fq-honey));
+  filter: drop-shadow(0 2px 0 var(--fq-cocoa));
+  z-index: 2;
+}
+.fq-wh-who {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  opacity: 0.85;
+}
+.fq-wh-res {
+  min-height: 3.2em;
+  margin: 8px 0 4px;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.fq-wh-ta {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 180px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card2);
+  color: var(--txt);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.6;
+}

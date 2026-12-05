@@ -65,8 +65,9 @@
       "why": "accessibility, wheel, update and performance mode, last because they adjust what is already there",
       "files": [
         "60-a11y.css",
-        "61-wheel.css",
+        "61-result-foot-phone.css",
         "62-update.css",
+        "63-wheel.css",
         "70-perf.css"
       ]
     }
