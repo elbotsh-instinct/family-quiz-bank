@@ -47,7 +47,10 @@ def odd(n):
 def order(n):
     items = ['عنصر%da' % n, 'عنصر%db' % n, 'عنصر%dc' % n, 'عنصر%dd' % n]
     ans = ' ← '.join(items)
-    return {'q': 'رتب من الأقدم: (%s) (اختر الترتيب الصحيح)' % ' - '.join(items),
+    # The bracket must NOT print the answer, in either direction: that is what ORDER checks, so a
+    # "correct" fixture that lists the items in answer order is not correct any more.
+    shown = [items[1], items[3], items[0], items[2]]
+    return {'q': 'رتب من الأقدم: (%s) (اختر الترتيب الصحيح)' % ' - '.join(shown),
             'ch': [ans, ' ← '.join(reversed(items)), ' ← '.join(items[1:] + items[:1]),
                    ' ← '.join(items[2:] + items[:2])],
             'a': ans, 'hint': '', 'id': 'c04-%04d' % n}
@@ -56,7 +59,9 @@ def order(n):
 def scramble(n):
     w, letters = WORDS[n % len(WORDS)]
     others = [x[0] for x in WORDS if x[0] != w][:3]
-    return {'q': 'رتب الحروف رقم %s لتكوّن كلمة (شيء): %s' % (n, letters), 'ch': [w] + others,
+    lw = letters.split()
+    shown = ' '.join([lw[1], lw[0]] + lw[2:])  # neither the answer's order nor its reverse (a swap)
+    return {'q': 'رتب الحروف رقم %s لتكوّن كلمة (شيء): %s' % (n, shown), 'ch': [w] + others,
             'a': w, 'hint': 'عدد الحروف: %d' % len(letters.split()), 'id': 'c05-%04d' % n}
 
 

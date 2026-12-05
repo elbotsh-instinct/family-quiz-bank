@@ -3,12 +3,111 @@
 Newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are `9.x`. The build number is the same number with the dot removed (`9.38` becomes `938`), and it must always grow.
 
-The question bank has its own version, written `vNNN` and taken from the `version` field of the `bank.json` that shipped with that build, with its item count beside it. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
+The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
 ## [Unreleased]
 
-- Repository state: app 9.52 (build 952); question bank v277, 3,511 items.
-- Entries for builds 9.41 to 9.52 are not written here yet. They are not lost, and their absence is not a claim that nothing changed: the page moved from 9.40 to 9.52, and the bank from v93 (the last version this file names, in the 9.37 entry) to v277. The entries will be filled from the release notes of the builds themselves rather than reconstructed from the artifacts.
+- Repository state: app 9.52 (build 952); the live question bank is v277, 3,511 items. The bank is published on its own schedule, so the live bank runs ahead of the built-in one.
+
+## [9.52] - 2026-12-05 (build 952)
+
+### Changed
+
+- The choices are shuffled for every question and stay in that order for as long as the question is on the board, so the right answer is no longer always in the same place.
+- The board no longer deals the same answer twice, once in the main cell and once in the alternate.
+- A release check now fails if the page registers its service worker with a build number other than its own.
+
+Question bank: v112, 1,971 questions.
+
+## [9.51] - 2026-12-05 (build 951)
+
+### Fixed
+
+- The hint lifeline refuses on a question that has no hint text: it says so in one line, spends nothing, and the charge is not used.
+
+Question bank: v112, 1,971 questions (unchanged).
+
+## [9.50] - 2026-12-05 (build 950)
+
+### Changed
+
+- New stylesheets must prefix their selectors, and a ratchet stops the unprefixed count from growing: 2,073 down to 2,066 in this build. The wheel is the first file converted, and the media queries moved into their own file.
+
+Question bank: v112, 1,971 questions (unchanged).
+
+## [9.49] - 2026-12-05 (build 949)
+
+### Changed
+
+- The built-in question bank was refreshed to v112, 1,971 questions.
+
+## [9.48] - 2026-12-05 (build 948)
+
+### Added
+
+- The action registry: a new `00b-actions.js`, one listener on the document, and `data-action` names that cannot be registered twice. Old screens keep their inline handlers and a ratchet stops that number from growing, so new work has one clean place to go without a rewrite.
+
+Question bank: v100, 1,955 questions (unchanged).
+
+## [9.47] - 2026-12-05 (build 947)
+
+### Fixed
+
+- t460, which had been failing intermittently, is root-caused and fixed.
+
+### Changed
+
+- The README no longer quotes a question count that goes stale. The page itself changed only in the two version lines.
+
+Question bank: v100, 1,955 questions (unchanged).
+
+## [9.46] - 2026-12-05 (build 946)
+
+### Changed
+
+- CI screenshot paths and the t66 test name were corrected, the README was rewritten, and the approved Arabic wording fixes went in.
+
+Question bank: v100, 1,955 questions (unchanged).
+
+## [9.45] - 2026-12-05 (build 945)
+
+### Fixed
+
+- Four clean-clone fixes: the check.sh test path, the t500, imp_auto and mkvar paths, the cdp chrome lookup (which now uses a temporary profile), and build.py making the protect pass optional. The t66 skip rule now keys off FQ_FINAL_BANK.
+
+Question bank: v100, 1,955 questions.
+
+## [9.44] - 2026-12-05 (build 944)
+
+### Changed
+
+- The gate runs from a fresh clone: the staging hacks came out of the CI workflow, and the test and cdp paths were fixed so a clone builds the same way the working tree did.
+
+Question bank: v99, 1,934 questions (unchanged).
+
+## [9.43] - 2026-12-05 (build 943)
+
+### Changed
+
+- Top-level CSS names moved into a namespace, only where no inline handler references them: 21-room-scene first, then 25-perf.
+
+Question bank: v99, 1,934 questions.
+
+## [9.42] - 2026-12-05 (build 942)
+
+### Changed
+
+- Stylesheet sections were moved at file level, so each file holds one thing. A 240-shot screenshot matrix against the result found no differing files.
+
+Question bank: v98, 1,913 questions.
+
+## [9.41] - 2026-12-05 (build 941)
+
+### Fixed
+
+- The phone header, which was drawing over the top of the screen.
+
+Question bank: v97, 1,895 questions.
 
 
 ## [9.40] - 2026-12-05 (build 940)
