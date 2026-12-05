@@ -99,13 +99,15 @@ def item(bank, cat, tier, pos):
     return [c for c in bank['cats'] if c['name'] == cat][0][tier][pos]
 
 
-def run(bank, files=None):
-    """Validate a bank object in a temp folder. files: {relative path: text}."""
+def run(bank, files=None, game_missing=False, game_js=None):
+    """Validate a bank object in a temp folder. files: {relative path: text}.
+    game_missing: pretend the app source is not there, so the built-in category copy is used.
+    game_js: a different app source (for a fixture category list)."""
     d = tempfile.mkdtemp()
     try:
         os.makedirs(os.path.join(d, 'img'), exist_ok=True)
         with open(os.path.join(d, 'game.js'), 'w', encoding='utf-8') as f:
-            f.write(GAME_JS)
+            f.write(game_js or GAME_JS)
         with open(os.path.join(d, 'bank.json'), 'w', encoding='utf-8') as f:
             json.dump(bank, f, ensure_ascii=False)
         for name, text in (files or {}).items():
@@ -114,7 +116,7 @@ def run(bank, files=None):
             with open(p, 'w', encoding='utf-8') as f:
                 f.write(text)
         rep, cats, b = V.validate(os.path.join(d, 'bank.json'), os.path.join(d, 'img'),
-                                  os.path.join(d, 'game.js'))
+                                  os.path.join(d, 'nope.js') if game_missing else os.path.join(d, 'game.js'))
         return rep
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -125,12 +127,17 @@ def has(rep, code, qid, level='error'):
     return any(e['code'] == code and (qid is None or e['id'] == qid) for e in pool)
 
 
+def mentions(rep, text, level='warn'):
+    pool = rep.errors if level == 'error' else rep.warns
+    return any(text in e['msg'] for e in pool)
+
+
 CASES = []
 
 
-def case(name, code, qid=None, files=None, level='error'):
+def case(name, code, qid=None, files=None, level='error', negate=False, game_missing=False):
     def deco(fn):
-        CASES.append((name, code, qid, fn, files, level))
+        CASES.append((name, code, qid, fn, files, level, negate, game_missing))
         return fn
     return deco
 
@@ -335,16 +342,61 @@ def main():
             print('        %-9s %s' % (e['id'], e['msg']))
     else:
         print('PASS  the correct bank passes (%d questions)' % rep.stats['questions'])
-    for name, code, qid, fn, files, level in CASES:
+    for name, code, qid, fn, files, level, negate, game_missing in CASES:
         bank = json.loads(json.dumps(base))
         fn(bank)
-        rep = run(bank, files)
+        rep = run(bank, files, game_missing)
         ok = has(rep, code, qid, level)
+        if negate:
+            ok = not ok
         print(('PASS  ' if ok else 'FAIL  ') + '%-46s -> %s %s' % (name, code, qid or ''))
         if not ok:
             fails += 1
-            got = sorted({(e['code'], e['id']) for e in rep.errors})
-            print('        expected %s %s (%s), got %s' % (code, qid or '(any)', level, got[:8] or 'nothing'))
+            got = sorted({(e['code'], e['id']) for e in (rep.errors if level == 'error' else rep.warns)})
+            print('        expected %s %s (%s)%s, got %s'
+                  % (code, qid or '(any)', level, ' NOT to be reported' if negate else '', got[:8] or 'nothing'))
+    # no app source next to the script: the category names come from the built-in copy, and no category may be
+    # reported as missing because of a spelling that only exists in the import alias table
+    rep = run(clean_bank(), game_missing=True)
+    ok = (not rep.errors) and not mentions(rep, 'game category')
+    print(('PASS  ' if ok else 'FAIL  ') + '%-46s -> CAT' % 'no app source: no false dead-category warning')
+    if not ok:
+        fails += 1
+        for e in rep.errors[:5]:
+            print('        error %-9s %s' % (e['id'], e['msg']))
+        for w in [w for w in rep.warns if 'game category' in w['msg']][:5]:
+            print('        warn  %s' % w['msg'])
+
+    # the exact bug this guards against: كورة قدم is the app's category, كرة قدم is only an import spelling
+    fb = json.loads(json.dumps(base))
+    fb['cats'][0]['name'] = 'كورة قدم'
+    rep = run(fb, game_missing=True)
+    bad = [w['msg'] for w in rep.warns
+           if 'has no questions' in w['msg'] and ('كرة قدم' in w['msg'] or 'كورة قدم' in w['msg'])]
+    bad += [e['msg'] for e in rep.errors if 'is not a name the game knows' in e['msg']]
+    ok = not bad
+    print(('PASS  ' if ok else 'FAIL  ') + '%-46s -> CAT' % 'football category is not called dead (no source)')
+    if not ok:
+        fails += 1
+        for m in bad[:3]:
+            print('        %s' % m)
+
+    # a bank category the app only knows through its import alias map must be accepted, not called dead
+    gj = "const CATS = ['كورة قدم'],\n  WHO = 0,\n  NRMAX = 7;\n"
+    for spelling in ('كورة قدم', 'كرة قدم', 'كوره قدم', 'كرة القدم'):
+        fb = {'version': 'v-test', 'cats': [{'name': spelling,
+              'easy': [plain(i + 1) for i in range(6)],
+              'medium': [plain(101 + i) for i in range(6)],
+              'hard': [plain(201 + i) for i in range(6)]}]}
+        rep = run(fb, game_js=gj)
+        bad = [e['msg'] for e in rep.errors if e['code'] == 'CAT']
+        ok = not bad
+        print(('PASS  ' if ok else 'FAIL  ') + '%-46s -> CAT' % ('alias spelling "%s" is accepted' % spelling))
+        if not ok:
+            fails += 1
+            for m in bad[:2]:
+                print('        %s' % m)
+
     # a broken file has to be reported, not crash
     d = tempfile.mkdtemp()
     try:

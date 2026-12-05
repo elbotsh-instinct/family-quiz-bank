@@ -32,15 +32,18 @@ from collections import Counter, defaultdict
 # ---------------------------------------------------------------- game constants
 # The game's category list and the aliases CAL() accepts (src/js/01-data-and-bank-model.js,
 # src/js/11-bank-check-and-final-export.js). Read from the game source when it is there, so a new
-# category shows up here instead of silently failing.
+# category shows up here instead of silently failing. DEFAULT_CATS is only a fallback for when the
+# source is not next to the script: it is a copy of CATS and has to stay identical to it (a category
+# name must never be taken from CAL_ALIASES, which holds import spellings, not labels).
 DEFAULT_CATS = [
-    'دين', 'جغرافيا', 'تاريخ', 'كرة قدم', 'ألغاز', 'معلومات عامة', 'من أنا', 'ترتيب',
+    'دين', 'جغرافيا', 'تاريخ', 'كورة قدم', 'ألغاز', 'معلومات عامة', 'من أنا', 'ترتيب',
     'صح أم خطأ', 'أكمل المثل', 'الدخيل', 'إيموجي', 'رتب الحروف', 'أمثال شعبية مصرية',
     'أعلام', 'معالم حول العالم', 'صور وكلمة',
 ]
 # aliases CAL() knows, keyed by the same cleaned form the game uses
 CAL_ALIASES = {
     'كورة': 'كورة قدم', 'كرة القدم': 'كورة قدم', 'كورة قدم': 'كورة قدم',
+    'كرة قدم': 'كورة قدم', 'كوره قدم': 'كورة قدم',
     'معلومات': 'معلومات عامة', 'من انا': 'من أنا', 'من أنا؟': 'من أنا',
     'الدين': 'دين', 'ألغاز': 'ألغاز', 'الغاز': 'ألغاز',
     'صح او غلط': 'صح أم خطأ', 'صح أو غلط': 'صح أم خطأ', 'صح وغلط': 'صح أم خطأ', 'صح/خطأ': 'صح أم خطأ',
@@ -588,7 +591,21 @@ def check_pictures(it, report, index, img_dir):
             report.err('PIC', qid, '%s: picture id %r points to img/%s, which does not exist' % (where, pid, rel))
 
 
-def check_categories(bank, items, cats, who, report):
+def game_cat(name, cats):
+    """The app category a bank name lands on, or None when CAL() would return -1 and drop it.
+    Alias spellings are matched the way CAL() matches them, ignoring ة/ه and hamza differences."""
+    if name in cats:
+        return name
+    if name in CAL_ALIASES:
+        return CAL_ALIASES[name]
+    f = fold(name).strip()
+    for k, v in CAL_ALIASES.items():
+        if fold(k).strip() == f:
+            return v
+    return None
+
+
+def check_categories(bank, items, cats, who, report, source_known=True):
     """Every category the bank declares has to reach the board, and every game category needs data."""
     catsj = bank.get('cats') if isinstance(bank, dict) else None
     if not isinstance(catsj, list):
@@ -606,7 +623,7 @@ def check_categories(bank, items, cats, who, report):
         name = str(c.get('name') or '').strip()
         if not name:
             continue
-        game = name if name in cats else CAL_ALIASES.get(name) or CAL_ALIASES.get(fold(name).strip())
+        game = game_cat(name, cats)
         if game is None:
             report.err('CAT', '', 'category "%s" is not a name the game knows (CAL() returns -1), so none of its %d questions is ever dealt'
                        % (name, counts.get(name, 0)))
@@ -631,6 +648,13 @@ def check_categories(bank, items, cats, who, report):
         if m and int(m.group(1)) != it.cat_index + 1:
             report.warn('FIELD', it.qid, 'id says category %d but the question sits in category %d ("%s")'
                         % (int(m.group(1)), it.cat_index + 1, it.cat))
+    # Only the app's own CATS list may say a category is missing from the bank. When the source was not
+    # found the list is the built-in copy, and a spelling from the import alias table must never turn into
+    # a "this category has no questions" warning.
+    if not source_known:
+        report.warn('CAT', '', 'the app source was not found (--game), so the category names come from a built-in '
+                               'copy and were not checked against the app')
+        return
     for c in cats:
         if c not in known:
             report.warn('CAT', '', 'game category "%s" has no questions in the bank, so its tile stays disabled' % c)
@@ -671,7 +695,7 @@ def validate(bank_path, img_dir, game_path):
         check_truncation(it, rep)
         check_pictures(it, rep, index, img_dir)
     check_dups(items, rep)
-    check_categories(bank, items, cats, who, rep)
+    check_categories(bank, items, cats, who, rep, have_src)
 
     rep.stats['questions'] = len(items)
     rep.stats['errors'] = len(rep.errors)
