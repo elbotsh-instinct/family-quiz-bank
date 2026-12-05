@@ -16,9 +16,15 @@
       "why": "the shape of each screen, before anything colours or animates it",
       "files": [
         "20-screens-details.css",
-        "21-mini-games.css",
         "22-question-fixes.css",
         "23-home.css"
+      ]
+    },
+    {
+      "name": "2b mini games",
+      "why": "the mini game screens override the shared button and card shapes the screens group sets, so they load straight after it and in their own group; shuffling proved the order matters",
+      "files": [
+        "24-mini-games.css"
       ]
     },
     {
