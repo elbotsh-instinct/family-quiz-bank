@@ -1924,9 +1924,6 @@ html.urgent body::after {
 #app.noanim .clue {
   animation: none !important;
 }
-* {
-  letter-spacing: normal !important;
-}
 html body::before {
   animation: none !important;
   inset: 0;
