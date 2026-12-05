@@ -267,6 +267,124 @@ html[data-view='q'] .q.q2 .btns.act button {
 }
 
 @media (max-width: 600px) {
+  /* A phone has to hold the whole question: with four choices revealed the card grew past the screen and
+     the last choice sat behind the fixed action bar. Cap the card to the space above the bar and let it
+     scroll inside itself, so the bar and every choice stay reachable without scrolling the page. */
+  html[data-view='q'] .wrap .q.q2 {
+    max-height: calc(100vh - 228px);
+    max-height: calc(100dvh - 228px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 10px;
+  }
+  /* four choices plus the question have to fit above the bar: trim the option padding and the gaps,
+     not the text size, so the whole screen fits without a scroll on a 390 wide phone */
+  /* phone header: the timer ring, the two round buttons and the points badge took 162px before the
+     question started, which is most of a 640 tall screen. Shrink the ring and tighten the stack. */
+  /* phone header, two tidy rows instead of one cramped line: the ring with its two buttons and the
+     points badge on the first row, the category chip, the difficulty dots and the who-answers line on
+     the second, kept to a single line with an ellipsis so nothing wraps into a ragged stack. */
+  html[data-view='q'] .q.q2 .qtop {
+    gap: 4px 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  html[data-view='q'] .q.q2 .qside {
+    order: 1;
+    flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  html[data-view='q'] .q.q2 .tw2 {
+    order: 1;
+    --rw: 46px;
+    gap: 6px;
+  }
+  html[data-view='q'] .q.q2 .tctl {
+    flex-direction: row;
+    gap: 4px;
+  }
+  html[data-view='q'] .q.q2 .tctl .ib {
+    width: 30px;
+    height: 30px;
+  }
+  /* the base ring only sets a width; on a phone it still measured 104 tall, so pin the height too */
+  html[data-view='q'] .q.q2 .tw2 .ring {
+    height: 46px;
+  }
+  html[data-view='q'] .q.q2 .qtop .qside .pts {
+    order: 2;
+    font-size: 14px;
+    padding: 3px 8px;
+    white-space: nowrap;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 4px;
+    flex: 0 0 auto;
+    width: max-content;
+  }
+  html[data-view='q'] .q.q2 .qtop .qside .pts small {
+    display: inline;
+    font-size: 14px;
+    margin-inline-start: 4px;
+  }
+  /* the card scrolls inside itself on a short phone; the scrollbar sat over the choices as a grey bar.
+     The text cue below the card says the same thing, so keep the bar out of the way. */
+  html[data-view='q'] .wrap .q.q2 {
+    scrollbar-width: none;
+  }
+  html[data-view='q'] .wrap .q.q2::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+  html[data-view='q'] .q.q2 .qm {
+    order: 2;
+    flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 6px;
+    font-size: 14px;
+  }
+  html[data-view='q'] .q.q2 .qm .wh {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: start;
+  }
+  html[data-view='q'] .q.q2 .lfp .lfk b {
+    font-size: 14px;
+  }
+  html[data-view='q'] .q.q2 .qn2 {
+    font-size: 14px;
+    margin-top: 2px;
+  }
+  html[data-view='q'] .q.q2 .text.qtext {
+    margin-top: 6px;
+    margin-bottom: 6px;
+  }
+  /* the card is a flex column: capping its height made the answer row collapse to zero and draw its
+     button over the lifelines. Nothing inside may shrink; the card scrolls instead. */
+  html[data-view='q'] .q.q2 > * {
+    flex: 0 0 auto;
+  }
+  html[data-view='q'] .q.q2 .ch {
+    gap: 8px;
+  }
+  html[data-view='q'] .q.q2 .ch div {
+    padding: 8px 10px;
+  }
+  html[data-view='q'] .q.q2 .lfp {
+    margin-top: 8px;
+  }
   .sb {
     padding: 0 12px;
     gap: 8px;
@@ -311,5 +429,30 @@ html[data-view='q'] .q.q2 .btns.act button {
   }
   html[data-view='q'] .q.q2 .btns.act button {
     font-size: 26px;
+  }
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  html[data-view='q'] .q.q2 .ring {
+    width: 52px;
+    height: 52px;
+  }
+  html[data-view='q'] .q.q2 .ring .num {
+    font-size: 20px;
+  }
+  html[data-view='q'] .q.q2 .lfp {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  /* on a short phone the card has to scroll; say so instead of hiding it */
+  html[data-view='q'] .wrap::after {
+    content: 'اسحب لتحت تلاقي المساعدات واظهر الإجابة';
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    text-align: center;
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.55);
+    pointer-events: none;
   }
 }
