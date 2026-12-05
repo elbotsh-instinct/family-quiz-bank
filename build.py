@@ -79,7 +79,13 @@ def protect_parts(css, js):
     with tempfile.TemporaryDirectory() as td:
         fi, fo = os.path.join(td, 'in.json'), os.path.join(td, 'out.json')
         json.dump({'css': css, 'parts': [{'code': c, 'plain': p} for c, p in segs]}, open(fi, 'w', encoding='utf-8'))
-        subprocess.run(['node', os.path.join(GUARD_DIR, 'protect.js'), fi, fo], check=True, cwd=GUARD_DIR)
+        pj = os.path.join(GUARD_DIR, 'protect.js')
+        if not os.path.exists(pj):
+            # The protect pass lives with the guard, which is not published. A clean clone builds without it,
+            # and says so, instead of failing on a file it was never given.
+            print('protect: skipped (no protect.js in FQ_GUARD_DIR)')
+            return css, [c for c, _ in segs]
+        subprocess.run(['node', pj, fi, fo], check=True, cwd=GUARD_DIR)
         out = json.load(open(fo, encoding='utf-8'))
     return out['css'], out['parts']
 
