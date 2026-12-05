@@ -1,5 +1,5 @@
 // Service worker updater: CDN skew (old index.html served for the first requests) with the 15 s retry, and the minVersion banner.
-const {launch}=require('./cdp.js');const {execSync}=require('child_process');const fs=require('fs');
+const {launch}=require('./cdp.js');const SD=require('os').tmpdir()+'/fqshots';const {execSync}=require('child_process');const fs=require('fs');
 const sh=c=>execSync(c,{stdio:'pipe'}).toString();const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const SITE='/tmp/w/swsite',URL='http://127.0.0.1:8766/';
 const serve=(b,mode)=>{sh(`rm -rf ${SITE}; python3 /tmp/w/mkvar.py ${SITE} ${b} ${mode||'good'}`)};
@@ -22,5 +22,5 @@ let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
  serve(923,'minver');await J("AU.st='idle';AU.latest=null;appCheck(false);0");await sl(2500);
  ok('minVersion banner shown',(await J("!!document.getElementById('fqmust')")));
  ok('banner does not block the game (no overlay on #app, buttons >=44px)',(await J("(()=>{const r=document.querySelector('#fqmust button').getBoundingClientRect();return r.height>=44&&r.width>=44&&getComputedStyle(document.getElementById('fqmust')).position==='fixed'})()")));
- await b.shot('/downloads/update_banner_tv.png');
+ await b.shot(SD+'/update_banner_tv.png');
  b.close();console.log(fails?'FAILED '+fails:'ALL SW TESTS 2 PASSED');process.exit(fails?1:0)})();

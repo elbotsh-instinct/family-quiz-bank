@@ -1,4 +1,4 @@
-const {launch}=require('./cdp.js');const {execSync,spawn}=require('child_process');const fs=require('fs');
+const {launch}=require('./cdp.js');const SD=require('os').tmpdir()+'/fqshots';const {execSync,spawn}=require('child_process');const fs=require('fs');
 const D='/tmp/pt490';execSync('rm -rf '+D+' && mkdir -p '+D);
 fs.copyFileSync(process.argv[2],D+'/index.html');
 const srv=spawn('python3',['-m','http.server','8767','--directory',D],{stdio:'ignore'});
@@ -17,7 +17,7 @@ const sl=ms=>new Promise(r=>setTimeout(r,ms));let fails=0;const ok=(n,c)=>{conso
  await J("(()=>{const v=document.getElementById('verLine');for(let i=0;i<5;i++)v.click();return 0})()");await sl(400);
  ok('five taps open the log',await J("!!document.getElementById('md')&&/سجل الأخطاء/.test(document.getElementById('md').innerText)"));
  ok('entries listed in the log',await J("/test:3/.test(document.getElementById('md').innerText)"));
- await b.shot('/tmp/w/diag_view.png');
+ await b.shot(SD+'/diag_view.png');
  await J("closeModal();0");await sl(250);
  ok('closing works',await J("!document.getElementById('md')"));
  b.close();srv.kill();console.log(fails?'FAILED '+fails:'ALL PASSED');process.exit(fails?1:0)})();

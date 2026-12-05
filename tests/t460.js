@@ -1,4 +1,4 @@
-const {launch}=require('./cdp.js');const {execSync,spawn}=require('child_process');const fs=require('fs');
+const {launch}=require('./cdp.js');const SD=require('os').tmpdir()+'/fqshots';const {execSync,spawn}=require('child_process');const fs=require('fs');
 const D='/tmp/pt460';execSync('rm -rf '+D+' && mkdir -p '+D+'/img/lm');
 fs.copyFileSync(process.argv[2],D+'/index.html');
 execSync(`python3 -c "
@@ -24,7 +24,7 @@ let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
   if(nm==='tall'){ok('portrait gets tall class',o.tall)} else ok('landscape not tall',!o.tall);
   ok(nm+': help buttons clear of the bottom bar',await J("(()=>{const bs=[...document.querySelectorAll('button')].filter(b=>b.offsetParent);const ok=bs.find(b=>b.innerText.includes('صح'));const lf=bs.filter(b=>/اختيارات|تلميح|غيّر/.test(b.innerText));return Math.max(...lf.map(b=>b.getBoundingClientRect().bottom))<=ok.getBoundingClientRect().top+1})()"));
   ok(nm+': reveal pill clear of help row',await J("(()=>{const an=document.querySelector('.q .ansrow');const lf=[...document.querySelectorAll('.lfk')].filter(b=>b.offsetParent);if(!an||!lf.length)return true;const ab=an.getBoundingClientRect().bottom;const lt=Math.min(...lf.map(b=>b.getBoundingClientRect().top));return lt>=ab-1})()"));
-  await b.shot(`/tmp/w/pic_${tag}_${nm}.png`);
+  await b.shot(`${SD}/pic_${tag}_${nm}.png`);
   await J("S.view='board';S.cur=null;render();0");
  }
  b.close();srv.kill();console.log(fails?'FAILED '+fails:'ALL PASSED');process.exit(fails?1:0)})();

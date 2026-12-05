@@ -1,5 +1,5 @@
 // Performance mode: default unchanged (full), light switches the blur and heavy shadows off, auto decides from device memory or slow frames
-const {launch}=require('./cdp.js');const sl=ms=>new Promise(r=>setTimeout(r,ms));
+const {launch}=require('./cdp.js');const SD=require('os').tmpdir()+'/fqshots';const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 (async()=>{const tag=process.argv[3]||'x';
  const b=await launch(820,1180,process.argv[2],true);const J=b.ev;await sl(1500);
@@ -30,5 +30,5 @@ let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
  // settings row
  await J("sxSetPerf(2);openHome();hShow('set');sxOpen('app');0");await sl(300);
  ok('settings row has 3 choices',await J("document.querySelectorAll('.sxr[data-k=perf] .sxseg button').length===3"));
- await b.shot('/tmp/w/perf_set_'+tag+'.png');
+ await b.shot(SD+'/perf_set_'+tag+'.png');
  b.close();console.log(fails?'FAILED '+fails:'ALL PASSED');process.exit(fails?1:0)})();

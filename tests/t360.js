@@ -1,4 +1,4 @@
-const {launch}=require('./cdp.js');
+const {launch}=require('./cdp.js');const SD=require('os').tmpdir()+'/fqshots';
 (async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));const b=await launch(390,844,process.argv[2],true);const J=b.ev;await sl(1500);
 await J("window.__e='';window.onerror=(m)=>{window.__e+=m+';'};localStorage.removeItem('fqemseen');MSEEN={};sample();miniOpen();0");
 // tf: 6 games x 10 of TFS.length: no repeat until exhausted
@@ -18,7 +18,7 @@ console.log('in backup keys',await J("BKKEYS().includes('fqemseen')"));
 // result line
 await J("S.names=['فريق 1','فريق 2'];MF.go('bus');MF.busstart();MF.busstop();MF.bussc(0,0);MF.busdone()");
 console.log('msg',await J("JSON.stringify(M.t.msg)"));await sl(300);
-await J("MF.go('bus');MF.busstart();MF.busstop();0");await sl(300);await b.shot('/downloads/bus_score_phone_95.png');
+await J("MF.go('bus');MF.busstart();MF.busstop();0");await sl(300);await b.shot(SD+'/bus_score_phone_95.png');
 console.log('bus layout fits',await J("(()=>{const g=document.querySelector('.busg').getBoundingClientRect();const btn=document.querySelector('.mbs .mbtn').getBoundingClientRect();return Math.round(btn.bottom)+'<='+innerHeight+' '+(btn.bottom<=innerHeight)})()"));
 console.log('bus cell tap size',await J("(()=>{const r=document.querySelector('.bs').getBoundingClientRect();return Math.round(r.width)+'x'+Math.round(r.height)})()"));
 console.log('errors',await J("window.__e"));b.close()})();
