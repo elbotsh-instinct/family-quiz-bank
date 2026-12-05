@@ -62,9 +62,34 @@ print(('PASS' if 300000<big<4000000 else 'FAIL')+'  size %d'%big)
 sys.exit(0 if not miss and 300000<big<4000000 else 1)
 PY
 [ $? -ne 0 ] && F=1
-# bank: the repo validator. Errors fail the build; warnings never do.
+# bank: the repo validator, on two fixtures rather than on whatever bank happens to be lying around.
+# A clean bank must pass with 0 errors, and a snapshot with known defects must produce exactly the
+# counts recorded for it. A change in either direction is then a real signal, and the run is neither
+# red because the fixture is old nor green because the fixture was made to agree with the code.
 if [ -f bank_validate.py ]; then
-  python3 bank_validate.py --bank "$BANK" >/tmp/chk_bank.txt 2>&1 && ok "bank validator: $(tail -1 /tmp/chk_bank.txt)" || { bad "bank validator"; tail -20 /tmp/chk_bank.txt; }
+  if [ -f tests/fixtures/bank-clean.json ]; then
+    python3 bank_validate.py --bank tests/fixtures/bank-clean.json >/tmp/chk_bank_clean.txt 2>&1 \
+      && ok "bank validator: clean fixture passes ($(tail -1 /tmp/chk_bank_clean.txt))" \
+      || { bad "bank validator: clean fixture"; tail -25 /tmp/chk_bank_clean.txt; }
+  else bad "bank validator: tests/fixtures/bank-clean.json is missing"; fi
+  if [ -f tests/fixtures/bank-known-defects.json ]; then
+    python3 bank_validate.py --bank tests/fixtures/bank-known-defects.json --json >/tmp/chk_bank_def.json 2>/dev/null
+    python3 - <<'PYB' || F=1
+import json, sys
+want = {'ORDER': 27, 'LENGTH': 12, 'RESTATE': 1}
+try:
+    d = json.load(open('/tmp/chk_bank_def.json', encoding='utf-8'))
+except Exception as e:
+    print('FAIL  bank validator: known-defects fixture produced no JSON (%s)' % e); sys.exit(1)
+got = {k: v for k, v in d['by_code'].items() if v}
+same = got == want
+print(('PASS  ' if same else 'FAIL  ') + 'bank validator: known-defects fixture %d error(s) %s'
+      % (sum(got.values()), ', '.join('%s %d' % (k, got[k]) for k in sorted(got))))
+if not same:
+    print('        recorded %s' % ', '.join('%s %d' % (k, want[k]) for k in sorted(want)))
+sys.exit(0 if same else 1)
+PYB
+  else bad "bank validator: tests/fixtures/bank-known-defects.json is missing"; fi
 else bad "bank validator: bank_validate.py is not in the tree"; fi
 # colours: no new hex outside the tokens file (ratchet, see hexcheck.py)
 python3 hexcheck.py || F=1

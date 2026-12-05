@@ -336,6 +336,27 @@ def _(b):
     item(b, 'دين', 'easy', 5)['q'] = 'ما هو؟'
 
 
+@case('word list of connectors is not a truncated sentence', 'TRUNC', None, negate=True)
+def _(b):
+    # A الدخيل item whose choices are four single words, three of them prepositions. The stem
+    # quotes the same words, so it ends on one of them. Nothing here is cut off.
+    it = item(b, 'الدخيل', 'easy', 0)
+    it['q'] = 'ما الدخيل بين هذه الكلمات؟ لن، على، إلى، في'
+    it['ch'] = ['لن', 'على', 'إلى', 'في']
+    it['a'] = 'لن'
+    it['why'] = 'لن حرف نصب والباقي حروف جر'
+
+
+@case('one-word choice ending on a connector is not cut off', 'TRUNC', None, negate=True)
+def _(b):
+    item(b, 'دين', 'easy', 0)['ch'][1] = 'إلى'
+
+
+@case('multi-word choice ending on a connector is still cut off', 'TRUNC', 'c01-0003')
+def _(b):
+    item(b, 'دين', 'easy', 2)['ch'][1] = 'ذهب إلى'
+
+
 def main():
     fails = 0
     base = clean_bank()

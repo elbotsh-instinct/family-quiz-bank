@@ -683,6 +683,14 @@ def check_truncation(it, report):
     for i, cl in enumerate(r.get('clues') or []):
         texts.append(('clue %d' % (i + 1), cl))
     texts.append(('answer', r.get('a')))
+    # A word list is not a truncated sentence. Two narrow stand-downs for the dangling-connector
+    # rule only (brackets, quotes, ellipses and bare articles are still checked):
+    #   1. a choice that is one word cannot be a cut-off sentence, even if it is a connector;
+    #   2. a stem that ends on one of the choices is quoting the option list, not dangling.
+    choice_tokens = set()
+    for c in (r.get('ch') or []):
+        if isinstance(c, str) and c.strip():
+            choice_tokens.add(fold(c).strip())
     for label, t in texts:
         if not isinstance(t, str):
             continue
@@ -704,7 +712,9 @@ def check_truncation(it, report):
         last = t.rstrip('.\u2026').split()
         lastw = last[-1].strip('()\u00ab\u00bb\u060c.') if last else ''
         # a dangling connector at the end: " ... \u0639\u0644\u0649" or " ... \u0645\u0646". A letter list (\u0631\u062a\u0628 \u0627\u0644\u062d\u0631\u0648\u0641) ends on a letter on purpose.
-        if lastw in CONNECTORS and kind != 'scramble' and not ends_ell:
+        word_choice = label.startswith('choice') and len(fold(t).split()) == 1
+        if (lastw in CONNECTORS and kind != 'scramble' and not ends_ell
+                and not word_choice and fold(lastw) not in choice_tokens):
             report.err('TRUNC', qid, '%s: %s ends on the word %r (sentence cut off)' % (where, label, lastw),
                        {label: short(t)})
             continue
