@@ -103,37 +103,6 @@ function postRender() {
     });
   } catch (e) { diag('08-themes-and-effects.js:104', e); }
 }
-function flyPts(p, t) {
-  try {
-    if (t == null) return;
-    const dst = document.querySelector('.team.t' + t + ' .sc, .sb.t' + t + ' .sc');
-    if (!dst || !dst.animate) return;
-    const r = dst.getBoundingClientRect();
-    const d = document.createElement('div');
-    d.className = 'fly';
-    d.textContent = '+' + p;
-    document.body.appendChild(d);
-    const x = innerWidth / 2,
-      y = innerHeight / 2;
-    d.style.left = x + 'px';
-    d.style.top = y + 'px';
-    const dx = r.left + r.width / 2 - x,
-      dy = r.top + r.height / 2 - y;
-    const an = d.animate(
-      [
-        { transform: 'translate(-50%,-50%) scale(1.6)', opacity: 1 },
-        { transform: 'translate(-50%,-50%) scale(1.6)', opacity: 1, offset: 0.25 },
-        {
-          transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) scale(.7)`,
-          opacity: 0.9,
-        },
-      ],
-      { duration: 1100, easing: 'cubic-bezier(.5,0,.3,1)' },
-    );
-    an.onfinish = () => d.remove();
-    setTimeout(() => d.remove(), 1500);
-  } catch (e) { diag('08-themes-and-effects.js:135', e); }
-}
 const buzz = (n) => {
   try {
     CFG.hap !== false && navigator.vibrate && navigator.vibrate(n);

@@ -479,23 +479,3 @@ function flyPts(txt, from, t) {
     setTimeout(() => d.remove(), 750);
   } catch (e) { diag('18-flow.js:480', e); }
 }
-(function () {
-  if (typeof award !== 'function') return;
-  const _a = award;
-  award = function () {
-    let r = null,
-      t = 0,
-      tx = '';
-    try {
-      const p = document.querySelector('.q .pts');
-      if (p && inQ() && !S.cur.chal) {
-        r = p.getBoundingClientRect();
-        t = S.cur.team;
-        tx = '+' + (parseInt(p.textContent) || '');
-      }
-    } catch (e) { diag('18-flow.js:496', e); }
-    const x = _a.apply(this, arguments);
-    if (r) setTimeout(() => flyPts(tx, r, t), 30);
-    return x;
-  };
-})();

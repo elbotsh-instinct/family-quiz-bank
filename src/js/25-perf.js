@@ -2,6 +2,10 @@
 // Light mode only removes blur and heavy shadows (CSS in 21-perf.css, switched by html[data-perf="light"]).
 // Auto decides from the device itself: little memory (navigator.deviceMemory 2 or less), or a short frame test
 // (20 frames, 1.5 s after the page opens; 4 or more slow frames means light). No device-name checks.
+/* One IIFE: the only name this file puts on the global scope is sxSetPerf, because the settings
+   screen reaches it from an inline onclick string and an inline handler cannot see inside an IIFE.
+   Everything else is reachable as FQ.perf.* and is listed at the bottom of the file. */
+(function () {
 const PERF = { auto: false };
 const perfMode = () => (CFG.perf === 0 || CFG.perf === 1 ? CFG.perf : 2);
 const perfLowMem = () => {
@@ -49,7 +53,7 @@ function perfAuto() {
     });
   }, 1500);
 }
-function sxSetPerf(v) {
+function sxSetPerfGlobal(v) {
   CFG.perf = v;
   saveCfg();
   PERF.auto = false;
@@ -58,3 +62,17 @@ function sxSetPerf(v) {
 }
 applyPerf();
 perfAuto();
+
+  // reached from the inline handler the settings screen builds, so it has to stay a global
+  window.sxSetPerf = sxSetPerfGlobal;
+  FQ.perf = {
+    state: PERF,
+    mode: perfMode,
+    lowMem: perfLowMem,
+    judge: perfJudge,
+    apply: applyPerf,
+    probe: perfProbe,
+    auto: perfAuto,
+    set: sxSetPerfGlobal,
+  };
+})();

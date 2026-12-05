@@ -458,7 +458,7 @@ function setRows(r) {
 }
 function presetCfg() {
   if (prog()) return;
-  S.cfg = normCfg(DCFG);
+  S.cfg = normCfg(FQ.DCFG);
   save();
   render();
 }

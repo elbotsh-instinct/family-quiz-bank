@@ -211,6 +211,8 @@ function award() {
   const t = S.cur.team,
     p = pts();
   S.score[t] += p;
+  // the points badge disappears when the next screen renders, so its rectangle is taken now (see 07)
+  __flyRect = flyFromQ();
   finish(true, p);
   fx(true, p, undefined, t);
   buzz(40);
@@ -264,6 +266,7 @@ function chalRight() {
     o = 1 - c.team,
     p = c.cp;
   S.score[o] += p;
+  __flyRect = flyFromQ();
   finish(false, 0, { t: o, pts: p });
   fx(true, p, undefined, o);
   buzz(40);

@@ -111,7 +111,7 @@ function bbApply() {
       const seen = {};
       const pool = shuf(
         (sc[TN[tr]] || [])
-          .map((x) => normQ(x))
+          .map((x) => FQ.normQ(x))
           .filter((q) => {
             if (!valid(q, c)) return false;
             if (!picReady(q)) return false;

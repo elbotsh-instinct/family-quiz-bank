@@ -52,13 +52,32 @@ function cheerLine(ok, p) {
   __ch = i;
   return a[i];
 }
+/* The points animation has exactly one owner: fx, below. Do not "simplify" this by moving it back into a
+   wrapper around award(): chalRight() also calls fx and never goes through award, so the challenge win
+   would be the one path with no animation. The old two argument flyPts in 08 was shadowed by the three
+   argument one in 18 and its call site silently did nothing for weeks; t512 watches the element on both
+   paths so that cannot come back unnoticed. The source rectangle is grabbed before the next screen
+   renders, because the points badge is gone by then. */
+let __flyRect = null;
+function flyFromQ() {
+  try {
+    const e = document.querySelector('.q .pts');
+    return e ? e.getBoundingClientRect() : null;
+  } catch (e) { diag('07-feedback-and-modals.js:57', e); return null; }
+}
 function fx(ok, p, msg, tm) {
   const LA = window.__lastA || '';
   if (!DISPLAY) {
     pub({ type: 'fx', ok, p, msg, tm, ans: msg ? '' : window.__lastA || '' });
     window.__lastA = '';
   }
-  if (ok && p > 0) setTimeout(() => flyPts(p, tm), 50);
+  if (ok && p > 0) setTimeout(() => {
+    try {
+      const r = __flyRect || flyFromQ();
+      __flyRect = null;
+      if (r) flyPts('+' + p, r, tm);
+    } catch (e) { diag('07-feedback-and-modals.js:61', e); }
+  }, 50);
   if (!ok) buzz([60, 40, 60]);
   const d = document.createElement('div');
   d.className = 'fx ' + (ok ? 'good' : 'bad') + (ok && p >= 30 ? ' big' : '');

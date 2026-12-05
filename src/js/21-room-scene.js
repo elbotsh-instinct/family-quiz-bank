@@ -2,7 +2,7 @@
 // Hand-built layered SVG of the family living room (Round 4). Layers are separate groups so Round 5 art can replace any of them.
 // Slot: set --home-room-img on .home and data-room="img" to swap the whole scene for a picture.
 // Animated parts use classes: glow, cat, zz, steam, tw, curt, hand, plant, mote, moon (transform and opacity only).
-function hScene() {
+FQ.hScene = function hScene() {
   const kil = (id, a, b, c, d) =>
     `<pattern id="${id}" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="${a}"/><path d="M13 2L24 13 13 24 2 13z" fill="${b}"/><path d="M13 8L18 13 13 18 8 13z" fill="${c}"/><circle cx="13" cy="13" r="1.8" fill="${d}"/></pattern>`;
   const books = (x, y, w, list) => {
@@ -90,7 +90,7 @@ ${books(750, 250, 52, [[8, 56, '#e0a85a'], [6, 46, '#2f6a68'], [7, 62, '#d9673f'
 <g id="room-plant" class="plant"><path d="M732 580c-30-40-34-90-8-130 10 40 12 90 8 130z" fill="#35633f"/><path d="M736 582c8-50 30-90 62-104-4 46-28 90-62 104z" fill="#3f7a4a"/><path d="M730 582c-34-22-54-60-52-96 28 18 46 58 52 96z" fill="#2b5235"/><path d="M734 584c-6-60 2-110 24-146 10 50 4 100-24 146z" fill="#4a8a54"/><path d="M732 580c-2-40-14-60-28-72" stroke="#1d3a24" stroke-width="2" fill="none"/>
 <path d="M702 574h72l-8 78H710z" fill="#c9843f"/><path d="M702 574h72l-2 12h-68z" fill="#e0a85a"/><path d="M706 596h64l-2 20h-60z" fill="url(#rpl)"/><path d="M702 574h72l-8 78H710z" fill="url(#rsf)"/><ellipse cx="738" cy="656" rx="40" ry="6" fill="#000" opacity=".28"/></g>
 <rect width="800" height="700" fill="url(#rvg)"/></svg>`;
-}
+};
 document.addEventListener('visibilitychange', () => {
   document.documentElement.toggleAttribute('data-hidden', document.hidden);
 });

@@ -230,7 +230,7 @@ function setRoomStyle(k) {
   if (h) {
     const sc = h.querySelector('.hsc');
     if (sc) {
-      sc.innerHTML = hScene();
+      sc.innerHTML = FQ.hScene();
       roomApply(h);
     }
   }

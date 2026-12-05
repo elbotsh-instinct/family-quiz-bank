@@ -1,7 +1,7 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.42';
+const VER='9.43';
 const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
 function openSplash() {
   if (DISPLAY || document.getElementById('osp')) return;
@@ -212,7 +212,7 @@ function newAll() {
   });
 }
 function sample() {
-  S.bank = normBank(SAMPLE.map((t) => t.map((c) => c.map(mkQ))));
+  S.bank = normBank(SAMPLE.map((t) => t.map((c) => c.map(FQ.mkQ))));
   save();
   render();
 }

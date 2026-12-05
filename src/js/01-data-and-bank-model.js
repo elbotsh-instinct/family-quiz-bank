@@ -1,5 +1,14 @@
 // DATA AND BANK MODEL
 // Categories, question model, bank normalising
+/* Which names here are global on purpose, and why.
+   The hidden-copy export in 11-bank-check-and-final-export.js finds its data by searching this file's
+   own source text for the exact declaration text of the SAMPLE array, the TYS table and the PRE blob
+   (see the indexOf calls there). Renaming any of them, changing how they are declared, or even writing
+   that declaration text inside a comment earlier in this file, silently breaks the export. Nobody would
+   notice until someone exported a hidden copy at the family game. So SAMPLE, SRCB, TYS and PRE keep
+   their exact declaration text and stay global. Names the export does not read are namespaced on FQ
+   instead (FQ.mkQ, FQ.normQ, FQ.DCFG, FQ.CF). The rest of this file is still global because the
+   generated html reaches it from inline onclick/onchange handlers, which cannot see inside an IIFE. */
 
 const DISPLAY = location.hash === '#display';
 if (DISPLAY) document.documentElement.classList.add('display');
@@ -47,7 +56,7 @@ const CATS = [
 const BASE = [10, 20, 30, 40, 50, 60, 70],
   WP = BASE.map((b) => [b, Math.round(b / 2), Math.round(b * 0.27)]),
   DN3 = ['سهل', 'وسط', 'صعب'];
-const DCFG = { cats: [0, 1, 2, 3, 4, 5, 6], rows: 3 };
+FQ.DCFG = { cats: [0, 1, 2, 3, 4, 5, 6], rows: 3 };
 const normCfg = (c) => {
   c = c || {};
   let a = Array.isArray(c.cats)
@@ -57,14 +66,14 @@ const normCfg = (c) => {
         ),
       ].sort((p, q) => p - q)
     : [];
-  if (!a.length) a = DCFG.cats.slice();
+  if (!a.length) a = FQ.DCFG.cats.slice();
   let r = Math.round(+c.rows);
   if (!(r >= 1 && r <= NRMAX)) r = 3;
   return { cats: a, rows: r };
 };
-const CF = () => (S && S.cfg ? S.cfg : DCFG),
-  ACT = () => CF().cats,
-  NR = () => CF().rows,
+FQ.CF = () => (S && S.cfg ? S.cfg : FQ.DCFG);
+const ACT = () => FQ.CF().cats,
+  NR = () => FQ.CF().rows,
   TOT = () => ACT().length * NR(),
   dnl = (d) => (NR() === 3 ? DN3[d] : 'مستوى ' + (d + 1));
 const SAMPLE=[
@@ -224,19 +233,19 @@ const tych = (o) => {
   }
   return c;
 };
-const mkQ = (a) => ({
+FQ.mkQ = (a) => ({
   q: a[0] || '',
   a: a[1] || '',
   ch: (a[2] || '').split('|').filter(Boolean),
   hint: a[3] || '',
   clues: [0, 1, 2].map((i) => (a[4] || [])[i] || ''),
 });
-const normQ = (o, top = 1) => {
+FQ.normQ = (o, top = 1) => {
   o = o || {};
   return {
     alt:
       top && o.alt && !Array.isArray(o.alt) && (String(o.alt.q || '').trim() || String(o.alt.a || '').trim())
-        ? normQ(o.alt, 0)
+        ? FQ.normQ(o.alt, 0)
         : null,
     q: String(o.q || ''),
     a: String(o.a || ''),
@@ -255,7 +264,7 @@ const normBank = (b) =>
   [0, 1].map((t) =>
     CATS.map((_, c) =>
       Array.from({ length: NRMAX }, (_, d) => d).map((d) =>
-        normQ(b && b[t] && b[t][c] && b[t][c][d]),
+        FQ.normQ(b && b[t] && b[t][c] && b[t][c][d]),
       ),
     ),
   );

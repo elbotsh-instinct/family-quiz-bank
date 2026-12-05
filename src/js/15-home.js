@@ -285,7 +285,7 @@ function openHome() {
   const h = document.createElement('div');
   h.id = 'home';
   h.className = 'home';
-  h.innerHTML = `<div class="hside"></div><div class="hsc">${hScene()}</div>`;
+  h.innerHTML = `<div class="hside"></div><div class="hsc">${FQ.hScene()}</div>`;
   document.body.appendChild(h);
   if (typeof roomApply === 'function') roomApply(h);
   hShow('main');
