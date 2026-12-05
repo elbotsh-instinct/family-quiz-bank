@@ -83,5 +83,6 @@ if want t480; then o=$(run t480); echo "$o" | grep -q "ALL PASSED" && ok "t480 p
 if want t470; then o=$(run t470); echo "$o" | grep -q "ALL PASSED" && ok "t470 font floor: no text under 14px (phone, tablet, TV)" || { bad "t470 font floor"; echo "$o"|tail -4; }; fi
 if want t500; then o=$(run t500); echo "$o" | grep -q "ALL PASSED" && ok "t500 slow link (11 s answer, slow message, timestamp) + room row updates itself" || { bad "t500 slow link"; echo "$o"|tail -8; }; fi
 if want t501; then o=$(run t501); echo "$o" | grep -q "ALL PASSED" && ok "t501 truncated saved page never sticks (worker refuses it, page recovers, cache repaired)" || { bad "t501 truncated cache"; echo "$o"|tail -6; }; fi
+if want t510; then o=$(python3 ordercheck.py 2>&1); o2=$(python3 tests/t510_order.py 2>&1); echo "$o" | grep -q "^PASS order:" && echo "$o2" | grep -q "ORDER SWAP PASSED" && ok "t510 css order: manifest matches disk and built page, a swapped manifest is refused, restore gives the same page" || { bad "t510 css order"; echo "$o"|tail -3; echo "$o2"|tail -5; }; fi
 pkill -f chrome 2>/dev/null
 [ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F
