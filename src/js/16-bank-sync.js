@@ -1,12 +1,21 @@
 // ===== 5.6 ONLINE BANK: online -> saved copy -> built-in
 const BANK_URL =
   'https://raw.githubusercontent.com/elbotsh-instinct/family-quiz-bank/main/bank.json';
+// A question is usable if it can be asked and answered: an answer, and either a question or clues
+// (the "who am I" category asks with clues and has no q). Anything else is a broken question, and a bank
+// made of broken questions is a bank that plays empty cells, so it is refused and the embedded one plays.
+const bankQ = (q) => {
+  if (!q || typeof q !== 'object') return false;
+  if (!String(q.a == null ? '' : q.a).trim()) return false;
+  if (String(q.q == null ? '' : q.q).trim()) return true;
+  return Array.isArray(q.clues) && q.clues.some((x) => String(x == null ? '' : x).trim());
+};
 const bankOk = (j) =>
   !!(
     j &&
     Array.isArray(j.cats) &&
     j.cats.length &&
-    j.cats.some((c) => ['easy', 'medium', 'hard'].some((t) => (c[t] || []).length))
+    j.cats.some((c) => ['easy', 'medium', 'hard'].some((t) => (c[t] || []).length && (c[t] || []).every(bankQ)))
   );
 function bankMeta() {
   try {
@@ -46,25 +55,42 @@ function bankMeta() {
   BB.busy = false;
   BB.fail = false;
 })();
+// The bank fetch has its own budget, longer than the update check: nothing on screen waits for it, so a
+// slow link should end in a fresh bank rather than in no fresh bank. 30 s, then one retry with 60 s,
+// because a 457 KB file on mobile data really does take 33 s and the first try cannot know that.
+const BANK_TIMEOUT = 30000;
+const BANK_RETRY = 60000;
+function bankFetch(cap) {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tm = ctl ? setTimeout(() => ctl.abort(), cap) : 0;
+  return fetch(BANK_URL, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+    .then((r) => {
+      if (!r.ok) throw 0;
+      return r.text();
+    })
+    .then((t) => {
+      clearTimeout(tm);
+      return t;
+    })
+    .catch((e) => {
+      clearTimeout(tm);
+      const err = e || {};
+      if (ctl && ctl.signal && ctl.signal.aborted) err.slow = true;
+      throw err;
+    });
+}
 function bankSync(manual) {
   if (BB.busy) return;
   BB.busy = true;
   BB.fail = false;
   bankStatusRender();
-  let tm;
-  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  if (ctl) tm = setTimeout(() => ctl.abort(), 9000);
   let p;
   try {
-    p = fetch(BANK_URL, { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+    p = bankFetch(BANK_TIMEOUT).catch((e) => (e && e.slow ? bankFetch(BANK_RETRY) : Promise.reject(e)));
   } catch (e) {
     p = Promise.reject(e);
   }
-  p.then((r) => {
-    if (!r.ok) throw 0;
-    return r.text();
-  })
-    .then((t) => {
+  p.then((t) => {
       const j = JSON.parse(t);
       if (!bankOk(j)) throw 0;
       BB.snap = j;
@@ -84,7 +110,6 @@ function bankSync(manual) {
       if (manual) toast('مفيش إنترنت. شغالين على النسخة المحفوظة');
     })
     .then(() => {
-      clearTimeout(tm);
       BB.busy = false;
       bankStatusRender(true);
     });
