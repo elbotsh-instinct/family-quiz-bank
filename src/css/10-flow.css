@@ -767,7 +767,7 @@ html[data-light] .q .ib {
   border-color: #3a2a1a22;
 }
 html[data-light] .q .ans2 {
-  color: #6f6354 !important;
+  color: #6f6354;
 }
 html[data-light] .q .meta,
 html[data-light] .q .meta bdi,

@@ -247,10 +247,10 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .q {
   border: 1px solid var(--fq-w08);
 }
 .q .text.tl1 {
-  font-size: clamp(24px, min(5vw, 6vmin), 68px) !important;
+  font-size: clamp(24px, min(5vw, 6vmin), 68px);
 }
 .q .text.tl2 {
-  font-size: clamp(20px, min(4vw, 4.8vmin), 54px) !important;
+  font-size: clamp(20px, min(4vw, 4.8vmin), 54px);
 }
 .q .ring {
   width: clamp(78px, 14vmin, 190px);

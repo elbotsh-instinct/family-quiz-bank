@@ -142,9 +142,9 @@ html[data-view='q'] .q.q2 .qn2 {
   margin-top: 6px;
 }
 html[data-view='q'] .q.q2 .text.qtext {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   text-align: center;
   min-height: 0;
   padding: 14px 4px 10px;

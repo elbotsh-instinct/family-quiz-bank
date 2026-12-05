@@ -642,9 +642,9 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) #app 
 }
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .col .cat,
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .col .cat.who {
-  background: var(--card) !important;
-  border: 1px solid var(--line) !important;
-  box-shadow: none !important;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: none;
 }
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) #app .col .cat {
   background: var(--card) !important;
