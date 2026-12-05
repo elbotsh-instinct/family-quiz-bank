@@ -250,36 +250,43 @@ function pstCheck() {
     pstRender();
     return;
   }
-  let bank = null,
-    errs = [];
-  if (t[0] === '{' || t[0] === '[') {
-    try {
-      const j = JSON.parse(t);
-      if (j && j.cats) {
-        PST.msg = 'ده ملف البنك الكبير (cats). استخدمه من "اختيار البنك".';
-        pstRender();
-        return;
-      }
-      let b = j && j.bank ? j.bank : j;
-      if (Array.isArray(b) && b.length === 2 && Array.isArray(b[0]) && Array.isArray(b[0][0])) {
-        PST.both = normBank(b);
-        PST.rep = { both: true, r: [chkBank(PST.both[0]), chkBank(PST.both[1])] };
-        pstRender();
-        return;
-      }
-      if (Array.isArray(b) && b.length >= 7 && b.length <= CATS.length) {
-        bank = normBank([b, b])[0];
-      } else throw 0;
-    } catch (e) {
-      PST.msg = 'ملف JSON مش مفهوم';
+  if (t[0] === '{' || t[0] === '[') return pstJson(t);
+  return pstText(t);
+}
+// The JSON branch: either the big bank file (refused here), a whole two-team board, or one team's board.
+function pstJson(t) {
+  let bank = null;
+  try {
+    const j = JSON.parse(t);
+    if (j && j.cats) {
+      PST.msg = 'ده ملف البنك الكبير (cats). استخدمه من "اختيار البنك".';
       pstRender();
       return;
     }
-  } else {
-    const p = parseText(t);
-    bank = normBank([p.bank, p.bank])[0];
-    errs = p.errs;
+    let b = j && j.bank ? j.bank : j;
+    if (Array.isArray(b) && b.length === 2 && Array.isArray(b[0]) && Array.isArray(b[0][0])) {
+      PST.both = normBank(b);
+      PST.rep = { both: true, r: [chkBank(PST.both[0]), chkBank(PST.both[1])] };
+      pstRender();
+      return;
+    }
+    if (Array.isArray(b) && b.length >= 7 && b.length <= CATS.length) {
+      bank = normBank([b, b])[0];
+    } else throw 0;
+  } catch (e) {
+    PST.msg = 'ملف JSON مش مفهوم';
+    pstRender();
+    return;
   }
+  pstResult(bank, []);
+}
+// The pasted-text branch: parse the template, normalise both team copies, hand over to pstResult.
+function pstText(t) {
+  const p = parseText(t);
+  pstResult(normBank([p.bank, p.bank])[0], p.errs);
+}
+// The tail both branches share: keep the normalised bank, check it, add the parse errors, render.
+function pstResult(bank, errs) {
   PST.bank = bank;
   const r = chkBank(bank);
   r.e = errs.concat(r.e);
