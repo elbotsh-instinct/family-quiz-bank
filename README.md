@@ -9,7 +9,7 @@ An Arabic (RTL) quiz game for two teams on one shared tablet, built and shipped 
 ## Features
 
 - Two teams on one screen: a category board worth 10, 20 or 30 points, turn tracking, and undo of the last move.
-- 1,800+ questions in 14 categories, plus picture rounds: flags, landmarks, and drawn word pictures.
+- 1,800+ questions in a pool of categories you switch on per game: دين، جغرافيا، تاريخ، كورة قدم، ألغاز، معلومات عامة، من أنا، ترتيب، صح أم خطأ، أكمل المثل، الدخيل، إيموجي، رتب الحروف، أمثال شعبية مصرية، أعلام، معالم حول العالم، صور وكلمة. A game uses whichever subset you tick, and the rows per category decide how many questions each one brings, so the list can grow without this page going stale. Picture rounds (flags, landmarks, drawn word pictures) come from the same pool.
 - Lifelines: choices (halves the points), a hint, and a question swap.
 - Seven mini games between rounds: bidding, taking turns, speed question, speed true/false, word chain, "who am I", and complete the bus.
 - Offline first: one file plus a service worker, all state on the device, with backup and restore.
