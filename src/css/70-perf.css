@@ -1,0 +1,19 @@
+/* Light performance mode (html[data-perf='light'], see js/25-perf.js). Only blur, heavy shadows and the
+   moving room light are dropped; layout, colours and text stay the same. The !important is needed because
+   the theme rules force their own shadows. */
+html[data-perf='light'] *,
+html[data-perf='light'] *::before,
+html[data-perf='light'] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-perf='light'] :is(.q, .md .bx, .tbp, .fbar, .fnote, .box.answer.rev) {
+  background-color: var(--card2) !important;
+}
+html[data-perf='light'] :is(.board, .q, .card, .md .bx, .tbp, .revb, .fly, .cfm, .utoast, .box.answer.rev, .over .big) {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
+}
+html[data-perf='light'] #amb :is(.a-cone, .a-win, .a-sofa) {
+  filter: none !important;
+  box-shadow: none !important;
+}

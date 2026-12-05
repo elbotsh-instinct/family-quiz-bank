@@ -1,0 +1,33 @@
+/* DESIGN TOKENS. The one place for colour, spacing, radius, shadow and type-size values.
+   Stage 1 of the cleanup: the tokens exist and are not used yet, so nothing on screen changes.
+   Later stages replace hex values in the other css files with these (var(--fq-...)), theme by theme.
+   hexcheck.py fails the build when a css file gets a hex colour it did not already have. */
+:root{
+  /* spacing (4-point scale) */
+  --fq-s1:4px;--fq-s2:8px;--fq-s3:12px;--fq-s4:16px;--fq-s5:24px;--fq-s6:32px;--fq-s7:48px;
+  /* radius */
+  --fq-r1:8px;--fq-r2:12px;--fq-r3:16px;--fq-r4:24px;--fq-rpill:999px;
+  /* type sizes (floors: nothing under 14px; TV question 40px, TV options 28px) */
+  --fq-f-min:14px;--fq-f-body:16px;--fq-f-lead:18px;--fq-f-h3:20px;--fq-f-h2:24px;--fq-f-opt-tv:28px;--fq-f-h1:32px;--fq-f-q-tv:40px;--fq-f-hero:56px;
+  /* neutral dark surfaces (most used greys in the code today) */
+  --fq-ink-950:#101215;--fq-ink-900:#14161a;--fq-ink-850:#1b1d21;--fq-ink-800:#262a30;--fq-ink-700:#2c3037;--fq-ink-600:#3a3f47;
+  /* warm paper and cocoa */
+  --fq-paper:#f6ecdc;--fq-paper-2:#f4ece0;--fq-cream:#f4f0e6;--fq-cocoa:#2a211b;--fq-cocoa-2:#2b1a00;
+  /* family palette */
+  --fq-honey:#e3a857;--fq-terracotta:#e08a6a;--fq-mint:#79b7ab;--fq-teal:#6aa0b5;--fq-sand:#d4b57a;--fq-gold:#c49a45;
+  /* warm theme readability lifts (9.26): team names, scores and the player line */
+  --fq-warm-mut:#cdc2b2;--fq-warm-terra-2:#e39679;--fq-warm-mint-2:#86beb3;
+  /* emerald readability lifts (9.27) */
+  --fq-em-mut:#b8d4ca;--fq-em-gold-2:#ffe299;--fq-em-pink-2:#ff95a8;
+  /* matte and majlis readability lifts (9.27) */
+  --fq-ma-mut:#bfc4cb;--fq-ma-red-2:#e57e77;--fq-ma-blue-2:#83b5e5;
+  --fq-mj-mut:#d9c0ca;--fq-mj-teal-2:#5fe2d1;--fq-mj-orange-2:#ff9971;
+  /* state */
+  --fq-ok:#5fa36f;--fq-ok-2:#3fd68a;--fq-bad:#ef4444;--fq-bad-2:#e0675f;--fq-warn:#fbbf24;
+  /* white and black overlays (alpha) */
+  --fq-w05:#ffffff0d;--fq-w08:#ffffff14;--fq-w12:#ffffff1f;--fq-w15:#ffffff26;--fq-w23:#ffffff3a;
+  --fq-k40:#0006;--fq-k55:#0008;--fq-k65:#000a;
+  /* shadow and blur */
+  --fq-sh-1:0 1px 2px #0005;--fq-sh-2:0 4px 12px #0006;--fq-sh-3:0 12px 32px #0008;
+  --fq-blur-1:6px;--fq-blur-2:12px;
+}

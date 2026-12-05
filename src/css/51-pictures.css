@@ -1,0 +1,121 @@
+/* Picture questions: flags, landmarks, pictures that form a word. Phone first, then TV. */
+.pics {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px auto 6px;
+  width: 100%;
+  max-width: 1100px;
+}
+.pic {
+  display: block;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.pics.one .pic {
+  max-width: min(86vw, 560px);
+  max-height: 30vh;
+  width: auto;
+  height: auto;
+}
+.pics.multi .pic {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 26vw;
+  max-height: 22vh;
+  width: auto;
+  height: auto;
+}
+.pop {
+  flex: none;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--accent, var(--fq-honey));
+  line-height: 1;
+}
+.pic.nopic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  min-height: 90px;
+  font-size: 15px;
+  color: #d9c9b2;
+  flex: 1 1 0;
+  max-width: 280px;
+}
+@media (min-width: 901px) {
+  .pics {
+    gap: 22px;
+  }
+  .pics.one .pic {
+    max-width: min(40vw, 560px);
+    max-height: 24vh;
+  }
+  .pics.multi .pic {
+    max-width: 20vw;
+    max-height: 20vh;
+  }
+  .pop {
+    font-size: 48px;
+  }
+  .pic.nopic {
+    font-size: 20px;
+  }
+}
+.pics.one .pic.tall {
+  max-height: 44vh;
+  max-width: min(60vw, 420px);
+}
+@media (min-width: 901px) {
+  .pics.one .pic.tall {
+    max-height: 24vh;
+    max-width: min(30vw, 420px);
+  }
+}
+/* 9.24: on wide screens the picture sits beside the question text, so it can stay big. */
+@media (min-width: 1100px) {
+  .q.q2.picside {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 2.4vw;
+  }
+  .q.q2.picside > .qtext {
+    flex: 1 1 46%;
+    min-width: 0;
+    margin-inline: 0;
+  }
+  .q.q2.picside > .pics {
+    flex: 0 0 auto;
+    margin: 0;
+    width: auto;
+    max-width: none;
+  }
+  .q.q2.picside > .qtop,
+  .q.q2.picside > .qn2,
+  .q.q2.picside > .tz,
+  .q.q2.picside > .ansrow,
+  .q.q2.picside > .lfp,
+  .q.q2.picside > .btns.act {
+    flex: 1 1 100%;
+  }
+  .q.q2.picside .pics.one .pic {
+    max-height: 46vh;
+    max-width: min(38vw, 620px);
+  }
+  .q.q2.picside .pics.one .pic.tall {
+    max-height: 54vh;
+    max-width: min(34vw, 460px);
+  }
+  .q.q2.picside .pics.multi .pic {
+    max-height: 30vh;
+    max-width: 18vw;
+  }
+}

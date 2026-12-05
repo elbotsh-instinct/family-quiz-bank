@@ -1,0 +1,51 @@
+/* Round 4: room scene motion. Transform and opacity only. */
+.hscene .glow {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: rglow 5.5s ease-in-out infinite;
+}
+@keyframes rglow {
+  50% {
+    opacity: 0.72;
+    transform: scale(1.03);
+  }
+}
+.hscene .moon {
+  animation: rmoon 7s ease-in-out infinite;
+}
+@keyframes rmoon {
+  50% {
+    opacity: 0.8;
+  }
+}
+.hscene .zz {
+  animation: rzz 4s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+  opacity: 0;
+}
+@keyframes rzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 8px);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-6px, -16px);
+  }
+}
+.hscene .steam {
+  animation: hsteam 3s ease-in-out infinite;
+  animation-delay: var(--d, 0s);
+}
+.hscene .cat {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: hbreath 4.2s ease-in-out infinite;
+}
+html[data-hidden] .hscene *,
+html[data-hidden] .hscene {
+  animation-play-state: paused;
+}

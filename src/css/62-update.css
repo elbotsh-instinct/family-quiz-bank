@@ -1,0 +1,5 @@
+/* update notice (service-worker updater). Static, no animation. */
+.fbld{display:block;margin-top:var(--fq-s1);font-size:var(--fq-f-min);line-height:1.6;opacity:.85}
+.fqmust{position:fixed;inset-inline:var(--fq-s3);top:max(var(--fq-s3),env(safe-area-inset-top));z-index:99998;display:flex;gap:var(--fq-s2);align-items:center;padding:var(--fq-s2) var(--fq-s3);border-radius:var(--fq-r2);background:var(--fq-honey);color:var(--fq-cocoa);font-size:var(--fq-f-body);line-height:1.6;box-shadow:var(--fq-sh-2)}
+.fqmust span{flex:1}
+.fqmust button{min-height:44px;min-width:44px;font:inherit;font-weight:700;border-radius:var(--fq-r1);border:2px solid var(--fq-cocoa);background:var(--fq-paper);color:var(--fq-cocoa)}
