@@ -17,12 +17,12 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.joi
  const regs=await b.ev("(async()=>{const r=await navigator.serviceWorker.getRegistrations();return r.length})()");
  ok('service worker is running',regs>0);
  if(!regs){await b.close();srv.close();console.log('FAILED '+fails);process.exit(1)}
- const cut=await b.ev("(async()=>{const c=await caches.open('fq-app');const r=await c.match(location.origin+'/index.html');if(!r)return 0;const t=await r.text();await c.put(location.origin+'/index.html',new Response(t.slice(0,120000),{headers:{'Content-Type':'text/html; charset=utf-8'}}));return 120000})()");
+ const cut=await b.ev("(async()=>{const ks=await caches.keys();const c=await caches.open(ks.find(x=>x.indexOf('fq-app-')===0)||'fq-app');const r=await c.match(location.origin+'/index.html');if(!r)return 0;const t=await r.text();await c.put(location.origin+'/index.html',new Response(t.slice(0,120000),{headers:{'Content-Type':'text/html; charset=utf-8'}}));return 120000})()");
  ok('saved page truncated to '+cut,cut===120000);
  await b.send('Page.reload');await sl(5000);
  const a=await b.ev("({bbemb:!!document.getElementById('bbemb'),app:typeof appCheck,children:(document.getElementById('app')||{children:[]}).children.length})");
  ok('page boots after a truncated save ('+JSON.stringify(a)+')',a.bbemb&&a.app==='function'&&a.children>0);
- const fix=await b.ev("(async()=>{const c=await caches.open('fq-app');const r=await c.match(location.origin+'/index.html');if(!r)return 'none';const t=await r.text();return (t.length>200000&&t.indexOf('id=\"bbemb\"')>=0)?'whole':'still broken '+t.length})()");
+ const fix=await b.ev("(async()=>{const ks=await caches.keys();const c=await caches.open(ks.find(x=>x.indexOf('fq-app-')===0)||'fq-app');const r=await c.match(location.origin+'/index.html');if(!r)return 'none';const t=await r.text();return (t.length>200000&&t.indexOf('id=\"bbemb\"')>=0)?'whole':'still broken '+t.length})()");
  ok('saved copy repaired ('+fix+')',fix==='whole');
  await b.close();srv.close();
  console.log(fails?('FAILED '+fails):'ALL PASSED');

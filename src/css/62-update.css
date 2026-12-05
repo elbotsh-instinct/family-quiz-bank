@@ -3,3 +3,10 @@
 .fqmust{position:fixed;inset-inline:var(--fq-s3);top:max(var(--fq-s3),env(safe-area-inset-top));z-index:99998;display:flex;gap:var(--fq-s2);align-items:center;padding:var(--fq-s2) var(--fq-s3);border-radius:var(--fq-r2);background:var(--fq-honey);color:var(--fq-cocoa);font-size:var(--fq-f-body);line-height:1.6;box-shadow:var(--fq-sh-2)}
 .fqmust span{flex:1}
 .fqmust button{min-height:44px;min-width:44px;font:inherit;font-weight:700;border-radius:var(--fq-r1);border:2px solid var(--fq-cocoa);background:var(--fq-paper);color:var(--fq-cocoa)}
+/* 9.53: the update bar. It takes its own height at the top of the page, so the board, the score and the
+   question are never underneath it. The height is measured when the bar is shown and written to --fqupdb-h. */
+.fq-updbar{position:fixed;inset-inline:0;top:0;z-index:99998;display:flex;gap:var(--fq-s2);align-items:center;justify-content:center;padding:calc(var(--fq-s2) + env(safe-area-inset-top)) var(--fq-s3) var(--fq-s2);background:var(--fq-honey);color:var(--fq-cocoa);font-size:var(--fq-f-body);line-height:1.6;box-shadow:var(--fq-sh-2)}
+.fq-updbar b{font-weight:700}
+.fq-updbar button{min-height:44px;min-width:44px;font:inherit;font-weight:700;border-radius:var(--fq-r1);border:2px solid var(--fq-cocoa);background:var(--fq-paper);color:var(--fq-cocoa)}
+.fq-updbar-p{display:inline-block;min-width:3.5em;text-align:center;font-variant-numeric:tabular-nums}
+body.fq-updbar-on{padding-top:var(--fqupdb-h,48px)}

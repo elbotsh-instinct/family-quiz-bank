@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=952;
+const APP_BUILD=953;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
 const AU = {
@@ -66,6 +66,7 @@ function mustBanner() {
   document.body.appendChild(d);
 }
 function appRender() {
+  if (typeof updBar === 'function') updBar();
   const e = document.getElementById('fupd');
   const old = document.getElementById('fapk');
   if (old) old.remove();
@@ -106,6 +107,10 @@ function appCheck(manual) {
             toast(AU.must ? 'فيه تحديث مهم للعبة، افتح الإعدادات' : 'فيه إصدار جديد، افتح الإعدادات');
           } catch (e) { diag('17-app-update.js:110', e); }
         if (AU.must) mustBanner();
+        // 9.53: a player on the setup screen with no game in progress gets the update by itself.
+        // Anywhere else the bar appears and the game is never interrupted.
+        if (!AU.must && !AU.ready && updIdle()) appApply();
+        else updBar();
         swKick(first);
         swRetry();
       } else AU.st = 'ok';
@@ -147,35 +152,126 @@ function chkStamp() {
     localStorage.setItem('fqeupdchk', AU.at);
   } catch (e) { diag('17-app-update.js:94', e); }
 }
+// 9.53: the update bar. It takes its own height at the top of the page (body.fq-updbar-on), so the board,
+// the score and the question are never underneath it. It has no dismiss button on purpose: the bar is the
+// only place that says a new build exists, and the tap is what starts the swap.
+const updIdle = () => {
+  try {
+    return !S || !S.view || S.view === 'setup' || S.view === 'home';
+  } catch (e) {
+    return false;
+  }
+};
+function updBar() {
+  const show =
+    AU.web &&
+    !!AU.latest &&
+    +AU.latest.build > APP_BUILD &&
+    (AU.st === 'new' || AU.st === 'applying' || AU.st === 'done' || AU.st === 'offline');
+  let e = document.getElementById('fqupdb');
+  if (!show) {
+    if (e) e.remove();
+    try {
+      document.body.classList.remove('fq-updbar-on');
+    } catch (x) {}
+    return;
+  }
+  if (!e) {
+    e = document.createElement('div');
+    e.id = 'fqupdb';
+    e.className = 'fq-updbar';
+    e.setAttribute('role', 'status');
+    document.body.appendChild(e);
+  }
+  const v = E((AU.latest && AU.latest.version) || '');
+  let h = '';
+  if (AU.st === 'new') h = '<b>فيه إصدار جديد (' + v + ')</b><button type="button" class="fq-updbar-b">حدّث</button>';
+  else if (AU.st === 'applying') h = '<b>بيتحمّل ' + v + '</b><span class="fq-updbar-p">' + (AU.pct || 0) + '%</span>';
+  else if (AU.st === 'done') h = '<b>اتنزّل ' + v + '</b><span class="fq-updbar-p">100%</span>';
+  else h = '<b>التحديث ماتمش</b><button type="button" class="fq-updbar-b">جرّب تاني</button>';
+  if (e.innerHTML !== h) e.innerHTML = h;
+  const btn = e.querySelector('.fq-updbar-b');
+  if (btn && btn.onclick !== appApply) btn.onclick = () => appApply();
+  try {
+    const hh = e.offsetHeight;
+    if (hh) document.documentElement.style.setProperty('--fqupdb-h', hh + 'px');
+    document.body.classList.add('fq-updbar-on');
+  } catch (x) {}
+}
+// Download the announced build with real progress, prove the file is whole and carries that build, then let
+// the worker do the swap: it downloads and verifies the same file again, installs it under its own build
+// cache, and only then takes over. Nothing that did not verify can ever be activated.
 async function appApply() {
-  if (AU.st !== 'new') return;
+  if (AU.st !== 'new' && AU.st !== 'offline') return;
   AU.st = 'applying';
+  AU.pct = 0;
   appRender();
+  updBar();
   try {
     const u = appBase() + (AU.latest.file || 'index.html');
     const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw 0;
-    const t = await r.clone().text();
+    const total = +r.headers.get('content-length') || 0;
+    let t = '';
+    if (r.body && r.body.getReader && total) {
+      const rd = r.body.getReader(),
+        dec = new TextDecoder();
+      let got = 0;
+      for (;;) {
+        const st = await rd.read();
+        if (st.done) break;
+        got += st.value.length;
+        t += dec.decode(st.value, { stream: true });
+        const p = Math.min(99, Math.floor((got * 100) / total));
+        if (p !== AU.pct) {
+          AU.pct = p;
+          updBar();
+        }
+      }
+      t += dec.decode();
+    } else {
+      t = await r.text();
+    }
     const bm = /const APP_BUILD=(\d+)/.exec(t);
-    // the file must be whole, end with the closing tag, and carry the build that version.json announced
     if (t.length < 200000 || !bm || +bm[1] !== +AU.latest.build || t.lastIndexOf('</html>') < t.length - 40) throw 0;
+    AU.pct = 100;
+    updBar();
+    if (AU.reg) {
+      const took = new Promise((res) => {
+        const tm = setTimeout(() => res(false), 12000);
+        try {
+          navigator.serviceWorker.addEventListener(
+            'controllerchange',
+            () => {
+              clearTimeout(tm);
+              res(true);
+            },
+            { once: true },
+          );
+        } catch (e) {
+          clearTimeout(tm);
+          res(false);
+        }
+      });
+      try {
+        await AU.reg.update();
+      } catch (e) {}
+      await took;
+    }
+    AU.st = 'done';
     try {
       localStorage.setItem('fqeupdtry', AU.latest.build + ':' + Date.now());
-    } catch (e) { diag('17-app-update.js:137', e); }
-    if (window.caches) {
-      const c = await caches.open('fq-app');
-      await c.put(
-        appBase() + 'index.html',
-        new Response(t, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
-      );
-    }
-    try {
-      toast('اتحدّثت اللعبة');
-    } catch (e) { diag('17-app-update.js:147', e); }
-    setTimeout(() => location.reload(), 600);
+    } catch (e) { diag('17-app-update.js:applytry', e); }
+    appRender();
+    updBar();
+    setTimeout(() => {
+      location.reload();
+    }, 1400);
   } catch (e) {
     AU.st = 'offline';
+    AU.pct = 0;
     appRender();
+    updBar();
     try {
       toast('التحديث ماتمش، جرّب تاني');
     } catch (x) {}
@@ -222,9 +318,15 @@ if (AU.web && 'serviceWorker' in navigator) {
     appRender();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') swKick();
+    if (document.visibilityState === 'visible') {
+      swKick(true);
+      appCheck(false);
+    }
   });
-  window.addEventListener('online', () => swKick());
+  window.addEventListener('online', () => {
+    swKick(true);
+    appCheck(false);
+  });
 }
 if (AU.web && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -240,9 +342,15 @@ if (AU.web && 'serviceWorker' in navigator) {
     } catch (e) { diag('17-app-update.js:213', e); }
   });
 }
+// 9.53: every load, every return to the page, and every 15 minutes while the page is visible.
 setTimeout(() => {
-  if (AU.web && navigator.onLine !== false && Date.now() - AU.at > 6 * 3600e3) appCheck(false);
+  if (AU.web && navigator.onLine !== false) appCheck(false);
 }, 2500);
+setInterval(() => {
+  try {
+    if (document.visibilityState === 'visible' && navigator.onLine !== false) appCheck(false);
+  } catch (e) { diag('17-app-update.js:interval', e); }
+}, 900000);
 
 // ===== APK UPDATE: only when the game runs inside the Android app (window.FQApp is added by the app)
 // The app shell cannot update itself, so a newer app file is downloaded from the site and

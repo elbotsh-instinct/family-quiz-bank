@@ -15,7 +15,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.joi
  await sl(700);
  const b=await launch(1280,800,'http://127.0.0.1:8792/index.html',false);
  await sl(4000);
- ok('the app runs online first',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")==='952');
+ ok('the app runs online first',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")==='953');
  const ctl=await b.ev("(async()=>{const r=await navigator.serviceWorker.getRegistration();if(!r)return 0;await navigator.serviceWorker.ready;return navigator.serviceWorker.controller?1:0})()");
  ok('the worker has taken control',ctl===1);
  const cached=await b.ev("(async()=>{const ks=await caches.keys();let n=0;for(const k of ks){const c=await caches.open(k);n+=(await c.keys()).length}return JSON.stringify({keys:ks.length,files:n})})()");
@@ -25,7 +25,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.joi
  await b.send('Page.reload',{});
  await sl(3500);
  const v=await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()");
- ok('with the server gone the app still comes up',v==='952');
+ ok('with the server gone the app still comes up',v==='953');
  const board=await b.ev("(()=>{try{sample();S.names=['فريق أ','فريق ب'];start();return S.view}catch(e){return 'err '+e}})()");
  ok('and it still plays a game offline',board==='board');
  b.close();console.log(fails?'FAILED '+fails:'OFFLINE ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL t536 crashed: '+((e&&e.message)||e));try{srv.close()}catch(x){};process.exit(1)});
