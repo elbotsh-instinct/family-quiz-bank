@@ -1,7 +1,63 @@
 # Changelog
 
 Newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Versions are `9.x`. The build number is the same number with the dot removed (`9.29` becomes `929`), and it must always grow.
+Versions are `9.x`. The build number is the same number with the dot removed (`9.38` becomes `938`), and it must always grow.
+
+## [9.40] - 2026-12-05 (build 940)
+
+### Fixed
+
+- A half-downloaded page can no longer be saved or served: only a complete copy is kept, and a saved copy that is not whole is ignored. Nothing changes on screen when the copy is whole.
+- If the app starts without its question bank, it now clears its own saved copy and asks for a fresh one once, instead of sitting blank.
+- The question bank downloads on a slow connection: it gets a longer budget and one retry before giving up.
+- The saved question bank is checked question by question now, so a bank of broken questions is refused and the built-in one plays instead of empty cells.
+
+## [9.38] - 2026-12-05 (build 938)
+
+### Changed
+
+- A slow connection no longer looks like no connection. The update check waits longer and tries once more before giving up, and then says it could not check rather than saying the tablet is offline.
+- In Settings, the image room now says it is still loading while the pack downloads, instead of saying it is not available yet, and the row updates itself when the pack arrives.
+
+## [9.37] - 2026-12-05 (build 937)
+
+### Added
+
+- 21 new questions about transport: vehicles, the metro and the road (question bank v93, 1,884 questions).
+
+### Changed
+
+- The stylesheets now load in a fixed, numbered order that the build checks. If a file is missing from the order or sits in the wrong place, the build stops instead of shipping. Nothing changes on screen.
+
+## [9.36] - 2026-12-05 (build 936)
+
+### Changed
+
+- Nothing changes on screen. The stylesheet that draws the settings screens is now named as the late layer, the one that has to load after the theme and play styles, which is what keeps those screens looking the way they do.
+
+## [9.35] - 2026-12-05 (build 935)
+
+### Changed
+
+- Nothing changes on screen. The font declarations moved to the top of the stylesheet, so they are read before the rules that use them.
+
+## [9.32] - 2026-12-05 (build 932)
+
+### Fixed
+
+- The hint button no longer appears on "who am I" questions or on questions where the team types the answer, where it could only ever do nothing.
+
+## [9.31] - 2026-12-05 (build 931)
+
+### Changed
+
+- Small labels and headings take their letter spacing from the design again, instead of every element on the page being forced to normal spacing.
+
+## [9.30] - 2026-12-05 (build 930)
+
+### Changed
+
+- Nothing changes on screen. This build only tidies the stylesheets: every colour, size and position stays as it was.
 
 ## [9.29] - 2026-12-05 (build 929)
 
