@@ -52,6 +52,10 @@ print(('PASS' if 300000<big<4000000 else 'FAIL')+'  size %d'%big)
 sys.exit(0 if not miss and 300000<big<4000000 else 1)
 PY
 [ $? -ne 0 ] && F=1
+# bank: the repo validator. Errors fail the build; warnings never do.
+if [ -f bank_validate.py ]; then
+  python3 bank_validate.py --bank "$BANK" >/tmp/chk_bank.txt 2>&1 && ok "bank validator: $(tail -1 /tmp/chk_bank.txt)" || { bad "bank validator"; tail -20 /tmp/chk_bank.txt; }
+else bad "bank validator: bank_validate.py is not in the tree"; fi
 # colours: no new hex outside the tokens file (ratchet, see hexcheck.py)
 python3 hexcheck.py || F=1
 # name written once: only src/js/02 may hold the literal game name
