@@ -1,8 +1,0 @@
-/* used tiles: a team-coloured ring on right answers (outline is not touched by the theme rules) */
-.col .tile.used.won {
-  outline: 3px solid color-mix(in srgb, var(--t0) 75%, transparent);
-  outline-offset: -3px;
-}
-html[data-turn="1"] .col .tile.used.won {
-  outline-color: color-mix(in srgb, var(--t1) 75%, transparent);
-}
