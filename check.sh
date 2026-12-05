@@ -5,6 +5,31 @@
 cd "$(dirname "$0")"; T=${FQ_TESTS:-/tmp/w}; BANK=${1:-}; [ -z "$BANK" ] && { [ -f bank.json ] && BANK=bank.json || BANK=$T/bank_builtin.json; }; F=0
 ok(){ echo "PASS  $1"; }; bad(){ echo "FAIL  $1"; F=1; }
 python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
+# 0b bank drift: the embedded bank must be the repo bank, and the repo bank must not be behind the live one
+python3 - <<'PYB' || F=1
+import json,os,re,sys,urllib.request
+if not os.path.exists('bank.json'):
+    print('FAIL  bank: no bank.json in the tree'); sys.exit(1)
+local=json.load(open('bank.json',encoding='utf-8'))
+html=open('dist/index.html',encoding='utf-8').read()
+m=re.search(r'id="bbemb">(.*?)</script>',html,re.S)
+emb=json.loads(m.group(1)) if m else {}
+lv=local.get('version'); ev=emb.get('version')
+if ev!=lv:
+    print('FAIL  bank: file embeds %s but bank.json is %s'%(ev,lv)); sys.exit(1)
+print('PASS  bank: embedded %s matches bank.json'%ev)
+try:
+    u='https://elbotsh-instinct.github.io/family-quiz-bank/bank.json'
+    live=json.load(urllib.request.urlopen(u,timeout=8))
+    lvv=live.get('version')
+    if lvv and lvv!=lv:
+        print('FAIL  bank: bank.json is %s but the live bank is %s (run ./bank-refresh.sh)'%(lv,lvv)); sys.exit(1)
+    print('PASS  bank: repo bank %s is the live bank'%lv)
+except SystemExit:
+    raise
+except Exception as e:
+    print('SKIP  bank: live bank not reachable (%s)'%type(e).__name__)
+PYB
 # 1 static checks on the joined JS
 python3 - <<'PY' || F=1
 import glob,re,subprocess,sys

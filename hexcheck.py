@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Ratchet for hex colours in src/css. Counts every hex colour per file (00-tokens.css and the font files are skipped).
+"""Ratchet for hex colours in src/css. Counts every hex colour per file (10-tokens.css and the font files are skipped).
 Fails if any (file, colour) now has MORE uses than tests/hex-baseline.json. Replacing hex with var(--fq-...) lowers the
 count; then run `python3 hexcheck.py --update` to lower the baseline. The baseline can only go down."""
 import glob, json, os, re, sys
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.join(ROOT, 'tests', 'hex-baseline.json')
-SKIP = ('00-tokens.css', '02-font-cairo-arabic.css', '08-font-cairo-ext.css', '09-font-cairo-latin.css')
+SKIP = ('10-tokens.css', '12-font-arabic.css', '35-font-ext.css', '36-font-latin.css')
 def count():
     d = {}
     for p in sorted(glob.glob(os.path.join(ROOT, 'src', 'css', '*.css'))):
