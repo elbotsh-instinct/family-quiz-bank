@@ -1,7 +1,7 @@
 # usage: mkvar.py outdir build [mode]   modes: good | broken | empty | trunc | wrongbuild | minver
 import sys,os,re,json,shutil
 out,build,mode=sys.argv[1],int(sys.argv[2]),(sys.argv[3] if len(sys.argv)>3 else 'good')
-D='/tmp/w/repo/dist'; os.makedirs(out,exist_ok=True)
+D=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','dist')); os.makedirs(out,exist_ok=True)
 h=open(D+'/index.html',encoding='utf-8').read(); sw=open(D+'/sw.js',encoding='utf-8').read()
 cur=int(re.search(r'const APP_BUILD=(\d+)',h).group(1))
 h=h.replace('const APP_BUILD=%d'%cur,'const APP_BUILD=%d'%build,1)

@@ -1,10 +1,13 @@
 const {launch}=require('./cdp.js');const fs=require('fs');
 (async()=>{let b=await launch(1280,800,process.argv[2],true);const sl=ms=>new Promise(r=>setTimeout(r,ms));const J=e=>b.ev(e);
-const fb=fs.readFileSync('final_bank.json','utf8');
+const CANDS=[process.env.FQ_FINAL_BANK,'final_bank.json','../final_bank.json'].filter(Boolean);
+const BANKP=CANDS.find(p=>{try{return fs.existsSync(p)}catch(e){return false}});
+if(!BANKP){console.log('SKIP t66: no final_bank.json anywhere in '+CANDS.join(', ')+' (a real bank file is not published; set FQ_FINAL_BANK to run this test)');return}
+const fb=fs.readFileSync(BANKP,'utf8');
 await J("window.__skipCount=1;window.__e='';window.onerror=(m)=>{window.__e+=m+';'};window.__blob=null;const OB=Blob;window.Blob=function(p,o){window.__blob=p[0];return new OB(p,o)};HTMLAnchorElement.prototype.click=function(){};0");
 await J("(()=>{const fb="+fb+";S.bank=normBank(fb);S.names=['فريق الأبطال','فريق النجوم'];S.pl=[['أ','ب'],['ج','د','هـ','و']];S.chal=true;save()})();0");
 console.log('exp',await J("exportFinal();document.getElementById('exr').innerText.slice(0,150)"));
-const h=await J("window.__blob");fs.writeFileSync('/tmp/w/exported.html',h);console.log('size',h&&h.length,'slice='+((h.indexOf('const TYS=')-h.indexOf('const SAMPLE=['))));
+const h=await J("window.__blob");fs.writeFileSync(require('path').join(require('os').tmpdir(),'fq-exported.html'),h);console.log('size',h&&h.length,'slice='+((h.indexOf('const TYS=')-h.indexOf('const SAMPLE=['))));
 b.close();
 if(!h)return;
 b=await launch(1280,800,'/tmp/w/exported.html',true);const J2=e=>b.ev(e);

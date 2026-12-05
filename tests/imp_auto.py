@@ -1,7 +1,8 @@
 # usage: imp_auto.py FILE.css [budget_s]  resumable: tries removing !important rule by rule, keeps a removal only if the computed-style snapshot is identical (10 themes incl. light, states)
 import sys,re,subprocess,os,json,time,shutil
 name=sys.argv[1];budget=int(sys.argv[2]) if len(sys.argv)>2 else 90
-f='/tmp/w/repo/src/css/'+name;orig='/tmp/w/imp_orig/'+name;stf='/tmp/w/styles/auto_'+name+'.json'
+ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'..'))
+f=os.path.join(ROOT,'src','css',name);orig='/tmp/w/imp_orig/'+name;stf='/tmp/w/styles/auto_'+name+'.json'
 if not os.path.exists(orig): shutil.copy(f,orig)
 src=open(orig,encoding='utf-8').read()
 blocks=[m for m in re.finditer(r'([^{}]+)\{([^{}]*)\}',src) if '!important' in m.group(2)]
@@ -13,9 +14,9 @@ def render(acc):
         out=out[:m.start(2)]+nb+out[m.end(2):]
     return out
 def gate():
-    r=subprocess.run('cd /tmp/w/repo && python3 build.py --bank /tmp/w/bank_builtin.json --out dist --keep-stage1 | tail -1',shell=True,capture_output=True,text=True)
+    r=subprocess.run('cd '+ROOT+" && python3 build.py --bank /tmp/w/bank_builtin.json --out dist --keep-stage1 | tail -1",shell=True,capture_output=True,text=True)
     G=['warm,warm+light,matte,emerald','tiles,tiles+light,neon','lantern,lantern+light,majlis']
-    ps=[subprocess.Popen(['node','styles.js','/tmp/w/repo/dist/_stage1.html','/tmp/w/styles/try%d.json'%k,t],cwd='/tmp/w',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) for k,t in enumerate(G)]
+    ps=[subprocess.Popen(['node',os.path.join(ROOT,'tests','styles.js'),os.path.join(ROOT,'dist','_stage1.html'),'/tmp/w/styles/try%d.json'%k,t],cwd='/tmp/w',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL) for k,t in enumerate(G)]
     for p in ps: p.wait()
     ok=True;allo=''
     for k in range(3):

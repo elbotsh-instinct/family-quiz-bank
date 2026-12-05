@@ -18,7 +18,7 @@ for(const f of ['version.json','sw.js','manifest.webmanifest','icon-192.png','ic
 fs.mkdirSync(path.join(dir,'room'),{recursive:true});
 fs.copyFileSync(path.join(dir,'icon-192.png'),path.join(dir,'room','wall.png'));
 fs.writeFileSync(path.join(dir,'room','pack.json'),JSON.stringify({layers:{wall:{src:'room/wall.png'}}}));
-fs.copyFileSync('/tmp/w/repo/bank.json',path.join(dir,'bank.json'));
+fs.copyFileSync(path.join(__dirname,'..','bank.json'),path.join(dir,'bank.json'));
 let VDELAY=0,PACKDELAY=0,BANKDELAY=0;
 const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.join(dir,u==='/'?'index.html':u);
  if(!fs.existsSync(p)){r.writeHead(404);return r.end('no')}
