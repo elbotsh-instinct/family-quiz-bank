@@ -28,6 +28,42 @@ def join_dir(sub, ext):
     return ''.join(read(p) for p in files)
 
 
+
+IMPORTANT_MAX = 107          # ratchet: the count must not go up. Lower it when a cut lands.
+LATE_LAYER_MAX_LINES = 435   # ratchet: the late layer does not grow without a decision.
+
+
+def join_css():
+    """Concatenate the css files in the order src/css/order.json gives, with a separator comment per group.
+    The manifest is the arrangement; if a file on disk is not in it, or the order disagrees, the build stops."""
+    spec = json.load(open(os.path.join(SRC, 'css', 'order.json'), encoding='utf-8'))
+    on_disk = sorted(os.path.basename(p) for p in glob.glob(os.path.join(SRC, 'css', '*.css')))
+    listed = [f for g in spec['groups'] for f in g['files']]
+    missing = [f for f in on_disk if f not in listed]
+    absent = [f for f in listed if f not in on_disk]
+    if missing or absent:
+        raise SystemExit('css/order.json does not match the files on disk. Not in the manifest: %s. In the '
+                         'manifest but not on disk: %s.' % (missing or 'none', absent or 'none'))
+    if listed != on_disk:
+        raise SystemExit('css/order.json order disagrees with the file order on disk: manifest %s, disk %s'
+                         % (listed, on_disk))
+    out = []
+    for g in spec['groups']:
+        out.append('/* ===== %s: %s ===== */\n' % (g['name'], g['why']))
+        out.extend(read(os.path.join(SRC, 'css', f)) for f in g['files'])
+    css = ''.join(out)
+    n = css.count('!important')
+    if n > IMPORTANT_MAX:
+        raise SystemExit('!important count went up: %d, limit %d. Cut one first or raise the limit on purpose.'
+                         % (n, IMPORTANT_MAX))
+    late = os.path.join(SRC, 'css', '43-late-layer-settings.css')
+    lines = len(read(late).splitlines())
+    if lines > LATE_LAYER_MAX_LINES:
+        raise SystemExit('the late layer grew: %d lines, limit %d. That needs a decision, not a build.'
+                         % (lines, LATE_LAYER_MAX_LINES))
+    return css
+
+
 HEADER = '<!-- All rights reserved. (c) 2026 Abdelrahman Shaaban. Family quiz game "Mosabaqat El-Eila". Copying or reuse without written permission is not allowed. -->\n'
 GUARD_DIR = os.environ.get('FQ_GUARD_DIR', '/tmp/w/guard')
 
@@ -50,7 +86,7 @@ def protect_parts(css, js):
 
 def build(bank_path, out_dir, keep_stage1=False, protect=False):
     tpl = read(os.path.join(SRC, 'index.template.html'))
-    css, js = join_dir('css', 'css'), join_dir('js', 'js')
+    css, js = join_css(), join_dir('js', 'js')
     assert '/*@CSS@*/' in tpl and '/*@JS@*/' in tpl
     ver = re.search(r"const VER='([^']+)'", js).group(1)
     build_no = int(re.search(r'const APP_BUILD=(\d+)', js).group(1))
