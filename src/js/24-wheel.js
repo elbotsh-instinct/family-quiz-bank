@@ -28,16 +28,16 @@ function wheelSVG(n) {
       y2 = -R * Math.cos((i + 1) * a);
     h += `<path d="M0 0L${x1.toFixed(1)} ${y1.toFixed(1)}A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}Z" fill="${WHEEL_COL[i % WHEEL_COL.length]}" stroke="#2a211b" stroke-width="3"/>`;
   }
-  return `<svg viewBox="-160 -160 320 320" class="whsvg" aria-hidden="true"><g id="whg">${h}</g><circle r="20" fill="#2a211b"/><circle r="9" fill="#e3a857"/></svg>`;
+  return `<svg viewBox="-160 -160 320 320" class="fq-wh-svg" aria-hidden="true"><g id="whg">${h}</g><circle r="20" fill="#2a211b"/><circle r="9" fill="#e3a857"/></svg>`;
 }
 let WHS = { spin: false, i: -1, rot: 0 };
-function wheelOpen() {
+function wheelRender() {
   const s = S.score,
     w = s[0] === s[1] ? null : s[0] > s[1] ? 0 : 1;
-  const who = w === null ? '' : `<div class="whwho">العقاب على: ${bn(1 - w)}</div>`;
+  const who = w === null ? '' : `<div class="fq-wh-who">العقاب على: ${bn(1 - w)}</div>`;
   WHS = { spin: false, i: -1, rot: 0 };
   modal(
-    `<h3>عجلة العقاب</h3>${who}<div class="whbox"><div class="whptr" aria-hidden="true"></div>${wheelSVG(wheelList().length)}</div><div class="whres" id="whres" aria-live="polite">دوس لفّ</div><div class="btns"><button class="ok" id="whgo" data-action="wheel.spin">لفّ</button><button data-action="modal.close">تمام</button></div>`,
+    `<h3>عجلة العقاب</h3>${who}<div class="fq-wh-box"><div class="fq-wh-ptr" aria-hidden="true"></div>${wheelSVG(wheelList().length)}</div><div class="fq-wh-res" id="whres" aria-live="polite">دوس لفّ</div><div class="btns"><button class="ok" id="whgo" data-action="wheel.spin">لفّ</button><button data-action="wheel.close">تمام</button></div>`,
   );
 }
 function wheelSpin() {
@@ -85,7 +85,7 @@ function wheelSpin() {
 }
 function wheelEdit() {
   modal(
-    `<h3>عقوبات العجلة</h3><div class="hintx">كل سطر عقوبة (من 2 لـ 12). سيبها فاضية للعقوبات الجاهزة.</div><textarea id="whta" class="whta" rows="9" maxlength="900" aria-label="عقوبات العجلة">${E((Array.isArray(CFG.whl) ? CFG.whl : []).join('\n'))}</textarea><div class="btns"><button class="ok" data-action="wheel.save">احفظ</button><button data-action="modal.close">إلغاء</button></div>`,
+    `<h3>عقوبات العجلة</h3><div class="hintx">كل سطر عقوبة (من 2 لـ 12). سيبها فاضية للعقوبات الجاهزة.</div><textarea id="whta" class="fq-wh-ta" rows="9" maxlength="900" aria-label="عقوبات العجلة">${E((Array.isArray(CFG.whl) ? CFG.whl : []).join('\n'))}</textarea><div class="btns"><button class="ok" data-action="wheel.save">احفظ</button><button data-action="modal.close">إلغاء</button></div>`,
   );
 }
 function wheelSave() {
@@ -105,7 +105,22 @@ function wheelSave() {
   toast(l.length ? 'اتحفظت العقوبات' : 'رجعت العقوبات الجاهزة');
 }
 
+// The wheel is a mode (00c-modes.js): a flow mode, exclusive, and it changes nothing in the game, so undo
+// has nothing to take back. It opens and closes through the registry, never by building its own dialog.
+FQ.modes.define('wheel', {
+  kind: 'flow',
+  changes: 'none',
+  open: () => wheelRender(),
+  close: () => {
+    const m = document.getElementById('md');
+    if (m && m.querySelector('.fq-wh-box')) m.remove();
+  },
+});
+function wheelOpen() {
+  FQ.modes.open('wheel');
+}
 // The wheel's own buttons, through the action registry (00b-actions.js). The names are registered once, in
 // the file that owns the screen, and a second registration throws instead of silently replacing this one.
 FQ.act('wheel.spin', () => wheelSpin());
 FQ.act('wheel.save', () => wheelSave());
+FQ.act('wheel.close', () => FQ.modes.close('wheel'));

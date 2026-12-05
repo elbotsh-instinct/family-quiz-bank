@@ -6,7 +6,11 @@ const CHROME=(()=>{const c=[process.env.CHROME_BIN,'google-chrome','google-chrom
  throw new Error('no chrome found: set CHROME_BIN to the browser binary')})();
 exports.launch=async function(w,h,file,mobile){
  const port=9300+Math.floor(Math.random()*500);
- const ch=spawn(CHROME,['--headless=new','--no-sandbox','--disable-gpu','--remote-debugging-port='+port,'--user-data-dir='+path.join(os.tmpdir(),'fq-chrome-'+port),'about:blank'],{stdio:'ignore'});
+ // A fresh profile directory per launch, deleted on close. The old name was fq-chrome-<random port>, so two
+ // runs could land on the same port and inherit each other's localStorage: that is how one shot set came out
+ // with the team names a t66 run had saved, and it made the shot matrix non deterministic.
+ const prof=fs.mkdtempSync(path.join(os.tmpdir(),'fq-chrome-'));
+ const ch=spawn(CHROME,['--headless=new','--no-sandbox','--disable-gpu','--remote-debugging-port='+port,'--user-data-dir='+prof,'about:blank'],{stdio:'ignore'});
  let j;for(let i=0;i<50;i++){try{j=await (await fetch(`http://127.0.0.1:${port}/json`)).json();if(j.find(x=>x.type==='page'))break}catch(e){}await new Promise(r=>setTimeout(r,200))}
  const ws=new WebSocket(j.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
  let id=0;const pend={};ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id]}};
@@ -18,4 +22,5 @@ exports.launch=async function(w,h,file,mobile){
  for(let i=0;i<40;i++){try{const q=await send('Runtime.evaluate',{expression:"typeof S!=='undefined'&&!!document.querySelector('.app,body')",returnByValue:true});if(q.result&&q.result.result&&q.result.result.value)break}catch(e){}await new Promise(r=>setTimeout(r,200))}
  return {send,ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
   shot:async(p,full)=>{await new Promise(r=>setTimeout(r,900));fs.mkdirSync(path.dirname(p),{recursive:true});let clip;if(full){const m=await send('Page.getLayoutMetrics');const c=m.result.cssContentSize;clip={x:0,y:0,width:c.width,height:Math.min(c.height,4000),scale:1}}const r=await send('Page.captureScreenshot',{format:'png',...(clip?{clip,captureBeyondViewport:true}:{})});fs.writeFileSync(p,Buffer.from(r.result.data,'base64'))},
-  close:()=>{ws.close();ch.kill()}}};
+  close:()=>{ws.close();ch.kill();try{fs.rmSync(prof,{recursive:true,force:true})}catch(e){}}};
+}

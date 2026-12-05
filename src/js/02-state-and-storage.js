@@ -71,6 +71,16 @@ function loadState() {
         x.view = 'board';
       }
     }
+    delete x.modes; // rule 10: an open mode is never restored
+    // 9.51: a question with no hint text cannot sell one. An older saved game may already have bought an
+    // empty hint, which charged 5 points for a placeholder. Drop that purchase once, on load, so the
+    // points come back and the team is not left paying for nothing. The item can be the swapped-in
+    // alternate question, so it is resolved the same way qView resolves it.
+    if (x.cur && x.cur.hint) {
+      const q0 = ((x.bank[x.cur.team] || [])[x.cur.cat] || [])[x.cur.d];
+      const qq = x.cur.alt && q0 && q0.alt ? q0.alt : q0;
+      if (!qq || !String(qq.hint || '').trim()) x.cur.hint = false;
+    }
     return x;
   } catch (e) {
     return fresh();

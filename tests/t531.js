@@ -1,0 +1,38 @@
+// The modes registry contract (00c-modes.js): kinds, exclusivity, the one score writer, undo rules, and the
+// rule that an open mode never comes back from a reload. The real mode under it is the punishment wheel.
+const {launch}=require('./cdp.js');
+(async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
+ const b=await launch(1280,800,process.argv[2],true);const J=b.ev;await sl(1500);
+ let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
+ ok('registry exists',await J("typeof FQ.modes==='object'&&typeof FQ.modes.define==='function'"));
+ ok('wheel is defined as a flow mode',await J("FQ.modes.kindOf('wheel')==='flow'&&FQ.modes.changesOf('wheel')==='none'"));
+ ok('duplicate mode throws',await J("(()=>{try{FQ.modes.define('wheel',{kind:'flow',open(){},close(){}});return false}catch(e){return /duplicate/.test(e.message)}})()"));
+ ok('kind is required',await J("(()=>{try{FQ.modes.define('x1',{open(){},close(){}});return false}catch(e){return /kind/.test(e.message)}})()"));
+ ok('open and close are required',await J("(()=>{try{FQ.modes.define('x2',{kind:'flow',open(){}});return false}catch(e){return /open and close/.test(e.message)}})()"));
+ ok('not-undoable needs a note',await J("(()=>{try{FQ.modes.define('x3',{kind:'flow',open(){},close(){},changes:'not-undoable'});return false}catch(e){return /undoNote/.test(e.message)}})()"));
+ ok('not-undoable with a note is accepted',await J("(()=>{try{FQ.modes.define('x3',{kind:'flow',open(){},close(){},changes:'not-undoable',undoNote:'التراجع مش بيغطي ده'});return true}catch(e){return false}})()"));
+ await J("(()=>{window.__log=[];FQ.modes.define('fa',{kind:'flow',open(){__log.push('open fa')},close(){__log.push('close fa')}});FQ.modes.define('fb',{kind:'flow',open(){__log.push('open fb')},close(){__log.push('close fb')}});FQ.modes.define('pa',{kind:'presentation',open(){__log.push('open pa')},close(){__log.push('close pa')}});return 1})()");
+ await J("FQ.modes.open('fa');FQ.modes.open('fb');0");
+ ok('a second flow mode closes the first',await J("!FQ.modes.isOpen('fa')&&FQ.modes.isOpen('fb')&&__log.join('|')==='open fa|close fa|open fb'"));
+ await J("FQ.modes.open('pa');0");
+ ok('presentation modes stack',await J("FQ.modes.isOpen('pa')&&FQ.modes.isOpen('fb')"));
+ await J("(()=>{window.__closed=0;FQ.modes.define('bad',{kind:'flow',open(){throw new Error('boom')},close(){window.__closed++}});return 1})()");
+ ok('a mode that throws on open is closed and not open',await J("FQ.modes.open('bad')===false&&!FQ.modes.isOpen('bad')&&window.__closed===1"));
+ await J("window.__skipCount=1;window.__e='';window.onerror=(m)=>{window.__e+=m+';'};sample();S.names=['فريق الصقور','فريق النمور'];start();S.view='over';S.score=[120,80];CFG.wh=true;render();0");await sl(700);
+ await J("wheelOpen();0");await sl(400);
+ ok('opening the wheel registers it',await J("FQ.modes.isOpen('wheel')&&!!document.querySelector('.fq-wh-box')"));
+ await J("FQ.modes.open('wheel');0");await sl(200);
+ ok('opening it twice is harmless',await J("document.querySelectorAll('.fq-wh-box').length===1"));
+ const before=await J("S.score[0]");
+ ok('award changes the score',await J("FQ.modes.award(0,5,'test')===true&&S.score[0]==="+before+"+5"));
+ ok('award pushes exactly one undo step',await J("(()=>{const n=S.hist.length;FQ.modes.award(1,10,'test2');return S.hist.length===n+1})()"));
+ ok('undo takes each award back, one step at a time',await J("(()=>{undo();const one=S.score[0];undo();return one==="+before+"+5&&S.score[0]==="+before+"})()"));
+ ok('award refuses a bad team, a zero and a NaN',await J("FQ.modes.award(3,5,'x')===false&&FQ.modes.award(0,0,'x')===false&&FQ.modes.award(0,NaN,'x')===false"));
+ ok('award cannot go below zero',await J("(()=>{const s=S.score[0];FQ.modes.award(0,-9999,'x');const r=S.score[0]===0;S.score[0]=s;return r})()"));
+ await J("FQ.modes.open('wheel');S.modes={wheel:{open:true}};save();0");await sl(300);
+ await b.send('Page.reload',{});await sl(2500);
+ const after=await J("JSON.stringify({modes:typeof S.modes,open:FQ.modes.isOpen('wheel'),md:!!document.getElementById('md')})");
+ const a=JSON.parse(after);
+ ok('reload does not bring back an open mode',a.modes==='undefined'&&a.open===false&&a.md===false);
+ ok('no page errors',await J("(window.__e||'')===''"));
+ b.close();console.log(fails?'FAILED '+fails:'MODES ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL t531 crashed: '+((e&&e.message)||e));const st=String((e&&e.stack)||'').split('\n').slice(0,8).join('\n');if(st)console.log(st);process.exit(1)});

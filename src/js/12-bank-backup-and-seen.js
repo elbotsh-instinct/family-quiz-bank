@@ -65,6 +65,24 @@ function seenClear() {
   BB.ok = true;
   render();
 }
+// THE ANSWER KEY FOR DE-DUPLICATION (9.52). Two questions with the same answer should not sit on one
+// board: 211 same-answer groups cover 503 of the live bank's items, and a pair inside one topic and tier
+// lands together in a few boards out of a hundred. Comparison is normalised, or the obvious pairs are
+// missed: alef forms unified, ta marbuta and alef maqsura folded, diacritics and tatweel dropped, Arabic
+// Indic digits folded to ASCII so "\u0661\u0669\u0665\u0662" and "1952" compare equal, a leading alef-lam stripped, spaces collapsed.
+// Numbers are never normalised away: a number is part of the answer.
+function bbAnsKey(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/[\u0660-\u0669]/g, (d) => String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d)))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String('\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'.indexOf(d)))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\u0627\u0644/, '');
+}
 function bbApply() {
   if (prog()) return;
   const sn = BB.snap;
@@ -98,6 +116,12 @@ function bbApply() {
     c === WHO
       ? q.clues.filter((x) => x.trim()).length >= 3 && q.a.trim()
       : q.q.trim() && q.a.trim();
+  // 9.52: one answer per board. Pairs that matter cross topics and tiers (two questions answering
+  // الإسماعيلية, two answering القاهرة), so a pool-level rule cannot see them. Every placement,
+  // main or alternate, skips an answer already on this board, including the other team's copy. The
+  // preference is greedy and falls back to a repeat only when the board cannot otherwise fill, which is
+  // what keeps a verdict topic (two distinct answers) from emptying a cell.
+  const boardA = {};
   ACT().forEach((c) => {
     const sc = idx[c];
     if (!sc) {
@@ -140,18 +164,26 @@ function bbApply() {
         miss.push(`${CATS[c]} (${TA[tr]}): المتاح ${pool.length} والمطلوب ${need}`);
         continue;
       }
-      let k = 0;
       const cells = [];
       [0, 1].forEach((t) => rows.forEach((d) => cells.push([t, d])));
+      const take = () => {
+        for (let i = 0; i < pool.length; i++) if (!boardA[bbAnsKey(pool[i].a)]) return pool.splice(i, 1)[0];
+        return pool.length ? pool.shift() : null;
+      };
       shuf(cells).forEach(([t, d]) => {
-        nb[t][c][d] = Object.assign({}, pool[k++], { alt: null });
+        const q = take();
+        if (!q) return;
+        nb[t][c][d] = Object.assign({}, q, { alt: null });
+        boardA[bbAnsKey(q.a)] = 1;
         filled++;
       });
       shuf(cells).forEach(([t, d]) => {
-        if (k < pool.length) {
-          nb[t][c][d].alt = Object.assign({}, pool[k++], { alt: null });
-          alts++;
-        }
+        if (!nb[t][c][d]) return;
+        const q = take();
+        if (!q) return;
+        nb[t][c][d].alt = Object.assign({}, q, { alt: null });
+        boardA[bbAnsKey(q.a)] = 1;
+        alts++;
       });
     }
   });

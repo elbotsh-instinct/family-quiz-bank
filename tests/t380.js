@@ -8,7 +8,7 @@ await J("CFG.wh=true;render();0");await sl(500);
 console.log('on: wheel button',await J("!!document.querySelector('button[onclick=\"wheelOpen()\"]')"));
 await b.shot(SD+'/wheel_over_'+tag+'.png');
 await J("wheelOpen();0");await sl(400);
-console.log('who',await J("document.querySelector('.whwho').textContent"));
+console.log('who',await J("document.querySelector('.fq-wh-who').textContent"));
 await b.shot(SD+'/wheel_open_'+tag+'.png');
 // animated spin
 await J("wheelSpin();0");await sl(5000);

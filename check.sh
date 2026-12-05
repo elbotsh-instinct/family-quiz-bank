@@ -2,33 +2,43 @@
 # One command for all release checks:  ./check.sh [bank.json]
 # Use FQ_ONLY="t350 t360" to run part of the play tests (the full run takes about 2.5 minutes).
 # Needs node + chrome + the test scripts in $FQ_TESTS (default: ./tests, which is what CI uses). Prints PASS/FAIL per step, exits 1 on any FAIL.
-cd "$(dirname "$0")"; T=${FQ_TESTS:-$PWD/tests}; BANK=${1:-}; [ -z "$BANK" ] && { [ -f bank.json ] && BANK=bank.json || BANK=$T/bank_builtin.json; }; F=0
+cd "$(dirname "$0")"; T=${FQ_TESTS:-$PWD/tests}; # The gate builds and tests against a PINNED bank snapshot, not the live one: a release has to be reproducible
+# from the repo alone, and the bank is edited several times an hour by its own agents. tests/fixtures holds the
+# snapshot and its sha256. The live comparison further down is advisory and never fails the gate.
+PIN=$T/fixtures/bank-pinned.json; PINSHA=$T/fixtures/bank-pinned.sha256
+BANK=${1:-$PIN}; F=0
 ok(){ echo "PASS  $1"; }; bad(){ echo "FAIL  $1"; F=1; }
 python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
-# 0b bank drift: the embedded bank must be the repo bank, and the repo bank must not be behind the live one
-python3 - <<'PYB' || F=1
-import json,os,re,sys,urllib.request
-if not os.path.exists('bank.json'):
-    print('FAIL  bank: no bank.json in the tree'); sys.exit(1)
-local=json.load(open('bank.json',encoding='utf-8'))
+# 0b the pinned bank: the file the gate tests against must be the file that was pinned
+if [ -f "$PIN" ] && [ -f "$PINSHA" ]; then
+  a=$(sha256sum "$PIN" | cut -d' ' -f1); b=$(head -1 "$PINSHA" | tr -d '[:space:]')
+  [ "$a" = "$b" ] && ok "bank pin: snapshot sha256 ${a:0:12} matches tests/fixtures/bank-pinned.sha256" || bad "bank pin: snapshot sha256 $a does not match the recorded $b (the pin was edited without saying so)"
+else bad "bank pin: tests/fixtures/bank-pinned.json or its .sha256 is missing"; fi
+python3 - "$BANK" <<'PYB' || F=1
+import json,re,sys,urllib.request,hashlib,os
+path=sys.argv[1]
+local=json.load(open(path,encoding='utf-8'))
 html=open('dist/index.html',encoding='utf-8').read()
 m=re.search(r'id="bbemb">(.*?)</script>',html,re.S)
 emb=json.loads(m.group(1)) if m else {}
 lv=local.get('version'); ev=emb.get('version')
 if ev!=lv:
-    print('FAIL  bank: file embeds %s but bank.json is %s'%(ev,lv)); sys.exit(1)
-print('PASS  bank: embedded %s matches bank.json'%ev)
+    print('FAIL  bank: the build embeds %s but the gate bank is %s'%(ev,lv)); sys.exit(1)
+n=sum(len(c.get(k) or []) for c in local.get('cats',[]) for k in c if isinstance(c.get(k),list))
+print('PASS  bank: the build embeds the pinned bank %s (%d items)'%(ev,n))
+# advisory only: what the live bank is right now, compared with the pin. Never fails the gate.
 try:
-    u='https://elbotsh-instinct.github.io/family-quiz-bank/bank.json'
-    live=json.load(urllib.request.urlopen(u,timeout=8))
+    raw=urllib.request.urlopen('https://elbotsh-instinct.github.io/family-quiz-bank/bank.json',timeout=8).read()
+    live=json.loads(raw)
     lvv=live.get('version')
-    if lvv and lvv!=lv:
-        print('FAIL  bank: bank.json is %s but the live bank is %s (run ./bank-refresh.sh)'%(lv,lvv)); sys.exit(1)
-    print('PASS  bank: repo bank %s is the live bank'%lv)
-except SystemExit:
-    raise
+    if lvv==lv:
+        print('PASS  bank: live bank %s is the pinned snapshot'%lvv)
+    else:
+        ln=sum(len(c.get(k) or []) for c in live.get('cats',[]) for k in c if isinstance(c.get(k),list))
+        print('ADVISORY  bank: live bank is %s (%d items, sha256 %s), the gate pin is %s (sha256 %s). Not a failure: the pin moves only when the bank shape changes.'
+              %(lvv,ln,hashlib.sha256(raw).hexdigest()[:12],lv,hashlib.sha256(open(path,'rb').read()).hexdigest()[:12]))
 except Exception as e:
-    print('SKIP  bank: live bank not reachable (%s)'%type(e).__name__)
+    print('ADVISORY  bank: live bank not reachable (%s); the gate used the pinned snapshot'%type(e).__name__)
 PYB
 # 1 static checks on the joined JS
 python3 - <<'PY' || F=1
@@ -58,13 +68,15 @@ if [ -f bank_validate.py ]; then
 else bad "bank validator: bank_validate.py is not in the tree"; fi
 # colours: no new hex outside the tokens file (ratchet, see hexcheck.py)
 python3 hexcheck.py || F=1
+# css ownership: new css files must be namespaced, and the unprefixed count may only go down (seam 3)
+python3 css_scope.py || F=1
 # name written once: only src/js/02 may hold the literal game name
 n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/02-state-and-storage.js " ] && ok "game name written in one place (APP_NAME)" || bad "game name found in: $n"
 # 2 play tests
 want(){ [ -z "$FQ_ONLY" ] || echo " $FQ_ONLY " | grep -q " $1 "; }  # FQ_ONLY="t63 t66" runs only those tests
 R=$PWD; run(){ pkill -f chrome 2>/dev/null; sleep 3; r=$(cd $T && timeout 110 node $1.js "$R/dist/index.html" 2>&1);  echo "$r"; }
 if want t63; then o=$(run t63); echo "$o" | tail -1 | grep -q '"v":"over"' && echo "$o" | tail -1 | grep -q '"e":""' && ok "t63 full game to the end" || { bad "t63 full game"; echo "$o"|tail -3; }; fi
-if want t66; then o=$(run t66); if echo "$o" | grep -q 'SKIP t66'; then if [ -n "$FQ_FINAL_BANK" ]; then bad "t66 final export: skipped although FQ_FINAL_BANK=$FQ_FINAL_BANK is set"; else ok "t66 final export skipped: needs final_bank.json, which is not published (set FQ_FINAL_BANK)"; fi; elif { echo "$o" | grep -q 'played 42 over' && echo "$o" | grep -q 'e= done' && echo "$o" | grep -q 'edTab=false' && echo "$o" | grep -q 'txt=true' && echo "$o" | grep -qE 'slice=[0-9]{1,2}$' && ok "t66 final export + play: exported copy opens, no editor tab, sample questions replaced by an empty list, 42 cells played"; } ; then ok "t66 final export + play: exported copy opens, no editor tab, sample questions replaced by an empty list, 42 cells played"; else bad "t66 final export"; echo "$o"|tail -4; fi; fi
+if want t66; then o=$(run t66); if echo "$o" | grep -q 'SKIP t66'; then if [ -n "$FQ_FINAL_BANK" ] || [ -n "$CI" ]; then bad "t66 final export: skipped, and a skip is not allowed here (FQ_FINAL_BANK=${FQ_FINAL_BANK:-unset} CI=${CI:-unset})"; else ok "t66 final export skipped: no bank file found (set FQ_FINAL_BANK)"; fi; elif { echo "$o" | grep -q 'played 42 over' && echo "$o" | grep -q 'e= done' && echo "$o" | grep -q 'edTab=false' && echo "$o" | grep -q 'txt=true' && echo "$o" | grep -qE 'slice=[0-9]{1,2}$' && echo "$o" | grep -q 'exporttwice identical apart from the state stamp' && echo "$o" | grep -q 'roundtrip refused by design true'; } ; then ok "t66 final export + play: exported copy opens, no editor tab, sample list emptied, 42 cells played, two exports identical, re-export refused with a reason"; else bad "t66 final export"; echo "$o"|tail -6; fi; fi
 if want t74; then o=$(run t74); echo "$o" | grep -q 'tf end' && ! echo "$o" | grep -q '"e":"[^"]' && ok "t74 mini games (buzz, tf)" || { bad "t74 mini games"; echo "$o"|tail -3; }; fi
 if want t330; then o=$(run t330); echo "$o" | grep -q '1d undo to board board n=0 hsv=0' && echo "$o" | grep -q '2a before {"a":"","ex":""' && echo "$o" | grep -q '2b after reveal {"a":true}' && echo "$o" | grep -q '3 pic صورة غير متاحة' && echo "$o" | grep -q '4 repeat ignored true' && echo "$o" | grep -q '6 saves in 10 ticks [012]$' && echo "$o" | grep -q '^errors $' && ok "t330 trust fixes (history, TV answer, pictures, keys, save rate)" || { bad "t330 trust fixes"; echo "$o"|tail -8; }; fi
 if want t340; then o=$(run t340); [ "$(echo "$o" | grep -c ' true$')" -ge 5 ] && ok "t340 name shows in title, home, about, settings, toolbar" || { bad "t340 name"; echo "$o"|tail -6; }; fi
@@ -84,9 +96,24 @@ if want t470; then o=$(run t470); echo "$o" | grep -q "ALL PASSED" && ok "t470 f
 if want t500; then o=$(run t500); echo "$o" | grep -q "ALL PASSED" && ok "t500 slow link (11 s answer, slow message, timestamp) + room row updates itself" || { bad "t500 slow link"; echo "$o"|tail -8; }; fi
 if want t501; then o=$(run t501); echo "$o" | grep -q "ALL PASSED" && ok "t501 truncated saved page never sticks (worker refuses it, page recovers, cache repaired)" || { bad "t501 truncated cache"; echo "$o"|tail -6; }; fi
 if want t510; then o=$(python3 ordercheck.py 2>&1); o2=$(python3 tests/t510_order.py 2>&1); echo "$o" | grep -q "^PASS order:" && echo "$o2" | grep -q "ORDER SWAP PASSED" && ok "t510 css order: manifest matches disk and built page, a swapped manifest is refused, restore gives the same page" || { bad "t510 css order"; echo "$o"|tail -3; echo "$o2"|tail -5; }; fi
+if want t532; then o=$(run t532); echo "$o" | grep -q "HINT LIFELINE ALL PASSED" && ok "t532 hint lifeline: refuses on a question with no hint, spends nothing, still works and costs 5 where there is a hint, refunds an old empty-hint purchase once" || { bad "t532 hint lifeline"; echo "$o"|tail -10; }; fi
+if want t533; then o=$(run t533); echo "$o" | grep -q "OPTION ORDER ALL PASSED" && ok "t533 option order: a fresh order per question, never moved by a re-render, the reveal or an undo, spread evenly over 160 draws, ordering items keep their content, the bank keeps its own order, a shuffled bank still exports" || { bad "t533 option order"; echo "$o"|tail -12; }; fi
+if want t534; then o=$(run t534); echo "$o" | grep -q "ANSWER DEDUPE ALL PASSED" && ok "t534 answer de-dupe: normalisation folds digits, alef forms, ta marbuta, diacritics and tatweel; a roomy pool places no two same-answer items on one board; a starved pool still fills every cell" || { bad "t534 answer de-dupe"; echo "$o"|tail -10; }; fi
+if want t531; then o=$(run t531); echo "$o" | grep -q "MODES ALL PASSED" && ok "t531 modes registry (kinds, exclusivity, one score writer, undo, no restore of an open mode)" || { bad "t531 modes registry"; echo "$o"|tail -8; }; fi
 if want t530; then o=$(run t530); echo "$o" | grep -q "ACTIONS ALL PASSED" && ok "t530 action registry (one document listener, duplicate names throw, wheel driven by a real click on data-action)" || { bad "t530 action registry"; echo "$o"|tail -6; }; fi
 if want t520; then n=$(grep -rohE '\bon[a-z]+="' src/js | wc -l); c=$(head -1 tests/handler-baseline.txt 2>/dev/null); if [ -n "$c" ] && [ "$n" -le "$c" ]; then ok "t520 inline handlers: $n (ceiling $c, only goes down)"; else bad "t520 inline handlers: $n over ceiling ${c:-none}"; fi; fi
 if want t511; then o=$(python3 js_inventory.py 2>&1); echo "$o" | grep -q "^PASS no top level name" && ok "t511 js inventory: no top level name declared twice" || { bad "t511 js inventory"; echo "$o"|head -12; }; fi
 if want t512; then o=$(run t512); echo "$o" | grep -q "ALL PASSED" && ok "t512 points animation: one flying element on the award path and one on the challenge path" || { bad "t512 points animation"; echo "$o"|tail -8; }; fi
 pkill -f chrome 2>/dev/null
+# 0c the release build: the tests above ran against the pinned bank, so rebuild from bank.json (what ships) and
+# prove the artifact carries it. dist/ is left holding the release build for the publisher.
+if [ -f bank.json ]; then
+  python3 build.py --bank bank.json --out dist --keep-stage1 >/tmp/chk_rel.txt 2>&1 && ok "release build: $(tail -1 /tmp/chk_rel.txt)" || { bad "release build"; tail -5 /tmp/chk_rel.txt; }
+  rv=$(python3 -c "import json;print(json.load(open('bank.json',encoding='utf-8'))['version'])")
+  ev=$(python3 -c "import re,json;h=open('dist/index.html',encoding='utf-8').read();print(json.loads(re.search(r'id=\"bbemb\">(.*?)</script>',h,re.S).group(1)).get('version'))")
+  [ "$rv" = "$ev" ] && ok "release build embeds the repo bank $rv" || bad "release build embeds $ev but bank.json is $rv"
+else bad "release build: no bank.json in the tree"; fi
+# 0d the artefact: when a zip is given, inspect the zip itself, not only the build tree. release.sh always sets
+# FQ_ZIP, so every release zip is checked by construction; CI has no zip and says so instead of skipping quietly.
+if [ -n "$FQ_ZIP" ]; then python3 zipcheck.py "$FQ_ZIP" || F=1; else echo "NOT RUN  artefact check: no FQ_ZIP given (release.sh sets it; CI has no zip)"; fi
 [ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F

@@ -21,7 +21,7 @@ const {launch}=require('./cdp.js');
  const o=JSON.parse(r);
  ok('real click spun the wheel',o.list.includes(o.res));
  ok('button offered a second spin',o.btn==='لفّة تانية');
- ok('modal.close closes the dialog',await J("(()=>{document.querySelector('[data-action=\"modal.close\"]').click();return !document.getElementById('md')})()"));
+ ok('wheel.close closes the dialog and the registry',await J("(()=>{document.querySelector('[data-action=\"wheel.close\"]').click();return !document.getElementById('md')&&!FQ.modes.isOpen('wheel')})()"));
  // data-event: a non-click action fires on its own event only
  await J("(()=>{const d=document.createElement('div');d.id='t530x';d.innerHTML='<input id=\"t530i\" data-action=\"t530.probe\" data-event=\"change\">';document.body.appendChild(d);window.__probe=0;FQ.act('t530.probe',()=>{window.__probe++});return 1})()");
  await J("document.getElementById('t530i').click();0");await sl(200);

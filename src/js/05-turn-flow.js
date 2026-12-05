@@ -16,6 +16,24 @@ const pts = () => {
 };
 const player = (t) => pn(t, done(t) % Math.max(1, S.pl[t].length));
 let SPL = 0;
+// THE ONE PLACE A SCORE CHANGES. The centre and every mode come through here (see 00c-modes.js rule 7),
+// so a mode cannot invent its own scoring path. why is kept for diagnostics, not for the player.
+const AWARDS = [];
+function scoreAdd(t, n, why) {
+  t = +t;
+  n = Math.round(+n);
+  if ((t !== 0 && t !== 1) || !isFinite(n) || n === 0) {
+    try {
+      diag('05-turn-flow.js: scoreAdd refused', { t: t, n: n });
+    } catch (e) {}
+    return false;
+  }
+  snap();
+  S.score[t] = Math.max(0, S.score[t] + n);
+  AWARDS.push({ t: t, n: n, why: String(why || ''), at: Date.now() });
+  if (AWARDS.length > 20) AWARDS.shift();
+  return true;
+}
 const inQ = () => S.view === 'q' && S.cur && !S.changing && !SPL;
 const snap = () => {
   S.hist.push(
@@ -207,10 +225,9 @@ function finish(ok, p, x) {
 }
 function award() {
   if (!inQ() || S.cur.chal) return;
-  snap();
   const t = S.cur.team,
     p = pts();
-  S.score[t] += p;
+  if (!scoreAdd(t, p, 'question')) return;
   // the points badge disappears when the next screen renders, so its rectangle is taken now (see 07)
   __flyRect = flyFromQ();
   finish(true, p);

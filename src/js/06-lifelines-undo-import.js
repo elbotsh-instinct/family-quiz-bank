@@ -1,8 +1,23 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.48';
+const VER='9.52';
 const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
+// The item the team is looking at right now: the swapped-in alternate question when one was used.
+const curItem = () => {
+  const c = S.cur;
+  if (!c) return null;
+  const q0 = ((S.bank[c.team] || [])[c.cat] || [])[c.d];
+  return c.alt && q0 && q0.alt ? q0.alt : q0 || null;
+};
+// A question with no hint text cannot sell one: the lifeline says so and spends nothing. 607 of the live
+// bank's items carry no hint (every typed category, "who am I", and most of the rest), so this is the
+// common case, not an edge case.
+const hasHint = () => {
+  const q = curItem();
+  return !!q && !!String(q.hint || '').trim();
+};
+const NOHINT_MSG = 'مفيش تلميح على السؤال ده';
 function openSplash() {
   if (DISPLAY || document.getElementById('osp')) return;
   const o = document.createElement('div');
@@ -34,6 +49,10 @@ function askLf(k) {
     msg = 'الاختيارات هتظهر، والنقط بتقل للنص.';
   } else {
     if (!(S.lf[t].hint > 0 && !c.hint) || noHintCat(c)) return;
+    if (!hasHint()) {
+      toast(NOHINT_MSG);
+      return;
+    }
     a = Math.max(0, b - 5);
     ttl = 'استخدام التلميح';
     msg = 'التلميح هيظهر، وبيتخصم 5 نقاط.';
@@ -61,6 +80,10 @@ function useHint() {
   const c = S.cur,
     t = c.team;
   if (S.lf[t].hint > 0 && !c.hint && !noHintCat(c)) {
+    if (!hasHint()) {
+      toast(NOHINT_MSG);
+      return;
+    }
     snap();
     S.lf[t].hint--;
     c.hint = true;
@@ -154,8 +177,7 @@ function toggleAns() {
 }
 function tieWin(t) {
   if (S.view !== 'over' || S.score[0] !== S.score[1]) return;
-  snap();
-  S.score[t] += 1;
+  if (!scoreAdd(t, 1, 'tiebreak')) return;
   S.tiebreak = t;
   save();
   render();
@@ -187,8 +209,7 @@ function undo() {
   toast('تم التراجع');
 }
 function adj(t, n) {
-  snap();
-  S.score[t] = Math.max(0, S.score[t] + n);
+  if (!scoreAdd(t, n, 'adjust')) return;
   save();
   render();
   adjUI();

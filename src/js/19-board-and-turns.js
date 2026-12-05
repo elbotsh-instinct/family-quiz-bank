@@ -37,6 +37,29 @@ const IPAU =
     '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
   IRST =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg>';
+// THE OPTION ORDER (9.52). The bank is skewed: of the 1793 items that carry four options with the answer
+// among them, 598 put the correct answer in the first slot, and the 24 newest items are all in the first
+// slot. A fixed order therefore shows the right answer first about a third of the time whenever the choices
+// lifeline is used. So the four options are drawn in a fresh order for every question, once, and kept on the
+// question itself: a re-render, the timer, the answer reveal or an undo must never move them under the
+// players' eyes. The correct answer is still matched by its text, never by its position.
+function optPerm(n) {
+  const a = [];
+  for (let i = 0; i < n; i++) a.push(i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const x = a[i];
+    a[i] = a[j];
+    a[j] = x;
+  }
+  return a;
+}
+function optOrder(c, q) {
+  const ch = (q && q.ch) || [];
+  const k = ch.length + '|' + ch.join('\u0001');
+  if (!c.ord || c.ord.k !== k) c.ord = { k: k, v: optPerm(ch.length) };
+  return c.ord.v;
+}
 function qView() {
   const c = S.cur,
     q0 = S.bank[c.team][c.cat][c.d],
@@ -69,7 +92,7 @@ function qView() {
         : '');
     if (c.halved)
       h += q.ch.length
-        ? `<div class="ch">${q.ch.map((x, i) => `<div style="--k:${i}">${'أبجد'[i] || ''}) ${E(x)}</div>`).join('')}</div>`
+        ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${'أبجد'[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div>`
         : '<div class="box">اقرأ الاختيارات للفريق</div>';
     if (c.hint) h += `<div class="box">${E(q.hint || 'ادّي تلميح شفهي')}</div>`;
   }
