@@ -1,6 +1,7 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=937;
+const APP_BUILD=938;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
+const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
 const AU = {
   st: 'idle',
   latest: null,
@@ -33,6 +34,8 @@ function appStatusHTML() {
   } else if (AU.st === 'ok') {
     cls = 'ok';
     txt = v + ' · آخر إصدار';
+  } else if (AU.st === 'slow') {
+    txt = v + ' · النت بطيء، ما قدرناش نتأكد من التحديث';
   } else if (AU.st === 'offline') {
     txt = v + ' · مفيش نت دلوقتي';
   } else {
@@ -77,22 +80,16 @@ function appCheck(manual) {
   if (AU.st === 'busy' || AU.st === 'applying') return Promise.resolve();
   AU.st = 'busy';
   appRender();
-  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const tm = ctl ? setTimeout(() => ctl.abort(), 9000) : 0;
-  return fetch(appBase() + 'version.json?t=' + Date.now(), {
-    cache: 'no-store',
-    signal: ctl ? ctl.signal : undefined,
-  })
-    .then((r) => {
-      if (!r.ok) throw 0;
-      return r.json();
-    })
+  // A slow link is not an offline app. The cap has to survive Egyptian mobile data (a real round trip
+  // measured 7.96s), so it is 25s and a timeout gets one more try before we say anything at all.
+  const attempt = (n) =>
+    chkFetch().catch((e) => {
+      if (n === 0 && e && e.slow) return attempt(1);
+      throw e;
+    });
+  return attempt(0)
     .then((j) => {
-      clearTimeout(tm);
-      AU.at = Date.now();
-      try {
-        localStorage.setItem('fqeupdchk', AU.at);
-      } catch (e) { diag('17-app-update.js:95', e); }
+      chkStamp();
       if (j && +j.build > APP_BUILD) {
         const first = !AU.latest || +AU.latest.build !== +j.build;
         AU.st = 'new';
@@ -114,11 +111,41 @@ function appCheck(manual) {
       } else AU.st = 'ok';
       appRender();
     })
-    .catch(() => {
-      clearTimeout(tm);
-      AU.st = 'offline';
+    .catch((e) => {
+      // the attempt finished, so the time is known even when the answer is not
+      chkStamp();
+      AU.st = e && e.slow ? 'slow' : 'offline';
       appRender();
     });
+}
+// One request with the cap. slow=true means the cap fired, which is a slow link, not a dead one.
+function chkFetch() {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tm = ctl ? setTimeout(() => ctl.abort(), CHK_TIMEOUT) : 0;
+  return fetch(appBase() + 'version.json?t=' + Date.now(), {
+    cache: 'no-store',
+    signal: ctl ? ctl.signal : undefined,
+  })
+    .then((r) => {
+      if (!r.ok) throw 0;
+      return r.json();
+    })
+    .then((j) => {
+      clearTimeout(tm);
+      return j;
+    })
+    .catch((e) => {
+      clearTimeout(tm);
+      const err = e || {};
+      if (ctl && ctl.signal && ctl.signal.aborted) err.slow = true;
+      throw err;
+    });
+}
+function chkStamp() {
+  AU.at = Date.now();
+  try {
+    localStorage.setItem('fqeupdchk', AU.at);
+  } catch (e) { diag('17-app-update.js:94', e); }
 }
 async function appApply() {
   if (AU.st !== 'new') return;

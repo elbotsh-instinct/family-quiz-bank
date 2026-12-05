@@ -66,9 +66,18 @@ function sxThemeCard(x) {
 }
 function sxRoomPick() {
   const cur = CFG.room === 'img' && ROOM.ok ? 'img' : 'svg';
+  // three states, not two: loaded, still coming, and not available. Saying "قريباً" while the pack is
+  // simply still loading told the user it was never coming.
+  const lab = ROOM.ok ? 'غرفة بالصور' : ROOM.loading ? 'غرفة بالصور (بيتحمّل...)' : 'غرفة بالصور (قريباً)';
   const b = (k, t, off) =>
     `<button type="button" class="${k === cur ? 'on' : ''}" ${off ? 'disabled' : ''} aria-pressed="${k === cur}" onclick="sxDo('room',()=>setRoomStyle('${k}'))">${t}</button>`;
-  return `<div class="sxrp"><span class="sxseg" role="group">${b('svg', 'غرفة مرسومة')}${b('img', ROOM.ok ? 'غرفة بالصور' : 'غرفة بالصور (قريباً)', !ROOM.ok)}</span></div>`;
+  return `<div class="sxrp"><span class="sxseg" role="group">${b('svg', 'غرفة مرسومة')}${b('img', lab, !ROOM.ok)}</span></div>`;
+}
+// Called when the room pack changes state. If the settings panel is open on that row, it redraws in place
+// instead of waiting for the user to close and reopen the panel.
+function sxRoomRefresh() {
+  const el = document.querySelector('.sxrp');
+  if (el) el.outerHTML = sxRoomPick();
 }
 function sxSizeNow() {
   const v = CFG.ts || 1;

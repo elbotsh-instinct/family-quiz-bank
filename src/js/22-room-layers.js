@@ -25,7 +25,7 @@ const ROOMLAY = {
   cat: [510, 580, 132, 81],
   plant: [650, 418, 161, 190],
 };
-const ROOM = { ok: false, pack: null, urls: {}, tried: false };
+const ROOM = { ok: false, loading: false, pack: null, urls: {}, tried: false };
 // Make a key-colour picture transparent. key: "green" (#00FF00, default) or "magenta" (#FF00FF).
 // Soft edge, key colour spill removed from edge pixels, then the picture is cropped to what is left (unless trim is false).
 function roomKey(img, key, trim) {
@@ -88,6 +88,8 @@ async function roomLoad(retry) {
   if (ROOM.ok) return true;
   if (ROOM.tried && !retry) return ROOM.ok;
   ROOM.tried = true;
+  ROOM.loading = true;
+  if (typeof sxRoomRefresh === 'function') sxRoomRefresh();
   try {
     const pk = await picFetch('room/pack.json', true);
     if (!pk || !pk.layers) throw new Error('room pack has no layers');
@@ -101,13 +103,18 @@ async function roomLoad(retry) {
       } catch (e) { diag('22-room-layers.js:100 ' + id, e); }
     }
     ROOM.ok = Object.keys(ROOM.urls).length > 0;
+    ROOM.loading = false;
+    if (typeof sxRoomRefresh === 'function') sxRoomRefresh();
   } catch (e) {
+    ROOM.loading = false;
+    if (typeof sxRoomRefresh === 'function') sxRoomRefresh();
     diag('22-room-layers.js:103', e);
     // one more try a moment later: the first load can fail while the network is still waking up,
     // and without it the room stays drawn for the rest of the session
     if (!retry) {
       setTimeout(() => {
         roomLoad(1).then((ok) => {
+          if (typeof sxRoomRefresh === 'function') sxRoomRefresh();
           if (ok && CFG.room === 'img') {
             const h = document.getElementById('home');
             if (h) roomApply(h);
