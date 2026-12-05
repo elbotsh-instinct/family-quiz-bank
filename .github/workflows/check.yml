@@ -1,0 +1,45 @@
+# The release gate, run on a clean checkout with nothing staged.
+# Everything check.sh needs is in the repo, so this file has no setup steps beyond the toolchain.
+# Not run here: the shot gate (tests/gate-shots.sh). It needs a browser and takes a 560-shot run, and
+# Linux font rendering would produce diffs that are not defects. Run it on a machine you can look at.
+name: check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # check.sh is stored without the executable bit, so it is called through bash.
+      - name: python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      # Node 22 is a hard requirement: tests/cdp.js uses the global WebSocket, which Node 20 does not have.
+      - name: node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: chrome
+        run: |
+          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq google-chrome-stable
+
+      - name: check
+        run: bash check.sh
+        # t66 (the final-copy export) skips when no bank file is present, because the family's questions
+        # are not published. If FQ_FINAL_BANK is ever set here, a skip is treated as a failure by check.sh.
