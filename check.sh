@@ -1,7 +1,7 @@
 #!/bin/bash
 # One command for all release checks:  ./check.sh [bank.json]
 # Use FQ_ONLY="t350 t360" to run part of the play tests (the full run takes about 2.5 minutes).
-# Needs node + chrome + the test scripts in $FQ_TESTS (default /tmp/w). Prints PASS/FAIL per step, exits 1 on any FAIL.
+# Needs node + chrome + the test scripts in $FQ_TESTS (default: ./tests, which is what CI uses). Prints PASS/FAIL per step, exits 1 on any FAIL.
 cd "$(dirname "$0")"; T=${FQ_TESTS:-$PWD/tests}; BANK=${1:-}; [ -z "$BANK" ] && { [ -f bank.json ] && BANK=bank.json || BANK=$T/bank_builtin.json; }; F=0
 ok(){ echo "PASS  $1"; }; bad(){ echo "FAIL  $1"; F=1; }
 python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
