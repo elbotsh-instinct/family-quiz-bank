@@ -80,7 +80,7 @@ These are held by file order and by exact text alone. Nothing in the code says s
 - **`render` is wrapped twice, and 18 must stay outermost.** `15-home.js` reassigns `render`, then `18-flow.js` reassigns it again around that. Reversing them drops the flow wrapper.
 - **The browser tests wait for the app, not for a clock.** `tests/cdp.js` polls until the app's own state exists before a test evaluates anything. It used to sleep 800 ms, and a cold browser profile could take longer, which made a test fail with "X is not defined" and look like a broken build.
 - **`.ans` in `24-mini-games.css` beats the bare `.ans` in `11-base.css` and the shared rules in `20-screens-details.css`** because it loads after them. Harmless today, since only a mini game emits that class; it will bite the day the main question screen starts using `.ans`.
-- **Two spacing styles on purpose.** `const VER='9.43';` and `const APP_BUILD=943;` have no spaces, because the update check and `sw.js` find them with a regex on that exact text. `const APP_NAME = 'مسابقة العيلة';` has spaces, because `build.py` reads it with its own regex and it is the one place the name is written. Both are read as raw text, not as code, so a formatter run over either one breaks something with no error message.
+- **Two spacing styles on purpose.** `const VER='9.xx';` and `const APP_BUILD=9xx;` have no spaces, because the update check and `sw.js` find them with a regex on that exact text. `const APP_NAME = 'مسابقة العيلة';` has spaces, because `build.py` reads it with its own regex and it is the one place the name is written. Both are read as raw text, not as code, so a formatter run over either one breaks something with no error message.
 
 
 ## Release check
