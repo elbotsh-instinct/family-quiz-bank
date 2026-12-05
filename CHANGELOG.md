@@ -3,6 +3,14 @@
 Newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are `9.x`. The build number is the same number with the dot removed (`9.38` becomes `938`), and it must always grow.
 
+The question bank has its own version, written `vNNN` and taken from the `version` field of the `bank.json` that shipped with that build, with its item count beside it. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
+
+## [Unreleased]
+
+- Repository state: app 9.52 (build 952); question bank v277, 3,511 items.
+- Entries for builds 9.41 to 9.52 are not written here yet. They are not lost, and their absence is not a claim that nothing changed: the page moved from 9.40 to 9.52, and the bank from v93 (the last version this file names, in the 9.37 entry) to v277. The entries will be filled from the release notes of the builds themselves rather than reconstructed from the artifacts.
+
+
 ## [9.40] - 2026-12-05 (build 940)
 
 ### Fixed
