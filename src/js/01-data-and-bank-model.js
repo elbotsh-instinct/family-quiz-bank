@@ -56,6 +56,7 @@ const CATS = [
 const BASE = [10, 20, 30, 40, 50, 60, 70],
   WP = BASE.map((b) => [b, Math.round(b / 2), Math.round(b * 0.27)]),
   DN3 = ['سهل', 'وسط', 'صعب'];
+const ptl = (v) => v + (v === 10 ? ' نقاط' : ' نقطة');
 FQ.DCFG = { cats: [0, 1, 2, 3, 4, 5, 6], rows: 3 };
 const normCfg = (c) => {
   c = c || {};

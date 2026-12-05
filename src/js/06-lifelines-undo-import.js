@@ -1,7 +1,7 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.45';
+const VER='9.46';
 const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
 function openSplash() {
   if (DISPLAY || document.getElementById('osp')) return;
@@ -36,7 +36,7 @@ function askLf(k) {
     if (!(S.lf[t].hint > 0 && !c.hint) || noHintCat(c)) return;
     a = Math.max(0, b - 5);
     ttl = 'استخدام التلميح';
-    msg = 'التلميح هيظهر، وبيتخصم 5 نقط.';
+    msg = 'التلميح هيظهر، وبيتخصم 5 نقاط.';
   }
   modal(
     `<h3>${ttl}</h3><div style="text-align:right;line-height:1.9;font-size:clamp(16px,2.4vw,22px)">${msg}</div><div class="cfm"><span class="c1">${b}</span><span class="ca">←</span><span class="c2">${a}</span><small>نقطة</small></div><div class="btns"><button class="ok" onclick="closeModal();${k === 0 ? 'useCh()' : 'useHint()'}">تمام، استخدمها</button><button class="sm" style="min-height:48px;padding:8px 24px;font-size:18px" onclick="closeModal()">إلغاء</button></div>`,
@@ -67,7 +67,7 @@ function useHint() {
     lfTime();
     save();
     render();
-    toast('التلميح اتفتح (-5 نقط) · الوقت رجع 60');
+    toast('التلميح اتفتح (-5 نقاط) · الوقت رجع 60');
   }
 }
 const hasAlt = () => {

@@ -81,7 +81,7 @@ function start() {
     );
   else if (miss.length)
     ask(
-      'ناقص ' + miss.length + ' سؤال/إجابة (مثلاً: ' + miss.slice(0, 3).join('، ') + '). تبدأ برضه؟',
+      'ناقص أسئلة/إجابات: ' + miss.length + ' (مثلاً: ' + miss.slice(0, 3).join('، ') + '). تبدأ برضه؟',
       'ابدأ برضه',
       go,
     );
@@ -153,8 +153,8 @@ function catSplash(c, d, cb) {
       '</div><div class="cd">' +
       dnl(d) +
       ' · ' +
-      BASE[d] +
-      ' نقطة</div>';
+      ptl(BASE[d]) +
+      '</div>';
     document.body.appendChild(o);
     setTimeout(() => {
       o.classList.add('out');

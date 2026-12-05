@@ -129,7 +129,7 @@ function fTopics() {
         ? `<div class="fcard1"><b>أول مرة؟</b><span>مفيش أسئلة على الجهاز. جرّب تفتح اللعبة وهي متصلة بالنت مرة واحدة.</span>${BB.msg && !BB.ok ? `<p class="ferr">${E(BB.msg)}</p>` : ''}</div>`
         : '') +
       `<div class="ftall"><button type="button" class="flink" onclick="fAll()">اختار الكل</button></div><div class="ftgrid">${cards}</div>`,
-    f: `<span class="fsel"><b>${A.length}</b> ${A.length === 1 ? 'موضوع' : 'مواضيع'} مختارة<small>${TOT()} سؤال لكل فريق</small></span><button type="button" class="fpri" ${need ? 'disabled' : ''} onclick="${ready ? "flowGo('teams')" : "W.i=0;flowGo('wiz')"}">التالي</button>`,
+    f: `<span class="fsel"><b>${A.length}</b> ${A.length === 1 ? 'موضوع' : 'مواضيع'} مختارة<small>أسئلة كل فريق: ${TOT()}</small></span><button type="button" class="fpri" ${need ? 'disabled' : ''} onclick="${ready ? "flowGo('teams')" : "W.i=0;flowGo('wiz')"}">التالي</button>`,
   };
 }
 // ---- smart paste
@@ -225,7 +225,7 @@ function fPaste() {
   save();
   const extra = R.out.length - n;
   W.pmsg = n
-    ? `اتحط ${n} سؤال.` +
+    ? `اتحط أسئلة: ${n}.` +
       (R.bad
         ? ` ${R.bad} سطر مش مفهوم، اكتبوا فيه السؤال وبعده علامة استفهام وبعدها الإجابة.`
         : '') +
@@ -250,7 +250,7 @@ function fWiz() {
   const last = W.i === N - 1;
   const done = cs.filter(([a, b]) => cellOk(a, b)).length;
   const body =
-    `<div class="fprog"><span>سؤال <b>${W.i + 1}</b> من <b>${N}</b></span><div class="fbarp"><i style="width:${((W.i + 1) / N) * 100}%"></i></div></div><div class="ftag">${E(CATS[c])} · ${dnl(d)} · ${BASE[d]} نقطة</div>` +
+    `<div class="fprog"><span>سؤال <b>${W.i + 1}</b> من <b>${N}</b></span><div class="fbarp"><i style="width:${((W.i + 1) / N) * 100}%"></i></div></div><div class="ftag">${E(CATS[c])} · ${dnl(d)} · ${ptl(BASE[d])}</div>` +
     (who
       ? `<label class="flab">الشخصية (الإجابة)</label><input class="fin" id="fa" value="${E(q.a)}" oninput="wset('a',this.value)" placeholder="مثال: اسم الشخصية">` +
         [0, 1, 2]

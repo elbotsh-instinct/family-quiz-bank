@@ -20,7 +20,7 @@ const LFT = [
   ['غيّر السؤال', 'بيتبدل السؤال الحالي بسؤال بديل. كل فريق معاه مرة واحدة.'],
   [
     'تلميح',
-    'بيظهر تلميح للسؤال وبيتخصم 5 نقط من نقطه. كل فريق معاه مرة واحدة. مش شغال في "من أنا".',
+    'بيظهر تلميح للسؤال وبيتخصم 5 نقاط من نقطته. كل فريق معاه مرة واحدة. مش شغال في "من أنا".',
   ],
 ];
 function bigScore() {
@@ -81,7 +81,7 @@ function setupEditorView() {
     h += `<h3>${cn}</h3>`;
     Array.from({ length: NR() }, (_, d) => d).forEach((d) => {
       const q = S.bank[t][c][d];
-      h += `<div class="qrow"><b>${dnl(d)}<br>${BASE[d]} نقطة</b>`;
+      h += `<div class="qrow"><b>${dnl(d)}<br>${ptl(BASE[d])}</b>`;
       if (c === WHO) {
         h += `<div><label>الشخصية (الإجابة)</label><input value="${E(q.a)}" onchange="setF(${t},${c},${d},'a',this.value)"><label>نوع/وصف قصير (اختياري)</label><input value="${E(q.q)}" onchange="setF(${t},${c},${d},'q',this.value)"></div><div>${[0, 1, 2].map((i) => `<label>معلومة ${i + 1} ${i == 0 ? '(الأصعب، نقط كاملة)' : i == 1 ? '(نص النقط)' : '(الأسهل، ربع)'}</label><input value="${E(q.clues[i] || '')}" onchange="setF(${t},${c},${d},'clue',this.value,${i})">`).join('')}</div></div>`;
       } else

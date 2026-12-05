@@ -652,7 +652,7 @@ function mBuzzView() {
   let c;
   if (t.phase === 'end') c = mEnd();
   else if (t.phase === 'ready')
-    c = `<div class="mp">الأول لـ 3 نقط</div><div class="ml">لما يظهر السؤال، دوس على زرارك بسرعة. لو دست قبل ما يظهر بتتحبس الجولة دي.</div><div class="bign">${t.r[0]} : ${t.r[1]}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'bnext')">سؤال</button></div>`;
+    c = `<div class="mp">الأول لـ 3 نقاط</div><div class="ml">لما يظهر السؤال، دوس على زرارك بسرعة. لو دست قبل ما يظهر بتتحبس الجولة دي.</div><div class="bign">${t.r[0]} : ${t.r[1]}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'bnext')">سؤال</button></div>`;
   else if (t.phase === 'count')
     c = `<div class="mp">استعدوا</div><div class="bign" id="bc">${t.cd || 3}</div>`;
   else if (t.phase === 'armed')

@@ -436,7 +436,7 @@ function hiddenSetup() {
 }
 
 function chalBox() {
-  return `<div class="card" style="margin-top:14px"><label class="chk"><input type="checkbox" ${S.chal ? 'checked' : ''} onchange="S.chal=this.checked;save();render()"><span><b>تحدي الفريق التاني</b><div class="hintx">${S.chal ? 'شغّال: لو إجابة الفريق غلط (وإجابته لسه مخفية)، الفريق التاني يقدر يجاوب نفس السؤال ويكسب <b>نص النقط</b> (بيتقرّب لفوق، مثلا 5 نقط تبقى 3). لو غلط مش بيخسر حاجة، والفريق الأصلي ياخد صفر. المساعدات والمربع بتاع السؤال مش بيتأثروا.' : 'مقفول: الغلط = صفر وبس.'}</div></span></label></div>`;
+  return `<div class="card" style="margin-top:14px"><label class="chk"><input type="checkbox" ${S.chal ? 'checked' : ''} onchange="S.chal=this.checked;save();render()"><span><b>تحدي الفريق التاني</b><div class="hintx">${S.chal ? 'شغّال: لو إجابة الفريق غلط (وإجابته لسه مخفية)، الفريق التاني يقدر يجاوب نفس السؤال ويكسب <b>نص النقط</b> (بيتقرّب لفوق، مثلا 5 نقاط تبقى 3). لو غلط مش بيخسر حاجة، والفريق الأصلي ياخد صفر. المساعدات والمربع بتاع السؤال مش بيتأثروا.' : 'مقفول: الغلط = صفر وبس.'}</div></span></label></div>`;
 }
 
 const prog = () =>
@@ -472,10 +472,10 @@ function presetCfg() {
 function cfgBox() {
   const A = ACT(),
     lk = prog();
-  return `<div class="card" style="margin-top:14px"><b>الكاتيجوريز وعدد الأسئلة</b><div class="hintx">اختار الكاتيجوريز اللي هتلعبوها وعدد الصفوف (الأسئلة في كل كاتيجوري). النقط بتزيد 10 لكل صف: <b>${Array.from({ length: NR() }, (_, d) => BASE[d]).join(' / ')}</b>. كل فريق هيجاوب <b>${TOT()}</b> سؤال (${A.length} كاتيجوري × ${NR()}) والفريقين بنفس العدد بالظبط. الصفوف غير 3 بتتسمى مستوى 1، مستوى 2... وفي الاستيراد اكتب رقم المستوى (## دين | 4).</div>${lk ? '<div class="dupw">في مسابقة شغالة. خلّصها أو ابدأ من جديد الأول عشان تغيّر الإعداد.</div>' : ''}<div class="cats">${CATS.map((n, c) => `<label class="cp ${A.includes(c) ? 'on' : ''}"><input type="checkbox" ${A.includes(c) ? 'checked' : ''} ${lk ? 'disabled' : ''} onchange="togCat(${c},this.checked)"> ${E(n)}</label>`).join('')}</div><div class="btns"><span>عدد الصفوف:</span><button type="button" aria-label="أقل" ${lk ? 'disabled' : ''} onclick="setRows(${NR() - 1})">−</button><b style="min-width:28px;text-align:center">${NR()}</b><button type="button" aria-label="أكتر" ${lk ? 'disabled' : ''} onclick="setRows(${NR() + 1})">+</button><button type="button" ${lk ? 'disabled' : ''} onclick="presetCfg()">الأساسي (7 × 3)</button></div></div>`;
+  return `<div class="card" style="margin-top:14px"><b>الكاتيجوريز وعدد الأسئلة</b><div class="hintx">اختار الكاتيجوريز اللي هتلعبوها وعدد الصفوف (الأسئلة في كل كاتيجوري). النقط بتزيد 10 لكل صف: <b>${Array.from({ length: NR() }, (_, d) => BASE[d]).join(' / ')}</b>. أسئلة كل فريق: <b>${TOT()}</b> (${A.length} كاتيجوري × ${NR()}) والفريقين بنفس العدد بالظبط. الصفوف غير 3 بتتسمى مستوى 1، مستوى 2... وفي الاستيراد اكتب رقم المستوى (## دين | 4).</div>${lk ? '<div class="dupw">في مسابقة شغالة. خلّصها أو ابدأ من جديد الأول عشان تغيّر الإعداد.</div>' : ''}<div class="cats">${CATS.map((n, c) => `<label class="cp ${A.includes(c) ? 'on' : ''}"><input type="checkbox" ${A.includes(c) ? 'checked' : ''} ${lk ? 'disabled' : ''} onchange="togCat(${c},this.checked)"> ${E(n)}</label>`).join('')}</div><div class="btns"><span>عدد الصفوف:</span><button type="button" aria-label="أقل" ${lk ? 'disabled' : ''} onclick="setRows(${NR() - 1})">−</button><b style="min-width:28px;text-align:center">${NR()}</b><button type="button" aria-label="أكتر" ${lk ? 'disabled' : ''} onclick="setRows(${NR() + 1})">+</button><button type="button" ${lk ? 'disabled' : ''} onclick="presetCfg()">الأساسي (7 × 3)</button></div></div>`;
 }
 function hidCfg() {
   return `<div class="card hintx" style="margin-top:14px">${ACT().length} كاتيجوري × ${NR()} صفوف: ${ACT()
     .map((c) => E(CATS[c]))
-    .join('، ')}. كل فريق عليه ${TOT()} سؤال.</div>`;
+    .join('، ')}. كل فريق عليه أسئلة: ${TOT()}.</div>`;
 }

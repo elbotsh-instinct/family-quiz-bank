@@ -53,7 +53,7 @@ function qView() {
       : ch === 1
         ? `إجابة <b>${bn(at)}</b> غلط`
         : `يجاوب: <b>${bn(at)}</b> <span class="pn2">(${E(c.who || player(at))})</span>`;
-  h += `<div class="q q2 t${ch === 2 ? 1 - c.team : c.team}"><div class="qtop"><div class="qm"><span class="cb">${CATS[c.cat]}</span><span class="dd" role="img" aria-label="${dnl(c.d)}">${dots}</span><span class="wh">${whoTxt}</span></div><div class="qside"><div class="pts">${ch ? c.cp : pts()} نقطة${c.halved || c.hint ? `<small>${c.halved ? ' اختيارات' : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? ' تلميح -5' : ''}</small>` : ''}</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="إعادة الوقت" title="إعادة الوقت" onclick="tStart();paintTimer()">${IRST}</button></div></div></div></div><div class="qn2">سؤال ${Math.min(2 * TOT(), S.log.length + 1)} من ${2 * TOT()}</div><div id="tz" class="tz">خلص الوقت!</div>`;
+  h += `<div class="q q2 t${ch === 2 ? 1 - c.team : c.team}"><div class="qtop"><div class="qm"><span class="cb">${CATS[c.cat]}</span><span class="dd" role="img" aria-label="${dnl(c.d)}">${dots}</span><span class="wh">${whoTxt}</span></div><div class="qside"><div class="pts">${ptl(ch ? c.cp : pts())}${c.halved || c.hint ? `<small>${c.halved ? ' اختيارات' : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? ' تلميح -5' : ''}</small>` : ''}</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="إعادة الوقت" title="إعادة الوقت" onclick="tStart();paintTimer()">${IRST}</button></div></div></div></div><div class="qn2">سؤال ${Math.min(2 * TOT(), S.log.length + 1)} من ${2 * TOT()}</div><div id="tz" class="tz">خلص الوقت!</div>`;
   if (who) {
     h += `<div class="text qtext">من أنا؟ ${E(q.q)}</div>`;
     for (let i = 0; i <= c.stage; i++)
@@ -106,7 +106,7 @@ function qView() {
             'askLf(1)',
             I2,
             'تلميح',
-            '-5 نقط',
+            '-5 نقاط',
             l.hint,
             c.hint ? 'act' : l.hint < 1 ? 'off' : 'on',
           )) +
@@ -153,7 +153,7 @@ function statsHTML() {
           };
         });
         const top = Math.max(1, ...pl.map((x) => x.p));
-        return `<div class="st t${t}"><h4>${bn(t)}: ${S.score[t]}</h4>${best && best.p > 0 ? `<div class="best">أقوى كاتيجوري: <b>${best.n}</b> (${best.p} نقطة)</div>` : ''}<table>${pl.map((x) => `<tr><td>${E(x.n)}<div class="bar2"><i style="width:${(x.p / top) * 100}%"></i></div></td><td>${x.ok}/${x.tot}</td><td>${x.p}</td></tr>`).join('')}</table><div class="chips">${cat.map((x) => `<span>${x.n} <b>${x.p}</b></span>`).join('')}</div></div>`;
+        return `<div class="st t${t}"><h4>${bn(t)}: ${S.score[t]}</h4>${best && best.p > 0 ? `<div class="best">أقوى كاتيجوري: <b>${best.n}</b> (${ptl(best.p)})</div>` : ''}<table>${pl.map((x) => `<tr><td>${E(x.n)}<div class="bar2"><i style="width:${(x.p / top) * 100}%"></i></div></td><td>${x.ok}/${x.tot}</td><td>${x.p}</td></tr>`).join('')}</table><div class="chips">${cat.map((x) => `<span>${x.n} <b>${x.p}</b></span>`).join('')}</div></div>`;
       })
       .join('') +
     '</div>'
@@ -170,7 +170,7 @@ function hlHTML() {
     let h = '';
     if (e && e[1] > 0) {
       const [t, nm0] = e[0].split('|');
-      h += `<div><small>أفضل لاعب</small><b>${E(nm0)}</b><em>${bn(+t)} · ${e[1]} نقطة</em></div>`;
+      h += `<div><small>أفضل لاعب</small><b>${E(nm0)}</b><em>${bn(+t)} · ${ptl(e[1])}</em></div>`;
     }
     const f = S.log.filter((x) => x.ok && x.s > 0).sort((a, b) => a.s - b.s)[0];
     if (f)
