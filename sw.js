@@ -3,7 +3,7 @@
 // its bytes change every build, so the browser itself notices a new release even if the page code is broken.
 // 9.53: the page cache is keyed by build (fq-app-<BUILD>), so a half-finished update can never mix two builds,
 // and bank.json lives in that same cache so an offline player gets the newest bank this device ever saw.
-const BUILD=953,C='fq-app-'+BUILD+'-v430',P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
+const BUILD=953,C='fq-app-'+BUILD+'-v434',P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
 const done=t=>t.length>200000&&t.lastIndexOf('</html>')>t.length-40;
 const good=t=>{const m=/const APP_BUILD=(\d+)/.exec(t);return done(t)&&!!m&&+m[1]===BUILD};
 const whole=t=>!!t&&done(t)&&t.indexOf('id="bbemb"')>=0;
