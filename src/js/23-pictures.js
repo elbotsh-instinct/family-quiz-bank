@@ -4,7 +4,6 @@
 //   {"fl/eg":"fl/eg.svg","lm/eiffel":"lm/eiffel.webp","rb/leaf_0":"rb/leaf_0.webp"}
 // The game keeps each file in the browser's Cache API ("fq-img") so pictures work offline after the first load.
 // A missing picture shows its description in a box, so nothing breaks.
-const PIC = { idx: null, urls: {}, busy: {}, tried: false, at: 0, cache: 'fq-img' };
 async function picFetch(url, asJson) {
   let c = null;
   try {
@@ -20,7 +19,7 @@ async function picFetch(url, asJson) {
     r = null;
   }
   if (!r && c) r = await c.match(url);
-  if (!r) throw 0;
+  if (!r) throw new Error('no response: ' + url);
   return asJson ? r.json() : r.blob();
 }
 async function picIndex() {
@@ -171,7 +170,7 @@ async function picKeepAll() {
       const id = ids[i++];
       try {
         await picGet(id);
-      } catch (e) { diag('23-pictures.js:174', e); }
+      } catch (e) { diag('23-pictures.js:174 ' + id, e); }
     }
   };
   await Promise.all([w(), w(), w()]);

@@ -84,12 +84,13 @@ function roomLoadImg(src) {
     i.src = src;
   });
 }
-async function roomLoad() {
-  if (ROOM.tried) return ROOM.ok;
+async function roomLoad(retry) {
+  if (ROOM.ok) return true;
+  if (ROOM.tried && !retry) return ROOM.ok;
   ROOM.tried = true;
   try {
     const pk = await picFetch('room/pack.json', true);
-    if (!pk || !pk.layers) return false;
+    if (!pk || !pk.layers) throw new Error('room pack has no layers');
     ROOM.pack = pk;
     for (const id of Object.keys(pk.layers)) {
       if (!ROOMLAY[id]) continue;
@@ -97,10 +98,24 @@ async function roomLoad() {
         const sc = pk.layers[id].src;
         const u = /^data:/.test(sc) ? sc : URL.createObjectURL(await picFetch(sc));
         ROOM.urls[id] = roomKey(await roomLoadImg(u), pk.layers[id].key, pk.layers[id].trim);
-      } catch (e) { diag('22-room-layers.js:100', e); }
+      } catch (e) { diag('22-room-layers.js:100 ' + id, e); }
     }
     ROOM.ok = Object.keys(ROOM.urls).length > 0;
-  } catch (e) { diag('22-room-layers.js:103', e); }
+  } catch (e) {
+    diag('22-room-layers.js:103', e);
+    // one more try a moment later: the first load can fail while the network is still waking up,
+    // and without it the room stays drawn for the rest of the session
+    if (!retry) {
+      setTimeout(() => {
+        roomLoad(1).then((ok) => {
+          if (ok && CFG.room === 'img') {
+            const h = document.getElementById('home');
+            if (h) roomApply(h);
+          }
+        });
+      }, 2500);
+    }
+  }
   return ROOM.ok;
 }
 // Replace SVG groups with pictures. Groups without a picture stay as drawn.

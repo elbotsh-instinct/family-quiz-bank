@@ -157,3 +157,7 @@ const nm = (t) => {
 };
 const bn = (t) => '<bdi>' + E(nm(t)) + '</bdi>';
 const pn = (t, i) => (S.pl[t][i] || '').trim() || 'لاعب ' + (i + 1);
+
+// 9.28: the picture cache state lives here so the room scene can ask for pictures
+// before 23-pictures.js has run (that used to throw "Cannot access 'PIC' before initialization").
+const PIC = { idx: null, urls: {}, busy: {}, tried: false, at: 0, cache: 'fq-img' };
