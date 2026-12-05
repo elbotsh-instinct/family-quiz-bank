@@ -22,5 +22,21 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{await self.clients.cl
 self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET')return;const u=new URL(q.url);if(u.origin!==location.origin)return;
  if(u.pathname.endsWith('/version.json')||u.pathname.endsWith('/bank.json'))return;
  if(q.mode!=='navigate'&&(u.pathname.endsWith('/index.html')||u.pathname.endsWith('/')))return;
- if(q.mode==='navigate'){e.respondWith((async()=>{const c=await caches.open(C);const m=await c.match(INDEX)||await (await caches.open(P)).match(INDEX);if(m)return m;try{const r=await fetch(q);if(r.ok)c.put(INDEX,r.clone());return r}catch(x){return new Response('offline',{status:503})}})());return}
+ if(q.mode==='navigate'){e.respondWith((async()=>{
+  const H={'Content-Type':'text/html; charset=utf-8'};
+  // a saved page is only served if it is whole: a half-downloaded one has no bank, no app and no buttons,
+  // and serving it from cache is what makes a device stuck. Same rule for the network copy before saving it.
+  const whole=t=>!!t&&done(t)&&t.indexOf('id="bbemb"')>=0;
+  const textOf=async m=>{if(!m)return null;try{const t=await m.clone().text();return whole(t)?t:null}catch(x){return null}};
+  const c=await caches.open(C);
+  let t=await textOf(await c.match(INDEX));
+  if(!t)t=await textOf(await (await caches.open(P)).match(INDEX));
+  if(t)return new Response(t,{status:200,headers:H});
+  try{const r=await fetch(q);if(!r.ok)return r;
+   let x=null;try{x=await r.clone().text()}catch(e){}
+   const cl=r.headers.get('content-length'),enc=r.headers.get('content-encoding');
+   const lenOk=!cl||!!enc||+cl===x.length;
+   if(whole(x)&&lenOk){await c.put(INDEX,new Response(x,{headers:H}));return new Response(x,{status:200,headers:H})}
+   return r;
+  }catch(x){return new Response('offline',{status:503})}})());return}
  e.respondWith((async()=>{const c=await caches.open(C);const m=await c.match(q,{ignoreSearch:true});if(m)return m;return fetch(q)})())});
