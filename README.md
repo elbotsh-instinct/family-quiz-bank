@@ -1,77 +1,83 @@
 # مسابقة العيلة (Family Quiz)
 
-An Arabic (RTL) quiz game for two teams on one shared tablet, built and shipped as a single HTML file.
+Offline Arabic (RTL) quiz game for one shared tablet, two teams. The game is **one HTML file** (`index.html`) on purpose: the service worker, the in-game update button, offline use and the Android app's bundled copy all depend on that.
 
-**Play:** https://elbotsh-instinct.github.io/family-quiz-bank/
+## What it does
 
-![Home screen](docs/screenshot.png)
+- Two teams, one shared screen. The tablet is passed around, so the game never assumes one person is holding it.
+- A pool of categories you switch on per game: دين، جغرافيا، تاريخ، كورة قدم، ألغاز، معلومات عامة، من أنا، ترتيب، صح أم خطأ، أكمل المثل، الدخيل، إيموجي، رتب الحروف، أمثال شعبية مصرية، أعلام، معالم حول العالم، صور وكلمة. A game uses whichever subset you tick, and the rows per category decide how many questions each one brings, so the list can grow without this page going stale.
+- Points per row: 10, 20, 30, 40, 50, 60, 70. A round is any number of rows, so the game can be a quick 15 minutes or a long night.
+- Lifelines per team: hint (costs 5 points), halve the choices, and undo. All are switches and can be turned off.
+- A timer per question with pause and reset, and an optional shortened timer for steal questions.
+- Quick games between rounds: who am I, buzz and steal, true/false, and an optional punishment wheel with a list you can edit.
+- A built-in editor: type questions by hand, paste them as text and let it parse them, or import a backup. It checks the bank, shows what is missing, and keeps both teams with the same number of questions.
+- Backup and restore as one file, with a safety snapshot before any restore, and no way to load a newer backup into an older build by accident.
+- A final round: the last questions are exported as a separate single HTML file with the sample questions replaced by an empty list, so the file that goes on the TV holds only what that night needs.
+- Works offline after the first load, and has an update button that fetches the new version when the tablet is online.
+- Arabic RTL throughout, with a font floor so nothing is unreadable on a TV across the room, and a performance mode for older devices.
 
-## Features
-
-- Two teams on one screen: a category board worth 10, 20 or 30 points, turn tracking, and undo of the last move.
-- 1,800+ questions in a pool of categories you switch on per game: دين، جغرافيا، تاريخ، كورة قدم، ألغاز، معلومات عامة، من أنا، ترتيب، صح أم خطأ، أكمل المثل، الدخيل، إيموجي، رتب الحروف، أمثال شعبية مصرية، أعلام، معالم حول العالم، صور وكلمة. A game uses whichever subset you tick, and the rows per category decide how many questions each one brings, so the list can grow without this page going stale. Picture rounds (flags, landmarks, drawn word pictures) come from the same pool.
-- Lifelines: choices (halves the points), a hint, and a question swap.
-- Seven mini games between rounds: bidding, taking turns, speed question, speed true/false, word chain, "who am I", and complete the bus.
-- Offline first: one file plus a service worker, all state on the device, with backup and restore.
-
-## Quick start
-
-```bash
-python3 build.py --bank bank.json --out dist      # build into dist/
-FQ_TESTS=$PWD/tests bash check.sh bank.json       # build, static checks, play tests
-python3 build.py --bank bank.json --out .         # release build in place
-```
-
-`check.sh` needs Node and Chrome, and a full run takes about two and a half minutes. `FQ_ONLY="t63 t74"` runs only the named tests. The t66 test needs `final_bank.json`, which is kept out of this repo. Run it as `bash check.sh`: the file is stored without the executable bit, so `./check.sh` does not work on a fresh clone. That is cosmetic and does not change the results.
-
-## What is where
+## Layout
 
 ```
-index.html          the built game (generated; do not edit by hand)
-version.json        what the update button reads: {"version","build","minVersion","file"}
-sw.js               service worker: the offline copy and the updater
-manifest.webmanifest, icon-192.png, icon-512.png   web app files
-bank.json           the shared question bank
-build.py            builds src/ into one index.html
-check.sh            build, static checks and play tests
-hexcheck.py         colour ratchet: no new hex outside src/css/00-tokens.css
-src/                53 files: index.template.html, css/ (22), js/ (26), static/ (4)
-tests/              browser tests (t*.js) and their helpers, run by check.sh
-img/                fl/ flags, lm/ landmark photos, rb/ word pictures, index.json
-room/               image-room layer pack
-docs/               the screenshot, and the art drop-in notes
+index.html            built game (generated, do not edit by hand)
+version.json          what the "update" button reads: {"version","build","file"}
+sw.js, manifest.webmanifest, icon-*.png   web app files
+bank.json             question bank (separate project, loaded online by the game)
+build.py              builds the game from src/
+src/
+  index.template.html page shell with two placeholders (/*@CSS@*/ and /*@JS@*/)
+  css/NN-name.css     style files, joined in name order
+  js/NN-name.js       script files, joined in name order
+  static/             files copied as-is next to index.html
 ```
 
-## Why one HTML file
+CSS and JS files are joined in file-name order with nothing added between them, so the number prefix is the load order.
 
-The service worker saves one file for offline play, the update button replaces that one file, the "export a copy" feature writes the game's own source back out of it, and the Android app bundles the same file. Splitting the build into many requests would break all four.
+## Build
 
-## Version and build number
+```
+python3 build.py --bank bank.json --out dist
+```
 
-`const VER` in `src/js/06-lifelines-undo-import.js` and `const APP_BUILD` in `src/js/17-app-update.js` carry the release. The build number is the version with the dot removed (`9.29` becomes `929`), it must always grow, and `check.sh` fails when the two disagree. Those lines, and the other marker lines the tests look for, must keep their exact spacing: a formatter breaks the update check and the export.
+Writes `dist/index.html` (game with the built-in offline bank), `dist/version.json` and the static files.
+Version: `const VER` in `src/js/06-lifelines-undo-import.js` and `const APP_BUILD` in `src/js/17-app-update.js`. Raise both for every release; `build` must always grow, or the update button will not offer it.
 
-## Publishing
+## Two things a clean clone cannot reproduce
+- **The protect pass, and why it is not used.** `build.py --protect` can minify and obfuscate the output, and it needs `protect.js` from `FQ_GUARD_DIR` (default `/tmp/w/guard`), which is deliberately not published. The shipped file is **not** built with it: the published `index.html` is the plain build, so the gate tests exactly the file that ships and there is no untested obfuscated copy of the game anywhere. A clean clone therefore reproduces the shipped file byte for byte; `build.py` only prints `protect: skipped` when someone asks for `--protect` without the guard present.
+- **The real question bank.** The family's own questions (`final_bank.json`) are never published. The export test therefore runs against a committed fixture, `tests/fixtures/export_bank.json`: 42 questions built to break an exporter (a script close tag inside a question, quotes and apostrophes, U+2028, heavy diacritics, mixed Arabic and Latin, emoji, an empty option, a very long option). Set `FQ_FINAL_BANK=/path/to/final_bank.json` to run the same test against the real bank. With no bank found at all the test skips, and a skip is a failure when CI is set.
 
-1. `bank.json`, if it changed. It is independent: the game fetches it at runtime.
-2. `index.html`, plus `sw.js`, `manifest.webmanifest` or the icons if they changed.
-3. `version.json` **last**.
+## The gate runs against a pinned bank
 
-Players are offered an update only after `version.json` changes, so the new `index.html` is always in place before they take it.
+`bank.json` is edited several times an hour by the bank's own agents, so a gate that reads it cannot be reproduced and a live comparison cannot be allowed to stop a release. `check.sh` therefore builds and tests against `tests/fixtures/bank-pinned.json`, with its sha256 in `tests/fixtures/bank-pinned.sha256`. Two consequences:
 
-## Private questions
+- The pin moves only when the bank's **shape** changes (a new field, a renamed key, a new category level), and that is a deliberate edit: copy the new `bank.json` over the snapshot and rewrite the sha file in the same commit. Ordinary content churn (items added, options edited, hints removed) must never touch it.
+- The live bank is still checked, but **advisory**: `check.sh` prints `ADVISORY bank: live bank is vX (N items), the gate pin is vY` and carries on. Drift is visible, not fatal.
 
-Private question sets stay on the device, in browser storage. They are never added to this repo, and never to any published file. The only bank in the repo is the shared `bank.json`.
+The last step of `check.sh` rebuilds `dist/` from the repo `bank.json` and asserts the artifact carries it, so `dist/` always ends up holding what ships, not what was pinned.
 
-## Licence
+## Publish (order matters)
 
-No licence has been chosen yet, so treat the code as all rights reserved until a `LICENSE` file is added.
-Third-party images, flags and fonts keep their own licences: [CREDITS.md](CREDITS.md).
+1. `bank.json` (if changed) can go any time, it is independent.
+2. Upload `index.html` (and `sw.js` etc. only if changed).
+3. Upload `version.json` **last**. Players see the update only after this file changes, so the new `index.html` is always already there.
 
+## Rules for private questions
 
-## Two things about a clean clone
-- **The protect pass.** The shipped file is the plain build. `build.py` has a `--protect` option that runs `protect.js` from `FQ_GUARD_DIR` (default `/tmp/w/guard`), which is deliberately not published, and it is not used for the shipped build: on a clean clone `--protect` prints `protect: skipped` and builds without it, so the `index.html` in this repo is exactly what is served.
-- **The export test.** `t66` needs a real bank file (`final_bank.json`) that is not published either. Without it the test prints `SKIP t66` with the reason and `check.sh` records a skip, not a pass. Set `FQ_FINAL_BANK=/path/to/final_bank.json` to run it.
+Private question sets stay on the device (browser storage). They must never be added to this repo or to any file that is published.
 
+## Status
+
+The code is being cleaned in small phases (split into files, formatting, dead CSS removal, fewer `!important`). Every phase must keep the screens pixel-identical and pass the tests before it ships.
+
+## Do not reformat these lines
+The game reads its own source text, so these lines must stay exactly as written (no spaces around `=`):
+`const VER='..';`, `const APP_BUILD=..;`, `const SRCB='';`, `const PRE=null;`, `const SAMPLE=[`, `const TYS=`.
+Running a code formatter over them breaks the update check or the final-file export. build.py and the tests catch it.
+
+## Names that stay global on purpose (cleanup phase 2)
+`src/js/00-ns.js` creates one shared object, `FQ`. Anything a cleanup batch can move goes there (`FQ.perf.*`, `FQ.hScene`, `FQ.mkQ`, `FQ.normQ`, `FQ.DCFG`, `FQ.CF`). Two kinds of name are left on the global scope on purpose, and a later cleanup should not "fix" them:
+- Names the generated html reaches from an inline `onclick`/`onchange` string (170 of 422 top-level names when phase 2 ran). An inline handler cannot see inside an IIFE, so moving one means rewriting the generated html or adding `window.` assignments. Not worth the risk for tidiness. `js_inventory.py` (run as t511) prints every top-level name and fails the build on a duplicate.
+- Names the app reads as its own source text: `VER`, `APP_BUILD`, `SRCB`, `PRE`, `SAMPLE`, `TYS` (see "Do not reformat these lines"). The same trap catches comments: writing that exact declaration text in a comment earlier in the file makes `indexOf` find the comment first. That happened once during phase 2 (the export threw), and t66 caught it.
 
 ## Ordering seams that are easy to break
 These are held by file order and by exact text alone. Nothing in the code says so, which is why they are written here.
@@ -80,11 +86,33 @@ These are held by file order and by exact text alone. Nothing in the code says s
 - **`render` is wrapped twice, and 18 must stay outermost.** `15-home.js` reassigns `render`, then `18-flow.js` reassigns it again around that. Reversing them drops the flow wrapper.
 - **The browser tests wait for the app, not for a clock.** `tests/cdp.js` polls until the app's own state exists before a test evaluates anything. It used to sleep 800 ms, and a cold browser profile could take longer, which made a test fail with "X is not defined" and look like a broken build.
 - **`.ans` in `24-mini-games.css` beats the bare `.ans` in `11-base.css` and the shared rules in `20-screens-details.css`** because it loads after them. Harmless today, since only a mini game emits that class; it will bite the day the main question screen starts using `.ans`.
-- **Two spacing styles on purpose.** `const VER='9.xx';` and `const APP_BUILD=9xx;` have no spaces, because the update check and `sw.js` find them with a regex on that exact text. `const APP_NAME = 'مسابقة العيلة';` has spaces, because `build.py` reads it with its own regex and it is the one place the name is written. Both are read as raw text, not as code, so a formatter run over either one breaks something with no error message.
+- **Two spacing styles on purpose.** `const VER='9.43';` and `const APP_BUILD=943;` have no spaces, because the update check and `sw.js` find them with a regex on that exact text. `const APP_NAME = 'مسابقة العيلة';` has spaces, because `build.py` reads it with its own regex and it is the one place the name is written. Both are read as raw text, not as code, so a formatter run over either one breaks something with no error message.
 
+## Home slots (Round 5 art drop-in)
+- Room: set `--home-room-img: url(...)` on `.home` and `data-room="img"` on the `.home` element; the drawn SVG scene is then hidden.
+- Logo: `HLOGO` in src/js/15-home.js is the only place the logo markup lives.
+- Icons: use `ico('name')` (src/js/02-state-and-storage.js) for drawn icons. Do not use emoji as icons.
+
+## Room styles (8.6)
+- Settings > Appearance > Room style: "drawn room" (the SVG room, default and fallback) or "image room".
+- The image room reads `room/pack.json` (same folder as index.html): `{"v":1,"layers":{"cat":{"src":"room/cat.png"}, ...}}`.
+  `src` is a file path or a data URI. Optional `x,y,w,h` (room space 800x700) overrides the default spot in `ROOMLAY` (js/22-room-layers.js).
+- Layer ids: window, curtains, art, clock, shelf, lamp, armchair, sofa, cushions, throw, rug, table, tea, bowl, cat, plant.
+- Pictures are drawn on solid green. The game keys the green out once. A layer with no picture stays as the SVG drawing.
+- Animations stay attached to the layer: lamp glow, tea steam, cat breathing and zz, clock second hand, plant sway, curtain sway.
+- The "image room" button is disabled until a pack exists.
+
+## Picture questions (8.7)
+- Categories added at the end: أعلام (14), معالم حول العالم (15), صور وكلمة (16). Old saved boards are padded, nothing is lost.
+- Question fields: q, a, ch, hint, ex as before, plus imgs (ids), alt (descriptions, kept as ialt; an array, not the old replacement-question object), ops (shown between pictures, default "+").
+- Pictures are files in img/ with img/index.json mapping id to file. They are kept in the Cache API (fq-img), fetched in the background when online. A missing picture shows its description.
+- qPics(q) in js/23-pictures.js builds the pictures block; styles in css/16-pictures.css.
 
 ## Release check
-`./check.sh` builds, checks JS syntax and marker lines, then runs the play tests (t63 full game, t66 final export, t74 mini games). Test scripts are copied in tests/ (t66 also needs final_bank.json, kept out of the repo on purpose).
+`./check.sh` builds, checks JS syntax and marker lines, then runs the play tests (t63 full game, t66 final export, t74 mini games). Test scripts are copied in tests/ (t66 uses tests/fixtures/export_bank.json, and prefers final_bank.json when you point FQ_FINAL_BANK at it; that file stays out of the repo on purpose).
+
+## The zip is inspected, not just the tree
+`bash release.sh NAME` builds `/downloads/NAME.zip` from `dist/` and then runs `python3 zipcheck.py` on the zip itself. It fails if anything private got packed (a key file, a private bank, bytecode), if the page's version disagrees with `version.json` inside the zip, if the bank embedded in the page disagrees with the loose `bank.json` in the zip (that is how a stale v100 sat next to a fresh page in the 9.49 zip), or if a css file is in the zip but missing from `src/css/order.json`. `check.sh` runs the same check when `FQ_ZIP` is set, and prints a NOT RUN line when it is not, so CI says out loud that it has no zip instead of skipping quietly.
 
 ## Shot gate (screens x themes x viewports)
 `bash tests/gate-shots.sh [build/index.html] [outdir]` shoots the whole set with one command: 20 screens (16 normal plus 4 modals: the lifeline confirm, the hint confirm, score adjust, keyboard shortcuts) x 7 themes x 4 viewports (390x844, 360x640, 820x1180, 1920x1080) = 560 shots. It needs google-chrome, node 22 and python3 with Pillow, so it stays out of check.sh and runs at release time.
@@ -93,6 +121,16 @@ A baseline lives in the repo as text, not as images: `python3 tests/shots-sums.p
 Between changes, shoot the subset instead of the whole set: one theme across all screens and all four viewports, plus a board and an active question across all seven themes at two viewports, about 120 shots.
 The 16 normal screens wipe any open dialog before the shot so they stay comparable with older sets; the 4 modal screens keep it on purpose.
 
-## Inline handler ratchet (t520)
-`grep -rohE '\bon[a-z]+="' src/js` counts inline handler attributes. The count is 208 and the ceiling lives in `tests/handler-baseline.txt`; `check.sh` fails when the count goes above it. It only ever goes down, and the number in the file is the authority, not anything remembered. It counts text, so a comment that contains `onclick="` will also trip it.
+## CSS ownership rule (seam 3, build 9.50)
+A new css file declares its owner in its first comment, `/* @owner fq-xx */`, and every selector in it must contain a class starting with `fq-xx-`, with no class from anywhere else. So a new file can only restyle its own subtree, and two new files cannot fight over the same class. Old files are grandfathered: `python3 css_scope.py` counts the selectors in the whole tree that carry no `fq-` class, the number lives in `tests/css-scope-baseline.txt`, and the gate fails when it goes up. It only goes down.
+The first file under the rule is `src/css/63-wheel.css` (owner `fq-wh`): the punishment wheel's classes are now `fq-wh-box`, `fq-wh-ptr`, `fq-wh-res`, `fq-wh-ta`, `fq-wh-who` and `fq-wh-svg`, and the wheel renders pixel-identical to before at phone and tablet width in all three states.
+The phone rule that wraps the four result buttons stayed out of that file because it targets the result screen, not the wheel, so it cannot carry the prefix. It lives in `src/css/61-result-foot-phone.css`, in the load position `61-wheel.css` used to hold.
 
+## Inline handler ratchet (t520)
+`grep -rohE '\bon[a-z]+="' src/js` counts inline handler attributes. The count is 204 and the ceiling lives in `tests/handler-baseline.txt`; `check.sh` fails when the count goes above it. It only ever goes down, and the number in the file is the authority, not anything remembered. It counts text, so a comment that contains `onclick="` will also trip it.
+
+## Design tokens and the hex ratchet (cleanup stage 1, build 9.10)
+src/css/00-tokens.css holds the colour, spacing, radius, shadow and type-size tokens (`--fq-*`). They are not used yet.
+`python3 hexcheck.py` (run by check.sh) fails when a css file gets a hex colour it did not have before. As hex values
+are replaced by tokens, run `python3 hexcheck.py --update` to lower tests/hex-baseline.json. Visual check for every
+cleanup stage: `allshots.sh` (tests/shots.js) takes all screens x 7 themes x phone/tablet/TV, `pdiff.py` compares two sets.

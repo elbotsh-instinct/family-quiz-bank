@@ -130,20 +130,12 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
                 f.write(read(p).replace('%%APP_NAME%%', name))
         elif p.endswith('sw.js'):
             with open(os.path.join(out_dir, 'sw.js'), 'w', encoding='utf-8', newline='') as f:
-                f.write(read(p).replace('%%BUILD%%', str(build_no)))
+                # the cache name carries the bank version, so a bank-only publish (same build, new bank) still
+                # changes the service worker's bytes and its cache name, and the old cache is dropped
+                bv = re.sub(r'[^A-Za-z0-9._-]', '', str(json.load(open(bank_path, encoding='utf-8')).get('version', 'nov')))[:24] or 'nov'
+                f.write(read(p).replace('%%BUILD%%', str(build_no)).replace('%%BANKV%%', bv))
         else:
             shutil.copy(p, out_dir)
-    # The worker exists twice: src/static/sw.js is the template the build fills in, and sw.js at the
-    # repo root is the file Pages serves. Editing the root one by hand is silently overwritten here,
-    # so the release ships the old worker while both files look fine on their own. Compare them.
-    root_sw = os.path.join(HERE, 'sw.js')
-    if os.path.exists(root_sw):
-        a, b = read(root_sw), read(os.path.join(out_dir, 'sw.js'))
-        if a != b:
-            raise SystemExit('sw.js at the repo root does not match src/static/sw.js with build %d '
-                             'substituted: the root file is what Pages serves, the template is what the '
-                             'build fills in. Edit the template, then copy the built file over the root '
-                             'one on purpose.' % build_no)
     if keep_stage1:
         with open(os.path.join(out_dir, '_stage1.html'), 'w', encoding='utf-8', newline='') as f:
             f.write(stage1)

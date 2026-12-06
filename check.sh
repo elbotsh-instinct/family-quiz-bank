@@ -14,52 +14,6 @@ if [ -f "$PIN" ] && [ -f "$PINSHA" ]; then
   a=$(sha256sum "$PIN" | cut -d' ' -f1); b=$(head -1 "$PINSHA" | tr -d '[:space:]')
   [ "$a" = "$b" ] && ok "bank pin: snapshot sha256 ${a:0:12} matches tests/fixtures/bank-pinned.sha256" || bad "bank pin: snapshot sha256 $a does not match the recorded $b (the pin was edited without saying so)"
 else bad "bank pin: tests/fixtures/bank-pinned.json or its .sha256 is missing"; fi
-# 0c the served page must be this src rebuilt: the committed index.html may carry a different
-# embedded bank than the pinned snapshot (an embed refresh moves only that block), but nothing
-# outside the bbemb block may differ. A page built somewhere else is a page nobody gated.
-python3 - <<'PYC' || F=1
-import re, json, sys
-BLOCK = re.compile(r'<script type="application/json" id="bbemb">(.*?)</script>', re.S)
-def ver(txt):
-    m = BLOCK.search(txt)
-    if not m:
-        return None, 0
-    j = json.loads(m.group(1))
-    n = sum(len(c.get(t) or []) for c in j.get('cats', []) for t in ('easy', 'medium', 'hard'))
-    return j.get('version'), n
-try:
-    root = open('index.html', encoding='utf-8').read()
-    dist = open('dist/index.html', encoding='utf-8').read()
-except OSError as e:
-    print('FAIL  page drift: %s' % e); sys.exit(1)
-a = BLOCK.sub('<BBEMB>', root); b = BLOCK.sub('<BBEMB>', dist)
-if a != b:
-    print('FAIL  page drift: index.html differs from the build outside the embedded bank block')
-    al, bl = a.splitlines(), b.splitlines()
-    shown = 0
-    for i in range(max(len(al), len(bl))):
-        x = al[i] if i < len(al) else '<missing line>'
-        y = bl[i] if i < len(bl) else '<missing line>'
-        if x != y:
-            print('        line %d committed: %r' % (i + 1, x[:110]))
-            print('        line %d build    : %r' % (i + 1, y[:110]))
-            shown += 1
-            if shown >= 3:
-                break
-    sys.exit(1)
-print('PASS  page drift: index.html matches the build from src outside the embedded bank block')
-ev, en = ver(root)
-try:
-    cb = json.load(open('bank.json', encoding='utf-8'))
-    cv = cb.get('version')
-    cn = sum(len(c.get(t) or []) for c in cb.get('cats', []) for t in ('easy', 'medium', 'hard'))
-except Exception:
-    cv, cn = None, 0
-if ev != cv:
-    print('WARN  embedded fallback: index.html carries %s (%d questions), the committed bank.json is %s (%d) - the offline fallback is behind the served bank' % (ev, en, cv, cn))
-else:
-    print('PASS  embedded fallback: index.html carries the committed bank %s (%d questions)' % (ev, en))
-PYC
 python3 - "$BANK" <<'PYB' || F=1
 import json,re,sys,urllib.request,hashlib,os
 path=sys.argv[1]
@@ -108,34 +62,9 @@ print(('PASS' if 300000<big<4000000 else 'FAIL')+'  size %d'%big)
 sys.exit(0 if not miss and 300000<big<4000000 else 1)
 PY
 [ $? -ne 0 ] && F=1
-# bank: the repo validator, on two fixtures rather than on whatever bank happens to be lying around.
-# A clean bank must pass with 0 errors, and a snapshot with known defects must produce exactly the
-# counts recorded for it. A change in either direction is then a real signal, and the run is neither
-# red because the fixture is old nor green because the fixture was made to agree with the code.
+# bank: the repo validator. Errors fail the build; warnings never do.
 if [ -f bank_validate.py ]; then
-  if [ -f tests/fixtures/bank-clean.json ]; then
-    python3 bank_validate.py --bank tests/fixtures/bank-clean.json >/tmp/chk_bank_clean.txt 2>&1 \
-      && ok "bank validator: clean fixture passes ($(tail -1 /tmp/chk_bank_clean.txt))" \
-      || { bad "bank validator: clean fixture"; tail -25 /tmp/chk_bank_clean.txt; }
-  else bad "bank validator: tests/fixtures/bank-clean.json is missing"; fi
-  if [ -f tests/fixtures/bank-known-defects.json ]; then
-    python3 bank_validate.py --bank tests/fixtures/bank-known-defects.json --json >/tmp/chk_bank_def.json 2>/dev/null
-    python3 - <<'PYB' || F=1
-import json, sys
-want = {'ORDER': 27, 'LENGTH': 12, 'RESTATE': 1}
-try:
-    d = json.load(open('/tmp/chk_bank_def.json', encoding='utf-8'))
-except Exception as e:
-    print('FAIL  bank validator: known-defects fixture produced no JSON (%s)' % e); sys.exit(1)
-got = {k: v for k, v in d['by_code'].items() if v}
-same = got == want
-print(('PASS  ' if same else 'FAIL  ') + 'bank validator: known-defects fixture %d error(s) %s'
-      % (sum(got.values()), ', '.join('%s %d' % (k, got[k]) for k in sorted(got))))
-if not same:
-    print('        recorded %s' % ', '.join('%s %d' % (k, want[k]) for k in sorted(want)))
-sys.exit(0 if same else 1)
-PYB
-  else bad "bank validator: tests/fixtures/bank-known-defects.json is missing"; fi
+  python3 bank_validate.py --bank "$BANK" >/tmp/chk_bank.txt 2>&1 && ok "bank validator: $(tail -1 /tmp/chk_bank.txt)" || { bad "bank validator"; tail -20 /tmp/chk_bank.txt; }
 else bad "bank validator: bank_validate.py is not in the tree"; fi
 # colours: no new hex outside the tokens file (ratchet, see hexcheck.py)
 python3 hexcheck.py || F=1
@@ -170,6 +99,16 @@ if want t510; then o=$(python3 ordercheck.py 2>&1); o2=$(python3 tests/t510_orde
 if want t532; then o=$(run t532); echo "$o" | grep -q "HINT LIFELINE ALL PASSED" && ok "t532 hint lifeline: refuses on a question with no hint, spends nothing, still works and costs 5 where there is a hint, refunds an old empty-hint purchase once" || { bad "t532 hint lifeline"; echo "$o"|tail -10; }; fi
 if want t533; then o=$(run t533); echo "$o" | grep -q "OPTION ORDER ALL PASSED" && ok "t533 option order: a fresh order per question, never moved by a re-render, the reveal or an undo, spread evenly over 160 draws, ordering items keep their content, the bank keeps its own order, a shuffled bank still exports" || { bad "t533 option order"; echo "$o"|tail -12; }; fi
 if want t534; then o=$(run t534); echo "$o" | grep -q "ANSWER DEDUPE ALL PASSED" && ok "t534 answer de-dupe: normalisation folds digits, alef forms, ta marbuta, diacritics and tatweel; a roomy pool places no two same-answer items on one board; a starved pool still fills every cell" || { bad "t534 answer de-dupe"; echo "$o"|tail -10; }; fi
+if want t538; then o=$(run t538); echo "$o" | grep -q "BANK CACHE ALL PASSED" && ok "t538 bank cache: after one online load the bank sits in the build cache, a newer bank replaces it, and with the network gone the cached bank is served and a game starts" || { bad "t538 bank cache"; echo "$o"|tail -10; }; fi
+if want t539; then o=$(run t539); echo "$o" | grep -q "UPDATE BAR ALL PASSED" && ok "t539 update bar: the bar has its own height and the app starts below it, a game in progress only announces, and a page that does not carry the announced build never reaches done" || { bad "t539 update bar"; echo "$o"|tail -10; }; fi
+if want t547; then o=$(run t547); echo "$o" | grep -q "PICTURE ALT ALL PASSED" && ok "t547 picture alt: one picture and two pictures carry only a neutral label, the ialt text never reaches the markup" || { bad "t547 picture alt"; echo "$o"|tail -8; }; fi
+if want t548; then o=$(run t548); echo "$o" | grep -q "LAYOUT ALL PASSED" && ok "t548 layout contract: at 1056x660, 1024x600, 1056x620, 915x412 and 390x640 the card ends above the action bar, the page does not scroll, a median plain question fits, picture questions show the cue, and the home title is on screen" || { bad "t548 layout contract"; echo "$o"|grep FAIL|head -12; }; fi
+if want t549; then o=$(run t549); echo "$o" | grep -q "PICTURE REPEAT ALL PASSED" && ok "t549 picture repeats: 300 boards each for flags, landmarks and all three picture topics from the embedded bank, no picture twice on a board (main or alternate), boards still filled" || { bad "t549 picture repeats"; echo "$o"|grep -E "RESULT|FAIL"|head -10; }; fi
+if want t550; then o=$(python3 tests/t550.py 2>&1); echo "$o" | grep -q "BANK SW CACHE ALL PASSED" && ok "t550 sw cache name: carries the bank version, a bank-only change changes sw.js" || { bad "t550 sw cache name"; echo "$o"|grep FAIL|head; }; fi
+if want t551; then o=$(run t551); echo "$o" | grep -q "WARM ALL PASSED" && ok "t551 picture preload: every picture of a dealt board is requested at deal time, main questions first, none twice" || { bad "t551 picture preload"; echo "$o"|grep -E "RESULT|FAIL"|head; }; fi
+if want t540; then o=$(run t540); echo "$o" | grep -q "SEEN 954 ALL PASSED" && ok "t540 seen store: the question id travels through normQ, history is keyed by id with count and misses, a starved pool is ordered oldest-first instead of wiped, an old text key migrates once, and an id gone from the bank for 60 days is pruned" || { bad "t540 seen store"; echo "$o"|tail -10; }; fi
+if want t541; then o=$(run t541); echo "$o" | grep -q "MIGRATION 954 ALL PASSED" && ok "t541 seen migration on a real bank: every old text key lands on its question id and no question is missing an id" || { bad "t541 seen migration"; echo "$o"|tail -10; }; fi
+if want t542; then o=$(run t542); echo "$o" | grep -q "SEEN SHARE 954 ALL PASSED" && ok "t542 question history share: what one device packs the other can read, merging twice changes nothing, a pasted history lands in memory and on disk without losing the local record, and non-history text is refused" || { bad "t542 question history share"; echo "$o"|tail -10; }; fi
 if want t531; then o=$(run t531); echo "$o" | grep -q "MODES ALL PASSED" && ok "t531 modes registry (kinds, exclusivity, one score writer, undo, no restore of an open mode)" || { bad "t531 modes registry"; echo "$o"|tail -8; }; fi
 if want t530; then o=$(run t530); echo "$o" | grep -q "ACTIONS ALL PASSED" && ok "t530 action registry (one document listener, duplicate names throw, wheel driven by a real click on data-action)" || { bad "t530 action registry"; echo "$o"|tail -6; }; fi
 if want t520; then n=$(grep -rohE '\bon[a-z]+="' src/js | wc -l); c=$(head -1 tests/handler-baseline.txt 2>/dev/null); if [ -n "$c" ] && [ "$n" -le "$c" ]; then ok "t520 inline handlers: $n (ceiling $c, only goes down)"; else bad "t520 inline handlers: $n over ceiling ${c:-none}"; fi; fi

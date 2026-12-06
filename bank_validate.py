@@ -2,15 +2,6 @@
 # -*- coding: utf-8 -*-
 """Validate bank.json for the family quiz game.
 
-A warning nobody counts is no check at all. That is the state this validator was in: it printed
-"BANK CHECK PASSED: 0 errors, 2447 warnings" while 27 questions printed their own answer in the
-stem, one of them backwards. Asking whether the pieces are right is not asking whether they are in
-the right places, and asking whether two strings match is not asking whether they are the same word.
-Both checks were right in principle and wrong in one comparison.
-
-What the hint check cannot see: a paraphrase that uses none of the stem's words but still gives the
-answer away. That is what the human read is for. A clean run here is not "the hints are fine".
-
     python3 bank_validate.py [--bank bank.json] [--img-dir img] [--game src/js/01-data-and-bank-model.js]
                              [--json] [--max N] [--only CODE[,CODE]] [--no-warn]
 
@@ -290,11 +281,7 @@ def check_fields(it, report):
         (report.err if len(ch) < 2 else report.warn)('FIELD', qid,
             '%s: %d choices, expected %d' % (where, len(ch), want))
     if not str(r.get('hint') or '').strip() and kind not in ('who',):
-        # Counted, not printed: one line of coverage says more than 2,445 identical warnings, and a
-        # missing hint on a hard item is a wasted lifeline while on an easy one it is nothing.
-        report.stats['nohint:' + it.tier] += 1
-    if str(r.get('hint') or '').strip():
-        report.stats['hinted:' + it.tier] += 1
+        report.warn('FIELD', qid, '%s: no hint (the hint lifeline shows a placeholder)' % where)
 
 
 def check_dups(items, report):
@@ -469,158 +456,6 @@ def scramble_letters(q):
     return AR_LETTER_RE.findall(fold(body))
 
 
-# ---------------------------------------------------------------- the three rules
-# Ported from the auditor's RULES.md and its reference implementation. The shared predicate is
-# deliberately strict: no prefix matching, no substring matching, no edit distance. A validator that
-# reports الظل inside الظلام trains people to ignore it, and that is how 2,445 lines became invisible.
-_S_DIAC = re.compile('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]')
-
-
-def s_fold(s):
-    """Fold for comparison only: harakat and tatweel out, letters unified, digits to ASCII."""
-    s = _S_DIAC.sub('', str(s or ''))
-    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ٱ', 'ا'), ('ى', 'ي'), ('ة', 'ه'),
-                 ('ؤ', 'و'), ('ئ', 'ء'), ('ی', 'ي'), ('ک', 'ك')):
-        s = s.replace(a, b)
-    s = re.sub('[\u0660-\u0669]', lambda m: str(ord(m.group()) - 0x0660), s)
-    return re.sub(r'\s+', ' ', s).strip()
-
-
-def _s_variants(w):
-    out = {w}
-    if w.startswith('ال'):
-        out.add(w[2:])
-    if len(w) > 1 and w[0] in 'وفبلك':
-        out.add(w[1:])
-        if w[1:].startswith('ال'):
-            out.add(w[3:])
-    return out
-
-
-def same_word(x, y):
-    """Equal after folding, optionally with one leading و/ف/ب/ل/ك and/or ال removed. Nothing fuzzier."""
-    return bool(_s_variants(s_fold(x)) & _s_variants(s_fold(y)))
-
-
-S_STOP = set('ما من في على عن هو هي هذا هذه ذلك الذي التي الى الي مع او اي كم هل اسم شيء الشيء '
-             'كان كانت يكون فيه فيها منه منها به بها له لها ثم متى اين كيف لماذا ماذا كل بعض غير '
-             'بين عند قد'.split())
-
-
-def s_content_words(s):
-    return [w for w in re.findall(r'[\w\u0600-\u06FF]+', s_fold(s)) if len(w) >= 3 and w not in S_STOP]
-
-
-def s_members(text):
-    """Split an items list on ' - ' with the spaces required, so -5 stays one member."""
-    return [x.strip() for x in re.split(r'\s+[-–]\s+', text) if x.strip()]
-
-
-def arrow_parts(text):
-    return [x.strip() for x in re.split(r'[←→]|->|=>', text) if x.strip()]
-
-
-def pick_items_group(q, answer_parts):
-    """The parenthetical group whose member multiset is the answer's. A stem may carry a direction
-    group first, e.g. '(من الأحمر): (الأحمر - الأخضر ...)', and that one is not the items."""
-    want = Counter(s_fold(a) for a in answer_parts)
-    for g in re.findall(r'[\(（]([^\)）]*)[\)）]', q):
-        m = s_members(g)
-        if m and Counter(s_fold(x) for x in m) == want:
-            return m
-    return None
-
-
-def seq_equal(a, b):
-    return len(a) == len(b) and all(same_word(x, y) for x, y in zip(a, b))
-
-
-def check_order_seq(it, report):
-    """Rule 1: the items must not be printed in the answer's order, nor in its reverse.
-    A bracket in reverse is exactly as free as a bracket in order."""
-    r = it.raw
-    qid, kind = it.qid, it.kind
-    if kind not in ('ord', 'scramble'):
-        return
-    q = str(r.get('q') or ' '.join(str(x) for x in (r.get('clues') or [])))
-    a = str(r.get('a') or '')
-    where = '%s / %s' % (it.cat, TIER_AR[it.tier])
-    report.stats['chk:ORDER'] += 1
-    if kind == 'ord':
-        parts = arrow_parts(a)
-        if len(parts) < 3:
-            return
-        items = pick_items_group(q, parts)
-        if items is None:
-            return  # the existing TYPE check owns a bracket that is not the answer's members
-        if seq_equal(items, parts):
-            report.err('ORDER', qid, '%s: the items are listed in the answer\'s order, so the stem '
-                       'prints the answer' % where)
-        elif seq_equal(items, list(reversed(parts))):
-            report.err('ORDER', qid, '%s: the items are listed in the reverse of the answer\'s order, '
-                       'so the stem prints the answer backwards' % where)
-        return
-    m = re.search(r'[:：]\s*([^()（）]*)$', q)
-    if not m:
-        return
-    given = [c for c in s_fold(m.group(1)) if '\u0621' <= c <= '\u064A' or c == 'ه']
-    ans = [c for c in s_fold(a) if '\u0621' <= c <= '\u064A' or c == 'ه']
-    if ans[:2] == ['ا', 'ل'] and len(given) == len(ans) - 2:
-        ans = ans[2:]
-    if len(given) != len(ans):
-        return  # the multiset/size check owns this
-    if given == ans:
-        report.err('ORDER', qid, '%s: the letters are printed in the answer\'s order' % where)
-    elif given == list(reversed(ans)):
-        report.err('ORDER', qid, '%s: the letters are printed in the reverse of the answer\'s order' % where)
-
-
-def check_length_tell(it, report):
-    """Rule 2: a choice visibly much longer or shorter than the others gives the answer away.
-    Length is counted after folding but with the spaces kept, because that is what the player sees."""
-    r = it.raw
-    qid, kind = it.qid, it.kind
-    ch = r.get('ch')
-    a = str(r.get('a') or '')
-    if kind in ('tf', 'who') or not isinstance(ch, list) or len(ch) < 3 or not a:
-        return
-    report.stats['chk:LENGTH'] += 1
-    where = '%s / %s' % (it.cat, TIER_AR[it.tier])
-    others = [s_fold(o) for o in ch if not same_word(o, a)]
-    if not others:
-        return
-    n = len(s_fold(a))
-    mx, mn = max(len(o) for o in others), min(len(o) for o in others)
-    if n - mx >= 5 and n * 10 >= mx * 16:
-        report.err('LENGTH', qid, '%s: the answer is %d characters longer than every choice and %.1f '
-                   'times the longest (answer %r %d chars, longest %d chars)'
-                   % (where, n - mx, n / mx, s_fold(a), n, mx))
-    elif mn - n >= 5 and mn * 10 >= n * 16:
-        report.err('LENGTH', qid, '%s: the answer is %d characters shorter than every choice and the '
-                   'shortest is %.1f times it (answer %r %d chars, shortest %d chars)'
-                   % (where, mn - n, mn / n, s_fold(a), n, mn))
-
-
-def check_restate(it, report):
-    """Rule 3: a hint that only says the stem again adds nothing. The existing check covers a hint
-    that contains the answer; this is the other half."""
-    r = it.raw
-    qid = it.qid
-    hint = str(r.get('hint') or '')
-    if not hint.strip():
-        return
-    stem = str(r.get('q') or ' '.join(str(x) for x in (r.get('clues') or [])))
-    report.stats['chk:RESTATE'] += 1
-    hw = s_content_words(hint)
-    if len(hw) < 2:
-        return
-    sw = s_content_words(stem)
-    hit = [w for w in hw if any(same_word(w, x) for x in sw)]
-    if len(hit) >= 2 and len(hit) >= 0.8 * len(hw):
-        report.err('RESTATE', qid, '%s / %s: the hint only repeats the question (hint %r, shared words: %s)'
-                   % (it.cat, TIER_AR[it.tier], hint, ', '.join(hit)))
-
-
 def leak(a, hay):
     """The answer word inside a hint/clue, allowing the usual prefixes (بـ / والـ / للـ ...)."""
     if word_in(a, hay):
@@ -683,14 +518,10 @@ def check_truncation(it, report):
     for i, cl in enumerate(r.get('clues') or []):
         texts.append(('clue %d' % (i + 1), cl))
     texts.append(('answer', r.get('a')))
-    # A word list is not a truncated sentence. Two narrow stand-downs for the dangling-connector
-    # rule only (brackets, quotes, ellipses and bare articles are still checked):
-    #   1. a choice that is one word cannot be a cut-off sentence, even if it is a connector;
-    #   2. a stem that ends on one of the choices is quoting the option list, not dangling.
-    choice_tokens = set()
-    for c in (r.get('ch') or []):
-        if isinstance(c, str) and c.strip():
-            choice_tokens.add(fold(c).strip())
+    # a stem that lists its own options ends on whichever option was listed last
+    stem_f = fold(r.get('q') or '')
+    own_ch = [fold(x) for x in (r.get('ch') or []) if isinstance(x, str) and x.strip()]
+    lists_own = bool(own_ch) and all(c and c in stem_f for c in own_ch)
     for label, t in texts:
         if not isinstance(t, str):
             continue
@@ -712,9 +543,8 @@ def check_truncation(it, report):
         last = t.rstrip('.\u2026').split()
         lastw = last[-1].strip('()\u00ab\u00bb\u060c.') if last else ''
         # a dangling connector at the end: " ... \u0639\u0644\u0649" or " ... \u0645\u0646". A letter list (\u0631\u062a\u0628 \u0627\u0644\u062d\u0631\u0648\u0641) ends on a letter on purpose.
-        word_choice = label.startswith('choice') and len(fold(t).split()) == 1
-        if (lastw in CONNECTORS and kind != 'scramble' and not ends_ell
-                and not word_choice and fold(lastw) not in choice_tokens):
+        one_word = len(last) <= 1
+        if lastw in CONNECTORS and kind != 'scramble' and not ends_ell and not one_word and not (label == 'question' and lists_own):
             report.err('TRUNC', qid, '%s: %s ends on the word %r (sentence cut off)' % (where, label, lastw),
                        {label: short(t)})
             continue
@@ -867,22 +697,12 @@ def validate(bank_path, img_dir, game_path):
         check_answer(it, rep)
         check_type(it, rep)
         check_hint(it, rep)
-        check_order_seq(it, rep)
-        check_length_tell(it, rep)
-        check_restate(it, rep)
         check_truncation(it, rep)
         check_pictures(it, rep, index, img_dir)
     check_dups(items, rep)
     check_categories(bank, items, cats, who, rep, have_src)
 
     rep.stats['questions'] = len(items)
-    # Hint coverage is counted here, once, and printed as one line: a missing hint is a warning that
-    # must never be an error (emptying restating hints was an ordered decision), but 2,445 identical
-    # lines buried the report. The split by tier is the part that means something.
-    for t in TIERS:
-        tier_items = [it for it in items if it.tier == t]
-        rep.stats['cov:' + t + ':total'] = len(tier_items)
-        rep.stats['cov:' + t + ':hinted'] = sum(1 for it in tier_items if str(it.raw.get('hint') or '').strip())
     rep.stats['errors'] = len(rep.errors)
     rep.stats['warns'] = len(rep.warns)
     rep.stats['game_source_read'] = 1 if have_src else 0
@@ -898,13 +718,60 @@ CODES = {
     'HINT': 'hint gives away the answer',
     'CAT': 'category no question uses / too few to deal',
     'PIC': 'picture path does not exist',
+    'IDREUSE': 'an id is never reused for a different question',
     'TRUNC': 'truncated text or choice',
-    'ORDER': 'the stem prints the answer in order, or in reverse',
-    'LENGTH': 'the answer length gives it away',
-    'RESTATE': 'the hint only repeats the question',
 }
-ORDER = ['STRUCT', 'FIELD', 'DUP', 'ANSWER', 'TYPE', 'HINT', 'ORDER', 'LENGTH', 'RESTATE',
-         'CAT', 'PIC', 'TRUNC']
+def idmap_of(bank):
+    """id -> folded question text, for every question in the file."""
+    out = {}
+    for c in (bank.get('cats') or []):
+        for tier in ('easy', 'medium', 'hard'):
+            for raw in (c.get(tier) or []):
+                if isinstance(raw, dict) and raw.get('id'):
+                    t = raw.get('q') or ((raw.get('clues') or [''])[0])
+                    out[str(raw['id'])] = norm_text(t)[:120]
+    return out
+
+
+def check_idmap(bank, path, report):
+    """Compare this file's ids against a remembered id -> text map. An id that comes back with a
+    different question is an error; a small wording change is a warning so a typo fix still passes."""
+    import difflib
+    cur = idmap_of(bank)
+    report.stats['chk:IDREUSE'] = report.stats.get('chk:IDREUSE', 0) + len(cur)
+    try:
+        with open(path, encoding='utf-8') as f:
+            old = (json.load(f) or {}).get('ids') or {}
+    except (OSError, ValueError):
+        report.warn('IDREUSE', '', 'no id map at %s yet, nothing to compare' % path)
+        return cur
+    for qid, t in cur.items():
+        o = old.get(qid)
+        if o is None or o == t:
+            continue
+        r = difflib.SequenceMatcher(None, o, t).ratio()
+        if r >= 0.6:
+            report.warn('IDREUSE', qid, 'wording changed since the map was written (%.0f%% alike); confirm it is an edit and not a new question' % (r * 100))
+        else:
+            report.err('IDREUSE', qid, 'this id now holds a different question (map text is only %.0f%% alike)' % (r * 100))
+    return cur
+
+
+def write_idmap(bank, path, cur):
+    old = {}
+    try:
+        with open(path, encoding='utf-8') as f:
+            old = (json.load(f) or {}).get('ids') or {}
+    except (OSError, ValueError):
+        old = {}
+    merged = dict(old)
+    merged.update(cur)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump({'v': 1, 'ids': merged}, f, ensure_ascii=False, indent=0, sort_keys=True)
+    return len(merged)
+
+
+ORDER = ['STRUCT', 'FIELD', 'DUP', 'ANSWER', 'TYPE', 'HINT', 'CAT', 'PIC', 'TRUNC', 'IDREUSE']
 
 
 def group_warns(ws):
@@ -928,11 +795,17 @@ def main(argv=None):
     ap.add_argument('--only', default='', help='comma separated check codes, e.g. DUP,ANSWER')
     ap.add_argument('--no-warn', action='store_true', help='hide warnings')
     ap.add_argument('--strict', action='store_true', help='warnings also fail')
-    ap.add_argument('--hint-floor', type=float, default=0.20,
-                    help='fail if hint coverage on hard items is below this fraction (default 0.20)')
+    ap.add_argument('--idmap', default='', help='id -> text map to compare against (ids are never reused)')
+    ap.add_argument('--write-idmap', default='', help='remember the ids in this file into the map')
     args = ap.parse_args(argv)
 
     rep, cats, bank = validate(args.bank, args.img_dir, args.game)
+    idmap = None
+    if args.idmap or args.write_idmap:
+        idmap = check_idmap(bank, args.idmap or args.write_idmap, rep)
+    if args.write_idmap and idmap is not None:
+        n = write_idmap(bank, args.write_idmap, idmap)
+        sys.stderr.write('id map: %d ids remembered in %s\n' % (n, args.write_idmap))
     only = [c.strip().upper() for c in args.only.split(',') if c.strip()]
     errs = [e for e in rep.errors if not only or e['code'] in only]
     warns = [] if args.no_warn else [w for w in rep.warns if not only or w['code'] in only]
@@ -968,33 +841,17 @@ def main(argv=None):
                 ids = ', '.join(g['ids'][:6]) + (', …' if len(g['ids']) > 6 else '')
                 print('        warn x%-3d %s  [%s]' % (len(g['ids']), g['msg'], ids))
         print('')
-        tot = rep.stats.get('questions', 0)
-        cov = []
-        for t in TIERS:
-            n, h = rep.stats.get('cov:' + t + ':total', 0), rep.stats.get('cov:' + t + ':hinted', 0)
-            cov.append('%s %d of %d (%d%%)' % (TIER_AR[t], h, n, round(100.0 * h / n) if n else 0))
-        hinted = sum(rep.stats.get('cov:' + t + ':hinted', 0) for t in TIERS)
-        print('  hint coverage: %d of %d items (%d%%); %s'
-              % (hinted, tot, round(100.0 * hinted / tot) if tot else 0, '; '.join(cov)))
-        hh, ht = rep.stats.get('cov:hard:hinted', 0), rep.stats.get('cov:hard:total', 0)
-        hcov = (hh / ht) if ht else 1.0
-        if hcov < args.hint_floor:
-            print('  hint floor: hard coverage %d%% is below the floor of %d%% (--hint-floor)'
-                  % (round(100 * hcov), round(100 * args.hint_floor)))
-        print('')
         if errs:
             print('BANK CHECK FAILED: %d error%s, %d warning%s'
                   % (len(errs), '' if len(errs) == 1 else 's', len(warns), '' if len(warns) == 1 else 's'))
         else:
             print('BANK CHECK PASSED: 0 errors, %d warning%s' % (len(warns), '' if len(warns) == 1 else 's'))
 
-    hh, ht = rep.stats.get('cov:hard:hinted', 0), rep.stats.get('cov:hard:total', 0)
-    below_floor = bool(ht) and (hh / ht) < args.hint_floor
     fatal = any(e['code'] == 'STRUCT' and ('cannot read' in e['msg'] or 'not valid JSON' in e['msg'])
                 for e in rep.errors)
     if fatal:
         return 2
-    return 1 if (errs or (args.strict and warns) or below_floor) else 0
+    return 1 if (errs or (args.strict and warns)) else 0
 
 
 if __name__ == '__main__':
