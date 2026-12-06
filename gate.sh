@@ -1,0 +1,112 @@
+#!/bin/bash
+# gate.sh - the one entry point for the whole gate, and one verdict.
+#
+# Why this exists: check.sh runs everything in one command, but that command takes longer than the run it is
+# given, so it gets run with FQ_ONLY in groups by hand, and a group that is skipped leaves its tests silently
+# unrun. That is how five update tests stayed dead since 9.53. This runner splits the suite into groups itself,
+# runs them one after another, and at the end says which groups ran, which passed, which failed and which never
+# ran, and exits non-zero unless every test in check.sh actually reported PASS.
+#
+#   ./gate.sh              run or resume the whole gate, then print the verdict
+#   ./gate.sh bank.json    same, against a given bank
+#
+# One test per group by default, on evidence: t320, t380 and t430 each passed alone and failed inside a six-test
+# group with different symptoms (a mid-test hang, a page ReferenceError, a missing line). Grouping is not safe
+# until that interference is understood, and a gate that fails for a reason nobody can name is worse than a slow
+# one. FQ_GROUP_SIZE=6 makes it faster and less trustworthy.
+#
+# It is safe to run repeatedly: a group that already passed against the same tree is skipped, so a gate cut short
+# by a time limit continues where it stopped instead of starting over. Any change to the tree (new commit, new
+# dist) wipes the recorded results, so a stale pass can never be reused.
+#
+# Tunables: FQ_GROUP_SIZE (tests per group, default 1), FQ_GROUP_TIMEOUT (seconds per check.sh call, default 110),
+# FQ_GATE_OUT (where the group logs go, default /tmp/gate).
+set -u
+cd "$(dirname "$0")"
+BANK=${1:-tests/fixtures/bank-pinned.json}
+OUT=${FQ_GATE_OUT:-/tmp/gate}
+SZ=${FQ_GROUP_SIZE:-1}  # one test per check.sh call by default: see the note below
+TMO=${FQ_GROUP_TIMEOUT:-110}
+mkdir -p "$OUT"
+
+# The stamp is the source tree, not dist: the prepare step rebuilds dist every time, so a dist timestamp would
+# make every run look like a new tree and nothing would ever be reused. Any commit, any uncommitted edit to the
+# sources, or a different bank file wipes the recorded results.
+STAMP="$(git rev-parse HEAD 2>/dev/null || echo nogit)-$(git diff 2>/dev/null | sha1sum | cut -d' ' -f1)-$(sha1sum "$BANK" 2>/dev/null | cut -d' ' -f1)"
+if [ -f "$OUT/stamp" ] && [ "$(cat "$OUT/stamp")" != "$STAMP" ]; then
+  rm -f "$OUT"/group*.txt "$OUT"/prep.txt
+fi
+echo "$STAMP" > "$OUT/stamp"
+
+# every test check.sh knows about, in the order check.sh runs them
+ALL=$(grep -o "want t[0-9]*" check.sh | sed 's/want //' | awk '!seen[$0]++')
+if [ -z "$ALL" ]; then echo "GATE: no tests found in check.sh"; exit 1; fi
+
+okf() { grep -q "^ALL CHECKS PASSED" "$1"; }
+
+# 0. prepare once: build, bank pin, validators, static checks, and the release build. No tests.
+if [ -f "$OUT/prep.txt" ] && okf "$OUT/prep.txt"; then
+  echo "PREP   cached (build and static checks already passed for this tree)"
+else
+  FQ_ONLY="__none__" timeout "$TMO" ./check.sh "$BANK" > "$OUT/prep.txt" 2>&1
+  rc=$?
+  if [ $rc -eq 124 ]; then echo "PREP   DID NOT FINISH within ${TMO}s"; elif okf "$OUT/prep.txt"; then echo "PREP   passed"; else echo "PREP   FAILED"; grep "^FAIL" "$OUT/prep.txt" | head -5; fi
+fi
+
+# 1. the test groups, sized so one check.sh call fits the time a single command is given
+n=0
+cur=""
+run_group() { # $1 = group number, $2.. = tests
+  local g=$1; shift
+  local ids="$*"
+  local f="$OUT/group$g.txt"
+  if [ -f "$f" ] && okf "$f"; then echo "G$g     cached  ($ids)"; return 0; fi
+  FQ_SKIP_PREP=1 FQ_ONLY="$ids" timeout "$TMO" ./check.sh "$BANK" > "$f" 2>&1
+  local rc=$?
+  if [ $rc -eq 124 ]; then
+    if [ $# -gt 1 ]; then
+      # a group that ran out of time is split in half and retried, so one slow test cannot hide the rest
+      local half=$(( ($# + 1) / 2 ))
+      local a=("${@:1:$half}") b=("${@:$((half+1))}")
+      n=$((n+1)); run_group $n "${a[@]}"
+      n=$((n+1)); run_group $n "${b[@]}"
+    else
+      echo "G$g     TIMEOUT ($ids) - this test did not run"
+      echo "TIMEOUT $ids" >> "$OUT/timedout.txt"
+    fi
+    return 0
+  fi
+  if okf "$f"; then echo "G$g     passed  ($ids)"; else echo "G$g     FAILED  ($ids)"; grep "^FAIL" "$f" | head -5; fi
+}
+
+for t in $ALL; do
+  cur="$cur $t"
+  c=$(echo $cur | wc -w)
+  if [ "$c" -ge "$SZ" ]; then n=$((n+1)); run_group $n $cur; cur=""; fi
+done
+[ -n "$cur" ] && { n=$((n+1)); run_group $n $cur; }
+
+# 2. the verdict: every test check.sh knows about must have reported PASS somewhere
+ran=""; missing=""; failed=""
+for t in $ALL; do
+  if grep -qh "^PASS  $t " "$OUT"/group*.txt 2>/dev/null; then ran="$ran $t"
+  elif grep -qh "NO OUTPUT: $t " "$OUT"/group*.txt 2>/dev/null; then missing="$missing $t"   # the browser never started: not a result
+  elif grep -qh "^FAIL  $t" "$OUT"/group*.txt 2>/dev/null; then failed="$failed $t"
+  else missing="$missing $t"; fi
+done
+echo
+echo "GATE SUMMARY  tree $STAMP"
+echo "  tests in check.sh : $(echo $ALL | wc -w)"
+echo "  reported PASS     : $(echo $ran | wc -w)"
+echo "  reported FAIL     : $(echo $failed | wc -w)"
+echo "  never ran         : $(echo $missing | wc -w)"
+[ -n "$failed" ] && echo "  failed:$failed"
+[ -n "$missing" ] && echo "  not run:$missing"
+prep_bad=0; okf "$OUT/prep.txt" || prep_bad=1
+if [ $prep_bad -eq 0 ] && [ -z "$failed" ] && [ -z "$missing" ]; then
+  echo "GATE: PASSED (every test in check.sh ran and passed against this tree)"
+  exit 0
+fi
+echo "GATE: NOT PASSED"
+[ $prep_bad -eq 1 ] && echo "  the build or a static check failed, or the prepare step never finished (see $OUT/prep.txt)"
+exit 1
