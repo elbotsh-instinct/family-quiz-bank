@@ -5,6 +5,22 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.59] - 2026-12-06 (build 959)
+
+### Fixed
+
+- Question screen on a short phone: all four choices are on screen without scrolling at 390x844, 360x640, 320x568,
+  915x412 and the sizes between (measured with `tests/t559.js` at seven sizes). Four causes, each fixed where it
+  lives: the question text was pinned at 28 px by an important rule, the choices were one per row on a phone (now two
+  columns), the picture was capped by screen height instead of by the room left in the card, and the question text
+  on a big screen took half the card.
+- The picture is sized in CSS only (no measuring). It is always whole. With the choices showing and a long question
+  it can shrink to 48 px on a phone; on a screen with room (900 px wide or 1000 px tall, never under 600 px tall) it keeps at least 120 px.
+- Home screen at 320 px wide: no tile hangs off the edge (columns may shrink, labels may wrap to two lines).
+- Question card at 820x1180 had 3 px of sideways scroll: the timer ring box was not square.
+- `t460` no longer races the card's entrance animation; `t559` is new and covers the question, picture, challenge
+  and home screens, and the over-shrink case.
+
 ## [9.58] - 2026-12-06 (build 958)
 
 ### Changed
