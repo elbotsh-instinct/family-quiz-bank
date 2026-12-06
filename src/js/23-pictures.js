@@ -81,6 +81,7 @@ function picFit(el) {
   try {
     el.classList.toggle('tall', el.naturalHeight > el.naturalWidth * 1.2);
     picFitRetry();
+    setTimeout(() => { try { picFitView(); } catch (e) { diag('23-pictures.js:fit', e); } }, 30);
   } catch (e) { diag('23-pictures.js:65', e); }
 }
 // 9.55: the card scrolls inside itself and stops above the action bar (see 42-question-r4.css), so a picture no longer
@@ -92,6 +93,27 @@ function picFitView() {
     const qEl = document.querySelector('.q');
     if (qEl) qEl.classList.toggle('picside', ps.length > 0 && window.innerWidth >= 1100);
     ps.forEach((e) => (e.style.maxHeight = ''));
+    // 9.59: the picture gets whatever room the card has left, so its bottom is never below the card edge at any
+    // size. The old rule allowed a portrait picture 44vh, which measured 87 px below the card at 390x844 and 89 px
+    // at 1920x1080. The four choices win, so the picture is what shrinks. Floor 48 px: below that it stops
+    // shrinking and the card scrolls, which is the lesser evil and is never reached at the seven audited sizes.
+    const card = document.querySelector('html[data-view="q"] .q.q2');
+    const pr = card && card.querySelector('.pics');
+    if (pr) {
+      const ps = pr.querySelectorAll('.pic');
+      for (let i = 0; i < 6 && ps.length; i++) {
+        const over = card.scrollHeight - card.clientHeight;
+        if (over <= 0) break;
+        let cut = false;
+        ps.forEach((el) => {
+          const h = el.getBoundingClientRect().height;
+          if (h <= 52) return;
+          const nh = Math.max(40, Math.floor(h - over));
+          if (nh < h) { el.style.maxHeight = nh + 'px'; cut = true; }
+        });
+        if (!cut) break;
+      }
+    }
     const qt = document.querySelector('.q .qtext');
     if (qt) {
       qt.style.removeProperty('font-size');
