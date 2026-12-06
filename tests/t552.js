@@ -53,6 +53,46 @@ const dead = keys.filter((k) => !used[k]);
 ok('no key in the table is unused', dead.length === 0);
 if (dead.length) console.log('   dead: ' + dead.join(', '));
 
+// 1b. how many Arabic literals each area still carries. The number is a ceiling that only goes down, so an area
+// that is half migrated cannot quietly grow back while the rest waits.
+const BUDGET = JSON.parse(fs.readFileSync(path.join(__dirname, 'strings-budget.json'), 'utf8'));
+const BUD = BUDGET.files;
+// Content is not wording, and the only way it stays out of the count is by being named with a reason a person can
+// read. An excluded file with no reason is a hole, so it fails here.
+const EXC = BUDGET._excluded || {};
+const excBad = Object.entries(EXC).filter(([f, why]) => !f.endsWith('.js') || String(why || '').trim().length < 20);
+ok('every excluded content file is named with a reason (' + Object.keys(EXC).length + ' excluded)', excBad.length === 0);
+if (excBad.length) console.log('   no reason: ' + excBad.map(([f]) => f).join(', '));
+// Nothing may carry Arabic without being either a counted file or an excluded one. This is what stops a new file
+// from quietly bringing wording in beside the strings table.
+const ARABIC = /[\u0600-\u06FF]/;
+const unaccounted = files.filter(
+  (f) => f !== '00e-strings.js' && !(f in BUD) && !(f in EXC) && ARABIC.test(fs.readFileSync(path.join(SRC, f), 'utf8')),
+);
+ok('every file that carries Arabic is either counted or excluded with a reason', unaccounted.length === 0);
+if (unaccounted.length) console.log('   unaccounted: ' + unaccounted.join(', '));
+
+// The one allowed case per file: Arabic that is logic or punctuation, not wording a person reads. Every entry
+// needs a reason. An allowlisted line is not counted and not reported as bare Arabic.
+const OKLINE = {
+  '10-topbar-teams-split.js': [/\.split\(\/\[/],   // the separator regex a pasted team list is split on
+};
+for (const [f, ceiling] of Object.entries(BUD)) {
+  const raw = fs.readFileSync(path.join(SRC, f), 'utf8');
+  const okRe = OKLINE[f] || [];
+  const body = raw.split('\n').filter((l) => !okRe.some((re) => re.test(l))).join('\n');
+  const lits = (body.match(/'[^'\n]*[\u0600-\u06FF][^'\n]*'/g) || []).length +
+               (body.match(/"[^"\n]*[\u0600-\u06FF][^"\n]*"/g) || []).length;
+  ok(f + ' is inside its Arabic literal ceiling (' + lits + ' of ' + ceiling + ')', lits <= ceiling);
+  // A migrated file (ceiling zero) must carry no Arabic at all outside a comment. Counting only quoted literals
+  // misses bare Arabic typed into a template literal, which is how a label gets put back by hand.
+  if (ceiling === 0) {
+    const bare = raw.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => ARABIC.test(l) && !/^\s*\/\//.test(l) && !okRe.some((re) => re.test(l)));
+    ok(f + ' carries no Arabic outside a comment (' + bare.length + ' lines)', bare.length === 0);
+    bare.slice(0, 5).forEach(([n, l]) => console.log('   ' + n + ': ' + l.trim().slice(0, 90)));
+  }
+}
+
 // 2. no Arabic literal left in the migrated file, outside the allowlist
 const home = fs.readFileSync(path.join(SRC, '15-home.js'), 'utf8');
 const lines = home.split('\n');
