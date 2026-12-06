@@ -24,6 +24,8 @@ function bbFile(f) {
         cats: j.cats.length,
       });
       BB.ok = true;
+      // the file pickers in the bank box and in settings both come through here, so the confirmation lives here
+      try { toast(STR('settings.toast.file_loaded')); } catch (e) { diag('12-bank-backup-and-seen.js:26', e); }
     } catch (e) {
       BB.snap = null;
       BB.msg = STR('backup.bad_bank');
