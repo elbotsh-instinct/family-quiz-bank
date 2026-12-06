@@ -13,15 +13,9 @@ const SRC = path.join(ROOT, 'src', 'js');
 // Data that is not an instruction and stays where it is. Every entry needs a reason, and this list shrinks
 // as areas move. Adding a line here without a reason is how a strings layer rots.
 const ALLOW = {
-  '15-home.js': [
-    ['photo credits and their licences', /Marcin Konsek|CC BY-SA|wikimedia|twemoji|لا روسا/],
-    ['whats-new entries, written as release history', /'[^']*[\u0600-\u06FF][^']*',\s*$/m],
-    ['the last-game card words, not yet moved', /'(فاز|تعادل|انتهت بالتعادل|ضد|لعبة)'/],
-    ['a regex that strips the team prefix', /\/\^فريق/],
-    ['the photo credit row label, a credit line not an instruction', /صورة \$\{i \+ 1\}/],
-    ['the best-player stat label on the last-game card, moves with the next home chunk', /أكتر لاعب نقط/],
-    ['whats-new entries, release history', /\['[0-9.]+', '/],
-  ],
+  // 15-home.js is done: its words live in the table, and the photo credits and release notes moved to
+  // 15a-home-content.js as content. Nothing needs an allowance here any more.
+  '15-home.js': [],
 };
 
 let fails = 0;
