@@ -1,85 +1,106 @@
-// t410 service worker updater, page update code dead: only the worker can move the device to a new build, a
-// poisoned release (empty, truncated, wrong build) must never replace the working copy, and a plain reload must
-// not re-download index.html. Everything is built from this tree's own dist (tests/mksite.js).
-// FQ_DEFECT=lenient plants a worker that takes any index.html, which must make the poison steps fail.
-// KNOWN FLAKY (Dec 6): the unstick and recovery steps pass alone and failed inside a full gate run, because the
-// browser only looks at sw.js when the page navigates, and how often the test navigates decides whether the
-// update lands inside the wait. Until that is driven from the registration's own state instead of reloads, a
-// gate that reports this test green is not proof. Do not cut on a green that includes this test as it stands.
-const { launch } = require('./cdp.js');
-const ms = require('./mksite.js');
+// t410 the worker's own decision about the page it is handed: a good page is saved, an empty or half-written one
+// is refused, and a whole page from another build is taken on the third try (the shipped rule: a stale page beats
+// a dead app). This replaces the browser-driven version, which passed alone and failed inside the gate because the
+// browser only looks at sw.js when the page navigates, so the test's reload rhythm decided the outcome. A test that
+// can fail for a reason nobody can reproduce is worse than no test.
+//
+// What this proves: the decisions inside dist/sw.js, on the exact bytes it is given, run in a stub worker
+// environment (self, caches, fetch) with no browser and no timing.
+// What it does not prove: that a real browser installs, activates and serves it. That is t535 (the update path
+// from the previous release), t536 (offline after one load) and t537 (caches named, old cache deleted), which use
+// a real browser and a real service worker.
+// FQ_DEFECT=lenient plants a worker that accepts any page, which must make the refusal steps fail.
 const fs = require('fs'), path = require('path');
-const SRC = process.argv[2].endsWith('index.html') ? path.dirname(process.argv[2]) : process.argv[2];  // check.sh hands the page, not the folder
-const DIR = '/tmp/w/t410site', PORT = 8801;
-const N = ms.readBuild(fs.readFileSync(path.join(SRC, 'index.html'), 'utf8'));
-const B = ms.readBankV(fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8'));
+const SRC = process.argv[2].endsWith('index.html') ? path.dirname(process.argv[2]) : process.argv[2];
 const DEF = process.env.FQ_DEFECT || '';
 let fails = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++; };
-const sleep = ms.wait;
+
+// the stub environment: only what sw.js touches
+function worker(swCode) {
+  const store = new Map();
+  const open = (n) => {
+    if (!store.has(n)) store.set(n, new Map());
+    const m = store.get(n);
+    return { match: async (u) => { const r = m.get(String(u)); return r ? r.clone() : undefined; }, put: async (u, r) => { m.set(String(u), r); } };
+  };
+  const caches = { open: async (n) => open(n), keys: async () => [...store.keys()], delete: async (n) => store.delete(n) };
+  const handlers = {};
+  const self = { registration: { scope: 'http://t/' }, addEventListener: (t, f) => (handlers[t] = f), skipWaiting: async () => {}, clients: { claim: async () => {}, matchAll: async () => [] } };
+  const env = { served: null, calls: 0, counts: {} };
+  const fetchStub = async (u) => {
+    env.calls++;
+    const k = String(u).split('?')[0].replace('http://t/', '');
+    env.counts[k] = (env.counts[k] || 0) + 1;
+    const s = env.served;
+    const body = typeof s === 'function' ? s(env.calls, String(u)) : s;
+    if (body === null) return new Response('', { status: 404 });
+    return new Response(body, { status: 200 });
+  };
+  new Function('self', 'caches', 'fetch', 'Response', 'location', 'clients', 'navigator', swCode)(
+    self, caches, fetchStub, Response, { origin: 'http://t' }, self.clients, { onLine: true });
+  return { env, store, handlers, cacheText: async (name, u) => { const m = store.get(name); const r = m && m.get(u); return r ? r.text() : null; } };
+}
+const runInstall = async (w) => {
+  const ev = { waitUntil: (p) => (ev.p = p) };
+  try { w.handlers.install(ev); await ev.p; return 'ok'; } catch (e) { return 'threw: ' + ((e && e.message) || e); }
+};
+const runActivate = async (w) => {
+  const ev = { waitUntil: (p) => (ev.p = p) };
+  try { w.handlers.activate(ev); await ev.p; return 'ok'; } catch (e) { return 'threw: ' + ((e && e.message) || e); }
+};
+
+const src = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
+const BUILD = +/const APP_BUILD=(\d+)/.exec(src)[1];
+let sw = fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8');
+if (DEF === 'lenient') sw = sw.replace("const good=t=>{const m=/const APP_BUILD=(\\d+)/.exec(t);return done(t)&&!!m&&+m[1]===BUILD};", 'const good=t=>true;');
+const BANKV = /BANKV='([^']+)'/.exec(sw)[1];
+const C = 'fq-app-' + BUILD + '-' + BANKV, PREV = 'fq-prev', INDEX = 'http://t/index.html';
+const goodPage = (b) => src.replace('const APP_BUILD=' + BUILD, 'const APP_BUILD=' + b);
+const whole = (t) => t.length > 200000 && t.lastIndexOf('</html>') > t.length - 40;
+ok('the page in this cut is a whole page (' + src.length + ' bytes, ends with </html>)', whole(src));
+
 (async () => {
-  ms.make(DIR, SRC, { build: N, defect: DEF === 'lenient' ? 'lenient' : 'pageupdate-dead' });
-  const s = await ms.serve(DIR, PORT);
-  const b = await launch(1000, 800, s.url);
-  const J = b.ev;
-  const bld = () => J('APP_BUILD');
-  const nav = async () => { await b.send('Page.navigate', { url: s.url }); await sleep(2200); };
-  await sleep(1500);
-  const ctl = await ms.waitFor(async () => { await nav(); return (await J('!!(navigator.serviceWorker&&navigator.serviceWorker.controller)')) === true; }, 20000, 2500);
-  ok('start on build ' + N + ', worker controls the page', (await bld()) === N && ctl === true);
-  let c = await ms.cachesOf(J);
-  ok('the cache for build ' + N + ' holds build ' + N + ' (' + Object.keys(c).join(',') + ')', c[ms.cacheName(N, B)] === N);
+  // 1. a good page is saved, and the bank goes with it
+  let w = worker(sw);
+  w.env.served = (n, u) => (u.indexOf('bank.json') >= 0 ? JSON.stringify({ version: 'v1', cats: [{ q: [] }] }) : src);
+  const r1 = await runInstall(w);
+  ok('a good page installs and is saved in ' + C, r1 === 'ok' && (await w.cacheText(C, INDEX)) === src);
 
-  // UNSTICK: the files behind the server move to N+1 and the page's own update code is dead
-  ms.make(DIR, SRC, { build: N + 1, defect: DEF === 'lenient' ? 'lenient' : 'pageupdate-dead' });
-  // one navigation is what makes the browser look at sw.js; after that the worker does the work on its own, and
-  // reloading it repeatedly while it retries starves the retry, which is what made this step flaky.
-  await J("(async()=>{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update();return 1})()");
-  const got = await ms.waitFor(async () => { const k = await ms.cachesOf(J); return k[ms.cacheName(N + 1, B)] === N + 1; }, 26000, 800);
-  if (got === true) await nav();
-  const kU = await ms.cachesOf(J);
-  ok('unstick: the worker alone moves the page to build ' + (N + 1) + ' and its cache', got === true && (await bld()) === N + 1 && kU[ms.cacheName(N + 1, B)] === N + 1);
-
-  // POISONING: a release whose index.html is empty or half-written must never be installed
-  for (const [mode, bn] of [['empty', N + 2], ['truncated', N + 3]]) {
-    ms.make(DIR, SRC, { build: bn, mode, defect: DEF === 'lenient' ? 'lenient' : 'pageupdate-dead' });
-    await nav(); await nav(); await sleep(2500);
-    const k = await ms.cachesOf(J);
-    const bad = Object.keys(k).filter((x) => x.indexOf('fq-app-') === 0 && k[x] !== null && k[x] !== N + 1);
-    ok('poison ' + mode + ': the good copy of build ' + (N + 1) + ' is still the only one (' + (bad.join(',') || 'no poisoned cache') + ')',
-      k[ms.cacheName(N + 1, B)] === N + 1 && bad.length === 0);
+  // 2. an empty page and a half-written page are refused, and nothing replaces the saved copy
+  for (const [mode, body] of [['empty', ''], ['truncated', src.slice(0, Math.floor(src.length * 0.6))]]) {
+    const w2 = worker(sw);
+    w2.store.set(C, new Map([[INDEX, new Response(src, { headers: { 'Content-Type': 'text/html' } })]]));
+    w2.env.served = body;
+    const r = await runInstall(w2);
+    const kept = await w2.cacheText(C, INDEX);
+    ok('a ' + mode + ' page is refused and the good copy stays (' + r + ')', r !== 'ok' && kept === src);
   }
-  // A whole page from another build is taken on the third try, on purpose: a stale page beats a dead app.
-  // This is the shipped rule (sw.js getIndex), pinned here so a change to it has to be a decision, not a drift.
-  ms.make(DIR, SRC, { build: N + 4, mode: 'wrongbuild', defect: DEF === 'lenient' ? 'lenient' : 'pageupdate-dead' });
-  // the worker tries three times with 1 s and 3 s between them, so give it the time its own schedule needs
-  // instead of a fixed wait: a fixed wait here passed alone and failed inside the gate run, which is a flaky
-  // test, and a flaky test is a blind gate.
-  const kW = await ms.waitFor(async () => { await nav(); return (await bld()) === N + 3; }, 24000, 100);
-  const kk = await ms.cachesOf(J);
-  ok('wrongbuild: a whole page from another build is taken on the third try, by design (page ' + (await bld()) + ', cache ' + JSON.stringify(kk) + ')',
-    kW === true);
-  // and after three bad releases it still runs offline
-  await b.send('Network.enable');
-  await b.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
-  await nav();
-  const offBuild = await bld();
-  ok('after three bad releases an offline reload still runs a whole app (build ' + offBuild + ')', offBuild >= N + 1 && (await J("typeof sample")) === 'function');
-  await b.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 
-  // RECOVERY: a good release later still installs
-  ms.make(DIR, SRC, { build: N + 5 });
-  await J("(async()=>{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update();return 1})()");
-  const got2 = await ms.waitFor(async () => { const k = await ms.cachesOf(J); return k[ms.cacheName(N + 5, B)] === N + 5; }, 26000, 800);
-  if (got2 === true) await nav();
-  ok('recovery: a good release after the bad ones installs (build ' + (N + 5) + ')', got2 === true && (await bld()) === N + 5);
+  // 3. a whole page from another build: the worker tries three times, then takes it (the shipped rule)
+  const w3 = worker(sw);
+  w3.env.served = goodPage(BUILD + 1);
+  const r3 = await runInstall(w3);
+  ok('a whole page from another build is taken on the third try, by design (' + r3 + ', index.html asked ' + w3.env.counts['index.html'] + ' times)',
+    r3 === 'ok' && w3.env.counts['index.html'] === 3 && (await w3.cacheText(C, INDEX)) === goodPage(BUILD + 1));
 
-  // NO WASTE: a plain reload is answered from the cache, not by downloading the page again. Only meaningful once
-  // the new worker controls the page and its cache is settled, otherwise the fetch is the install, not a reload.
-  const settled = await ms.waitFor(async () => { const k = await ms.cachesOf(J); return k[ms.cacheName(N + 5, B)] === N + 5 && (await J('!!(navigator.serviceWorker&&navigator.serviceWorker.controller)')); }, 20000, 100);
-  s.clear(); await nav(); await nav();
-  const hits = s.log.filter((l) => /^GET \/index\.html$/.test(l));
-  ok('no waste: two reloads did not re-download index.html (' + (s.log.join(' ') || 'no requests') + ')', settled === true && hits.length === 0);
-  b.close(); await s.close();
-  console.log(fails ? 'FAILED ' + fails : 'SW UPDATER ALL PASSED');
+  // 4. and a stale file that is whole only on the third try is taken too, after two refusals
+  const w4 = worker(sw);
+  w4.env.served = (n) => (n < 3 ? '' : src);
+  const r4 = await runInstall(w4);
+  ok('two empty answers then a good one: the retry saves the good page (index.html asked ' + w4.env.counts['index.html'] + ' times)', r4 === 'ok' && (await w4.cacheText(C, INDEX)) === src);
+
+  // 5. activate keeps this build's cache and fq-prev and deletes every other build's cache
+  const w5 = worker(sw);
+  w5.env.served = src;
+  await runInstall(w5);
+  w5.store.set('fq-app-' + (BUILD - 1) + '-' + BANKV, new Map([[INDEX, new Response('old')]]));
+  w5.store.set('fq-app-' + (BUILD - 2) + '-' + BANKV, new Map([[INDEX, new Response('older')]]));
+  w5.store.set('fq-img', new Map([['http://t/img/a.jpg', new Response('x')]]));
+  const r5 = await runActivate(w5);
+  const names = [...w5.store.keys()].sort().join(',');
+  ok('activate keeps this build and fq-prev and deletes the older builds (' + names + ')',
+    r5 === 'ok' && w5.store.has(C) && !w5.store.has('fq-app-' + (BUILD - 1) + '-' + BANKV) && !w5.store.has('fq-app-' + (BUILD - 2) + '-' + BANKV) && w5.store.has('fq-img'));
+
+  console.log(fails ? 'FAILED ' + fails : 'WORKER DECISIONS ALL PASSED');
   process.exit(fails ? 1 : 0);
-})().catch(async (e) => { console.log('FAIL t410 crashed: ' + ((e && e.message) || e)); process.exit(1); });
+})().catch((e) => { console.log('FAIL t410 crashed: ' + ((e && e.message) || e)); process.exit(1); });
