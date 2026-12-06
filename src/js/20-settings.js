@@ -433,7 +433,7 @@ function sxPane(k) {
     sxRow('how', STR('settings.about.how_to_play'), STR('settings.about.how_to_play_desc'), sxBtn("hShow('how')", STR('settings.button.read'))) +
     sxRow('about', STR('settings.about.about_game'), '', sxBtn("hShow('about')", STR('settings.button.read'))) +
     sxRow('cred', STR('settings.about.credits'), STR('settings.about.credits_desc'), sxBtn("hShow('credits')", STR('settings.button.read'))) +
-    `<details class="sxadv"><summary>${STR('settings.advanced.title')}</summary><div class="hbtns2"><button type="button" onclick="sample()">${STR('settings.advanced.sample')}</button><button type="button" onclick="document.getElementById('bbf3').click()">${STR('settings.advanced.pick_ready')}</button><input type="file" id="bbf3" hidden accept=".json,application/json" onchange="bbFile(this.files[0]);toast(STR('settings.toast.file_loaded'))"><button type="button" onclick="exportFinal()">${STR('settings.advanced.export_final')}</button></div><div id="exr"></div></details>`
+    `<details class="sxadv"><summary>${STR('settings.advanced.title')}</summary><div class="hbtns2"><button type="button" onclick="sample()">${STR('settings.advanced.sample')}</button><button type="button" onclick="document.getElementById('bbf3').click()">${STR('settings.advanced.pick_ready')}</button><input type="file" id="bbf3" hidden accept=".json,application/json" onchange="bbFile(this.files[0])"><button type="button" onclick="exportFinal()">${STR('settings.advanced.export_final')}</button></div><div id="exr"></div></details>`
   );
 }
 function hRows0(d) {
