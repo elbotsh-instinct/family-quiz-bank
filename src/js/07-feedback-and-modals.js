@@ -14,7 +14,7 @@ function islandMsg(m) {
   window.__ist = setTimeout(() => {
     const u = document.getElementById('ist');
     if (u) {
-      u.textContent = 'القائمة';
+      u.textContent = STR('mini.header.menu');
       u.parentNode.classList.remove('flash');
     }
   }, 1800);
@@ -32,16 +32,16 @@ function toast(m) {
   setTimeout(() => d.remove(), 1100);
 }
 const CHG = [
-    'عاش يا بطل',
-    'تمام كده',
-    'ماشاء الله عليك',
-    'إنت فاهم',
-    'برافو عليك',
-    'يا سلام عليك',
-    'جامد جداً',
+    STR('cheer.good.1'),
+    STR('cheer.good.2'),
+    STR('cheer.good.3'),
+    STR('cheer.good.4'),
+    STR('cheer.good.5'),
+    STR('cheer.good.6'),
+    STR('cheer.good.7'),
   ],
-  CHB = ['أسطورة!', 'ضربة معلم!', 'إيه الجمال ده!'],
-  CHW = ['معلش، الجاية أحسن', 'حظ أوفر المرة دي', 'قريب والله', 'ولا يهمك'];
+  CHB = [STR('cheer.big.1'), STR('cheer.big.2'), STR('cheer.big.3')],
+  CHW = [STR('cheer.bad.1'), STR('cheer.bad.2'), STR('cheer.bad.3'), STR('cheer.bad.4')];
 let __ch = -1;
 function cheerLine(ok, p) {
   const a = ok ? (p >= 20 ? CHB.concat(CHG) : CHG) : CHW;
@@ -82,7 +82,7 @@ function fx(ok, p, msg, tm) {
   const d = document.createElement('div');
   d.className = 'fx ' + (ok ? 'good' : 'bad') + (ok && p >= 30 ? ' big' : '');
   d.innerHTML =
-    (ok ? (p > 0 ? '+' + p : '0') : msg || 'غلط') +
+    (ok ? (p > 0 ? '+' + p : '0') : msg || STR('mini.answer.wrong')) +
     ((ok && p > 0) || (!ok && !msg) ? '<div class="cheer">' + cheerLine(ok, p) + '</div>' : '');
   document.body.appendChild(d);
   let life = 1200;
@@ -90,7 +90,7 @@ function fx(ok, p, msg, tm) {
     const r = document.createElement('div');
     r.className = 'ansrev';
     const l = document.createElement('small');
-    l.textContent = 'الإجابة الصحيحة';
+    l.textContent = STR('feedback.correct_answer');
     const v = document.createElement('b');
     v.textContent = LA;
     r.append(l, v);
@@ -169,24 +169,24 @@ function modal(h) {
 function ask(msg, okl, cb) {
   window.__cb = cb;
   modal(
-    `<h3>${E(msg)}</h3><div class="btns"><button class="ok" style="font-size:18px;padding:10px 26px" onclick="closeModal();window.__cb()">${E(okl || 'تمام')}</button><button onclick="closeModal()">إلغاء</button></div>`,
+    `<h3>${E(msg)}</h3><div class="btns"><button class="ok" style="font-size:18px;padding:10px 26px" onclick="closeModal();window.__cb()">${E(okl || STR('settings.button.ok'))}</button><button onclick="closeModal()">${STR('settings.button.cancel')}</button></div>`,
   );
 }
 function adjUI() {
   modal(
-    `<h3>تعديل النقط (للمنظم)</h3>` +
+    `<h3>${STR('feedback.score_edit_title')}</h3>` +
       [0, 1]
         .map(
           (t) =>
             `<div class="adj"><div class="n tn${t}">${bn(t)}</div><div class="v">${S.score[t]}</div><div class="k">${[-10, -5, -1, 1, 5, 10].map((n) => `<button onclick="adj(${t},${n})">${n > 0 ? '+' + n : n}</button>`).join('')}</div></div>`,
         )
         .join('') +
-      `<div class="btns"><button onclick="closeModal()">تمام</button></div>`,
+      `<div class="btns"><button onclick="closeModal()">${STR('settings.button.ok')}</button></div>`,
   );
 }
 function soundUI() {
   modal(
-    `<h3>الصوت</h3><div class="adj"><div class="n">مستوى الصوت</div><input type="range" min="0" max="100" value="${Math.round(CFG.vol * 100)}" oninput="CFG.vol=this.value/100;saveCfg()" onchange="beep(880,.2,'triangle')"><div class="k"><button onclick="toggleMute();soundUI()">${CFG.mute ? 'تشغيل الصوت' : 'كتم الصوت'}</button></div></div><div class="btns"><button onclick="closeModal()">تمام</button></div>`,
+    `<h3>${STR('settings.sound.title')}</h3><div class="adj"><div class="n">${STR('settings.sound.volume')}</div><input type="range" min="0" max="100" value="${Math.round(CFG.vol * 100)}" oninput="CFG.vol=this.value/100;saveCfg()" onchange="beep(880,.2,'triangle')"><div class="k"><button onclick="toggleMute();soundUI()">${CFG.mute ? STR('sound.unmute') : STR('sound.mute')}</button></div></div><div class="btns"><button onclick="closeModal()">${STR('settings.button.ok')}</button></div>`,
   );
 }
 function applyTs() {
@@ -206,7 +206,7 @@ function toggleMute() {
 }
 function keysUI() {
   modal(
-    `<h3>اختصارات الكيبورد</h3><div class="keys"><kbd>Enter</kbd><span>صح</span><kbd>Backspace / X</kbd><span>غلط</span><kbd>Space</kbd><span>إيقاف / تشغيل الوقت</span><kbd>A</kbd><span>إظهار الإجابة</span><kbd>C</kbd><span>اختيارات</span><kbd>H</kbd><span>تلميح</span><kbd>G</kbd><span>غيّر السؤال</span><kbd>Z</kbd><span>تراجع</span><kbd>M</kbd><span>كتم / تشغيل الصوت</span><kbd>F</kbd><span>ملء الشاشة</span><kbd>Esc</kbd><span>إغلاق / إلغاء تغيير السؤال</span></div><div class="btns"><button onclick="closeModal()">تمام</button></div>`,
+    `<h3>${STR('feedback.shortcuts_title')}</h3><div class="keys"><kbd>Enter</kbd><span>${STR('mini.answer.correct')}</span><kbd>Backspace / X</kbd><span>${STR('mini.answer.wrong')}</span><kbd>Space</kbd><span>${STR('feedback.key.pause')}</span><kbd>A</kbd><span>${STR('feedback.key.reveal')}</span><kbd>C</kbd><span>${STR('lf.choice')}</span><kbd>H</kbd><span>${STR('lf.hint')}</span><kbd>G</kbd><span>${STR('lf.change_question')}</span><kbd>Z</kbd><span>${STR('feedback.key.undo')}</span><kbd>M</kbd><span>${STR('feedback.key.mute')}</span><kbd>F</kbd><span>${STR('settings.fullscreen.title')}</span><kbd>Esc</kbd><span>${STR('feedback.key.escape')}</span></div><div class="btns"><button onclick="closeModal()">${STR('settings.button.ok')}</button></div>`,
   );
 }
 document.addEventListener('keydown', (e) => {
@@ -226,7 +226,7 @@ document.addEventListener('keydown', (e) => {
     Enter: award,
     Backspace: wrong,
     x: wrong,
-    ء: 0,
+    '\u0621': 0,
     ' ': tToggle,
     a: toggleAns,
     c: useCh,
@@ -236,8 +236,8 @@ document.addEventListener('keydown', (e) => {
     m: toggleMute,
     f: fs,
     Escape: cancelChange,
-    ش: toggleAns,
-    ؤ: 0,
+    '\u0634': toggleAns,
+    '\u0624': 0,
   };
   const fn = m[kk];
   if (typeof fn === 'function') {
@@ -288,7 +288,7 @@ function startCount() {
   const d = document.createElement('div');
   d.className = 'beat';
   document.body.appendChild(d);
-  const seq = ['3', '2', '1', 'يلا!'];
+  const seq = ['3', '2', '1', STR('feedback.countdown_go')];
   let i = 0;
   const st = () => {
     if (i >= seq.length) {
