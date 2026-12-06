@@ -22,17 +22,27 @@ async function picFetch(url, asJson) {
   if (!r) throw new Error('no response: ' + url);
   return asJson ? r.json() : r.blob();
 }
+// 9.57: one load at a time, and everybody waits for that same load. Two callers ask at once on a picture screen
+// (the render and the warm-up, or two pictures of one question), and before this the second one was handed null
+// while the first was still fetching, threw, and the picture became a permanent "unavailable" box. That is exactly
+// what a reload in the middle of a picture question showed.
 async function picIndex() {
   if (PIC.idx) return PIC.idx;
-  if (PIC.tried && Date.now() - PIC.at < 20000) return null; // after a failed try, ask again later
+  if (PIC.idxP) return PIC.idxP;                              // a load is in flight: wait for it, never null
+  if (PIC.tried && Date.now() - PIC.at < 20000) return null;  // after a failed try, ask again later
   PIC.tried = true;
   PIC.at = Date.now();
-  try {
-    PIC.idx = await picFetch('img/index.json', true);
-  } catch (e) {
-    PIC.idx = null;
-  }
-  return PIC.idx;
+  PIC.idxP = (async () => {
+    try {
+      PIC.idx = await picFetch('img/index.json', true);
+    } catch (e) {
+      PIC.idx = null;
+    } finally {
+      PIC.idxP = null;
+    }
+    return PIC.idx;
+  })();
+  return PIC.idxP;
 }
 // A question with pictures is only dealt when every picture is listed in img/index.json (so none shows "unavailable").
 function picReady(q) {
@@ -55,6 +65,16 @@ async function picGet(id) {
     delete PIC.busy[id];
     throw e;
   }
+}
+// 9.57: picFitRetry was called from picFit and from qPics but had never been written, so every picture load threw a
+// ReferenceError (one inside a try, one inside a bare setTimeout). Nothing is shrunk any more since 9.55, so the retry
+// has one job: give the tall class to pictures whose size arrived after they were drawn.
+function picFitRetry() {
+  try {
+    document.querySelectorAll('.pics img.pic').forEach((el) => {
+      if (el.complete && el.naturalWidth) el.classList.toggle('tall', el.naturalHeight > el.naturalWidth * 1.2);
+    });
+  } catch (e) { diag('23-pictures.js:picFitRetry', e); }
 }
 // Portrait pictures (a tall tower) get a taller box; decided from the loaded image size, not from the file name.
 function picFit(el) {
@@ -88,15 +108,31 @@ function picErr(el) {
   d.className = 'pic nopic';
   d.textContent = 'صورة غير متاحة'; // never show the description: it can hold the answer
   d.setAttribute('role', 'img');
+  // 9.57: remember which picture the box stands for, so a picture that arrives later replaces the box instead of
+  // leaving a dead placeholder on the screen for the rest of the question.
+  if (el.dataset && el.dataset.pid) d.dataset.pid = el.dataset.pid;
   el.replaceWith(d);
 }
 function picNeed(ids) {
   ids.forEach((id) =>
     picGet(id).then(
-      (u) =>
+      (u) => {
         document.querySelectorAll('img[data-pid="' + id + '"]').forEach((e) => {
           e.src = u;
-        }),
+        });
+        // a placeholder drawn before the picture arrived gives way to the picture
+        document.querySelectorAll('.nopic[data-pid="' + id + '"]').forEach((d) => {
+          const im = document.createElement('img');
+          im.className = 'pic';
+          im.dataset.pid = id;
+          im.alt = 'صورة';
+          im.src = u;
+          im.draggable = false;
+          im.onload = () => picFit(im);
+          im.onerror = () => picErr(im);
+          d.replaceWith(im);
+        });
+      },
       () =>
         document.querySelectorAll('img[data-pid="' + id + '"]').forEach((e) => picErr(e)),
     ),
