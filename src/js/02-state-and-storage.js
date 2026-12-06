@@ -6,6 +6,7 @@ const APP_NAME = 'مسابقة العيلة';
 const SK = 'fqe' + (PRE && PRE.v ? PRE.v : '');
 const fresh = () => ({
   view: 'setup',
+  fmt: 'board',
   names: PRE && PRE.names ? PRE.names.slice(0, 2).map(String) : ['الفريق 1', 'الفريق 2'],
   pl:
     PRE && PRE.pl
@@ -37,6 +38,8 @@ function loadState() {
     x.bank = PRE ? normBank(PRE.bank) : normBank(x.bank);
     x.cfg = normCfg(PRE ? PRE.cfg : x.cfg);
     if (typeof x.chal !== 'boolean') x.chal = PRE ? PRE.chal !== false : true;
+    // a save written before the modes shell has no fmt: the only mode there was is the question board
+    if (typeof x.fmt !== 'string' || !x.fmt) x.fmt = 'board';
     x.hist = Array.isArray(x.hist) ? x.hist : [];
     x.log = Array.isArray(x.log) ? x.log : [];
     x.tab = x.tab === 1 ? 1 : 0;

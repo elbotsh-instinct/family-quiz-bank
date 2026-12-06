@@ -244,6 +244,8 @@ FQ.mkQ = (a) => ({
 FQ.normQ = (o, top = 1) => {
   o = o || {};
   return {
+    // 9.54: the bank's own id travels with the question, so the seen store can key on it instead of on text.
+    id: String(o.id || ''),
     alt:
       top && o.alt && !Array.isArray(o.alt) && (String(o.alt.q || '').trim() || String(o.alt.a || '').trim())
         ? FQ.normQ(o.alt, 0)

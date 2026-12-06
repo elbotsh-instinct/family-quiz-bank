@@ -248,6 +248,20 @@ function playAgain() {
     start();
   });
 }
+// The question card scrolls inside itself when it is taller than the room between the header and the action bar.
+// When something is below the fold the card says so (a fade and an arrow), so a hidden button is never a surprise.
+function qScrollCue() {
+  const q = document.querySelector('html[data-view="q"] .q.q2');
+  if (!q) return;
+  const upd = () => q.classList.toggle('qmore', q.scrollHeight - q.clientHeight - q.scrollTop > 6);
+  if (!q.__cue) {
+    q.__cue = 1;
+    q.addEventListener('scroll', upd, { passive: true });
+  }
+  upd();
+  requestAnimationFrame(upd);
+  setTimeout(upd, 600);
+}
 let flowKeep = null;
 function render() {
   const a = document.getElementById('app');
@@ -273,6 +287,7 @@ function render() {
   document.documentElement.setAttribute('data-view', S.view);
   document.documentElement.setAttribute('data-turn', S.view === 'q' && S.cur ? S.cur.team : S.turn);
   postRender();
+  qScrollCue();
   if (!DISPLAY) pubState();
   [0, 1].forEach((t) => {
     const el = document.getElementById('sc' + t);

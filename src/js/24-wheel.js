@@ -105,9 +105,9 @@ function wheelSave() {
   toast(l.length ? 'اتحفظت العقوبات' : 'رجعت العقوبات الجاهزة');
 }
 
-// The wheel is a mode (00c-modes.js): a flow mode, exclusive, and it changes nothing in the game, so undo
+// The wheel is a mode (00c-extras.js): a flow mode, exclusive, and it changes nothing in the game, so undo
 // has nothing to take back. It opens and closes through the registry, never by building its own dialog.
-FQ.modes.define('wheel', {
+FQ.extras.define('wheel', {
   kind: 'flow',
   changes: 'none',
   open: () => wheelRender(),
@@ -117,10 +117,10 @@ FQ.modes.define('wheel', {
   },
 });
 function wheelOpen() {
-  FQ.modes.open('wheel');
+  FQ.extras.open('wheel');
 }
 // The wheel's own buttons, through the action registry (00b-actions.js). The names are registered once, in
 // the file that owns the screen, and a second registration throws instead of silently replacing this one.
 FQ.act('wheel.spin', () => wheelSpin());
 FQ.act('wheel.save', () => wheelSave());
-FQ.act('wheel.close', () => FQ.modes.close('wheel'));
+FQ.act('wheel.close', () => FQ.extras.close('wheel'));

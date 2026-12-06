@@ -1,5 +1,5 @@
 // PICTURE QUESTIONS
-// A question can carry imgs: ["fl/eg", ...] (picture ids), ialt: ["description", ...] and ops: ["+", "-"].
+// A question can carry imgs: ["fl/eg", ...] (picture ids), ialt: ["description", ...] (kept in the bank, never shown) and ops: ["+", "-"].
 // Pictures are normal files in img/ next to index.html. img/index.json maps each id to its file:
 //   {"fl/eg":"fl/eg.svg","lm/eiffel":"lm/eiffel.webp","rb/leaf_0":"rb/leaf_0.webp"}
 // The game keeps each file in the browser's Cache API ("fq-img") so pictures work offline after the first load.
@@ -63,61 +63,23 @@ function picFit(el) {
     picFitRetry();
   } catch (e) { diag('23-pictures.js:65', e); }
 }
-// A picture must never push the help buttons under the fixed answer bar. If it does, shrink the picture by the overlap
-// (down to 120 px); what is still too tall stays reachable by scrolling. Measured on the screen, no device checks.
-function picFitRetry() {
-  [0, 120, 350, 700, 1200, 2000].forEach((t) => setTimeout(picFitView, t));
-}
+// 9.55: the card scrolls inside itself and stops above the action bar (see 42-question-r4.css), so a picture no longer
+// has to be shrunk to 120 px to keep the help buttons clear of the bar. What is left here: the side-by-side layout on wide
+// screens, and clearing any size an older run set on the picture, text or help row.
 function picFitView() {
   try {
     const ps = document.querySelectorAll('.pics .pic');
     const qEl = document.querySelector('.q');
     if (qEl) qEl.classList.toggle('picside', ps.length > 0 && window.innerWidth >= 1100);
-    const lfp = document.querySelector('.q .lfp');
-    const bar = document.querySelector('.btns.act');
-    if (!ps.length || !lfp || !bar) return;
-    const qt = document.querySelector('.q .qtext');
     ps.forEach((e) => (e.style.maxHeight = ''));
+    const qt = document.querySelector('.q .qtext');
     if (qt) {
       qt.style.removeProperty('font-size');
       qt.style.removeProperty('min-height');
     }
-    const lfks = () => [...document.querySelectorAll('.lfk')].filter((b) => b.offsetParent);
-    const over = () => {
-      let b = lfp.getBoundingClientRect().bottom;
-      lfks().forEach((e) => (b = Math.max(b, e.getBoundingClientRect().bottom)));
-      return b - bar.getBoundingClientRect().top + 4;
-    };
-    const shrink = (min) => {
-      const o = over();
-      if (o <= 0) return;
-      const h = ps[0].getBoundingClientRect().height;
-      const nh = Math.max(min, Math.floor(h - o));
-      if (nh < h) ps.forEach((e) => (e.style.maxHeight = nh + 'px'));
-    };
-    // 1: lift the help row instead of shrinking the picture
     const row = document.querySelector('.q .lfrow');
-    const pics = document.querySelector('.q .pics');
-    if (row && pics) {
-      const o = over();
-      if (o > 0) {
-        const ans = document.querySelector('.q .ansrow');
-        const low = Math.max(pics.getBoundingClientRect().bottom, ans ? ans.getBoundingClientRect().bottom : 0);
-        const room = row.getBoundingClientRect().top - low - 8;
-        const lift = Math.min(o, Math.max(0, room));
-        if (lift > 0) row.style.marginTop = -Math.round(lift) + 'px';
-      }
-    }
-    shrink(180); // 2: a smaller picture (not below 180 px)
-    if (over() > 0 && qt) {
-      // 3: a smaller question text (never below 40 px)
-      const f = parseFloat(getComputedStyle(qt).fontSize);
-      if (f * 0.72 >= 40) {
-        qt.style.setProperty('font-size', Math.round(f * 0.72) + 'px', 'important');
-        qt.style.setProperty('min-height', '0', 'important');
-      }
-    }
-    shrink(120); // 4: the picture once more (not below 120 px)
+    if (row) row.style.marginTop = '';
+    if (typeof qScrollCue === 'function') qScrollCue();
   } catch (e) { diag('23-pictures.js:122', e); }
 }
 window.addEventListener('resize', () => { setTimeout(picFitView, 150); setTimeout(picFitView, 450); });
@@ -146,7 +108,8 @@ function qPics(q) {
   const need = [];
   const one = q.imgs.length === 1;
   const parts = q.imgs.map((id, i) => {
-    const alt = E((q.ialt && q.ialt[i]) || '');
+    // never the bank's ialt: for flags, places and word pictures it is the answer itself
+    const alt = one ? 'صورة السؤال' : 'صورة ' + (i + 1);
     const u = PIC.urls[id];
     if (!u) need.push(id);
     const op = i > 0 ? `<span class="pop" aria-hidden="true">${E((q.ops && q.ops[i - 1]) || (q.ops && q.ops.length ? '' : '+'))}</span>` : '';
@@ -157,6 +120,33 @@ function qPics(q) {
     picFitRetry();
   }, 0);
   return `<div class="pics ${one ? 'one' : 'multi'} n${q.imgs.length}">${parts.join('')}</div>`;
+}
+// 9.55: fetch the pictures of the board that was just dealt, now, while the players are still on the setup
+// screens, instead of when the question opens (a question used to open on a broken-image icon for 3 s).
+// Main questions first, then alternates; four at a time; only when online. Nothing waits for it.
+function picWarmBoard() {
+  try {
+    if (!navigator.onLine || !S.bank) return;
+    const ids = [],
+      seen = {};
+    const add = (q) => ((q && q.imgs) || []).forEach((id) => { if (!seen[id] && !PIC.urls[id]) { seen[id] = 1; ids.push(id); } });
+    for (const pass of [0, 1])
+      for (let t = 0; t < 2; t++)
+        for (const c of ACT())
+          for (let d = 0; d < NR(); d++) {
+            const q = S.bank[t] && S.bank[t][c] && S.bank[t][c][d];
+            add(pass ? q && q.alt : q);
+          }
+    let i = 0;
+    const w = async () => {
+      while (i < ids.length) {
+        try {
+          await picGet(ids[i++]);
+        } catch (e) { diag('23-pictures.js:warm', e); }
+      }
+    };
+    return Promise.all([w(), w(), w(), w()]);
+  } catch (e) { diag('23-pictures.js:warm0', e); }
 }
 // Keep every picture of the loaded bank on the device (quietly, a few at a time, only when online).
 async function picKeepAll() {

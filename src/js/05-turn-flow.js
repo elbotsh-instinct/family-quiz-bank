@@ -16,7 +16,7 @@ const pts = () => {
 };
 const player = (t) => pn(t, done(t) % Math.max(1, S.pl[t].length));
 let SPL = 0;
-// THE ONE PLACE A SCORE CHANGES. The centre and every mode come through here (see 00c-modes.js rule 7),
+// THE ONE PLACE A SCORE CHANGES. The centre and every mode come through here (see 00c-extras.js rule 7),
 // so a mode cannot invent its own scoring path. why is kept for diagnostics, not for the player.
 const AWARDS = [];
 function scoreAdd(t, n, why) {
@@ -53,6 +53,7 @@ const snap = () => {
   if (S.hist.length > 40) S.hist.shift();
 };
 function doStart() {
+  if (typeof picWarmBoard === 'function') picWarmBoard();
   S.score = [0, 0];
   S.used = [0, 1].map(() => CATS.map(() => Array(NRMAX).fill(false)));
   S.lf = [0, 1].map(() => ({ ch: 2, chg: 1, hint: 1 }));
@@ -192,7 +193,7 @@ function finish(ok, p, x) {
     const q0 = S.bank[c.team][c.cat][c.d],
       qq = c.alt && q0.alt ? q0.alt : q0;
     window.__lastA = qq.a || '';
-    seenMark(c.cat, qq);
+    seenMark(c.cat, qq, ok);
   } catch (e) { diag('05-turn-flow.js:178', e); }
   S.log.push({
     t: c.team,

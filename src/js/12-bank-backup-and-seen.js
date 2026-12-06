@@ -40,18 +40,41 @@ function bbFile(f) {
   r.readAsText(f);
 }
 const SEENK = 'fqeseen';
+const SEENK2 = 'fqeseen2';
 let SEEN = {};
+let SEEN2 = {};
 try {
   SEEN = JSON.parse(localStorage.getItem(SEENK) || '{}');
 } catch (e) { diag('12-bank-backup-and-seen.js:46', e); }
-const seenKey = (c, q) =>
+try {
+  SEEN2 = JSON.parse(localStorage.getItem(SEENK2) || '{}') || {};
+} catch (e) { diag('12-bank-backup-and-seen.js:47', e); }
+// 9.54: history is keyed by the bank's own id, and it is never wiped in bulk. The old text key stays as the
+// fallback for an item that carries no id, so an edited bank still behaves.
+const seenTextKey = (c, q) =>
   c + '|' + ((c === WHO ? q.clues && q.clues[0] : q.q) || '').trim().slice(0, 80) + (q.imgs && q.imgs.length ? '#' + q.imgs.join(',') : '');
-const seenMark = (c, q) => {
+const seenKey = (c, q) => (q && q.id ? 'id:' + q.id : seenTextKey(c, q));
+// { id: [lastTs, count, missed] }
+const seenMark = (c, q, ok) => {
   try {
-    SEEN[seenKey(c, q)] = 1;
-    localStorage.setItem(SEENK, JSON.stringify(SEEN));
-  } catch (e) { diag('12-bank-backup-and-seen.js:53', e); }
+    const k = seenKey(c, q);
+    const r = SEEN2[k] || [0, 0, 0];
+    SEEN2[k] = [Date.now(), (+r[1] || 0) + 1, (+r[2] || 0) + (ok ? 0 : 1)];
+    localStorage.setItem(SEENK2, JSON.stringify(SEEN2));
+  } catch (e) { diag('12-bank-backup-and-seen.js:mark2', e); }
 };
+// The order a pool is served in: never-seen first, then the one served longest ago, and between two served at
+// about the same time, the one that has been missed more. Stable sort, so the shuffle inside each group stays.
+const seenOrder = (c, pool) =>
+  pool.sort((a, b) => {
+    const A = SEEN2[seenKey(c, a)],
+      B = SEEN2[seenKey(c, b)];
+    if (!A && !B) return 0;
+    if (!A) return -1;
+    if (!B) return 1;
+    if (+A[0] !== +B[0]) return +A[0] - +B[0];
+    return (+B[2] || 0) - (+A[2] || 0);
+  });
 function seenClear() {
   SEEN = {};
   try {
@@ -83,7 +106,86 @@ function bbAnsKey(s) {
     .trim()
     .replace(/^\u0627\u0644/, '');
 }
+// 9.54 migration: the old store was keyed by category plus the first 80 characters of the question text. On
+// the first run after the update each of those keys is matched to the question it names in the current bank
+// and written as its id, dated now. Anything that does not match was edited before the update and will simply
+// come round again. The old store is left untouched as a backup.
+const seenMigrate = () => {
+  try {
+    if (localStorage.getItem('fqeseenmig')) return;
+    const keys = Object.keys(SEEN || {});
+    if (!keys.length) {
+      localStorage.setItem('fqeseenmig', '1');
+      return;
+    }
+    const now = Date.now();
+    let hit = 0;
+    for (const t of [0, 1]) {
+      const b = S.bank && S.bank[t];
+      if (!b) continue;
+      for (const c of Object.keys(b))
+        for (const d of Object.keys(b[c] || {})) {
+          const q0 = b[c][d];
+          if (!q0) continue;
+          for (const q of [q0, q0.alt].filter(Boolean))
+            if (q.id && SEEN[seenTextKey(c, q)] && !SEEN2['id:' + q.id]) {
+              SEEN2['id:' + q.id] = [now, 1, 0];
+              hit++;
+            }
+        }
+    }
+    localStorage.setItem(SEENK2, JSON.stringify(SEEN2));
+    localStorage.setItem('fqeseenmig', '1');
+    diag('12-bank-backup-and-seen.js seen migrate: ' + hit + ' ids mapped from ' + keys.length + ' old keys');
+  } catch (e) { diag('12-bank-backup-and-seen.js:seenMigrate', e); }
+};
+// 9.54 prune: an id that has not been in the bank for 60 days goes, so the store cannot grow forever.
+// combine two id-keyed stores: newest lastTs, higher count, higher missed (used by import and by the merge button)
+const seenMerge = (a, b) => {
+  const out = {};
+  const put = (k, v) => {
+    if (!Array.isArray(v)) return;
+    const cur = out[k];
+    if (!cur) { out[k] = [Number(v[0]) || 0, Number(v[1]) || 0, Number(v[2]) || 0]; return; }
+    out[k] = [Math.max(cur[0], Number(v[0]) || 0), Math.max(cur[1], Number(v[1]) || 0), Math.max(cur[2], Number(v[2]) || 0)];
+  };
+  [a, b].forEach((m) => {
+    if (!m) return;
+    Object.keys(m).forEach((k) => put(k, m[k]));
+  });
+  return out;
+};
+const seenPrune = () => {
+  try {
+    if (Date.now() - (+localStorage.getItem('fqeseenprune') || 0) < 86400e3) return;
+    const ids = {};
+    let n = 0;
+    for (const t of [0, 1]) {
+      const b = S.bank && S.bank[t];
+      if (!b) continue;
+      for (const c of Object.keys(b))
+        for (const d of Object.keys(b[c] || {})) {
+          const q0 = b[c][d];
+          if (!q0) continue;
+          if (q0.id) { ids[q0.id] = 1; n++; }
+          if (q0.alt && q0.alt.id) { ids[q0.alt.id] = 1; n++; }
+        }
+    }
+    if (!n) return;
+    const cut = Date.now() - 60 * 86400e3;
+    let gone = 0;
+    for (const k of Object.keys(SEEN2))
+      if (k.indexOf('id:') === 0 && !ids[k.slice(3)] && (+SEEN2[k][0] || 0) < cut) {
+        delete SEEN2[k];
+        gone++;
+      }
+    if (gone) localStorage.setItem(SEENK2, JSON.stringify(SEEN2));
+    localStorage.setItem('fqeseenprune', String(Date.now()));
+  } catch (e) { diag('12-bank-backup-and-seen.js:seenPrune', e); }
+};
 function bbApply() {
+  seenMigrate();
+  seenPrune();
   if (prog()) return;
   const sn = BB.snap;
   if (!sn) {
@@ -121,7 +223,14 @@ function bbApply() {
   // main or alternate, skips an answer already on this board, including the other team's copy. The
   // preference is greedy and falls back to a repeat only when the board cannot otherwise fill, which is
   // what keeps a verdict topic (two distinct answers) from emptying a cell.
+  // 9.55: one picture per board, a hard rule. The same flag or landmark photo sits under several questions
+  // (86 flags carry 175 questions), so two questions on one board could show the same picture. A question whose
+  // picture is already on the board (any of its pictures, main or alternate, either team) is never placed; a cell
+  // that cannot be filled without one stays empty and is reported as missing instead.
   const boardA = {};
+  const boardI = {};
+  const imgFree = (q) => !(q.imgs || []).some((i) => boardI[i]);
+  const imgTake = (q) => (q.imgs || []).forEach((i) => (boardI[i] = 1));
   ACT().forEach((c) => {
     const sc = idx[c];
     if (!sc) {
@@ -146,20 +255,9 @@ function bbApply() {
           }),
       );
       const need = 2 * rows.length;
-      {
-        const fresh = pool.filter((q) => !SEEN[seenKey(c, q)]);
-        if (fresh.length >= need) {
-          const old = pool.filter((q) => SEEN[seenKey(c, q)]);
-          pool.length = 0;
-          fresh.concat(old).forEach((q) => pool.push(q));
-        } else {
-          pool.forEach((q) => delete SEEN[seenKey(c, q)]);
-          try {
-            localStorage.setItem(SEENK, JSON.stringify(SEEN));
-          } catch (e) { diag('12-bank-backup-and-seen.js:135', e); }
-          BB.reset = (BB.reset || 0) + 1;
-        }
-      }
+      // 9.54: order the pool instead of clearing it. A starved pool serves the least recently seen items
+      // first rather than wiping the history, which is what the family noticed as repeats.
+      seenOrder(c, pool);
       if (pool.length < need) {
         miss.push(`${CATS[c]} (${TA[tr]}): المتاح ${pool.length} والمطلوب ${need}`);
         continue;
@@ -167,14 +265,17 @@ function bbApply() {
       const cells = [];
       [0, 1].forEach((t) => rows.forEach((d) => cells.push([t, d])));
       const take = () => {
-        for (let i = 0; i < pool.length; i++) if (!boardA[bbAnsKey(pool[i].a)]) return pool.splice(i, 1)[0];
-        return pool.length ? pool.shift() : null;
+        for (let i = 0; i < pool.length; i++)
+          if (imgFree(pool[i]) && !boardA[bbAnsKey(pool[i].a)]) return pool.splice(i, 1)[0];
+        for (let i = 0; i < pool.length; i++) if (imgFree(pool[i])) return pool.splice(i, 1)[0];
+        return null;
       };
       shuf(cells).forEach(([t, d]) => {
         const q = take();
         if (!q) return;
         nb[t][c][d] = Object.assign({}, q, { alt: null });
         boardA[bbAnsKey(q.a)] = 1;
+        imgTake(q);
         filled++;
       });
       shuf(cells).forEach(([t, d]) => {
@@ -183,12 +284,14 @@ function bbApply() {
         if (!q) return;
         nb[t][c][d].alt = Object.assign({}, q, { alt: null });
         boardA[bbAnsKey(q.a)] = 1;
+        imgTake(q);
         alts++;
       });
     }
   });
   S.bank = nb;
   save();
+  if (typeof picWarmBoard === 'function') picWarmBoard();
   BB.ok = !miss.length;
   BB.msg =
     `اتوزع أسئلة أساسية: ${filled}، وبدائل للتغيير: ${alts}، من غير تكرار، والفريقين متساويين.` +

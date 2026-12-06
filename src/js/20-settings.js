@@ -115,7 +115,7 @@ function sxVolEnd() {
   }, 1600);
 }
 // ===== Full backup: one file with everything saved on this device (game, settings, history, seen questions)
-const BKKEYS = () => [SK, 'fqecfg', HK, SEENK, MSEENK];
+const BKKEYS = () => [SK, 'fqecfg', HK, SEENK, SEENK2, MSEENK];
 const BK_SCHEMA = 1;
 const BKPREV = 'fqebkprev';
 function bkBuild() {
@@ -196,6 +196,49 @@ function bkCopy() {
     fb();
   }
 }
+
+// the question history travels between two devices as text: small, copyable, and it never leaves the device on its own
+const seenPack = () => JSON.stringify({ app: 'fq-seen', v: 1, ver: VER, at: new Date().toISOString(), ids: SEEN2 });
+function seenShare() {
+  const txt = seenPack();
+  if (bkCanShare()) {
+    try {
+      navigator.share({ title: 'سجل الأسئلة', text: txt });
+      return;
+    } catch (e) { diag('20-settings.js:seenShare', e); }
+  }
+  try {
+    navigator.clipboard.writeText(txt);
+    toast('اتنسخ السجل، ابعته لجهاز تاني');
+  } catch (e) {
+    const box = '<h3>سجل الأسئلة</h3><textarea class="sxin" readonly rows="6">' + E(txt) + '</textarea><div class="btns"><button data-action="modal.close">تمام</button></div>';
+    modal(box);
+    const ta = document.querySelector('.sxin');
+    if (ta) ta.addEventListener('focus', () => { try { ta.select(); } catch (e) {} });
+  }
+}
+function seenImportAsk() {
+  modal('<h3>ادمج سجل جهاز تاني</h3><p class="sxnote">الصق السجل اللي جالك من الجهاز التاني. اللي عندك مش هيضيع.</p><textarea id="seenin" class="sxin" rows="6" placeholder="الصق هنا"></textarea><div class="btns"><button class="ok" data-action="seen.merge">ادمج</button><button data-action="modal.close">إلغاء</button></div>');
+  const el = document.getElementById('seenin');
+  if (el) { try { el.focus({ preventScroll: true }); } catch (e) {} }
+}
+function seenImportGo() {
+  const el = document.getElementById('seenin');
+  let j = null;
+  try { j = JSON.parse(((el && el.value) || '').trim()); } catch (e) { j = null; }
+  if (!j || !j.ids || typeof j.ids !== 'object') {
+    toast('ده مش سجل أسئلة');
+    return;
+  }
+  const mg = seenMerge(SEEN2, j.ids);
+  SEEN2 = mg;
+  try { localStorage.setItem(SEENK2, JSON.stringify(mg)); } catch (e) { diag('20-settings.js:seenImportGo', e); }
+  closeModal();
+  toast('اتدمج السجل: ' + Object.keys(mg).length + ' سؤال');
+}
+FQ.act('seen.share', () => seenShare());
+FQ.act('seen.ask', () => seenImportAsk());
+FQ.act('seen.merge', () => seenImportGo());
 // write a set of keys over the device data; the old data is first saved as a safety snapshot
 function bkApply(b, quiet) {
   const old = {};
@@ -211,8 +254,14 @@ function bkApply(b, quiet) {
   }
   try {
     BKKEYS().forEach((k) => {
-      if (typeof b.keys[k] === 'string') localStorage.setItem(k, b.keys[k]);
-      else localStorage.removeItem(k);
+      if (typeof b.keys[k] !== 'string') { localStorage.removeItem(k); return; }
+      if (k !== SEENK2) { localStorage.setItem(k, b.keys[k]); return; }
+      // the id-keyed history is combined, never replaced: a device's own record survives an import
+      let inc = {};
+      try { inc = JSON.parse(b.keys[k]) || {}; } catch (e) { inc = {}; }
+      const mg = seenMerge(SEEN2, inc);
+      localStorage.setItem(k, JSON.stringify(mg));
+      SEEN2 = mg;
     });
   } catch (e) {
     try {
@@ -368,6 +417,8 @@ function sxPane(k) {
       sxRow('bke', 'احفظ نسخة احتياطية', 'ملف واحد فيه كل حاجة: الأسماء والنقط والأسئلة والسجل والإعدادات', sxBtn('bkExport()', 'حفظ ملف')) +
       (bkCanShare() ? sxRow('bks', 'ابعت النسخة', 'واتساب أو أي تطبيق على الجهاز', sxBtn('bkShare()', 'مشاركة')) : '') +
       sxRow('bkc', 'انسخ النسخة كنص', 'تلزق النص في ملاحظة أو رسالة تحفظها', sxBtn('bkCopy()', 'نسخ')) +
+      sxRow('shs', 'شارك سجل الأسئلة', 'سجل الأسئلة اللي على الجهاز، تنقله لجهاز تاني', '<button type="button" class="sxb" data-action="seen.share">مشاركة</button>') +
+      sxRow('shm', 'ادمج سجل جهاز تاني', 'الصق سجل جهاز تاني وادمجه، من غير ما يضيع اللي عندك', '<button type="button" class="sxb" data-action="seen.ask">الصق السجل</button>') +
       sxRow('bki', 'رجّع نسخة احتياطية', 'بيبدّل اللي على الجهاز بالنسخة، وبيسألك الأول', sxBtn("document.getElementById('bkf').click()", 'اختار ملف') + `<input type="file" id="bkf" hidden accept=".json,application/json" onchange="bkImport(this.files[0]);this.value=''">`) +
       (bkPrevInfo() ? sxRow('bku', 'رجّع اللي قبل آخر استيراد', 'نسخة أمان اتحفظت لوحدها قبل الاستيراد (<bdi dir="ltr">' + E(String(bkPrevInfo().at || '').slice(0, 10)) + '</bdi>)', sxBtn('bkUndoImport()', 'رجّع')) : '') +
       `<div class="sxsec dng">مسح (ينفع ترجعوا في آخر لحظة)</div>` +

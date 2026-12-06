@@ -67,7 +67,7 @@ function fHome() {
   openHome();
 }
 function fPick(m) {
-  W.mode = m;
+  W.source = m;
   if (m === 'ready' && Date.now() - (BB.at || 0) > 600000) bankSync(false);
   if (m === 'own') {
     S.bank = normBank(null);
@@ -93,7 +93,7 @@ function fTog(c) {
 }
 function fAll() {
   S.cfg = normCfg({
-    cats: CATS.map((_, i) => i).filter((i) => W.mode === 'own' || !BB.snap || bankHas(i)),
+    cats: CATS.map((_, i) => i).filter((i) => W.source === 'own' || !BB.snap || bankHas(i)),
     rows: NR(),
   });
   save();
@@ -114,7 +114,7 @@ function catCount(c) {
 }
 function fTopics() {
   const A = ACT(),
-    ready = W.mode === 'ready';
+    ready = W.source === 'ready';
   const need = ready && !BB.snap;
   const cards = CATS.map((n, c) => {
     const dis = ready && BB.snap && !bankHas(c);
@@ -318,7 +318,7 @@ function fTeams() {
   return {
     h: fHead(
       'الفريقين',
-      W.mode === 'ready' ? "flowGo('topics')" : "W.i=cells().length-1;flowGo('wiz')",
+      W.source === 'ready' ? "flowGo('topics')" : "W.i=cells().length-1;flowGo('wiz')",
     ),
     b: `<div class="fteams">${nmI(0)}${nmI(1)}</div>${W.err ? `<p class="ferr">${E(W.err)}</p>` : ''}<details class="fmore" ${W.plOpen ? 'open' : ''} ontoggle="W.plOpen=this.open"><summary>أسماء اللاعبين (اختياري)</summary><div class="fpls">${pl}</div></details><details class="fmore"><summary>قسّموا اللاعبين عشوائي</summary>${splitBox()}</details>`,
     f: `<button type="button" class="fpri go" onclick="fStart()">ابدأ المسابقة</button>`,
@@ -332,7 +332,7 @@ function fStart() {
     render();
     return;
   }
-  if (W.mode === 'ready') {
+  if (W.source === 'ready') {
     if (!BB.snap) {
       W.err = 'لازم تختاروا ملف الأسئلة الأول';
       render();
