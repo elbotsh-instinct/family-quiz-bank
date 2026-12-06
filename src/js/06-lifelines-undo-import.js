@@ -17,16 +17,16 @@ const hasHint = () => {
   const q = curItem();
   return !!q && !!String(q.hint || '').trim();
 };
-const NOHINT_MSG = 'مفيش تلميح على السؤال ده';
+const NOHINT_MSG = STR('life.no_hint');
 function openSplash() {
   if (DISPLAY || document.getElementById('osp')) return;
   const o = document.createElement('div');
   o.id = 'osp';
   o.className = 'osp';
   o.innerHTML =
-    '<div class="oc"><svg class="olg" viewBox="0 0 120 120" width="120" height="120"><defs><linearGradient id="og" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1fb28a"/><stop offset="1" stop-color="#0b6b52"/></linearGradient><linearGradient id="og2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#e0a21b"/></linearGradient></defs><rect x="6" y="6" width="108" height="108" rx="30" fill="url(#og)" stroke="#ffe08a" stroke-width="3"/><path d="M92 22l3.5 8.500 8.500 3.500-8.500 3.500L92 46l-3.500-8.500L80 34l8.500-3.500z" fill="#fff6cf" opacity=".95"/><text x="56" y="92" text-anchor="middle" font-size="84" font-weight="900" fill="url(#og2)" font-family="CairoQ,Cairo,sans-serif">؟</text></svg><div class="on">'+APP_NAME+'</div><div class="ov">الإصدار ' +
+    '<div class="oc"><svg class="olg" viewBox="0 0 120 120" width="120" height="120"><defs><linearGradient id="og" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1fb28a"/><stop offset="1" stop-color="#0b6b52"/></linearGradient><linearGradient id="og2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#e0a21b"/></linearGradient></defs><rect x="6" y="6" width="108" height="108" rx="30" fill="url(#og)" stroke="#ffe08a" stroke-width="3"/><path d="M92 22l3.5 8.500 8.500 3.500-8.500 3.500L92 46l-3.500-8.500L80 34l8.500-3.500z" fill="#fff6cf" opacity=".95"/><text x="56" y="92" text-anchor="middle" font-size="84" font-weight="900" fill="url(#og2)" font-family="CairoQ,Cairo,sans-serif">' + STR('life.skip_mark') + '</text></svg><div class="on">'+APP_NAME+'</div><div class="ov">' + STR('settings.status.version_label') +
     VER +
-    '</div><div class="oh">دوس للتخطي</div></div>';
+    '</div><div class="oh">' + STR('life.tap_to_skip') + '</div></div>';
   const kill = () => {
     o.classList.add('out');
     setTimeout(() => o.remove(), 350);
@@ -45,8 +45,8 @@ function askLf(k) {
   if (k === 0) {
     if (!(S.lf[t].ch > 0 && !c.halved)) return;
     a = Math.max(0, Math.floor(BASE[c.d] / 2) - (c.hint ? 5 : 0));
-    ttl = 'استخدام الاختيارات';
-    msg = 'الاختيارات هتظهر، والنقط بتقل للنص.';
+    ttl = STR('life.use_choices_title');
+    msg = STR('life.use_choices_msg');
   } else {
     if (!(S.lf[t].hint > 0 && !c.hint) || noHintCat(c)) return;
     if (!hasHint()) {
@@ -54,11 +54,11 @@ function askLf(k) {
       return;
     }
     a = Math.max(0, b - 5);
-    ttl = 'استخدام التلميح';
-    msg = 'التلميح هيظهر، وبيتخصم 5 نقاط.';
+    ttl = STR('life.use_hint_title');
+    msg = STR('life.use_hint_msg');
   }
   modal(
-    `<h3>${ttl}</h3><div style="text-align:right;line-height:1.9;font-size:clamp(16px,2.4vw,22px)">${msg}</div><div class="cfm"><span class="c1">${b}</span><span class="ca">←</span><span class="c2">${a}</span><small>نقطة</small></div><div class="btns"><button class="ok" onclick="closeModal();${k === 0 ? 'useCh()' : 'useHint()'}">تمام، استخدمها</button><button class="sm" style="min-height:48px;padding:8px 24px;font-size:18px" onclick="closeModal()">إلغاء</button></div>`,
+    `<h3>${ttl}</h3><div style="text-align:right;line-height:1.9;font-size:clamp(16px,2.4vw,22px)">${msg}</div><div class="cfm"><span class="c1">${b}</span><span class="ca">←</span><span class="c2">${a}</span><small>${STR('life.point_word')}</small></div><div class="btns"><button class="ok" onclick="closeModal();${k === 0 ? 'useCh()' : 'useHint()'}">${STR('life.confirm_use')}</button><button class="sm" style="min-height:48px;padding:8px 24px;font-size:18px" onclick="closeModal()"' + STR('settings.button.cancel') + '</button></div>`,
   );
 }
 function useCh() {
@@ -72,7 +72,7 @@ function useCh() {
     lfTime();
     save();
     render();
-    toast('الاختيارات اتفتحت (النقط ×½) · الوقت رجع 60');
+    toast(STR('life.toast.choices'));
   }
 }
 function useHint() {
@@ -90,7 +90,7 @@ function useHint() {
     lfTime();
     save();
     render();
-    toast('التلميح اتفتح (-5 نقاط) · الوقت رجع 60');
+    toast(STR('life.toast.hint'));
   }
 }
 const hasAlt = () => {
@@ -119,7 +119,7 @@ function change() {
     lfTime();
     save();
     render();
-    toast('اتغير السؤال · الوقت رجع 60');
+    toast(STR('life.toast.changed'));
     return;
   }
   S.cur.left = curLeft();
@@ -186,7 +186,7 @@ function undo() {
   if (S.view === 'setup' || SPL) return;
   const x = S.hist.pop();
   if (!x) {
-    toast('مفيش حاجة للتراجع');
+    toast(STR('life.toast.nothing_to_undo'));
     return;
   }
   const o = JSON.parse(x);
@@ -206,7 +206,7 @@ function undo() {
   enter = false;
   save();
   render();
-  toast('تم التراجع');
+  toast(STR('life.toast.undone'));
 }
 function adj(t, n) {
   if (!scoreAdd(t, n, 'adjust')) return;
@@ -222,10 +222,10 @@ function toHome() {
     render();
   };
   if (S.view === 'setup') return;
-  ask('ترجع لشاشة التجهيز؟ النقط والدور محفوظين وتقدر تكمل بعدين.', 'رجوع', g);
+  ask(STR('life.confirm.back'), STR('life.button.back'), g);
 }
 function newAll() {
-  ask('تمسح كل حاجة (الأسماء والأسئلة والنقط)؟', 'امسح الكل', () => {
+  ask(STR('life.confirm.wipe'), STR('settings.confirm.wipe_yes'), () => {
     S = fresh();
     tStop();
     save();
@@ -271,7 +271,7 @@ function imp(f) {
       save();
       render();
     } catch (e) {
-      toast('الملف ده مش ملف أسئلة صح');
+      toast(STR('life.toast.not_questions'));
     }
   };
   r.readAsText(f);
