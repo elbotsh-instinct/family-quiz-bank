@@ -239,7 +239,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .q {
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: clamp(28px, min(6.2vw, 7.4vmin), 84px) !important;
+  font-size: var(--qtext-fs, clamp(28px, min(6.2vw, 7.4vmin, 5.2vh), 84px)) !important;
   line-height: 1.5;
   margin: 10px 0;
   border-radius: var(--r2);
@@ -717,3 +717,10 @@ html[data-light] #app .over.res .final {
   height: 1em;
   color: var(--gold);
 }
+
+/* 9.59: the question text was pinned at 28 px as important, so no short-screen rule could lower it, and at
+   360x640 the question alone ate the room the four choices needed. The pin stays (same weight, same size on
+   every screen 761 px or taller) but reads a variable, so a short screen can set the size without fighting it:
+   42-question-r4.css sets --qtext-fs inside its max-height 760 block. 9.59 also caps the size by 5.2vh: at
+   1920x1080 the old clamp gave 80 px and the question alone took 504 px of the card, which is what pushed the
+   fourth choice off the screen there.
