@@ -85,23 +85,23 @@ function start() {
     S.used && S.view === 'setup' && S.score && rem(0) + rem(1) > 0 && rem(0) + rem(1) < 2 * TOT();
   const go = () => doStart();
   if (inprog)
-    ask('في مسابقة شغالة. تبدأ مسابقة جديدة وتمسح النقط الحالية؟', 'ابدأ من الأول', () =>
+    ask(STR('home.confirm.new_game_question'), STR('home.confirm.new_game_yes'), () =>
       miss.length
         ? ask(
-            'ناقص ' +
+            STR('turn.missing_prefix') +
               miss.length +
-              ' سؤال/إجابة (مثلاً: ' +
-              miss.slice(0, 3).join('، ') +
-              '). تبدأ برضه؟',
-            'ابدأ برضه',
+              STR('turn.missing_example') +
+              miss.slice(0, 3).join('\u060C ') +
+              STR('turn.still_start'),
+            STR('turn.start_anyway'),
             go,
           )
         : go(),
     );
   else if (miss.length)
     ask(
-      'ناقص أسئلة/إجابات: ' + miss.length + ' (مثلاً: ' + miss.slice(0, 3).join('، ') + '). تبدأ برضه؟',
-      'ابدأ برضه',
+      STR('turn.missing_many') + miss.length + STR('turn.example_open') + miss.slice(0, 3).join('\u060C ') + STR('turn.still_start'),
+      STR('turn.start_anyway'),
       go,
     );
   else go();
@@ -215,7 +215,7 @@ function finish(ok, p, x) {
     const m = Math.min(rem(0), rem(1));
     if (m === 3 && !S.w3) {
       S.w3 = 1;
-      setTimeout(() => toast('آخر 3 أسئلة!'), 1300);
+      setTimeout(() => toast(STR('turn.last_three')), 1300);
     }
   }
   if (rem(0) + rem(1) === 0) S.view = 'over';
@@ -245,7 +245,7 @@ function wrong() {
     tStart();
     save();
     render();
-    fx(false, 0, 'معلومة تالية');
+    fx(false, 0, STR('turn.next_clue'));
   } else if (S.chal && !c.ans && pts() > 0) {
     c.cp = Math.max(1, Math.ceil(pts() / 2));
     c.chal = 1;
@@ -254,7 +254,7 @@ function wrong() {
     jingle(0);
     save();
     render();
-    fx(false, 0, 'غلط');
+    fx(false, 0, STR('mini.answer.wrong'));
   } else {
     finish(false, 0);
     jingle(0);
