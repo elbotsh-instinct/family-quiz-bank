@@ -2,30 +2,33 @@
  "_note": "How many Arabic literals each file still carries outside the strings layer. A count is what the file holds today: it can only go down, the way the CSS budgets work. When an area is migrated the number drops in the same commit. Every file in src/js that carries Arabic is listed here, so a new one cannot arrive unnoticed. A file listed under _excluded is content, named with its reason, and carries no wording; the count is advisory and the per-file zero rule is the measure.",
  "files": {
   "00-diag.js": 0,
-  "02-state-and-storage.js": 12,
+  "02-state-and-storage.js": 0,
   "04-timer-and-break.js": 0,
-  "05-turn-flow.js": 15,
-  "06-lifelines-undo-import.js": 21,
+  "05-turn-flow.js": 0,
+  "06-lifelines-undo-import.js": 0,
   "07-feedback-and-modals.js": 0,
-  "08-themes-and-effects.js": 12,
+  "08-themes-and-effects.js": 0,
   "09-display-sync-and-toolbar.js": 0,
   "10-topbar-teams-split.js": 0,
-  "11-bank-check-and-final-export.js": 69,
-  "12-bank-backup-and-seen.js": 18,
+  "11-bank-check-and-final-export.js": 0,
+  "12-bank-backup-and-seen.js": 0,
   "13-mini-games.js": 0,
-  "15-home.js": 17,
+  "15-home.js": 0,
   "16-bank-sync.js": 0,
-  "17-app-update.js": 46,
-  "18-flow.js": 61,
+  "17-app-update.js": 0,
+  "18-flow.js": 0,
   "18b-mode-board.js": 0,
-  "19-board-and-turns.js": 40,
+  "19-board-and-turns.js": 0,
   "20-settings.js": 0,
   "23-pictures.js": 0,
-  "24-wheel.js": 20
+  "24-wheel.js": 0
  },
  "_excluded": {
   "13a-mini-content.js": "The topics, prompts, words and letters the quick games draw from. The family edits this as content, not as interface wording, so it lives in its own file and is read through the game code.",
   "01-data-and-bank-model.js": "The sample bank and the bank model. The questions are content the family edits, and both the export and its test read this file by name (the export's source slice between const SAMPLE= and const TYS=), so it stays where it is and carries no interface wording.",
-  "00d-names.js": "The name pools the game fills a team from. t543 asserts this file holds them, and they are content the family reads as names, not interface wording."
+  "00d-names.js": "The name pools the game fills a team from. t543 asserts this file holds them, and they are content the family reads as names, not interface wording.",
+  "11a-bank-content.js": "The spellings the paste parser accepts for difficulty and category names, and the example block the paste box shows. The family edits both as content, so they live apart from the parser and are excluded from the wording count.",
+  "24a-wheel-content.js": "The ready-made punishments the wheel starts with. The family replaces them from the settings screen, so they are content, not wording, and live apart from the wheel's code.",
+  "15a-home-content.js": "content, not wording: the photo credits and the release notes the home screen lists, plus the team-name prefix the code strips"
  }
 }
