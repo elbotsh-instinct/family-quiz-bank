@@ -13,7 +13,7 @@ function diagClock(t) {
   return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
 }
 function diagText() {
-  if (!DIAG.list.length) return 'لا توجد أخطاء مسجلة';
+  if (!DIAG.list.length) return STR('diag.empty');
   return DIAG.list
     .map(function (x) {
       return diagClock(x.t) + ' · ' + x.w + ' · ' + x.m;
@@ -42,11 +42,11 @@ function diagOpen() {
           );
         })
         .join('')
-    : '<p>لا توجد أخطاء مسجلة</p>';
+    : '<p>' + STR('diag.empty') + '</p>';
   modal(
-    '<h3>سجل الأخطاء</h3><div style="max-height:52vh;overflow:auto;text-align:right">' +
+    '<h3>' + STR('diag.title') + '</h3><div style="max-height:52vh;overflow:auto;text-align:right">' +
       rows +
-      '</div><div class="btns"><button class="ok" onclick="diagCopy()">نسخ</button><button onclick="closeModal()">تمام</button></div>',
+      '</div><div class="btns"><button class="ok" onclick="diagCopy()">' + STR('diag.copy') + '</button><button onclick="closeModal()">' + STR('settings.button.ok') + '</button></div>',
   );
 }
 function diagCopy() {
