@@ -1,14 +1,14 @@
-const {launch}=require('./cdp.js');
+const {launch}=require('./cdp.js');const waitFor=require('./waitfor.js');
 (async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const b=await launch(1280,900,process.argv[2],true);const J=b.ev;await sl(1500);
 await J("window.__e='';window.onerror=(m)=>{window.__e+=m+';'};HIST.length=0;sample();S.names=['فريق الصقور','فريق النمور'];start();0");await sl(500);
 // 1 history
-await J("S.view='board';S.score=[100,100];snap();S.view='over';S.hsv=0;render();0");await sl(400);
+await J("S.view='board';S.score=[100,100];snap();S.view='over';S.hsv=0;render();0");await waitFor(J,"HIST.length>=1","1");
 console.log('1a pushed',await J("HIST.length+' w='+HIST[0].w+' hsv='+S.hsv"));
 await J("tieWin(0);0");console.log('1b tiebreak',await J("'w='+HIST[0].w+' s='+HIST[0].s+' n='+HIST.length"));
 await J("undo();0");console.log('1c undo tiebreak',await J("S.view+' w='+HIST[0].w+' s='+HIST[0].s+' n='+HIST.length"));
 await J("undo();0");console.log('1d undo to board',await J("S.view+' n='+HIST.length+' hsv='+S.hsv"));
-await J("S.view='over';render();0");await sl(400);console.log('1e again over',await J("HIST.length+' hsv='+S.hsv"));
+await J("S.view='over';render();0");await waitFor(J,"S.hsv===1","1");console.log('1e again over',await J("HIST.length+' hsv='+S.hsv"));
 // 2 display answer
 await J("start();0");await sl(300);
 await J("window.__m=[];pub=function(m){window.__m.push(m)};0");
