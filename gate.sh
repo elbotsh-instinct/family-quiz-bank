@@ -7,7 +7,11 @@
 # runs them one after another, and at the end says which groups ran, which passed, which failed and which never
 # ran, and exits non-zero unless every test in check.sh actually reported PASS.
 #
-#   ./gate.sh              run or resume the whole gate, then print the verdict
+#   bash gate.sh           run or resume the whole gate, then print the verdict
+#   (also fine: ./gate.sh, if the file kept its executable bit)
+#
+# It calls check.sh through bash, never through the executable bit: a tree restored from a backup branch comes
+# back 644, and a mode bit is not something to depend on for the gate to run at all.
 #   ./gate.sh bank.json    same, against a given bank
 #
 # One test per group by default, on evidence: t320, t380 and t430 each passed alone and failed inside a six-test
@@ -48,7 +52,7 @@ okf() { grep -q "^ALL CHECKS PASSED" "$1"; }
 if [ -f "$OUT/prep.txt" ] && okf "$OUT/prep.txt"; then
   echo "PREP   cached (build and static checks already passed for this tree)"
 else
-  FQ_ONLY="__none__" timeout "$TMO" ./check.sh "$BANK" > "$OUT/prep.txt" 2>&1
+  FQ_ONLY="__none__" timeout "$TMO" bash ./check.sh "$BANK" > "$OUT/prep.txt" 2>&1
   rc=$?
   if [ $rc -eq 124 ]; then echo "PREP   DID NOT FINISH within ${TMO}s"; elif okf "$OUT/prep.txt"; then echo "PREP   passed"; else echo "PREP   FAILED"; grep "^FAIL" "$OUT/prep.txt" | head -5; fi
 fi
@@ -61,7 +65,7 @@ run_group() { # $1 = group number, $2.. = tests
   local ids="$*"
   local f="$OUT/group$g.txt"
   if [ -f "$f" ] && okf "$f"; then echo "G$g     cached  ($ids)"; return 0; fi
-  FQ_SKIP_PREP=1 FQ_ONLY="$ids" timeout "$TMO" ./check.sh "$BANK" > "$f" 2>&1
+  FQ_SKIP_PREP=1 FQ_ONLY="$ids" timeout "$TMO" bash ./check.sh "$BANK" > "$f" 2>&1
   local rc=$?
   if [ $rc -eq 124 ]; then
     if [ $# -gt 1 ]; then
