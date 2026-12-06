@@ -18,21 +18,15 @@ function bbFile(f) {
           JSON.stringify({ at: Date.now(), v: j.version || '', src: 'manual' }),
         );
       } catch (e) { diag('12-bank-backup-and-seen.js:20', e); }
-      BB.msg =
-        'اتحمّل ملف البنك (' +
-        String(j.version || '') +
-        '): ' +
-        j.cats.reduce(
-          (a, c) => a + ['easy', 'medium', 'hard'].reduce((b, t) => b + (c[t] || []).length, 0),
-          0,
-        ) +
-        ' سؤال في ' +
-        j.cats.length +
-        ' كاتيجوري. دوس وزّع عشوائي.';
+      BB.msg = STR('backup.bank_loaded', {
+        version: String(j.version || ''),
+        n: None,
+        cats: j.cats.length,
+      });
       BB.ok = true;
     } catch (e) {
       BB.snap = null;
-      BB.msg = 'الملف مش بنك أسئلة صالح';
+      BB.msg = STR('backup.bad_bank');
       BB.ok = false;
     }
     render();
@@ -84,7 +78,7 @@ function seenClear() {
   try {
     localStorage.removeItem(SEENK);
   } catch (e) { diag('12-bank-backup-and-seen.js:63', e); }
-  BB.msg = 'اتصفّر سجل الأسئلة اللي اتسألت قبل كده';
+  BB.msg = STR('backup.seen_cleared');
   BB.ok = true;
   render();
 }
@@ -189,7 +183,7 @@ function bbApply() {
   if (prog()) return;
   const sn = BB.snap;
   if (!sn) {
-    BB.msg = 'اختار ملف البنك الأول';
+    BB.msg = STR('backup.pick_bank_first');
     BB.ok = false;
     render();
     return;
@@ -208,7 +202,7 @@ function bbApply() {
     return a;
   };
   const TN = ['easy', 'medium', 'hard'],
-    TA = ['سهل', 'وسط', 'صعب'],
+    TA = [STR('level.easy'), STR('level.medium'), STR('level.hard')],
     tierOf = (d) => Math.min(2, Math.floor((d * 3) / NR()));
   const nb = [0, 1].map((t) => S.bank[t].map((a) => a.slice())),
     miss = [];
@@ -219,7 +213,7 @@ function bbApply() {
       ? q.clues.filter((x) => x.trim()).length >= 3 && q.a.trim()
       : q.q.trim() && q.a.trim();
   // 9.52: one answer per board. Pairs that matter cross topics and tiers (two questions answering
-  // الإسماعيلية, two answering القاهرة), so a pool-level rule cannot see them. Every placement,
+  // Ismailia, two answering Cairo), so a pool-level rule cannot see them. Every placement,
   // main or alternate, skips an answer already on this board, including the other team's copy. The
   // preference is greedy and falls back to a repeat only when the board cannot otherwise fill, which is
   // what keeps a verdict topic (two distinct answers) from emptying a cell.
@@ -234,7 +228,7 @@ function bbApply() {
   ACT().forEach((c) => {
     const sc = idx[c];
     if (!sc) {
-      miss.push(CATS[c] + ': مش موجودة في الملف');
+      miss.push(STR('backup.category_missing', {cat: CATS[c]}));
       return;
     }
     for (let tr = 0; tr < 3; tr++) {
@@ -259,7 +253,7 @@ function bbApply() {
       // first rather than wiping the history, which is what the family noticed as repeats.
       seenOrder(c, pool);
       if (pool.length < need) {
-        miss.push(`${CATS[c]} (${TA[tr]}): المتاح ${pool.length} والمطلوب ${need}`);
+        miss.push(STR('backup.pool_line', {cat: CATS[c], level: TA[tr], have: pool.length, need: need}));
         continue;
       }
       const cells = [];
@@ -294,10 +288,10 @@ function bbApply() {
   if (typeof picWarmBoard === 'function') picWarmBoard();
   BB.ok = !miss.length;
   BB.msg =
-    `اتوزع أسئلة أساسية: ${filled}، وبدائل للتغيير: ${alts}، من غير تكرار، والفريقين متساويين.` +
-    (miss.length ? ` ناقص: ${miss.join(' | ')}` : '');
+    STR('backup.spread_done', {filled: filled, alts: alts}) +
+    (miss.length ? STR('backup.missing', {list: miss.join(' | ')}) : '');
   render();
 }
 function bbBox() {
-  return `<div class="card" style="margin-top:14px"><b>بنك أسئلة كبير (اختياري)</b><div class="hintx">اختار ملف بنك أسئلة (JSON فيه cats بـ easy / medium / hard). اللعبة بتختار عشوائي لكل خانة من غير تكرار وبتجهز سؤال بديل لزرار "غيّر السؤال". لو الصفوف أكتر من 3 بتتوزع المستويات على الصفوف بالترتيب. تقدر تدوس وزّع تاني لتوزيع جديد.</div><div class="btns"><button type="button" onclick="document.getElementById('bbf').click()">اختار ملف البنك</button><input type="file" id="bbf" hidden accept=".json,application/json" onchange="bbFile(this.files[0])"><button type="button" class="ok" ${BB.snap ? '' : 'disabled'} onclick="bbApply()">وزّع عشوائي</button><button type="button" onclick="seenClear()">صفّر سجل الأسئلة اللي اتسألت</button></div>${BB.msg ? `<div class="${BB.ok ? 'okw' : 'dupw'}">${E(BB.msg)}</div>` : ''}</div>`;
+  return `<div class="card" style="margin-top:14px"><b>${STR('backup.card_title')}</b><div class="hintx">${STR('backup.card_hint')}</div><div class="btns"><button type="button" onclick="document.getElementById('bbf').click()">${STR('backup.pick_bank_button')}</button><input type="file" id="bbf" hidden accept=".json,application/json" onchange="bbFile(this.files[0])"><button type="button" class="ok" ${BB.snap ? '' : 'disabled'} onclick="bbApply()">${STR('backup.spread_button')}</button><button type="button" onclick="seenClear()">${STR('backup.clear_seen_button')}</button></div>${BB.msg ? `<div class="${BB.ok ? 'okw' : 'dupw'}">${E(BB.msg)}</div>` : ''}</div>`;
 }
