@@ -119,3 +119,20 @@
     max-width: 18vw;
   }
 }
+
+/* 9.59: on a short phone the picture is capped by the room the screen really has, so the whole picture is on
+   screen instead of its bottom falling below the card. Measured on 9.58 at 360x640: 243 px of the picture were
+   under the fold; at 320x568, 325 px. Taller screens keep 9.58's numbers. */
+@media (max-height: 760px) {
+  html[data-view='q'] .pics.one .pic {
+    max-height: 16vh;
+    max-width: min(52vw, 220px);
+  }
+  html[data-view='q'] .pics.one .pic.tall {
+    max-height: 18vh;
+    max-width: min(34vw, 150px);
+  }
+  html[data-view='q'] .pics {
+    margin: 4px auto 2px;
+  }
+}
