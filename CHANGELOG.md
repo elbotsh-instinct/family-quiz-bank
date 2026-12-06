@@ -5,6 +5,27 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.58] - 2026-12-06 (build 958)
+
+### Changed
+
+- Every word on every screen now comes from one strings table (`src/js/00e-strings.js`): 21 files carried 832
+  Arabic literals and now carry none, with six content files named and excluded for a reason. The page is the same
+  page; the wording has one home, so a rewrite of the instructions is one file and not thirty.
+- `gate.sh` is the one entry point for the whole gate and one verdict: it runs every test check.sh knows about, one
+  per call, and a test that never printed PASS counts as never ran. It calls check.sh through `bash`, so a tree
+  restored without executable bits still runs.
+- The five update tests (t410, t411, t535, t536, t537) are back in check.sh. They had been in the tree but not in
+  the runner since 9.53, which is how they stayed silent. t410 now checks the worker's own decisions
+  deterministically, with no browser and no stopwatch; the other four drive a real service worker through an
+  update, a CDN skew, an offline load and the cache cleanup.
+
+### Fixed
+
+- A strings regression the gate caught: the settings file picker carried `toast(STR(...))` inside an `onchange`
+  attribute, a new inline handler and a global looked up at click time. The handler is a plain `bbFile(...)` call
+  again and the confirmation is shown by `bbFile` itself.
+
 ## [Unreleased]
 
 - Repository state: app 9.52 (build 952); the live question bank is v277, 3,511 items. The bank is published on its own schedule, so the live bank runs ahead of the built-in one.
