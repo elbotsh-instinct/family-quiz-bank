@@ -106,7 +106,7 @@ window.addEventListener('resize', () => { setTimeout(picFitView, 150); setTimeou
 function picErr(el) {
   const d = document.createElement('div');
   d.className = 'pic nopic';
-  d.textContent = 'صورة غير متاحة'; // never show the description: it can hold the answer
+  d.textContent = STR('pictures.unavailable'); // never show the description: it can hold the answer
   d.setAttribute('role', 'img');
   // 9.57: remember which picture the box stands for, so a picture that arrives later replaces the box instead of
   // leaving a dead placeholder on the screen for the rest of the question.
@@ -125,7 +125,7 @@ function picNeed(ids) {
           const im = document.createElement('img');
           im.className = 'pic';
           im.dataset.pid = id;
-          im.alt = 'صورة';
+          im.alt = STR('pictures.label');
           im.src = u;
           im.draggable = false;
           im.onload = () => picFit(im);
@@ -145,7 +145,7 @@ function qPics(q) {
   const one = q.imgs.length === 1;
   const parts = q.imgs.map((id, i) => {
     // never the bank's ialt: for flags, places and word pictures it is the answer itself
-    const alt = one ? 'صورة السؤال' : 'صورة ' + (i + 1);
+    const alt = one ? STR('pictures.question_label') : STR('pictures.prefix') + (i + 1);
     const u = PIC.urls[id];
     if (!u) need.push(id);
     const op = i > 0 ? `<span class="pop" aria-hidden="true">${E((q.ops && q.ops[i - 1]) || (q.ops && q.ops.length ? '' : '+'))}</span>` : '';
