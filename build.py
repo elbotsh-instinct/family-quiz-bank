@@ -125,6 +125,12 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8', newline='') as f:
         f.write(page)
+    # The root page and the built page have to be the same file. The handover carries the root index.html and the
+    # site serves dist/, so a tree where the two disagree ships one page and publishes another. It is written here,
+    # from the same string, so they cannot drift; check.sh compares the two files on every run as well.
+    if os.path.abspath(out_dir) != os.path.abspath(HERE):
+        with open(os.path.join(HERE, 'index.html'), 'w', encoding='utf-8', newline='') as f:
+            f.write(page)
     with open(os.path.join(out_dir, 'version.json'), 'w', encoding='utf-8') as f:
         mv = os.path.join(HERE, 'minversion.txt')  # lowest build that must update; 0 = none
         minv = int(read(mv).strip() or 0) if os.path.exists(mv) else 0
