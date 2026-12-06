@@ -1,17 +1,6 @@
-// PUNISHMENT WHEEL (optional, off by default). Settings > الشكل والشاشة > "عجلة العقاب".
+// PUNISHMENT WHEEL (optional, off by default). Settings > look and screen > the punishment wheel.
 // On the result screen it adds a button. The wheel spins with transform only, and just jumps to the result when reduce-motion is on.
-const WHEEL_DEF = [
-  'يقلّد صوت حيوان 10 ثواني',
-  'يرقص 15 ثانية',
-  'يحكي نكتة',
-  'يغني مقطع من أغنية',
-  'يعمل شاي أو عصير للكل',
-  'يقول 3 حاجات بيحبها في الفريق التاني',
-  'يقلّد حد من العيلة والكل يخمّن مين',
-  'يمشي زي القطة لحد الكنبة',
-  'يعد من 20 لـ 1 بسرعة من غير غلطة',
-  'يقول حكمة بصوت المذيع',
-];
+// WHEEL_DEF (the ready-made punishments) lives in 24a-wheel-content.js.
 const wheelList = () => {
   const l = Array.isArray(CFG.whl) ? CFG.whl.map((x) => String(x).trim()).filter(Boolean) : [];
   return l.length >= 2 ? l.slice(0, 12) : WHEEL_DEF;
@@ -34,10 +23,10 @@ let WHS = { spin: false, i: -1, rot: 0 };
 function wheelRender() {
   const s = S.score,
     w = s[0] === s[1] ? null : s[0] > s[1] ? 0 : 1;
-  const who = w === null ? '' : `<div class="fq-wh-who">العقاب على: ${bn(1 - w)}</div>`;
+  const who = w === null ? '' : `<div class="fq-wh-who">${STR('wheel.who', {team: bn(1 - w)})}</div>`;
   WHS = { spin: false, i: -1, rot: 0 };
   modal(
-    `<h3>عجلة العقاب</h3>${who}<div class="fq-wh-box"><div class="fq-wh-ptr" aria-hidden="true"></div>${wheelSVG(wheelList().length)}</div><div class="fq-wh-res" id="whres" aria-live="polite">دوس لفّ</div><div class="btns"><button class="ok" id="whgo" data-action="wheel.spin">لفّ</button><button data-action="wheel.close">تمام</button></div>`,
+    `<h3>${STR('settings.wheel.title')}</h3>${who}<div class="fq-wh-box"><div class="fq-wh-ptr" aria-hidden="true"></div>${wheelSVG(wheelList().length)}</div><div class="fq-wh-res" id="whres" aria-live="polite">${STR('wheel.tap_spin')}</div><div class="btns"><button class="ok" id="whgo" data-action="wheel.spin">${STR('wheel.spin')}</button><button data-action="wheel.close">${STR('settings.button.ok')}</button></div>`,
   );
 }
 function wheelSpin() {
@@ -60,7 +49,7 @@ function wheelSpin() {
     if (res) res.textContent = L[WHS.i];
     if (go) {
       go.disabled = false;
-      go.textContent = 'لفّة تانية';
+      go.textContent = STR('wheel.spin_again');
     }
     try {
       jingle(1);
@@ -85,7 +74,7 @@ function wheelSpin() {
 }
 function wheelEdit() {
   modal(
-    `<h3>عقوبات العجلة</h3><div class="hintx">كل سطر عقوبة (من 2 لـ 12). سيبها فاضية للعقوبات الجاهزة.</div><textarea id="whta" class="fq-wh-ta" rows="9" maxlength="900" aria-label="عقوبات العجلة">${E((Array.isArray(CFG.whl) ? CFG.whl : []).join('\n'))}</textarea><div class="btns"><button class="ok" data-action="wheel.save">احفظ</button><button data-action="modal.close">إلغاء</button></div>`,
+    `<h3>${STR('settings.wheel.items_title')}</h3><div class="hintx">${STR('wheel.items_hint')}</div><textarea id="whta" class="fq-wh-ta" rows="9" maxlength="900" aria-label="${STR('settings.wheel.items_title')}">${E((Array.isArray(CFG.whl) ? CFG.whl : []).join('\n'))}</textarea><div class="btns"><button class="ok" data-action="wheel.save">${STR('wheel.save')}</button><button data-action="modal.close">${STR('settings.button.cancel')}</button></div>`,
   );
 }
 function wheelSave() {
@@ -96,13 +85,13 @@ function wheelSave() {
     .filter(Boolean)
     .slice(0, 12);
   if (l.length === 1) {
-    toast('اكتب عقوبتين على الأقل');
+    toast(STR('wheel.toast.need_two'));
     return;
   }
   CFG.whl = l;
   saveCfg();
   closeModal();
-  toast(l.length ? 'اتحفظت العقوبات' : 'رجعت العقوبات الجاهزة');
+  toast(l.length ? STR('wheel.toast.saved') : STR('wheel.toast.reset'));
 }
 
 // The wheel is a mode (00c-extras.js): a flow mode, exclusive, and it changes nothing in the game, so undo
