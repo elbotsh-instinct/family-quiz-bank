@@ -104,11 +104,11 @@ function bankSync(manual) {
           JSON.stringify({ at: BB.at, v: j.version || '', src: 'online' }),
         );
       } catch (e) { diag('16-bank-sync.js:79', e); }
-      if (manual) toast('اتحدّثت الأسئلة');
+      if (manual) toast(STR('sync.toast.updated'));
     })
     .catch(() => {
       BB.fail = true;
-      if (manual) toast('مفيش إنترنت. شغالين على النسخة المحفوظة');
+      if (manual) toast(STR('sync.toast.offline'));
     })
     .then(() => {
       BB.busy = false;
@@ -122,11 +122,11 @@ function bankWhen() {
       t = d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }),
       day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
       diff = Math.round((day(n) - day(d)) / 864e5);
-    if (diff <= 0) return 'الأسئلة اتحدّثت النهارده ' + t;
-    if (diff === 1) return 'الأسئلة اتحدّثت إمبارح ' + t;
-    return 'الأسئلة اتحدّثت ' + d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
+    if (diff <= 0) return STR('sync.when.today') + t;
+    if (diff === 1) return STR('sync.when.yesterday') + t;
+    return STR('sync.when.date') + d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' });
   } catch (e) {
-    return 'الأسئلة اتحدّثت';
+    return STR('sync.when.now');
   }
 }
 function bankStatusHTML(id) {
@@ -135,20 +135,20 @@ function bankStatusHTML(id) {
   const v = BB.snap && BB.snap.version ? ` (${E(BB.snap.version)})` : '';
   if (BB.busy) {
     cls = 'wait';
-    txt = 'بيتحدّث...';
+    txt = STR('sync.status.loading');
   } else if (!BB.snap) {
-    txt = 'مفيش أسئلة محمّلة';
+    txt = STR('sync.status.empty');
   } else if (BB.src === 'online') {
     cls = 'ok';
     txt = bankWhen();
   } else if (BB.src === 'manual') {
-    txt = 'ملف اخترتوه بإيدكم';
+    txt = STR('sync.src.manual');
   } else if (BB.src === 'cache') {
-    txt = 'نسخة محفوظة على الجهاز (من غير نت)';
+    txt = STR('sync.src.cache');
   } else {
-    txt = 'الأسئلة المدمجة في اللعبة (من غير نت)';
+    txt = STR('sync.src.embedded');
   }
-  return `<div class="fsync" id="${id}"><i class="sdot ${cls}"></i><span>${txt}</span><button type="button" class="fref" ${BB.busy ? 'disabled' : ''} onclick="bankSync(true)">تحديث</button></div>`;
+  return `<div class="fsync" id="${id}"><i class="sdot ${cls}"></i><span>${txt}</span><button type="button" class="fref" ${BB.busy ? 'disabled' : ''} onclick="bankSync(true)">${STR('sync.button.refresh')}</button></div>`;
 }
 function bankStatusRender(full) {
   ['fsync', 'fsync2'].forEach((id) => {
