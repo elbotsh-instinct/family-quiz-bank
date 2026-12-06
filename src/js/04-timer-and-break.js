@@ -83,7 +83,7 @@ let BRK = false;
 function breakUI() {
   if (SPL) return;
   if (S.view !== 'q') {
-    toast('الاستراحة وقت السؤال');
+    toast(STR('timer.break_at_question'));
     return;
   }
   BRK = tmr.run;
@@ -106,7 +106,7 @@ function pauseOv(on) {
   o.id = 'pz';
   o.className = 'pz';
   o.innerHTML =
-    '<div><div class="pi">'+ico('pause')+'</div><div class="pt">استراحة</div><div class="ph">الوقت واقف · دوس في أي مكان للمتابعة</div></div>';
+    '<div><div class="pi">'+ico('pause')+'</div><div class="pt">' + STR('timer.break') + '</div><div class="ph">' + STR('timer.paused_hint') + '</div></div>';
   o.addEventListener('pointerdown', () => {
     pauseOv(false);
     if (BRK && S.view === 'q' && !tmr.run) tResume();
@@ -139,7 +139,7 @@ function paintTimer() {
   const b = document.getElementById('tg');
   if (b) {
     b.innerHTML = tmr.run ? IPAU : IPLY;
-    b.setAttribute('aria-label', tmr.run ? 'إيقاف الوقت' : 'تشغيل الوقت');
-    b.title = tmr.run ? 'إيقاف الوقت' : 'تشغيل الوقت';
+    b.setAttribute('aria-label', tmr.run ? STR('timer.pause') : STR('timer.resume'));
+    b.title = tmr.run ? STR('timer.pause') : STR('timer.resume');
   }
 }
