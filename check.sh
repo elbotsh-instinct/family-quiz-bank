@@ -70,8 +70,8 @@ else bad "bank validator: bank_validate.py is not in the tree"; fi
 python3 hexcheck.py || F=1
 # css ownership: new css files must be namespaced, and the unprefixed count may only go down (seam 3)
 python3 css_scope.py || F=1
-# name written once: only src/js/02 may hold the literal game name
-n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/02-state-and-storage.js " ] && ok "game name written in one place (APP_NAME)" || bad "game name found in: $n"
+# name written once: only the strings table may hold the literal game name; APP_NAME reads it
+n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/00e-strings.js " ] && ok "game name written in one place (APP_NAME)" || bad "game name found in: $n"
 n=$(grep -rlE "الطاولة|المليونير|مينيجيمز" src | grep -v "src/js/00d-names.js" | tr '\n' ' '); [ -z "$n" ] && ok "mode names written in one place (FQ.names)" || bad "mode names found in: $n"
 # 2 play tests
 want(){ [ -z "$FQ_ONLY" ] || echo " $FQ_ONLY " | grep -q " $1 "; }  # FQ_ONLY="t63 t66" runs only those tests
