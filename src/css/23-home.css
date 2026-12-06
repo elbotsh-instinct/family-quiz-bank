@@ -804,3 +804,27 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) #app 
   display: block;
   width: fit-content;
 }
+
+/* 9.59: at 320 px wide the home side column was 342 px inside a 319 px screen, so three tiles hung 22 px off the
+   left edge. Cause: two 1fr columns cannot shrink below their unwrapped label, and the labels were nowrap. Fix:
+   the columns may shrink (minmax 0), the tile label may wrap to two lines, and the side padding gives way under
+   360 px. Two columns stay: that is the look of the home. 360 px and wider are untouched by the padding rule. */
+html.fq-lay .hgrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html.fq-lay .home .htile span {
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+@media (max-width: 359px) {
+  html.fq-lay .home .hside {
+    padding-inline: 14px;
+  }
+  html.fq-lay .htile {
+    padding: 0 10px;
+    gap: 8px;
+    font-size: 17px;
+  }
+}
