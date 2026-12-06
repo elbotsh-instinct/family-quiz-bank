@@ -2,11 +2,11 @@
 // Question validation, paste import, final-file export, category settings
 
 // ---- question validation + paste import
-const DAL = { سهل: 0, متوسط: 1, وسط: 1, صعب: 2 };
+// DAL (the difficulty words the parser accepts) lives in 11a-bank-content.js.
 const TIERD = (v) => {
   v = String(v)
     .trim()
-    .replace(/[٠-٩]/g, (x) => '٠١٢٣٤٥٦٧٨٩'.indexOf(x));
+    .replace(/[\u0660-\u0669]/g, (x) => '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(x));
   if (DAL[v] != null) return DAL[v];
   const m = v.match(/(\d)$/);
   return m && +m[1] >= 1 && +m[1] <= NRMAX ? +m[1] - 1 : undefined;
@@ -15,70 +15,45 @@ const CAL = (c) => {
   c = String(c || '').trim();
   let i = CATS.indexOf(c);
   if (i >= 0) return i;
-  const m = {
-    كورة: 3,
-    'كرة القدم': 3,
-    'كرة قدم': 3,
-    'كوره قدم': 3,
-    معلومات: 5,
-    'من انا': 6,
-    'من أنا؟': 6,
-    الدين: 0,
-    ألغاز: 4,
-    الغاز: 4,
-    'الغاز ': 4,
-    'صح او غلط': 8,
-    'صح أو غلط': 8,
-    'صح وغلط': 8,
-    'صح/خطأ': 8,
-    'كمل المثل': 9,
-    'اكمل المثل': 9,
-    أكمل: 9,
-    رتب: 7,
-    دخيل: 10,
-    ايموجي: 11,
-    'رتب حروف': 12,
-    'ترتيب الحروف': 12,
-    رتّب: 7,
-  };
+  const m = CALIAS;
   return m[c] != null ? m[c] : -1;
 };
 const place = (c, d) => `(${CATS[c]} - ${dnl(d)})`;
 function chkQ(q, c, d, alt) {
   const e = [],
     w = [],
-    p = place(c, d) + (alt ? ' بديل' : '');
-  if (!q) return { e: [`ناقص سؤال ${p}`], w };
+    p = place(c, d) + (alt ? STR('check.alt_suffix') : '');
+  if (!q) return { e: [STR('check.missing_question', {place: p})], w };
   const who = c === WHO;
   const ty = tyOf(q.ty);
-  if (q.ty && !ty) e.push(`${p}: نوع سؤال مش معروف (ترتيب / صح أو غلط / كمّل / الدخيل)`);
+  if (q.ty && !ty) e.push(STR('check.unknown_type', {place: p}));
   if ((ty === 'ord' || ty === 'odd') && (q.it || []).length < 3)
-    e.push(`${p}: ${TYL[ty]} محتاج 3 عناصر على الأقل (ع: عنصر | عنصر | ...)`);
+    e.push(STR('check.needs_three', {place: p, type: TYL[ty]}));
   if (
     ty === 'odd' &&
     q.a &&
     (q.it || []).length &&
     !(q.it || []).map((x) => String(x).trim()).includes(String(q.a).trim())
   )
-    e.push(`${p}: الدخيل لازم يبقى واحد من العناصر بالظبط`);
-  if (ty === 'tf' && q.a && !/^(صح|غلط|خطأ|خطا)/.test(String(q.a).trim()))
-    e.push(`${p}: إجابة صح أو غلط لازم تبدأ بكلمة صح أو غلط`);
+    e.push(STR('check.odd_one_out', {place: p}));
+  if (ty === 'tf' && q.a && !/^(\u0635\u062d|\u063a\u0644\u0637|\u062e\u0637\u0623|\u062e\u0637\u0627)/.test(String(q.a).trim()))
+    e.push(STR('check.tf_answer', {place: p}));
   if (ty === 'fill' && q.q && !/(\.\.\.|…|_{2,})/.test(q.q))
-    w.push(`${p}: سؤال كمّل من غير ... مكان الناقص`);
+    w.push(STR('check.fill_dots', {place: p}));
   if (who) {
     const cl = (q.clues || []).filter((x) => String(x).trim());
-    if (cl.length < 3) e.push(`${p}: لازم 3 معلومات (الأصعب للأسهل)`);
-  } else if (!String(q.q || '').trim()) e.push(`${p}: السؤال فاضي`);
-  if (!String(q.a || '').trim()) e.push(`${p}: مفيش إجابة`);
+    if (cl.length < 3) e.push(STR('check.needs_three_clues', {place: p}));
+  } else if (!String(q.q || '').trim()) e.push(STR('check.empty_question', {place: p}));
+  if (!String(q.a || '').trim()) e.push(STR('check.no_answer', {place: p}));
   const ch = (q.ch || []).map((x) => String(x).trim()).filter(Boolean);
   if (ch.length) {
-    if (ch.length !== 4 && ty !== 'tf') w.push(`${p}: الاختيارات ${ch.length} بدل 4`);
+    if (ch.length !== 4 && ty !== 'tf') w.push(STR('check.choices_count', {place: p, n: ch.length}));
     if (q.a && ty !== 'tf' && !ch.includes(String(q.a).trim()))
-      w.push(`${p}: الإجابة مش مكتوبة زي أحد الاختيارات بالظبط (مش مشكلة لو ده مقصود)`);
-    if (new Set(ch).size !== ch.length) e.push(`${p}: اختيارات مكررة`);
+      w.push(STR('check.answer_not_in_choices', {place: p}));
+    if (new Set(ch).size !== ch.length) e.push(STR('check.duplicate_choices', {place: p}));
   } else if (!who && ty !== 'tf' && ty !== 'odd')
-    w.push(`${p}: مفيش اختيارات (مساعدة الاختيارات هتبان فاضية)`);
-  if (!who && ty !== 'tf' && !String(q.hint || '').trim()) w.push(`${p}: مفيش تلميح`);
+    w.push(STR('check.no_choices', {place: p}));
+  if (!who && ty !== 'tf' && !String(q.hint || '').trim()) w.push(STR('check.no_hint', {place: p}));
   return { e, w };
 }
 function chkBank(bank, onlyShape) {
@@ -103,7 +78,7 @@ function chkBank(bank, onlyShape) {
       if (cell && keyOf(cell)) {
         const k = keyOf(cell);
         if (seen[k]) {
-          e.push(`سؤال مكرر ${place(c, d)}`);
+          e.push(STR('check.duplicate_question', {place: place(c, d)}));
           s = 'x';
         }
         seen[k] = 1;
@@ -117,7 +92,7 @@ function chkBank(bank, onlyShape) {
         const k2 = keyOf(cell.alt);
         if (k2) {
           if (seen[k2]) {
-            e.push(`سؤال مكرر ${place(c, d)} بديل`);
+            e.push(STR('check.duplicate_question_alt', {place: place(c, d)}));
           }
           seen[k2] = 1;
         }
@@ -141,13 +116,13 @@ function parseText(txt) {
     const b = blk;
     blk = null;
     if (cc < 0 || dd < 0) {
-      errs.push('في سؤال قبل ما تحدد الفئة والمستوى (سطر ## الفئة | المستوى)');
+      errs.push(STR('check.no_category_line'));
       return;
     }
     let ty = '';
     if (b.n) {
       ty = tyOf(b.n);
-      if (!ty) errs.push(`نوع سؤال مش معروف: ${b.n} (ترتيب / صح أو غلط / كمّل / الدخيل)`);
+      if (!ty) errs.push(STR('check.unknown_type_line', {type: b.n}));
     }
     const o = {
       q: b.q || '',
@@ -160,17 +135,17 @@ function parseText(txt) {
     };
     if (!o.ch.length) o.ch = tych(o);
     let a = (b.j || '').trim();
-    if (/^[1-4١-٤]$/.test(a) && o.ch.length) {
-      const n = +String(a).replace(/[١-٤]/g, (x) => '١٢٣٤'.indexOf(x) + 1);
+    if (/^[1-4\u0661-\u0664]$/.test(a) && o.ch.length) {
+      const n = +String(a).replace(/[\u0661-\u0664]/g, (x) => '\u0661\u0662\u0663\u0664'.indexOf(x) + 1);
       a = o.ch[n - 1] || a;
     }
     o.a = a;
     const cell = bank[cc][dd];
     if (altNext || b.alt) {
-      if (cell.alt) errs.push(`أكتر من بديل في ${place(cc, dd)}`);
+      if (cell.alt) errs.push(STR('check.two_alts', {place: place(cc, dd)}));
       else cell.alt = o;
     } else if (cell.q !== undefined || (cell.a !== undefined && cell.a !== '')) {
-      errs.push(`أكتر من سؤال أساسي في ${place(cc, dd)} (اكتب كلمة بديل قبل الثاني)`);
+      errs.push(STR('check.two_main', {place: place(cc, dd)}));
     } else {
       const al = cell.alt;
       Object.assign(cell, o);
@@ -190,63 +165,62 @@ function parseText(txt) {
     }
     if (ln[0] === '(') continue;
     let m;
-    if ((m = ln.match(/^#+\s*(.+?)\s*[|،\-–:]\s*(.+)$/))) {
+    if ((m = ln.match(/^#+\s*(.+?)\s*[|\u060C\-–:]\s*(.+)$/))) {
       commit();
       const c = CAL(m[1]),
         d = TIERD(m[2]);
-      if (c < 0) errs.push(`فئة مش معروفة: ${m[1]}`);
-      if (d == null) errs.push(`مستوى مش معروف: ${m[2]} (سهل / متوسط / صعب)`);
+      if (c < 0) errs.push(STR('check.unknown_category', {name: m[1]}));
+      if (d == null) errs.push(STR('check.unknown_level', {name: m[2]}));
       cc = c;
       dd = d == null ? -1 : d;
       continue;
     }
-    if (/^(بديل|البديل)\s*:?\s*$/.test(ln)) {
+    if (/^(\u0628\u062f\u064a\u0644|\u0627\u0644\u0628\u062f\u064a\u0644)\s*:?\s*$/.test(ln)) {
       commit();
       altNext = true;
       continue;
     }
-    m = ln.match(/^(س|خ|ج|ت|ن|ع|م1|م2|م3)\s*[:：]\s*(.*)$/);
+    m = ln.match(/^(\u0633|\u062e|\u062c|\u062a|\u0646|\u0639|\u06451|\u06452|\u06453)\s*[:：]\s*(.*)$/);
     if (!m) {
-      errs.push(`سطر مش مفهوم: ${raw.slice(0, 30)}`);
+      errs.push(STR('check.unreadable_line', {line: raw.slice(0, 30)}));
       continue;
     }
     const k = m[1],
       v = m[2].trim();
     if (
-      (k === 'س' || k === 'م1') &&
+      (k === '\u0633' || k === '\u06451') &&
       blk &&
-      ((k === 'س' && blk.q !== undefined) || (k === 'م1' && blk.m1 !== undefined))
+      ((k === '\u0633' && blk.q !== undefined) || (k === '\u06451' && blk.m1 !== undefined))
     )
       commit();
     if (!blk) blk = {};
-    if (k === 'س') blk.q = v;
-    else if (k === 'خ')
+    if (k === '\u0633') blk.q = v;
+    else if (k === '\u062e')
       blk.ch = v
         .split(/\s*\|\s*/)
         .map((x) => x.trim())
         .filter(Boolean);
-    else if (k === 'ن') blk.n = v;
-    else if (k === 'ع')
+    else if (k === '\u0646') blk.n = v;
+    else if (k === '\u0639')
       blk.it = v
         .split(/\s*\|\s*/)
         .map((x) => x.trim())
         .filter(Boolean);
-    else if (k === 'ج') blk.j = v;
-    else if (k === 'ت') blk.t = v;
+    else if (k === '\u062c') blk.j = v;
+    else if (k === '\u062a') blk.t = v;
     else blk[k] = v;
   }
   commit();
   return { bank, errs };
 }
-const PTEMPLATE =
-  '## دين | سهل\nس: سؤال تجريبي؟\nخ: الأول | الثاني | الثالث | الرابع\nج: الثاني\nت: تلميح قصير\n\nبديل\nس: سؤال بديل؟\nخ: أ | ب | ج | د\nج: ب\n\n## من أنا | سهل\nم1: المعلومة الأصعب\nم2: معلومة أسهل\nم3: المعلومة الأسهل\nج: الاسم\n\n## جغرافيا | سهل\nن: صح أو غلط\nس: القاهرة عاصمة مصر\nج: صح\n\n## جغرافيا | متوسط\nن: ترتيب\nس: رتّب من الشمال للجنوب\nع: الإسكندرية | القاهرة | الأقصر | أسوان\nج: الإسكندرية ثم القاهرة ثم الأقصر ثم أسوان\n\n## ألغاز | سهل\nن: كمّل\nس: الباب اللي يفتح ... \nخ: بمفتاح | بالدق | بالحظ | بالصبر\nج: بمفتاح\n\n## معلومات عامة | سهل\nن: الدخيل\nس: مين الدخيل؟\nع: تفاح | موز | جزر | برتقال\nج: جزر\n\n(كمّل باقي الفئات والمستويات بنفس الشكل: ## الفئة | المستوى)';
+// PTEMPLATE (the example block the paste box shows) lives in 11a-bank-content.js.
 let PST = { txt: '', rep: null, show: false, msg: '' };
 function pstCheck() {
   const t = (PST.txt || '').trim();
   PST.rep = null;
   PST.msg = '';
   if (!t) {
-    PST.msg = 'الصق الأسئلة الأول';
+    PST.msg = STR('check.paste_first');
     pstRender();
     return;
   }
@@ -259,7 +233,7 @@ function pstJson(t) {
   try {
     const j = JSON.parse(t);
     if (j && j.cats) {
-      PST.msg = 'ده ملف البنك الكبير (cats). استخدمه من "اختيار البنك".';
+      PST.msg = STR('check.big_bank_file');
       pstRender();
       return;
     }
@@ -274,7 +248,7 @@ function pstJson(t) {
       bank = normBank([b, b])[0];
     } else throw 0;
   } catch (e) {
-    PST.msg = 'ملف JSON مش مفهوم';
+    PST.msg = STR('check.bad_json');
     pstRender();
     return;
   }
@@ -303,7 +277,7 @@ function pstApply() {
     S.bank = PST.both;
     save();
     PST.rep = null;
-    PST.msg = 'اتطبق على الفريقين';
+    PST.ok = true; PST.msg = STR('check.applied_both');
     render();
     return;
   }
@@ -313,7 +287,7 @@ function pstApply() {
   save();
   PST.rep = null;
   PST.txt = '';
-  PST.msg = `اتطبق على أسئلة ${nm(S.tab)} (اللي هيجاوبها)`;
+  PST.ok = true; PST.msg = STR('check.applied_team', {team: nm(S.tab)});
   render();
 }
 function pstRender() {
@@ -322,11 +296,11 @@ function pstRender() {
 }
 function pstInner() {
   let h = '';
-  if (PST.msg) h += `<div class="${/اتطبق/.test(PST.msg) ? 'okw' : 'dupw'}">${E(PST.msg)}</div>`;
+  if (PST.msg) h += `<div class="${PST.ok ? 'okw' : 'dupw'}">${E(PST.msg)}</div>`;
   const R = PST.rep;
   if (!R) return h;
   R.r.forEach((r, bi) => {
-    if (R.both) h += `<b>أسئلة ${E(nm(bi))}</b>`;
+    if (R.both) h += STR('check.questions_of_team', {team: E(nm(bi))});
     h +=
       `<div class="pgrid" style="grid-template-columns:110px repeat(${NR()},1fr)"><span></span>` +
       Array.from({ length: NR() }, (_, d) => `<i>${dnl(d)}</i>`).join('');
@@ -339,36 +313,36 @@ function pstInner() {
             const s = r.st[c][d];
             const bk = R.both ? PST.both[bi] : PST.bank;
             const q = bk[c][d];
-            return `<i class="${s.s}">${s.s === 'x' ? '✗' : s.s === 'w' ? ico('warn') : '✓'}${s.alt ? ' +بديل' : ''}${PST.show && q && q.a ? `<small>${E(q.a)}</small>` : ''}</i>`;
+            return `<i class="${s.s}">${s.s === 'x' ? '✗' : s.s === 'w' ? ico('warn') : '✓'}${s.alt ? ' ' + STR('check.alt_badge') : ''}${PST.show && q && q.a ? `<small>${E(q.a)}</small>` : ''}</i>`;
           })
           .join('');
     });
     h += '</div>';
     if (r.e.length)
       h +=
-        `<div class="errl"><b>لازم تتصلح (${r.e.length}):</b>` +
+        `<div class="errl"><b>${STR('check.must_fix', {n: r.e.length})}</b>` +
         r.e
           .slice(0, 40)
           .map((x) => `<div>✗ ${E(x)}</div>`)
           .join('') +
-        (r.e.length > 40 ? `<div>… و${r.e.length - 40} كمان</div>` : '') +
+        (r.e.length > 40 ? `<div>${STR('check.and_more', {n: r.e.length - 40})}</div>` : '') +
         '</div>';
     if (r.w.length)
       h +=
-        `<div class="warl"><b>تنبيهات (${r.w.length}):</b>` +
+        `<div class="warl"><b>${STR('check.warnings', {n: r.w.length})}</b>` +
         r.w
           .slice(0, 12)
           .map((x) => `<div>${ico('warn')} ${E(x)}</div>`)
           .join('') +
-        (r.w.length > 12 ? `<div>… و${r.w.length - 12} كمان</div>` : '') +
+        (r.w.length > 12 ? `<div>${STR('check.and_more', {n: r.w.length - 12})}</div>` : '') +
         '</div>';
   });
   const bad = R.r.some((r) => r.e.length);
-  h += `<div class="btns"><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" ${PST.show ? 'checked' : ''} onchange="PST.show=this.checked;pstRender()"> إظهار الإجابات</label><button type="button" class="ok" ${bad ? 'disabled' : ''} onclick="pstApply()">${R.both ? 'طبّق الملف' : 'طبّق على ' + E(nm(S.tab))}</button></div>`;
+  h += `<div class="btns"><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" style="width:auto" ${PST.show ? 'checked' : ''} onchange="PST.show=this.checked;pstRender()"> ${STR('check.show_answers')}</label><button type="button" class="ok" ${bad ? 'disabled' : ''} onclick="pstApply()">${R.both ? STR('check.apply_file') : STR('check.apply_on', {team: E(nm(S.tab))})}</button></div>`;
   return h;
 }
 function pasteBox() {
-  return `<div class="card" style="margin-top:14px"><b>استيراد أسئلة بالنص أو JSON</b><div class="hintx">الصق الأسئلة هنا (أو اختار ملف). الأسئلة بتتحط في تبويب: <b>${E(nm(S.tab))}</b> (اللي هيجاوبها). التنسيق: سطر <code>## الفئة | المستوى</code> وبعده <code>س:</code> السؤال و<code>خ:</code> أربع اختيارات بينهم | و<code>ج:</code> الإجابة (نص أو رقم 1-4) و<code>ت:</code> تلميح. نوع السؤال (اختياري): <code>ن: ترتيب</code> أو <code>صح أو غلط</code> أو <code>كمّل</code> أو <code>الدخيل</code>، والعناصر في <code>ع: أ | ب | ج | د</code>. للبديل اكتب سطر <code>بديل</code>. من أنا: <code>م1: م2: م3:</code> و<code>ج:</code>.</div><textarea rows="6" id="pst" placeholder="## دين | سهل&#10;س: ..." oninput="PST.txt=this.value">${E(PST.txt)}</textarea><div class="btns"><button type="button" onclick="PST.txt=PTEMPLATE;render()">حط نموذج</button><button type="button" onclick="document.getElementById('pf').click()">اختار ملف نص/JSON</button><input type="file" id="pf" hidden accept=".txt,.json,text/plain,application/json" onchange="pstFile(this.files[0])"><button type="button" class="ok" onclick="pstCheck()">افحص</button></div><div id="pstr">${pstInner()}</div></div>`;
+  return `<div class="card" style="margin-top:14px"><b>${STR('check.import_title')}</b><div class="hintx">${STR('check.import_hint', {v1: E(nm(S.tab))})}</div><textarea rows="6" id="pst" placeholder="${STR('check.import_placeholder')}" oninput="PST.txt=this.value">${E(PST.txt)}</textarea><div class="btns"><button type="button" onclick="PST.txt=PTEMPLATE;render()">${STR('check.import_sample')}</button><button type="button" onclick="document.getElementById('pf').click()">${STR('check.import_pick_file')}</button><input type="file" id="pf" hidden accept=".txt,.json,text/plain,application/json" onchange="pstFile(this.files[0])"><button type="button" class="ok" onclick="pstCheck()">${STR('check.import_check')}</button></div><div id="pstr">${pstInner()}</div></div>`;
 }
 function pstFile(f) {
   if (!f) return;
@@ -392,7 +366,7 @@ function exportFinal() {
   });
   if (e.length) {
     out.innerHTML =
-      `<div class="errl"><b>مينفعش تحفظ نسخة نهائية قبل ما تتصلح (${e.length}):</b>` +
+      `<div class="errl"><b>${STR('check.cannot_export', {n: e.length})}</b>` +
       e
         .slice(0, 40)
         .map((x) => `<div>✗ ${E(x)}</div>`)
@@ -401,7 +375,7 @@ function exportFinal() {
     return;
   }
   if (!SRCB) {
-    out.innerHTML = '<div class="dupw">النسخة دي مفيهاش الكود الأصلي للتصدير</div>';
+    out.innerHTML = '<div class="dupw">' + STR('check.no_export_code') + '</div>';
     return;
   }
   try {
@@ -424,19 +398,19 @@ function exportFinal() {
     el.download = 'family-quiz-final.html';
     el.click();
     out.innerHTML =
-      '<div class="okw">اتحفظت النسخة النهائية (الأسئلة مخفية، مفيش محرر). جربها قبل اللعب.</div>';
+      '<div class="okw">' + STR('check.final_saved') + '</div>';
   } catch (x) {
-    out.innerHTML = '<div class="dupw">حصلت مشكلة في التصدير</div>';
+    out.innerHTML = '<div class="dupw">' + STR('check.export_failed') + '</div>';
   }
 }
 function hiddenSetup() {
   const live = S.used && S.score && rem(0) + rem(1) > 0 && rem(0) + rem(1) < 2 * TOT();
   const dup = (S.names[0] || '').trim() && (S.names[0] || '').trim() === (S.names[1] || '').trim();
-  return `<div class="setup"><h1>${APP_NAME}</h1>${dup ? '<div class="dupw">اسم الفريقين متشابه، غيّر واحد منهم عشان متتلخبطوش</div>' : ''}<div class="rules">كل فريق بيجاوب أسئلة الفريق التاني · 60 ثانية للسؤال · غلط = صفر ومفيش سرقة · مساعدات: اختيارات (نص النقط)، تغيير سؤال، تلميح (-5)</div>${live ? `<div class="btns"><button class="ok resume" onclick="resume()">كمّل المسابقة (${S.score[0]} - ${S.score[1]})</button></div>` : ''}${themeRow()}${chalBox()}${hidCfg()}${splitBox()}${teamCards()}<div class="foot"><button type="button" onclick="miniOpen()">ألعاب سريعة (دويلو)</button><button class="ok" onclick="start()">ابدأ المسابقة</button></div></div>`;
+  return `<div class="setup"><h1>${APP_NAME}</h1>${dup ? '<div class="dupw">' + STR('setup.dup_names') + '</div>' : ''}<div class="rules">${STR('setup.rules')}</div>${live ? `<div class="btns"><button class="ok resume" onclick="resume()">${STR('setup.resume', {a: S.score[0], b: S.score[1]})}</button></div>` : ''}${themeRow()}${chalBox()}${hidCfg()}${splitBox()}${teamCards()}<div class="foot"><button type="button" onclick="miniOpen()">${STR('editor.button.mini')}</button><button class="ok" onclick="start()">${STR('editor.button.start')}</button></div></div>`;
 }
 
 function chalBox() {
-  return `<div class="card" style="margin-top:14px"><label class="chk"><input type="checkbox" ${S.chal ? 'checked' : ''} onchange="S.chal=this.checked;save();render()"><span><b>تحدي الفريق التاني</b><div class="hintx">${S.chal ? 'شغّال: لو إجابة الفريق غلط (وإجابته لسه مخفية)، الفريق التاني يقدر يجاوب نفس السؤال ويكسب <b>نص النقط</b> (بيتقرّب لفوق، مثلا 5 نقاط تبقى 3). لو غلط مش بيخسر حاجة، والفريق الأصلي ياخد صفر. المساعدات والمربع بتاع السؤال مش بيتأثروا.' : 'مقفول: الغلط = صفر وبس.'}</div></span></label></div>`;
+  return `<div class="card" style="margin-top:14px"><label class="chk"><input type="checkbox" ${S.chal ? 'checked' : ''} onchange="S.chal=this.checked;save();render()"><span><b>${STR('settings.challenge.title')}</b><div class="hintx">${STR('check.challenge_hint', {v1: S.chal ? STR('check.challenge_on') : STR('check.challenge_off')})}</div></span></label></div>`;
 }
 
 const prog = () =>
@@ -448,7 +422,7 @@ function togCat(c, on) {
   if (on && !a.includes(c)) a.push(c);
   if (!on) a = a.filter((x) => x !== c);
   if (!a.length) {
-    toast('لازم كاتيجوري واحدة على الأقل');
+    toast(STR('check.need_category'));
     render();
     return;
   }
@@ -472,10 +446,10 @@ function presetCfg() {
 function cfgBox() {
   const A = ACT(),
     lk = prog();
-  return `<div class="card" style="margin-top:14px"><b>الكاتيجوريز وعدد الأسئلة</b><div class="hintx">اختار الكاتيجوريز اللي هتلعبوها وعدد الصفوف (الأسئلة في كل كاتيجوري). النقط بتزيد 10 لكل صف: <b>${Array.from({ length: NR() }, (_, d) => BASE[d]).join(' / ')}</b>. أسئلة كل فريق: <b>${TOT()}</b> (${A.length} كاتيجوري × ${NR()}) والفريقين بنفس العدد بالظبط. الصفوف غير 3 بتتسمى مستوى 1، مستوى 2... وفي الاستيراد اكتب رقم المستوى (## دين | 4).</div>${lk ? '<div class="dupw">في مسابقة شغالة. خلّصها أو ابدأ من جديد الأول عشان تغيّر الإعداد.</div>' : ''}<div class="cats">${CATS.map((n, c) => `<label class="cp ${A.includes(c) ? 'on' : ''}"><input type="checkbox" ${A.includes(c) ? 'checked' : ''} ${lk ? 'disabled' : ''} onchange="togCat(${c},this.checked)"> ${E(n)}</label>`).join('')}</div><div class="btns"><span>عدد الصفوف:</span><button type="button" aria-label="أقل" ${lk ? 'disabled' : ''} onclick="setRows(${NR() - 1})">−</button><b style="min-width:28px;text-align:center">${NR()}</b><button type="button" aria-label="أكتر" ${lk ? 'disabled' : ''} onclick="setRows(${NR() + 1})">+</button><button type="button" ${lk ? 'disabled' : ''} onclick="presetCfg()">الأساسي (7 × 3)</button></div></div>`;
+  return `<div class="card" style="margin-top:14px"><b>${STR('check.cats_title')}</b><div class="hintx">${STR('check.cats_hint', {v1: Array.from({ length: NR() }, (_, d) => BASE[d]).join(' / '), v2: TOT(), v3: A.length, v4: NR()})}</div>${lk ? STR('check.locked_note') : ''}<div class="cats">${CATS.map((n, c) => `<label class="cp ${A.includes(c) ? 'on' : ''}"><input type="checkbox" ${A.includes(c) ? 'checked' : ''} ${lk ? 'disabled' : ''} onchange="togCat(${c},this.checked)"> ${E(n)}</label>`).join('')}</div><div class="btns"><span>${STR('check.rows_label')}</span><button type="button" aria-label="${STR('settings.rows.less')}" ${lk ? 'disabled' : ''} onclick="setRows(${NR() - 1})">−</button><b style="min-width:28px;text-align:center">${NR()}</b><button type="button" aria-label="${STR('settings.rows.more')}" ${lk ? 'disabled' : ''} onclick="setRows(${NR() + 1})">+</button><button type="button" ${lk ? 'disabled' : ''} onclick="presetCfg()">${STR('check.preset_default')}</button></div></div>`;
 }
 function hidCfg() {
-  return `<div class="card hintx" style="margin-top:14px">${ACT().length} كاتيجوري × ${NR()} صفوف: ${ACT()
+  return `<div class="card hintx" style="margin-top:14px">${STR('check.cats_summary', {n: ACT().length, rows: NR()})}${ACT()
     .map((c) => E(CATS[c]))
-    .join('، ')}. كل فريق عليه أسئلة: ${TOT()}.</div>`;
+    .join('\u060C ')}. ${STR('check.cats_total', {total: TOT()})}</div>`;
 }
