@@ -622,3 +622,160 @@ html.fq-lay[data-view='q'] .q.q2 #tz {
   text-align: center;
   line-height: 1.2;
 }
+
+/* 9.59: on a short phone the question screen has to fit without scrolling. Measured at 360x640 and 320x568 on
+   9.58: the card was 412 px of visible room holding 778 px of content, so none of the four choices (the choices
+   lifeline), the bottom of the picture, and the sticky action bar were on screen at rest, and the bar sat over a
+   choice. The cause is the sum of the rows, not one rule, so every row is tightened here and nothing else is
+   touched: this block only applies when the viewport is 760 px or shorter. Taller screens keep 9.58's numbers. */
+@media (max-height: 760px) {
+  html[data-view='q'] .wrap .q.q2 {
+    padding: 2px 8px calc(38px + env(safe-area-inset-bottom));
+  }
+  html[data-view='q'] .q.q2 .qtop {
+    gap: 2px 6px;
+    font-size: 14px;
+    margin-bottom: 0;
+  }
+  html[data-view='q'] .q.q2 .qside {
+    gap: 8px;
+  }
+  html[data-view='q'] .q.q2 .cb {
+    padding: 3px 10px;
+    font-size: 14px;
+  }
+  html[data-view='q'] .q.q2 .dd i {
+    width: 7px;
+    height: 7px;
+  }
+  html[data-view='q'] .q.q2 .pts {
+    font-size: 14px;
+    padding: 2px 10px;
+  }
+  html[data-view='q'] .q.q2 .ring {
+    width: 44px;
+    height: 44px;
+  }
+  html[data-view='q'] .q.q2 .ring .num {
+    font-size: 17px;
+  }
+  html[data-view='q'] .q.q2 .qn2 {
+    display: none;
+  }
+  /* 41-board-question.css pins the question text at 28 px as important, and on a short phone that alone is the
+     difference between four choices on screen and none. The pin reads --qtext-fs, so the size is set here, for
+     a short screen only. */
+  html[data-view='q'] .q.q2 {
+    --qtext-fs: clamp(17px, 5.2vw, 23px);
+  }
+  html[data-view='q'] .q.q2 .text.qtext {
+    line-height: 1.3;
+    padding: 4px 2px 2px;
+  }
+  html[data-view='q'] .q.q2 .ch {
+    gap: 6px;
+    font-size: clamp(13px, 3.9vw, 16px);
+  }
+  html[data-view='q'] .q.q2 .ch div {
+    padding: 4px 8px;
+    border-radius: 10px;
+    border-inline-start-width: 4px;
+    line-height: 1.25;
+  }
+  html[data-view='q'] .q.q2 .btns.ansrow .ans2 {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+  html[data-view='q'] .q.q2 .lfp {
+    margin-top: 4px;
+  }
+  html[data-view='q'] .q.q2 .lfp .lfk {
+    padding: 2px 6px;
+    min-height: 44px;
+  }
+  html[data-view='q'] .q.q2 .lfp .lfk b {
+    font-size: 12px;
+  }
+  html[data-view='q'] .q.q2 .lfp .lfk small {
+    font-size: 9px;
+  }
+  /* the action bar was sticky at the bottom of the card, so it lay over the last choice by 28 px even when
+     nothing needed scrolling. With the screen fitting, it can sit in the flow and cover nothing. */
+  html[data-view='q'] .q.q2 .btns.act {
+    position: static;
+    padding: 4px 0 2px;
+    margin-top: 2px;
+  }
+  html[data-view='q'] .q.q2 .btns.act .ok,
+  html[data-view='q'] .q.q2 .btns.act .no {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+/* 9.59: on a phone the four choices were one per row, four rows deep, which is most of why the card could not hold
+   them at 390x844. Two columns halve that, and both choices still fit: the longest test choice is 95 px of text
+   in a 155 px column. One column is not an option, it is taller. */
+@media (max-width: 600px) {
+  html[data-view='q'] .q.q2 .ch {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* 9.59: at 1920x1080 the choices row was 214 px because each choice had 22 px of padding; the card needed 250 px
+   of room back. The padding follows the screen height instead of a fixed cap. */
+@media (min-width: 901px) and (max-height: 1200px) {
+  html[data-view='q'] .q.q2 .ch div {
+    padding: clamp(6px, 1.1vh, 14px);
+  }
+  html[data-view='q'] .q.q2 .lfp .lfk {
+    min-height: 44px;
+  }
+}
+
+/* 9.59: a landscape phone 412 px tall (915x412) has 266 px of card room, and the header plus the four choices alone
+   are 250 of it. Everything above the choices is trimmed here so a plain question fits; a picture question at this
+   height is reported as a known limit rather than pretended away. */
+@media (max-height: 460px) {
+  html[data-view='q'] .q.q2 {
+    --qtext-fs: clamp(15px, 4vw, 20px);
+    padding: 2px 8px calc(28px + env(safe-area-inset-bottom));
+  }
+  html[data-view='q'] .q.q2 .qtop {
+    font-size: 13px;
+    gap: 2px 6px;
+  }
+  html[data-view='q'] .q.q2 .ring {
+    width: 40px;
+    height: 40px;
+  }
+  html[data-view='q'] .q.q2 .ring .num {
+    font-size: 16px;
+  }
+  html[data-view='q'] .q.q2 .ch {
+    gap: 5px;
+    font-size: clamp(12px, 2.6vw, 15px);
+  }
+  html[data-view='q'] .q.q2 .ch div {
+    padding: 3px 7px;
+  }
+  html[data-view='q'] .q.q2 .lfp {
+    margin-top: 2px;
+  }
+  html[data-view='q'] .q.q2 .lfp .lfk {
+    min-height: 40px;
+    padding: 1px 5px;
+  }
+  html[data-view='q'] .q.q2 .lfp .lfk small {
+    font-size: 8px;
+  }
+  html[data-view='q'] .q.q2 .btns.act {
+    padding: 2px 0;
+    margin-top: 2px;
+  }
+  html[data-view='q'] .q.q2 .btns.act .ok,
+  html[data-view='q'] .q.q2 .btns.act .no {
+    min-height: 40px;
+    font-size: 15px;
+  }
+}
