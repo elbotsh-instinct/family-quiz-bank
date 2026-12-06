@@ -96,7 +96,12 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     assert '/*@CSS@*/' in tpl and '/*@JS@*/' in tpl
     ver = re.search(r"const VER='([^']+)'", js).group(1)
     build_no = int(re.search(r'const APP_BUILD=(\d+)', js).group(1))
-    name = re.search(r"const APP_NAME = '([^']+)';", js).group(1)  # the one place the name is written
+    mname = re.search(r"const APP_NAME = '([^']+)';", js)
+    if mname:
+        name = mname.group(1)  # the one place the name is written
+    else:
+        # the name moved into the strings table; read it from the one key that holds it
+        name = re.search(r"'app\.name':\s*'([^']+)'", js).group(1)
     tpl = tpl.replace('%%APP_NAME%%', name)
     if protect:
         css, parts = protect_parts(css, js)
