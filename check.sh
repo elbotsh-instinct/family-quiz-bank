@@ -9,6 +9,10 @@ PIN=$T/fixtures/bank-pinned.json; PINSHA=$T/fixtures/bank-pinned.sha256
 BANK=${1:-$PIN}; F=0
 ok(){ echo "PASS  $1"; }; bad(){ echo "FAIL  $1"; F=1; }
 python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
+# 0a2 the root page and the built page are the same file: the handover carries the root index.html and the site
+# serves dist/, so a tree where the two disagree ships one page and publishes another. build.py writes both from the
+# same string; this compares them on every run, because that is the only thing that proves it.
+if cmp -s index.html dist/index.html; then ok "root index.html is byte-identical to dist/index.html ($(wc -c < index.html) bytes)"; else bad "root index.html differs from dist/index.html: the handover would carry one page and the site would serve another"; fi
 # 0b the pinned bank: the file the gate tests against must be the file that was pinned
 if [ -f "$PIN" ] && [ -f "$PINSHA" ]; then
   a=$(sha256sum "$PIN" | cut -d' ' -f1); b=$(head -1 "$PINSHA" | tr -d '[:space:]')
@@ -91,6 +95,7 @@ if want t430; then o=$(run t430); echo "$o" | grep -q "ALL BACKUP TESTS PASSED" 
 if want t420; then o=$(run t420); echo "$o" | grep -q "ALL PASSED" && ok "t420 flow screens keep scroll when a tap re-renders" || { bad "t420 scroll"; echo "$o"|tail -5; }; fi
 if want t450; then o=$(run t450); echo "$o" | grep -q "ALL PASSED" && ok "t450 credits screen (46 photos, safe links, no names, 44px)" || { bad "t450 credits"; echo "$o"|tail -5; }; fi
 if want t460; then o=$(run t460); echo "$o" | grep -q "ALL PASSED" && ok "t460 pictures not listed are never dealt; portrait gets taller box" || { bad "t460 pictures"; echo "$o"|tail -6; }; fi
+if want t559; then o=$(run t559); echo "$o" | grep -q "ALL PASSED" && ok "t559 question and challenge geometry at the seven audited sizes (four choices visible, picture whole, no bar over a choice)" || { bad "t559 layout"; echo "$o"|tail -8; }; fi
 if want t490; then o=$(run t490); echo "$o" | grep -q "ALL PASSED" && ok "t490 hidden diagnostics log (record, bound, five taps, close)" || { bad "t490 diagnostics"; echo "$o"|tail -6; }; fi
 if want t480; then o=$(run t480); echo "$o" | grep -q "ALL PASSED" && ok "t480 performance mode (auto, light, full)" || { bad "t480 performance mode"; echo "$o"|tail -4; }; fi
 if want t470; then o=$(run t470); echo "$o" | grep -q "ALL PASSED" && ok "t470 font floor: no text under 14px (phone, tablet, TV)" || { bad "t470 font floor"; echo "$o"|tail -4; }; fi
@@ -104,6 +109,7 @@ if want t535; then o=$(run t535); echo "$o" | grep -q "UPDATE PATH ALL PASSED" &
 if want t536; then o=$(run t536); echo "$o" | grep -q "OFFLINE ALL PASSED" && ok "t536 offline after one online load: server closed, app still comes up whole and playable" || { bad "t536 offline"; echo "$o"|tail -6; }; fi
 if want t537; then o=$(run t537); echo "$o" | grep -q "UPDATE CACHES ALL PASSED" && ok "t537 update caches: this build has its own cache with the bank inside the saved page, the previous build cache is deleted" || { bad "t537 update caches"; echo "$o"|tail -8; }; fi
 if want t554; then o=$(run t554); echo "$o" | grep -q "RENDER SEAM ALL PASSED" && ok "t554 the render seam: only 15-home.js and 18-flow.js assign render, the wrapper still defines it, and it sorts before them" || { bad "t554 render seam"; echo "$o"|tail -6; }; fi
+if want t555; then o=$(run t555); echo "$o" | grep -q "NO DUPLICATES" && ok "t555 mini-game content: no two entries in any list collapse to the same key (the leading ال, the hamza forms, ة/ه, ى/ي, the و spelling)" || { bad "t555 mini-game duplicates"; echo "$o"|tail -6; }; fi
 if want t510; then o=$(python3 ordercheck.py 2>&1); o2=$(python3 tests/t510_order.py 2>&1); echo "$o" | grep -q "^PASS order:" && echo "$o2" | grep -q "ORDER SWAP PASSED" && ok "t510 css order: manifest matches disk and built page, a swapped manifest is refused, restore gives the same page" || { bad "t510 css order"; echo "$o"|tail -3; echo "$o2"|tail -5; }; fi
 if want t532; then o=$(run t532); echo "$o" | grep -q "HINT LIFELINE ALL PASSED" && ok "t532 hint lifeline: refuses on a question with no hint, spends nothing, still works and costs 5 where there is a hint, refunds an old empty-hint purchase once" || { bad "t532 hint lifeline"; echo "$o"|tail -10; }; fi
 if want t533; then o=$(run t533); echo "$o" | grep -q "OPTION ORDER ALL PASSED" && ok "t533 option order: a fresh order per question, never moved by a re-render, the reveal or an undo, spread evenly over 160 draws, ordering items keep their content, the bank keeps its own order, a shuffled bank still exports" || { bad "t533 option order"; echo "$o"|tail -12; }; fi
