@@ -1,29 +1,31 @@
 {
-  "_note": "How many Arabic literals each file still carries outside the strings layer. A count is what the file holds today: it can only go down, the way the CSS budgets work. When an area is migrated the number drops in the same commit. Every file in src/js that carries Arabic is listed here, so a new one cannot arrive unnoticed. A file listed under _excluded is content, named with its reason, and carries no wording; the count is advisory and the per-file zero rule is the measure.",
-  "files": {
-    "00-diag.js": 5,
-    "00d-names.js": 14,
-    "01-data-and-bank-model.js": 145,
-    "02-state-and-storage.js": 12,
-    "04-timer-and-break.js": 7,
-    "05-turn-flow.js": 15,
-    "06-lifelines-undo-import.js": 21,
-    "07-feedback-and-modals.js": 25,
-    "08-themes-and-effects.js": 12,
-    "09-display-sync-and-toolbar.js": 24,
-    "10-topbar-teams-split.js": 69,
-    "11-bank-check-and-final-export.js": 69,
-    "12-bank-backup-and-seen.js": 18,
-    "13-mini-games.js": 545,
-    "15-home.js": 17,
-    "16-bank-sync.js": 11,
-    "17-app-update.js": 46,
-    "18-flow.js": 61,
-    "18b-mode-board.js": 1,
-    "19-board-and-turns.js": 40,
-    "20-settings.js": 171,
-    "23-pictures.js": 4,
-    "24-wheel.js": 20
-  },
-  "_excluded": {}
+ "_note": "How many Arabic literals each file still carries outside the strings layer. A count is what the file holds today: it can only go down, the way the CSS budgets work. When an area is migrated the number drops in the same commit. Every file in src/js that carries Arabic is listed here, so a new one cannot arrive unnoticed. A file listed under _excluded is content, named with its reason, and carries no wording; the count is advisory and the per-file zero rule is the measure.",
+ "files": {
+  "00-diag.js": 0,
+  "02-state-and-storage.js": 12,
+  "04-timer-and-break.js": 0,
+  "05-turn-flow.js": 15,
+  "06-lifelines-undo-import.js": 21,
+  "07-feedback-and-modals.js": 0,
+  "08-themes-and-effects.js": 12,
+  "09-display-sync-and-toolbar.js": 0,
+  "10-topbar-teams-split.js": 0,
+  "11-bank-check-and-final-export.js": 69,
+  "12-bank-backup-and-seen.js": 18,
+  "13-mini-games.js": 0,
+  "15-home.js": 17,
+  "16-bank-sync.js": 0,
+  "17-app-update.js": 46,
+  "18-flow.js": 61,
+  "18b-mode-board.js": 0,
+  "19-board-and-turns.js": 40,
+  "20-settings.js": 0,
+  "23-pictures.js": 0,
+  "24-wheel.js": 20
+ },
+ "_excluded": {
+  "13a-mini-content.js": "The topics, prompts, words and letters the quick games draw from. The family edits this as content, not as interface wording, so it lives in its own file and is read through the game code.",
+  "01-data-and-bank-model.js": "The sample bank and the bank model. The questions are content the family edits, and both the export and its test read this file by name (the export's source slice between const SAMPLE= and const TYS=), so it stays where it is and carries no interface wording.",
+  "00d-names.js": "The name pools the game fills a team from. t543 asserts this file holds them, and they are content the family reads as names, not interface wording."
+ }
 }
