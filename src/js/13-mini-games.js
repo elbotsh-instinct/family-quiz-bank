@@ -470,8 +470,7 @@ const MF = {
   rwy: (w) => {
     if (!M.t || M.t.rw || !mRwOn()) return;
     M.t.rw = 'y';
-    snap();
-    S.score[w] += 10;
+    FQ.modes.bonus(w, 10, 'mini');
     save();
     render();
     jingle(1);

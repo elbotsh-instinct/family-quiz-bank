@@ -268,16 +268,7 @@ function render() {
   const fk = S.view === 'setup' && !DISPLAY && typeof W !== 'undefined' ? W.step + ':' + (W.nav || 0) : '';
   const fw0 = fk ? a.querySelector('.flow .fwrap') : null;
   const keepTop = fw0 && flowKeep === fk ? fw0.scrollTop : 0;
-  a.innerHTML =
-    S.view === 'setup'
-      ? DISPLAY
-        ? '<div class="setup"><h1>'+APP_NAME+'</h1><div class="rules">في انتظار البدء...</div></div>'
-        : setupView()
-      : S.view === 'board'
-        ? boardView()
-        : S.view === 'q'
-          ? qView()
-          : overView();
+  a.innerHTML = FQ.modes.render();
   flowKeep = fk;
   if (keepTop) {
     const fw1 = a.querySelector('.flow .fwrap');
@@ -289,43 +280,7 @@ function render() {
   postRender();
   qScrollCue();
   if (!DISPLAY) pubState();
-  [0, 1].forEach((t) => {
-    const el = document.getElementById('sc' + t);
-    if (!el || S.score == null) return;
-    const from = shown[t],
-      to = S.score[t];
-    if (from === to) {
-      el.textContent = to;
-      return;
-    }
-    shown[t] = to;
-    const t0 = performance.now();
-    el.classList.add('flash');
-    const step = (n) => {
-      const k = Math.min(1, (n - t0) / 600);
-      el.textContent = Math.round(from + (to - from) * k);
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-  if (S.view === 'over' && !cfShown) {
-    cfShown = true;
-    document.querySelectorAll('.podium b[data-n]').forEach((el, i) => {
-      const to = +el.dataset.n;
-      const t0 = performance.now() + 350 + i * 250;
-      el.textContent = 0;
-      const step = (n) => {
-        const k = Math.max(0, Math.min(1, (n - t0) / 900));
-        el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
-        if (k < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    });
-    setTimeout(() => {
-      if (S.view === 'over' && S.score[0] !== S.score[1]) confetti();
-    }, 250);
-  }
-  if (S.view !== 'over') cfShown = false;
+  FQ.modes.afterRender();
 }
 if (S.view === 'q' && S.cur) {
   tmr.left = S.cur.left ?? TIME;
@@ -338,7 +293,7 @@ try {
   else openSplash();
 } catch (e) { diag('19-board-and-turns.js:299', e); }
 window.addEventListener('beforeunload', (e) => {
-  if (S.view === 'board' || S.view === 'q') {
+  if (FQ.modes.busy()) {
     e.preventDefault();
     e.returnValue = '';
   }

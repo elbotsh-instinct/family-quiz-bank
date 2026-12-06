@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=955;
+const APP_BUILD=956;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
 const AU = {
@@ -157,7 +157,7 @@ function chkStamp() {
 // only place that says a new build exists, and the tap is what starts the swap.
 const updIdle = () => {
   try {
-    return !S || !S.view || S.view === 'setup' || S.view === 'home';
+    return !S || !S.view || S.view === 'home' || FQ.modes.idle();
   } catch (e) {
     return false;
   }

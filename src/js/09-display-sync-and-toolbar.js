@@ -46,7 +46,17 @@ function pubState() {
     // Once the organizer shows the answer, the TV gets that one question's answer (and note) back.
     if (S.view === 'q' && S.cur && S.cur.ans && !S.cur.chal && S.bank[S.cur.team] && S.bank[S.cur.team][S.cur.cat])
       bank[S.cur.team][S.cur.cat][S.cur.d] = S.bank[S.cur.team][S.cur.cat][S.cur.d];
-    pub({ type: 'state', S: Object.assign({}, S, { bank, hist: [] }), theme: CFG.theme });
+    // Only the keys the shell and the current mode declare go to the TV. A new key in S is never sent by default,
+    // and mode state (S.g) and the session (S.ses, reserved) only through the mode's publicState.
+    const out = {};
+    FQ.modes.keys().forEach((k) => {
+      if (S[k] !== undefined) out[k] = S[k];
+    });
+    out.bank = bank;
+    out.hist = [];
+    const ps = FQ.modes.publicState();
+    if (ps) out.g = ps;
+    pub({ type: 'state', S: out, theme: CFG.theme });
   } catch (e) { diag('09-display-sync-and-toolbar.js:50', e); }
 }
 function openDisplay() {

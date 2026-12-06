@@ -115,32 +115,6 @@ function hClear() {
     });
   });
 }
-function pushHist() {
-  try {
-    const L = S.log;
-    const pl = [];
-    [0, 1].forEach((t) =>
-      S.pl[t].forEach((_, i) => {
-        const P = L.filter((x) => x.t === t && x.p === pn(t, i));
-        pl.push({
-          t,
-          n: pn(t, i),
-          p: P.reduce((a, x) => a + x.pts, 0),
-          ok: P.filter((x) => x.ok).length,
-          tot: P.length,
-        });
-      }),
-    );
-    HIST.unshift({
-      t: Date.now(),
-      n: [nm(0), nm(1)],
-      s: S.score.slice(),
-      w: S.score[0] === S.score[1] ? -1 : S.score[0] > S.score[1] ? 0 : 1,
-      pl,
-    });
-    hSave();
-  } catch (e) { diag('15-home.js:142', e); }
-}
 function hHow() {
   return `<div class="hdoc"><h3>اللعبة في دقيقة</h3><ul><li>فريقين، وكل فريق بيجاوب أسئلة الفريق التاني.</li><li>اختاروا كاتيجوري ومستوى، والمستوى الأعلى بنقط أكتر.</li><li>عندكم 60 ثانية للسؤال، والمنظم يدوس صح أو غلط.</li><li>الغلط بصفر ومفيش سرقة. لو التحدي شغال، الفريق التاني يقدر يجاوب بنص النقط.</li></ul><h3>الوسائل المساعدة</h3><ul><li><b>اختيارات:</b> بتظهر الاختيارات والنقط بتقل.</li><li><b>تلميح:</b> بينزل من النقط.</li><li><b>غيّر السؤال:</b> سؤال بديل في نفس الخانة.</li></ul><h3>ألعاب سريعة</h3><ul><li>دويلو بين لاعبين، وألعاب للفرق زي مين أنا؟ وأتوبيس كومبليت.</li><li>الفايز يقدر ياخد +10 في نقط المسابقة (من الإعدادات).</li></ul><h3>نصايح</h3><ul><li>حطوا التابلت في النص وكل واحد يمسكه بدوره.</li><li>زر "تراجع" فوق بيرجّع آخر خطوة.</li></ul></div>`;
 }
@@ -294,13 +268,7 @@ function openHome() {
   const o = render;
   render = function () {
     o.apply(this, arguments);
-    try {
-      if (S.view === 'over' && !S.hsv) {
-        S.hsv = 1;
-        save();
-        pushHist();
-      }
-    } catch (e) { diag('15-home.js:303', e); }
+    FQ.modes.tick();
   };
 })();
 // History must match the final result: undo from the result screen removes the entry (it is written again when the game ends again),
