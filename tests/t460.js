@@ -37,10 +37,32 @@ let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
  ok('no pictures always ready',await J("picReady({imgs:[]})&&picReady({})"));
  await J("window.__skipCount=1;sample();start();0");await sl(300);
  for(const [id,nm] of [['lm/tall','tall'],['lm/land','land']]){
-  await J(`(()=>{const q=S.bank[S.turn][0][0];q.imgs=['${id}'];q.ialt=['t'];S.view='board';pick(0,0);return 0})()`);await sl(1500);
+  await J(`(()=>{const q=S.bank[S.turn][0][0];q.imgs=['${id}'];q.ialt=['t'];S.view='board';pick(0,0);return 0})()`);
+  // Wait for the picture to have a real size, not for a fixed 1500 ms. On a loaded runner the image sometimes
+  // arrived after the sleep, the tall class had not been decided yet, and this test failed inside a gate while
+  // passing alone. The class is set on load (picFit), so waiting for the load removes the race without changing
+  // what is checked: this still proves the tall class follows the picture's own size, not its name.
+  let loaded=false;
+  for(let i=0;i<60&&!loaded;i++){loaded=await J("(()=>{const i=document.querySelector('.pics .pic');return !!i&&i.complete&&i.naturalWidth>0})()");if(!loaded)await sl(200)}
+  ok(nm+': the picture loaded',loaded);
+  // Wait for the layout to settle instead of for a stopwatch: the picture's size is decided on load and the card
+  // is then shrunk to fit, so poll until the card stops overflowing (or 4 s pass) and only then measure. Two
+  // identical readings in a row means it has settled; a fixed sleep is what made this fail inside a gate.
+  // The failure that hid here: the card and its buttons play a short entrance animation (a scale and a slide), and
+  // a reading taken during it puts the action bar 115 px too high and the card 2 px too wide. Wait until no finite
+  // animation is still running, then measure. This is what removes the race; the layout rules were never at fault.
+  for(let i=0;i<50;i++){const n=await J("(()=>{try{return document.getAnimations().filter(a=>a.playState==='running'&&a.effect&&a.effect.getComputedTiming().iterations!==Infinity).length}catch(e){return 0}})()");if(n===0)break;await sl(100)}
+  let prev='',settled=false;
+  for(let i=0;i<40&&!settled;i++){
+    const now=await J("(()=>{const c=document.querySelector('html[data-view=\"q\"] .q.q2');if(!c)return 'no card';return (c.scrollHeight-c.clientHeight)+'/'+Math.round(c.getBoundingClientRect().height)})()");
+    settled=now===prev&&!String(now).startsWith('-')&&parseInt(now,10)<=0;
+    if(now===prev&&parseInt(now,10)>0){console.log(nm+' card still overflows by '+now+' after settling');break}
+    prev=now;if(!settled)await sl(100);
+  }
   const r=await J("(()=>{const i=document.querySelector('.pics .pic');return JSON.stringify({tall:i.classList.contains('tall'),h:Math.round(i.getBoundingClientRect().height),w:Math.round(i.getBoundingClientRect().width),vh:innerHeight})})()");
   console.log(nm,r);const o=JSON.parse(r);
   if(nm==='tall'){ok('portrait gets tall class',o.tall)} else ok('landscape not tall',!o.tall);
+  console.log(nm+' help-vs-bar',await J("(()=>{const bs=[...document.querySelectorAll('button')].filter(b=>b.offsetParent);const okb=bs.find(b=>b.innerText.includes('صح'));const lf=bs.filter(b=>/اختيارات|تلميح|غيّر/.test(b.innerText));const c=document.querySelector('html[data-view=\"q\"] .q.q2');return JSON.stringify({lf:Math.round(Math.max(...lf.map(b=>b.getBoundingClientRect().bottom))),bar:Math.round(okb.getBoundingClientRect().top),sh:c&&c.scrollHeight,ch:c&&c.clientHeight,pic:document.querySelector('.pics .pic').style.maxHeight,cw:c&&Math.round(c.getBoundingClientRect().width),csw:c&&c.scrollWidth,ccw:c&&c.clientWidth,pw:Math.round(document.querySelector('.pics').getBoundingClientRect().width),dw:document.documentElement.clientWidth,ring:(()=>{const r=document.querySelector('.q.q2 .ring');return r?Math.round(r.getBoundingClientRect().width)+'x'+Math.round(r.getBoundingClientRect().height):null})()})})()"));
   ok(nm+': help buttons clear of the bottom bar',await J("(()=>{const bs=[...document.querySelectorAll('button')].filter(b=>b.offsetParent);const ok=bs.find(b=>b.innerText.includes('صح'));const lf=bs.filter(b=>/اختيارات|تلميح|غيّر/.test(b.innerText));return Math.max(...lf.map(b=>b.getBoundingClientRect().bottom))<=ok.getBoundingClientRect().top+1})()"));
   ok(nm+': reveal pill clear of help row',await J("(()=>{const an=document.querySelector('.q .ansrow');const lf=[...document.querySelectorAll('.lfk')].filter(b=>b.offsetParent);if(!an||!lf.length)return true;const ab=an.getBoundingClientRect().bottom;const lt=Math.min(...lf.map(b=>b.getBoundingClientRect().top));return lt>=ab-1})()"));
   await b.shot(`${SD}/pic_${tag}_${nm}.png`);
