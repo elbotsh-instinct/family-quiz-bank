@@ -1,9 +1,11 @@
 // build: %%BUILD%%
 // Family quiz service worker. It opens the saved game offline AND is the main updater:
 // its bytes change every build, so the browser itself notices a new release even if the page code is broken.
+// 9.54: the question history is keyed by question id, so a question is never served again just because its text moved
+// 9.55: the cache name also carries the bank version (fq-app-<BUILD>-<bank version>), so a bank-only publish changes it too.
 // 9.53: the page cache is keyed by build (fq-app-<BUILD>), so a half-finished update can never mix two builds,
 // and bank.json lives in that same cache so an offline player gets the newest bank this device ever saw.
-const BUILD=%%BUILD%%,C='fq-app-'+BUILD+'-v435',P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
+const BUILD=%%BUILD%%,BANKV='%%BANKV%%',C='fq-app-'+BUILD+'-'+BANKV,P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
 const done=t=>t.length>200000&&t.lastIndexOf('</html>')>t.length-40;
 const good=t=>{const m=/const APP_BUILD=(\d+)/.exec(t);return done(t)&&!!m&&+m[1]===BUILD};
 const whole=t=>!!t&&done(t)&&t.indexOf('id="bbemb"')>=0;
