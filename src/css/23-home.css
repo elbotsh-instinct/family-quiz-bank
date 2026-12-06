@@ -15,9 +15,17 @@
   background: var(--bg);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  /* not justify-content:center: when the content is taller than the screen, centring pushes the top (the
+     title) above the scroll range where nothing can reach it. Auto margins centre it only when there is room. */
+  justify-content: flex-start;
   border-inline-end: 1px solid var(--line);
   z-index: 2;
+}
+.fq-lay .home .hside > :first-child {
+  margin-top: auto;
+}
+.fq-lay .home .hside > :last-child {
+  margin-bottom: auto;
 }
 .home .hsc {
   position: relative;
