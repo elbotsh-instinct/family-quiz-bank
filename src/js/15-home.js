@@ -27,7 +27,7 @@ const HIC = {
 const hIc = (k) =>
   `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${HIC[k]}"/></svg>`;
 const hShort = (n) => {
-  n = String(n || '').replace(/^فريق\s+/, '');
+  n = String(n || '').replace(TEAM_PREFIX_RE, '');
   return n.length > 9 ? n.slice(0, 8) + '…' : n;
 };
 function hHome() {
@@ -49,7 +49,7 @@ function hLastCard() {
   const g = HIST[0];
   if (!g)
     return `<div class="hlast"><b>${STR('home.last_game.tip_title')}</b><p>${STR('home.last_game.tip')}</p></div>`;
-  return `<div class="hlast"><b>${STR('home.last_game.title')}</b><div class="hlr"><span class="c0">${E(g.n[0])} <em>${g.s[0]}</em></span><span class="hv">ضد</span><span class="c1">${E(g.n[1])} <em>${g.s[1]}</em></span></div><p>${g.w < 0 ? 'انتهت بالتعادل' : 'فاز ' + E(g.n[g.w])}</p></div>`;
+  return `<div class="hlast"><b>${STR('home.last_game.title')}</b><div class="hlr"><span class="c0">${E(g.n[0])} <em>${g.s[0]}</em></span><span class="hv">${STR('home.last_game.vs')}</span><span class="c1">${E(g.n[1])} <em>${g.s[1]}</em></span></div><p>${g.w < 0 ? STR('home.last_game.draw') : STR('home.last_game.won', {team: E(g.n[g.w])})}</p></div>`;
 }
 function hDate(t) {
   try {
@@ -81,10 +81,10 @@ function hHist() {
     if (g.w >= 0) w[g.w]++;
   });
   return (
-    `<div class="hstats"><div><b>${HIST.length}</b><span>${STR('home.stats.games_played')}</span></div><div><b>${best ? E(best[0]) : '-'}</b><span>أكتر لاعب نقط (${best ? best[1].p : 0})</span></div><div><b>${w[0]} / ${w[1]}</b><span>مرات فوز الفريقين</span></div></div>` +
+    `<div class="hstats"><div><b>${HIST.length}</b><span>${STR('home.stats.games_played')}</span></div><div><b>${best ? E(best[0]) : '-'}</b><span>${STR('home.stats.top_player', {points: best ? best[1].p : 0})}</span></div><div><b>${w[0]} / ${w[1]}</b><span>${STR('home.stats.wins')}</span></div></div>` +
     HIST.map(
       (g) =>
-        `<details class="hgame"><summary><span class="hd">${hDate(g.t)}</span><span class="hr"><b class="c0">${E(g.n[0])} ${g.s[0]}</b> : <b class="c1">${g.s[1]} ${E(g.n[1])}</b></span><span class="hw">${g.w < 0 ? 'تعادل' : 'فاز ' + E(g.n[g.w])}</span></summary><div class="hpl">${[
+        `<details class="hgame"><summary><span class="hd">${hDate(g.t)}</span><span class="hr"><b class="c0">${E(g.n[0])} ${g.s[0]}</b> : <b class="c1">${g.s[1]} ${E(g.n[1])}</b></span><span class="hw">${g.w < 0 ? STR('home.last_game.draw') : STR('home.last_game.won', {team: E(g.n[g.w])})}</span></summary><div class="hpl">${[
           0, 1,
         ]
           .map(
@@ -158,34 +158,16 @@ function hSeen() {
 function hAbout() {
   return `<div class="hdoc c"><div class="habout">${HLOGO}</div><h3>${APP_NAME}</h3><p id="verLine" role="button" tabindex="0" onclick="diagTap()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();diagTap()}">${STR('home.about.version_line', {version: VER})}</p><p>${STR('home.about.intro')}</p><p><button type="button" class="hcredb" onclick="hShow('credits')">${STR('home.about.credits_button')}</button></p><p>${STR('home.about.one_line')}</p></div>`;
 }
-const CRED_PHOTOS = [["Marcin Konsek", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:2016_Kuala_Lumpur,_Petronas_Towers_(21).jpg"], ["Jebulon", "CC0", "https://commons.wikimedia.org/wiki/File:Acropolis_Parthenon_Athens_Greece.jpg"], ["Konevi", "CC0", "https://commons.wikimedia.org/wiki/File:Al-Masjid_An-Nabawi_(Bird%27s_Eye_View).jpg"], ["Ahmedsalahemam", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Alexandria_library_(1).jpg"], ["Ricardo Liberato", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:All_Gizah_Pyramids.jpg"], ["Satdeep Gill", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Angkor_Wat_with_its_reflection_(cropped).jpg"], ["Wilfredo Rodríguez (Wilfredor)", "CC0", "https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_de_l%27%C3%89toile_at_night_vertical_fix.jpg"], ["CEphoto, Uwe Aranas", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Badaling_China_Great-Wall-of-China-01.jpg"], ["Thomas Wolf, www.foto-tw.de", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Brandenburger_Tor_morgens.jpg"], ["Laika ac", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Burj_Khalifa_(16260269606).jpg"], ["BavKraft", "CC0", "https://commons.wikimedia.org/wiki/File:Cairo_Tower_in_2025.jpg"], ["Daniel Schwen", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Chichen_Itza_3.jpg"], ["Arne Müseler", "CC BY-SA 3.0 de", "https://commons.wikimedia.org/wiki/File:Christ_the_Redeemer_-_Cristo_Redentor.jpg"], ["Argenberg", "CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Citadel_of_Qaitbay,_Alexandria,_Egypt.jpg"], ["لا روسا", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Citadel_of_Qaitbay_014.JPG"], ["Diliff", "CC BY 3.0", "https://commons.wikimedia.org/wiki/File:Clock_Tower_-_Palace_of_Westminster,_London_-_September_2006-2.jpg"], ["Diliff", "CC BY-SA 2.5", "https://commons.wikimedia.org/wiki/File:Colosseum_in_Rome-April_2007-1-_copie_2B.jpg"], ["Jebulon", "CC0", "https://commons.wikimedia.org/wiki/File:Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg"], ["Axel Tschentscher", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Empire_State_Building_From_Rooftop_2019-10-05_19-11.jpg"], ["Moonik", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Exterior_of_Sultan_Ahmed_I_Mosque_in_Istanbul,_Turkey_002.jpg"], ["PaestumPaestum", "CC BY 4.0", "https://commons.wikimedia.org/wiki/File:Exterior_of_the_Leaning_Tower_(Pisa)_in_April_2024.jpg"], ["Ahmed Al.Badawy from Cairo, Egypt", "CC BY-SA 2.0", "https://commons.wikimedia.org/wiki/File:Flickr_-_HuTect_ShOts_-_Citadel_of_Salah_El.Din_and_Masjid_Muhammad_Ali_%D9%82%D9%84%D8%B9%D8%A9_%D8%B5%D9%84%D8%A7%D8%AD_%D8%A7%D9%84%D8%AF%D9%8A%D9%86_%D8%A7%D9%84%D8%A3%D9%8A%D9%88%D8%A8%D9%8A_%D9%88%D9%85%D8%B3%D8%AC%D8%AF_%D9%85%D8%AD%D9%85%D8%AF_%D8%B9%D9%84%D9%8A_-_Cairo_-_Egypt_-_17_04_2010_(4).jpg"], ["Cary Bass", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_Yang_Ming_Line.jpg"], ["Petar Milošević", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Great_Sphinx_of_Giza_(%D8%A3%D8%A8%D9%88_%D8%A7%D9%84%D9%87%D9%88%D9%84).jpg"], ["Arild Vågen", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Hagia_Sophia_Mars_2013.jpg"], ["Daniel Case", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Hall_of_Supreme_Harmony,_Forbidden_City,_Beijing,_with_tourists.jpg"], ["Godot13", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Jerusalem-2013-Al-Aqsa_Mosque_04.jpg"], ["Godot13", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Jerusalem-2013-Temple_Mount-Dome_of_the_Rock_%26_Chain_02.jpg"], ["Benh LIEU SONG (Flickr)", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Louvre_Museum_Wikimedia_Commons.jpg"], ["Юрий Д.К.", "CC BY 4.0", "https://commons.wikimedia.org/wiki/File:Moscow_-_2025_-_Daytime_view_of_St._Basil%27s_Cathedral_from_Vasilyevsky_Spusk.jpg"], ["Romain Guy from San Francisco, USA", "CC0", "https://commons.wikimedia.org/wiki/File:Mount_Fuji_at_sunset,_March_2025.jpg"], ["kallerna", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Muhammad_Ali_Mosque_1.jpg"], ["Wilfredo Rodríguez (Wilfredor)", "CC0", "https://commons.wikimedia.org/wiki/File:Neuschwanstein_Castle_2024-02.jpg"], ["Allard Schmidt (The Netherlands)", "Public domain", "https://commons.wikimedia.org/wiki/File:Peru_Machu_Picchu_Sunrise.jpg"], ["Bernard Gagnon", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Sagrada_Familia_03.jpg"], ["William Warby", "CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Statue_of_Liberty,_NY.jpg"], ["Diego Delso", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Stonehenge,_Condado_de_Wiltshire,_Inglaterra,_2014-08-12,_DD_18.JPG"], ["Mfield, Matthew Field, http://www.photography.mattfield.com", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Sydney_opera_house_side_view.jpg"], ["Dhirad, picture edited by J. A. Knudsen", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Taj_Mahal_in_March_2004.jpg"], ["Diego Delso", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Templo_de_Karnak,_Luxor,_Egipto,_2022-04-03,_DD_144.jpg"], ["Diego Delso", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Templo_de_Rams%C3%A9s_II,_Abu_Simbel,_Egipto,_2022-04-02,_DD_03.jpg"], ["Adli Wahid Minor modifications made by Basile Morin, from the original version.", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj_-_edited.jpg"], ["Diego Delso", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:The_Treasury,_Petra,_Jordan5.jpg"], ["Wladyslaw", "CC BY-SA 3.0", "https://commons.wikimedia.org/wiki/File:Toronto_-_ON_-_Toronto_Harbourfront7.jpg"], ["Benh LIEU SONG", "Public domain", "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg"], ["Bernard Gagnon", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Victoria_Falls,_Zimbabwe_01.jpg"]];
+// CRED_PHOTOS (the photo credits) lives in 15a-home-content.js.
 function hCredits() {
   const L = CRED_PHOTOS.map(
     (r, i) =>
-      `<li><span>صورة ${i + 1}</span> <bdi dir="ltr">${E(r[0])}</bdi> · <bdi dir="ltr">${E(r[1])}</bdi><a href="${E(r[2])}" target="_blank" rel="noopener noreferrer" dir="ltr">Wikimedia Commons</a></li>`
+      `<li><span>${STR('home.credits.photo', {n: i + 1})}</span> <bdi dir="ltr">${E(r[0])}</bdi> · <bdi dir="ltr">${E(r[1])}</bdi><a href="${E(r[2])}" target="_blank" rel="noopener noreferrer" dir="ltr">Wikimedia Commons</a></li>`
   ).join('');
-  return `<div class="hdoc"><h3>الشكر والمصادر</h3><p>صور الأماكن في أسئلة الصور من Wikimedia Commons، وكل صورة تحت رخصتها وصاحبها مذكور تحت. الصور اتصغّرت فقط ومفيش تعديل غيره.</p><ul class="hcred">${L}</ul><h3>صور الكلمات المرسومة</h3><p>معظمها من Twemoji (حقوق Twitter, Inc والمساهمين، رخصة CC BY 4.0، <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener noreferrer" dir="ltr">github.com/jdecked/twemoji</a>). باقي الأشكال رسم أصلي.</p><h3>تراخيص</h3><p dir="ltr" style="text-align:left">${E([...new Set(CRED_PHOTOS.map((r) => r[1]).concat(["CC BY 4.0"]))].sort().join(", "))} (creativecommons.org)</p></div>`;
+  return `<div class="hdoc"><h3>${STR('settings.about.credits')}</h3><p>${STR('home.credits.intro')}</p><ul class="hcred">${L}</ul><h3>${STR('home.credits.drawn_title')}</h3><p>${STR('home.credits.drawn_intro')}</p><h3>${STR('home.credits.licenses')}</h3><p dir="ltr" style="text-align:left">${E([...new Set(CRED_PHOTOS.map((r) => r[1]).concat(["CC BY 4.0"]))].sort().join(", "))} (creativecommons.org)</p></div>`;
 }
 function hNews() {
-  const N = [
-    [
-      '5.5',
-      'تدفق جديد للعبة الجديدة: اختيار نوع الأسئلة، المواضيع، سؤال في كل شاشة لو كتبتوا أسئلتكم، لصق الأسئلة كلها مرة واحدة، وشاشة للفريقين. وصالة أغنى فيها حركة.',
-    ],
-    [
-      '5.4',
-      'شاشة رئيسية جديدة بصالة العيلة، سجل الألعاب السابقة، إعدادات، شرح، ومعلومات عن اللعبة.',
-    ],
-    [
-      '5.3',
-      'وسائل مساعدة أكبر وأوضح، "اظهر الإجابة" بعيد عنها، +10 للفايز في الألعاب السريعة، لعبتين للفرق (مين أنا؟ وأتوبيس كومبليت)، وفئة أمثال شعبية مصرية.',
-    ],
-    [
-      '5.3',
-      'الأسئلة مش بتتكرر بين الألعاب، أصوات للوسائل والتراجع، ونص السؤال الطويل بيصغر علشان يتشاف كله.',
-    ],
-    ['5.2', 'ألعاب سريعة بين لاعبين، تحدي الفريق التاني، تقسيم الفرق، واختيار الكاتيجوريز.'],
-  ];
+  const N = HOME_NEWS;
   return `<div class="hdoc">${N.map((n) => `<div class="hnews"><b>${n[0]}</b><p>${n[1]}</p></div>`).join('')}</div>`;
 }
 const HT = {
