@@ -5,6 +5,9 @@ const {launch}=require('./cdp.js');const http=require('http'),fs=require('fs'),p
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 const PAGE=process.argv[2];const SRC=path.dirname(PAGE);
+// Expected build comes from the source, not a literal: a literal goes red on every release bump,
+// and a stale one would quietly accept a page built from older code.
+const WANT_BUILD=String(/const APP_BUILD=(\d+)/.exec(fs.readFileSync(path.join(__dirname,'..','src','js','17-app-update.js'),'utf8'))[1]);
 const dir='/tmp/w/t539dir';fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
 for(const f of ['index.html','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','bank.json']){
   let p=path.join(SRC,f);if(!fs.existsSync(p))p=path.join(SRC,'..',f);if(fs.existsSync(p))fs.copyFileSync(p,path.join(dir,f));}
@@ -17,7 +20,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.joi
  await sl(700);
  const b=await launch(820,1180,'http://127.0.0.1:8794/index.html',true);
  await sl(3500);
- ok('the app runs',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")==='953');
+ ok('the app runs',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")===WANT_BUILD);
  // A) a game in progress: the check must announce, never apply
  const inGame=await b.ev("(async()=>{try{sample();start();S.view='board';S.cur=null;render();await appCheck(false);return JSON.stringify({st:AU.st,bar:!!document.getElementById('fqupdb')})}catch(e){return 'ERR:'+e}})()");
  const g=JSON.parse(inGame.startsWith('ERR')?'{"st":"ERR"}':inGame);

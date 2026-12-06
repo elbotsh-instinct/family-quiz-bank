@@ -5,6 +5,9 @@ const {launch}=require('./cdp.js');const http=require('http'),fs=require('fs'),p
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 const PAGE=process.argv[2];const SRC=path.dirname(PAGE);
+// Expected build comes from the source, not a literal: a literal goes red on every release bump,
+// and a stale one would quietly accept a page built from older code.
+const WANT_BUILD=String(/const APP_BUILD=(\d+)/.exec(fs.readFileSync(path.join(__dirname,'..','src','js','17-app-update.js'),'utf8'))[1]);
 const dir='/tmp/w/t538dir';fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
 for(const f of ['index.html','sw.js','version.json','manifest.webmanifest','icon-192.png','icon-512.png','bank.json']){
   let p=path.join(SRC,f);if(!fs.existsSync(p))p=path.join(SRC,'..',f);if(fs.existsSync(p))fs.copyFileSync(p,path.join(dir,f));}
@@ -18,7 +21,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.joi
  await sl(700);
  const b=await launch(1280,800,'http://127.0.0.1:8793/index.html',false);
  await sl(4000);
- ok('the app runs online first',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")==='953');
+ ok('the app runs online first',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")===WANT_BUILD);
  const ctl=await b.ev("(async()=>{await navigator.serviceWorker.ready;return navigator.serviceWorker.controller?1:0})()");
  ok('the worker has taken control',ctl===1);
  const inCache=await b.ev("(async()=>{const ks=await caches.keys();const k=ks.find(x=>x.indexOf('fq-app-')===0);if(!k)return 'nocache';const c=await caches.open(k);const m=await c.match('bank.json',{ignoreSearch:true});if(!m)return 'nobank';const t=await m.text();try{const j=JSON.parse(t);return j.cats&&j.cats.length?'ok:'+j.version:'bad'}catch(e){return 'bad'}})()");
@@ -32,7 +35,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.joi
  await sl(600);
  await b.send('Page.reload',{});
  await sl(3500);
- ok('with the server gone the app still comes up',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")==='953');
+ ok('with the server gone the app still comes up',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")===WANT_BUILD);
  const offlineBank=await b.ev("(async()=>{try{const r=await fetch('bank.json?t='+Date.now());const t=await r.text();const j=JSON.parse(t);return r.status+':'+(j.cats?j.cats.length:0)}catch(e){return 'ERR'}})()");
  ok('the cached bank is served offline ('+offlineBank+')',/^200:[1-9]/.test(offlineBank));
  ok('and a game still starts offline',await b.ev("(()=>{try{sample();start();return S.view!=='home'}catch(e){return 'ERR'}})()")===true);

@@ -18,7 +18,7 @@ const SC={
  home:"openHome();0",
  set_app:"openHome();hShow('set');sxOpen('app');0",
  set_data:"openHome();hShow('set');sxOpen('data');0",
- f_topics:"W.mode='own';W.step='topics';S.view='setup';render();0",
+ f_topics:"W.source='own';W.step='topics';S.view='setup';render();0",
 };
 const SNAP=`(()=>{const P=${JSON.stringify(P)};const r=[];let i=0;document.querySelectorAll('body *').forEach(e=>{const cs=getComputedStyle(e);if(cs.display==='none'||e.classList.contains('cf'))return;const rc=e.getBoundingClientRect();if(!rc.width&&!rc.height)return;const sig=(i++)+'|'+e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\\s+/).filter(c=>c!=='fan').join('.'):'');r.push(sig+'='+P.map(p=>cs.getPropertyValue(p)).join('~'))});return r})()`;
 const res={};

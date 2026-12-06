@@ -3,7 +3,7 @@ const {launch}=require('./cdp.js');const SD=require('os').tmpdir()+'/fqshots';co
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 (async()=>{const tag=process.argv[3]||'x';
  const b=await launch(820,520,process.argv[2],true);const J=b.ev;await sl(1500);
- await J("W.mode='own';W.step='topics';S.view='setup';render();0");await sl(500);
+ await J("W.source='own';W.step='topics';S.view='setup';render();0");await sl(500);
  const st=()=>J("document.querySelector('.flow .fwrap').scrollTop");
  const room=await J("(()=>{const f=document.querySelector('.flow .fwrap');return f.scrollHeight-f.clientHeight})()");
  ok('list scrolls in test (room='+room+')',room>150);
