@@ -513,11 +513,17 @@ function fitEnd() {
         const cs = getComputedStyle(pa);
         return pa.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
       };
+      big.classList.remove('w2');
       let guard = 0;
-      while (box() > 0 && tw() > box() && fs > 36 && guard++ < 60) {
+      // 9.63b: the floor is 20 px, not 36. At 36 a 24 character name needed 397 px in a 274 px box at 320x568 and the
+      // CSS ellipsis cut it, so the title read «أبطال المسابقة الكبرى لل…»: a winner title that cuts the name has
+      // failed at its only job. Shrink first, and if it still does not fit at the floor, wrap to a second line. The
+      // ellipsis is gone for this line entirely.
+      while (box() > 0 && tw() > box() && fs > 20 && guard++ < 80) {
         fs -= 1;
         big.style.fontSize = fs + 'px';
       }
+      if (box() > 0 && tw() > box() + 1) big.classList.add('w2');
     }
     o.style.transform = '';
     o.style.transformOrigin = '';
