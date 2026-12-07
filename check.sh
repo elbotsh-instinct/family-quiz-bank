@@ -17,13 +17,22 @@ PIN=$T/fixtures/bank-pinned.json; PINSHA=$T/fixtures/bank-pinned.sha256
 # defect in the game. The group limit is unchanged, so a real hang still fails its group.
 export FQ_CDP_TIMEOUT=${FQ_CDP_TIMEOUT:-45000}
 BANK=${1:-$PIN}; F=0
-ok(){ echo "PASS  $1"; }; bad(){ echo "FAIL  $1"; F=1; }
+# 9.65 (H6): every verdict is also written to a scratch file, so the run can count what reported against what it
+# wanted. Wrapping the prepare block once made `want` undefined, every `if want tNNN` silently evaluated false, and
+# the script still printed ALL CHECKS PASSED with zero tests run. A green that is evidence about nothing.
+VERDICTS=${TMPDIR:-/tmp}/chk_verdicts.$$; : > "$VERDICTS"
+ok(){ echo "PASS  $1"; echo "PASS  $1" >> "$VERDICTS"; }; bad(){ echo "FAIL  $1"; echo "FAIL  $1" >> "$VERDICTS"; F=1; }
 # 9.63: the same wait the gate uses, for a check.sh run made by hand or by CI. See gate.sh for why a fixed sleep
 # was replaced by a poll: a browser still dying while the next one starts is a race no call deadline can fix.
 wait_chrome_gone(){ pkill -f chrome 2>/dev/null; pkill -f "node .*tests/t" 2>/dev/null; local i=0; while [ "$(ps -eo stat=,comm= 2>/dev/null | awk '$1 !~ /^Z/ && $2 ~ /chrome/' | wc -l)" -gt 0 ] && [ $i -lt 8 ]; do sleep 0.5; i=$((i+1)); done; sleep 0.5; }
 # 0a1 page drift: the committed page must be what src builds. This runs BEFORE the build below, because build.py
 # writes the root page as well as dist/; a check placed after it would compare the build with itself. It exists
 # because the repo carried a page at 9.60 and a source at 9.57 for three releases and nothing compared them.
+# 9.65 (H3): the whole prepare block is one function now, so a gate group can skip it. gate.sh runs it once per
+# tree and sets FQ_SKIP_PREP for every group; until now that variable was exported and unread, so all 63 groups
+# rebuilt twice and re-ran the validators - about 5 s a group on a box where one command gets 120 s.
+want(){ [ -z "$FQ_ONLY" ] || echo " $FQ_ONLY " | grep -q " $1 "; }  # FQ_ONLY="t63 t66" runs only those tests
+prep_block(){
 d=$(python3 driftcheck.py 2>&1); if [ $? -eq 0 ]; then ok "page drift: $d"; else bad "page drift: $d"; fi
 # 0a1b the page as it stands before the build, kept so 0a2 compares against what was committed and not
 # against a page this run has just written (build.py rewrites the root page, so a post-build compare proves nothing)
@@ -98,10 +107,17 @@ python3 css_scope.py || F=1
 n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/00e-strings.js " ] && ok "game name written in one place (APP_NAME)" || bad "game name found in: $n"
 n=$(grep -rlE "الطاولة|المليونير|مينيجيمز" src | grep -v "src/js/00d-names.js" | tr '\n' ' '); [ -z "$n" ] && ok "mode names written in one place (FQ.names)" || bad "mode names found in: $n"
 # 2 play tests
-want(){ [ -z "$FQ_ONLY" ] || echo " $FQ_ONLY " | grep -q " $1 "; }  # FQ_ONLY="t63 t66" runs only those tests
 # a killed gate slice leaves the inner `timeout 110 node tests/tNNN.js` running as an orphan with its browser; the
 # next group then starts on a loaded machine and hits its own timeout, which reads as a broken test (t480 and t531
 # did exactly that in sliced gate runs and passed every time alone). Both are cleared here before every test.
+}
+# With FQ_SKIP_PREP set the checks are skipped, but the pinned build is redone: the tests must still run against
+# the pinned bank, never against whatever dist happened to hold.
+if [ -n "${FQ_SKIP_PREP:-}" ]; then
+  python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build_skip.txt 2>&1 || { bad "build"; cat /tmp/chk_build_skip.txt; exit 1; }
+else
+  prep_block
+fi
 R=$PWD; RC=0; run(){ wait_chrome_gone; r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1); RC=$?;  echo "$r"; }
 # A failing test prints its own reason. This used to be `tail -3` (or -6, -8) on the failing branch, and twice today
 # that threw away the only line that named the cause. The first line that looks like an error, then the last twelve
@@ -146,7 +162,9 @@ if want t534; then o=$(run t534); echo "$o" | grep -q "ANSWER DEDUPE ALL PASSED"
 if want t538; then o=$(run t538); echo "$o" | grep -q "BANK CACHE ALL PASSED" && ok "t538 bank cache: after one online load the bank sits in the build cache, a newer bank replaces it, and with the network gone the cached bank is served and a game starts" || { bad "t538 bank cache"; showfail "$o"; }; fi
 if want t539; then o=$(run t539); echo "$o" | grep -q "UPDATE BAR ALL PASSED" && ok "t539 update bar: the bar has its own height and the app starts below it, a game in progress only announces, and a page that does not carry the announced build never reaches done" || { bad "t539 update bar"; showfail "$o"; }; fi
 if want t547; then o=$(run t547); echo "$o" | grep -q "PICTURE ALT ALL PASSED" && ok "t547 picture alt: one picture and two pictures carry only a neutral label, the ialt text never reaches the markup" || { bad "t547 picture alt"; showfail "$o"; }; fi
-if want t548; then o=$(run t548 180); echo "$o" | grep -q "LAYOUT ALL PASSED" && ok "t548 layout contract: at 1056x660, 1024x600, 1056x620, 915x412 and 390x640 the card ends above the action bar, the page does not scroll, a median plain question fits, picture questions show the cue, and the home title is on screen" || { bad "t548 layout contract"; echo "$o"|grep FAIL|head -12; }; fi
+# 9.65 (H4): the test prints its known-fail line on every run, and this branch used to throw it away on a pass, so a
+# green gate log hid the parked 820x1180. The line is echoed here whether the test passes or fails.
+if want t548; then o=$(run t548 180); if echo "$o" | grep -q "LAYOUT ALL PASSED"; then ok "t548 layout contract: at 1056x660, 1024x600, 1056x620, 915x412 and 390x640 the card ends above the action bar, the page does not scroll, a median plain question fits, picture questions show the cue, and the home title is on screen"; echo "$o" | grep -i "known fail"; else bad "t548 layout contract"; echo "$o"|grep FAIL|head -12; fi; fi
 if want t562; then o=$(run t562); echo "$o" | grep -q "ANSWER LABEL ALL PASSED" && ok "t562 answer label: the question header says «جاوب:» once in the plain and the challenge state, and never «::»" || bad "t562 answer label" "$o"; fi
 if want t563; then o=$(run t563 120); echo "$o" | grep -q "ALL PASSED" && ok "t563 countdown input lock: a click and the Enter, Backspace and x shortcuts pressed while the splash or the 3-2-1 count is up record nothing, and the same click scores once the count is over" || { bad "t563 countdown input lock"; echo "$o" | tail -20; }; fi
 if want t564; then o=$(run t564 200); echo "$o" | grep -q "HEADER OVERLAP ALL PASSED" && ok "t564 header overlap: driven by playing, in the plain and the four-choice state at the seven sizes, the card top is at or below the teams bar bottom, no card descendant intersects the bar, and no leaf text is clipped" || { bad "t564 header overlap"; echo "$o" | tail -20; }; fi
@@ -196,4 +214,18 @@ else bad "release build: no bank.json in the tree"; fi
 # 0d the artefact: when a zip is given, inspect the zip itself, not only the build tree. release.sh always sets
 # FQ_ZIP, so every release zip is checked by construction; CI has no zip and says so instead of skipping quietly.
 if [ -n "$FQ_ZIP" ]; then python3 zipcheck.py "$FQ_ZIP" || F=1; else echo "NOT RUN  artefact check: no FQ_ZIP given (release.sh sets it; CI has no zip)"; fi
+# 9.65 (H6): the count invariant. A test that was wanted and never reported is a failure, and so is a run that wanted
+# nothing at all - the only exception is an explicit prepare-only run, which says so on its own line.
+if [ "${FQ_ONLY:-}" = "__none__" ]; then
+  echo "NOT RUN  verdict count: prepare-only run (FQ_ONLY=__none__), no tests wanted by design"
+else
+  WANTED=0
+  for t in $(grep -oE "want t[0-9]+" "$0" | sed 's/want //' | awk '!seen[$0]++'); do want "$t" && WANTED=$((WANTED+1)); done
+  REPORTED=$(grep -cE "^(PASS|FAIL)  t[0-9]+ " "$VERDICTS" 2>/dev/null || true); REPORTED=${REPORTED:-0}
+  echo "VERDICTS  $REPORTED reported of $WANTED wanted"
+  [ "$WANTED" -eq 0 ] && bad "verdict count: no tests were wanted, and a run with nothing to check is not a pass"
+  [ "$REPORTED" -ne "$WANTED" ] && bad "verdict count: $WANTED tests wanted, $REPORTED reported a verdict"
+  if [ -z "${FQ_ONLY:-}" ] && [ "$WANTED" -ne 63 ]; then bad "verdict count: this is a full run but wanted $WANTED tests, and check.sh knows 63"; fi
+fi
+rm -f "$VERDICTS"
 [ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F
