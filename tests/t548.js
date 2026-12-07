@@ -28,7 +28,9 @@ const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3
   // 9.61: the bar is the card's last row, so its bottom and the card's bottom are the same edge, and nothing sits
   // between the last content row and the bar. The stage's leftover is split above and below the card, never left
   // as one band at the bottom, which on a phone reads as a page that did not finish loading.
-  const G=JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2'),w=q.parentElement,c=q.getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),l=document.querySelector('.lfk').getBoundingClientRect(),wr=w.getBoundingClientRect();return JSON.stringify({under:Math.round(c.bottom-a.bottom),above:Math.round(a.top-l.bottom),topBand:Math.round(c.top-wr.top),botBand:Math.round(wr.bottom-c.bottom)})})()"));
+  const G=JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2'),w=q.parentElement,c=q.getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),l=document.querySelector('.lfk').getBoundingClientRect(),wr=w.getBoundingClientRect();return JSON.stringify({under:Math.round(c.bottom-a.bottom),above:Math.round(a.top-l.bottom),topBand:Math.round(c.top-Math.max(wr.top,(document.querySelector('.sbar')?document.querySelector('.sbar').getBoundingClientRect().bottom:0))),botBand:Math.round(wr.bottom-c.bottom)})})()"));
+  // 9.62: the top band starts under the teams bar (the card is centred in the band the bar leaves, as fitCard measures
+  // it); measured from the top of the stage it counted the bar's own height as empty space.
   // 4 px, not 0: the card draws a 3 px seam under the bar at the wide sizes (its padding box is 0, so the seam is
   // inside the card's own last row). Anything larger is the bar floating mid-card, which is what this catches.
   ok(w+'x'+h+' plain: the bar ends at the card bottom edge and the lifelines end at the bar ('+JSON.stringify(G)+')',!wide||(Math.abs(G.under)<=4&&G.above<=12));
