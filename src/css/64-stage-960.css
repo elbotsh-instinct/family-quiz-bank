@@ -415,3 +415,85 @@ html.fq-lay[data-view='q'] .wrap .q.q2.qshort {
   flex: 0 1 auto;
   padding-bottom: 0;
 }
+
+/* 9.62: the tie screen's two buttons wear the same colours as the scoreboard. They were Tailwind cyan and orange
+   (#0891b2, #ea580c), colours that exist nowhere else in the game, at the one moment a family picks a winner. */
+html.fq-lay .over .btns .tieb {
+  background: var(--fq-terracotta);
+}
+html.fq-lay .over .btns .tieb.t1 {
+  background: var(--fq-mint);
+}
+/* the winner title is one line by construction; the fit shrinks its type until the text fits, and past the floor the
+   ellipsis takes over instead of a second line with the name alone on it */
+html.fq-lay .over .big {
+  white-space: nowrap;
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-inline: auto;
+}
+
+/* the two stat lines under the podium (best player, fastest answer) hold a player name in a <b>; a 24 character name
+   wrapped onto a second line there, so it stays on one line and ellipsises like the title */
+html.fq-lay .over.res small + b {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+/* 9.62: the tie screen is a decision, so its two buttons have to be on the screen at full size without scrolling and
+   without the block being scaled down. On 9.61 the buttons sat at 642..712 in a 412 viewport at 915x412, and the
+   first fix scaled the whole block to 0.45 there, which drew the title at 29 px and the buttons at 34. The block is
+   compacted by arrangement instead: on a short screen the trophy is 48 px and the note is tighter, on a 320 wide
+   phone the trophy steps aside so the buttons keep their size, and on a landscape phone shorter than 430 px the
+   trophy moves beside the title and the note goes. No type size and no button is ever reduced. */
+@media (max-height: 700px) {
+  html.fq-lay .over:not(.res) {
+    padding: 12px 10px;
+  }
+  html.fq-lay .over:not(.res) .trophy {
+    font-size: 48px;
+  }
+  html.fq-lay .over:not(.res) .tie {
+    line-height: 1.35;
+    margin: 8px auto;
+  }
+}
+@media (max-width: 340px) {
+  html.fq-lay .over:not(.res) .trophy {
+    display: none;
+  }
+}
+@media (max-height: 430px) {
+  html.fq-lay .over:not(.res) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 14px;
+  }
+  html.fq-lay .over:not(.res) .tie {
+    font-size: 18px;
+    margin: 0;
+  }
+  html.fq-lay .over:not(.res) .tie .tfull {
+    display: none;
+  }
+  html.fq-lay .over:not(.res) .tie  span.tshort {
+    display: inline;
+  }
+  html.fq-lay .over:not(.res) .btns {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
+
+/* the short tie note is only for landscape phones; the full note shows everywhere else */
+html.fq-lay .over:not(.res) .tie .tshort {
+  display: none;
+}
