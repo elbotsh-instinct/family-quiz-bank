@@ -435,6 +435,16 @@ html.fq-lay .over .big {
   text-overflow: ellipsis;
   margin-inline: auto;
 }
+/* 9.63b: a name that does not fit even at the 20 px floor wraps to a second line instead of being cut. The fit in
+   fitEnd adds .w2 when it has run out of room to shrink; the ellipsis goes away with it, because a truncated name is
+   the one outcome a winner title cannot have. */
+html.fq-lay .over .big.w2 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  overflow: visible;
+  line-height: 1.08;
+}
 
 /* the two stat lines under the podium (best player, fastest answer) hold a player name in a <b>; a 24 character name
    wrapped onto a second line there, so it stays on one line and ellipsises like the title */
