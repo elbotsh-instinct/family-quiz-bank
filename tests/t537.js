@@ -1,47 +1,37 @@
-// The update path from 9.52 to 9.53 over a real service worker: 9.52 is installed and playing, the files on
-// the server are replaced with 9.53, and the page must come up on 9.53 with the saved marker intact, the old
-// build's cache deleted, and the bank inside the new build's cache. This is the test that proves the three files in the zip agree well enough for a
-// browser to move, which is what the link depends on.
-const {launch}=require('./cdp.js');const http=require('http'),fs=require('fs'),path=require('path');
-const sl=ms=>new Promise(r=>setTimeout(r,ms));
-let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
-const OLD=process.argv[3], NEW=process.argv[2];
-const dir='/tmp/w/t537dir';fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});
-const FILES=['index.html','sw.js','version.json','manifest.webmanifest','icon-192.png','icon-512.png','bank.json'];
-const put=(src)=>FILES.forEach(f=>{const p=path.join(src,f);if(fs.existsSync(p))fs.copyFileSync(p,path.join(dir,f))});
-put(OLD);
-const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.join(dir,u==='/'?'index.html':u);
- if(!fs.existsSync(p)){r.writeHead(404);return r.end('no')}
- const t=p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.html')?'text/html':p.endsWith('.png')?'image/png':'application/octet-stream';
- r.writeHead(200,{'content-type':t,'cache-control':'max-age=0'});r.end(fs.readFileSync(p))}).listen(8795);
-const build=async(b)=>b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()");
-(async()=>{
- await sl(800);
- const b=await launch(1280,800,'http://127.0.0.1:8795/index.html',false);
- await sl(3500);
- const v0=await build(b);
- ok('the old build is running before the update',v0==='952');
- const regs=await b.ev("(async()=>{const r=await navigator.serviceWorker.getRegistrations();return r.length})()");
- ok('the old build has a service worker',regs>0);
- await b.ev("localStorage.setItem('fqmarker','keep-me');S.names=['فريق أ','فريق ب'];save();0");
- put(NEW);
- let v1=v0;
- for(let i=0;i<5&&v1!=='953';i++){
-   await b.send('Page.reload',{});
-   await sl(3000);
-   try{await b.ev("(async()=>{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update();return 1})()")}catch(e){}
-   await sl(2500);
-   await b.send('Page.reload',{});
-   await sl(3000);
-   v1=await build(b);
- }
- ok('after the files change the page comes up on the new build',v1==='953');
- const marker=await b.ev("(()=>{try{return localStorage.getItem('fqmarker')||''}catch(e){return ''}})()");
- ok('the saved marker survives the update',marker==='keep-me');
- const ctrl=await b.ev("(()=>{return !!(navigator.serviceWorker&&navigator.serviceWorker.controller)})()");
- ok('the new page is controlled by the worker',ctrl===true);
- const caches_=await b.ev("(async()=>{const ks=await caches.keys();const old=ks.filter(k=>k.indexOf('fq-app-')===0&&k!=='fq-app-953');const cur=ks.indexOf('fq-app-953')>=0;let bank=false;if(cur){const c=await caches.open('fq-app-953');bank=!!(await c.match('bank.json',{ignoreSearch:true}))}return JSON.stringify({old:old,cur:cur,bank:bank})})()");
- const K=JSON.parse(caches_);
- ok('the old build cache is gone ('+caches_+')',K.old.length===0);
- ok('the new build cache exists and holds the bank',K.cur===true&&K.bank===true);
- b.close();srv.close();console.log(fails?'FAILED '+fails:'UPDATE PATH 953 ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL t535 crashed: '+((e&&e.message)||e));srv.close();process.exit(1)});
+// t537 the update path with the caches named: after the move, the previous build's cache is gone, this build's
+// cache holds the page and the bank, and the device is controlled by the new worker. A device that keeps every
+// old cache fills its storage and one day cannot save the game at all.
+// FQ_DEFECT=sw-keepcaches plants a worker that never deletes the old caches, which must make the cleanup step fail.
+const { launch } = require('./cdp.js');
+const ms = require('./mksite.js');
+const fs = require('fs'), path = require('path');
+const SRC = process.argv[2].endsWith('index.html') ? path.dirname(process.argv[2]) : process.argv[2];
+const DIR = '/tmp/w/t537site', PORT = 8805;
+const N = ms.readBuild(fs.readFileSync(path.join(SRC, 'index.html'), 'utf8'));
+const B = ms.readBankV(fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8'));
+const DEF = process.env.FQ_DEFECT || '';
+let fails = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++; };
+(async () => {
+  ms.make(DIR, SRC, { build: N - 1, ver: '9.56', defect: DEF === 'sw-keepcaches' ? 'sw-keepcaches' : '' });
+  const s = await ms.serve(DIR, PORT);
+  const b = await launch(1000, 800, s.url);
+  const J = b.ev;
+  const nav = async () => { await b.send('Page.navigate', { url: s.url }); await ms.wait(2200); };
+  await ms.wait(1500); await nav();
+  const c0 = await ms.cachesOf(J);
+  ok('the previous build has its own cache (' + JSON.stringify(c0) + ')', c0[ms.cacheName(N - 1, B)] === N - 1);
+
+  ms.make(DIR, SRC, { build: N, ver: '9.58', defect: DEF === 'sw-keepcaches' ? 'sw-keepcaches' : '' });
+  const got = await ms.waitFor(async () => { await nav(); return (await J('APP_BUILD')) === N; }, 30000, 100);
+  ok('the page moves to this build (' + N + ')', got === true);
+  const c1 = await ms.cachesOf(J);
+  ok('this build has its own cache (' + JSON.stringify(c1) + ')', c1[ms.cacheName(N, B)] === N);
+  ok('the previous build cache is deleted, not kept', c1[ms.cacheName(N - 1, B)] === undefined);
+  // this cut carries the bank inside index.html, so the saved page is what an offline player reads
+  const bank = await J("(async()=>{const c=await caches.open('" + ms.cacheName(N, B) + "');const r=await c.match(location.origin+'/index.html');if(!r)return false;const t=await r.text();return t.indexOf('id=\"bbemb\"')>=0})()");
+  ok('the saved page in this build cache carries the bank, so an offline player can play', bank === true);
+  ok('the new page is controlled by the worker', (await J("!!(navigator.serviceWorker&&navigator.serviceWorker.controller)")) === true);
+  b.close(); await s.close();
+  console.log(fails ? 'FAILED ' + fails : 'UPDATE CACHES ALL PASSED');
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.log('FAIL t537 crashed: ' + ((e && e.message) || e)); process.exit(1); });

@@ -1,5 +1,8 @@
 // The mode contract (00d-modes.js). Every registered mode is walked through the same checks, so a new mode
 // cannot be added without passing them. Today there is one mode (the question board); the walk covers it.
+// What this does NOT prove: that a mode is reachable. The walk starts each mode by setting S.fmt directly, so a
+// registered mode with no front door passes here and cannot be played. Reachability needs its own test, started
+// by a real click (see docs/modes-door.md); until that exists, do not read this line as proof.
 const {launch}=require('./cdp.js');const waitFor=require('./waitfor.js');
 (async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
  const b=await launch(1280,800,process.argv[2],true);const J=b.ev;await sl(1500);

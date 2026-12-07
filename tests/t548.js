@@ -3,7 +3,9 @@
 // does not scroll, the lifelines are in view for a plain question on the tablet sizes and the landscape phone,
 // a card that holds more than fits shows the cue and scrolls inside itself, and the home title is inside the
 // screen. Question text is fixed here (a 40 character plain question (the median of the bank; the 90th percentile is 64 characters, which wraps to two lines and scrolls a little inside the card with the cue on), two 4:3 pictures) so the numbers do not
-// depend on which bank question is drawn. Not covered: themes other than the default, real devices.
+// depend on which bank question is drawn. From 9.60 it also proves a picture question keeps every lifeline on
+// screen, tappable and above the bar at 635 px of stage and less, and that the header chip that opens the
+// pictures is tappable there. Not covered: themes other than the default, real devices.
 const {launch}=require('./cdp.js');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
@@ -16,10 +18,21 @@ const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3
   await J("window.__skipCount=1;S.names=['a','b'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();0");await sl(700);
   await J("S.turn=0;S.view='board';S.cur=null;pick(0,0);tStop();render();0");await sl(500);
   const fix="(()=>{const t=document.querySelector('.q.q2 .qtext');t.textContent="+JSON.stringify(TXT)+";return 0})()";
-  const M=`(()=>{const q=document.querySelector('.q.q2'),r=q.getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),l=document.querySelector('.lfk').getBoundingClientRect();return JSON.stringify({cardB:Math.round(r.bottom),barT:Math.round(a.top),inner:q.scrollHeight-q.clientHeight,lfkB:Math.round(l.bottom),doc:document.scrollingElement.scrollHeight-innerHeight,cue:q.classList.contains('qmore')})})()`;
+  const M=`(()=>{const q=document.querySelector('.q.q2'),r=q.getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),l=document.querySelector('.lfk').getBoundingClientRect();return JSON.stringify({cardB:Math.round(r.bottom),barT:Math.round(a.top),barB:Math.round(a.bottom),vh:innerHeight,inner:q.scrollHeight-q.clientHeight,lfkB:Math.round(l.bottom),doc:document.scrollingElement.scrollHeight-innerHeight,cue:q.classList.contains('qmore')})})()`;
   await J(fix);await sl(300);await J("typeof qScrollCue==='function'&&qScrollCue();0");
   const P=JSON.parse(await J(M));const wide=w>600;
-  ok(w+'x'+h+' plain: card ends above the bar ('+JSON.stringify(P)+')',!wide||P.cardB<=P.barT);
+  // 9.60: the action bar is a row of the card, not a fixed overlay, so the card ends below the bar's top by
+  // design. The contract is now the one that matters: the card and the bar both end inside the screen, and the
+  // content (the lifeline row) ends at or above the bar's top, so nothing is under the bar.
+  ok(w+'x'+h+' plain: the card holds the bar and both end inside the screen ('+JSON.stringify(P)+')',!wide||(P.cardB<=P.vh&&P.barB<=P.vh&&P.lfkB<=P.barT));
+  // 9.61: the bar is the card's last row, so its bottom and the card's bottom are the same edge, and nothing sits
+  // between the last content row and the bar. The stage's leftover is split above and below the card, never left
+  // as one band at the bottom, which on a phone reads as a page that did not finish loading.
+  const G=JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2'),w=q.parentElement,c=q.getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),l=document.querySelector('.lfk').getBoundingClientRect(),wr=w.getBoundingClientRect();return JSON.stringify({under:Math.round(c.bottom-a.bottom),above:Math.round(a.top-l.bottom),topBand:Math.round(c.top-wr.top),botBand:Math.round(wr.bottom-c.bottom)})})()"));
+  // 4 px, not 0: the card draws a 3 px seam under the bar at the wide sizes (its padding box is 0, so the seam is
+  // inside the card's own last row). Anything larger is the bar floating mid-card, which is what this catches.
+  ok(w+'x'+h+' plain: the bar ends at the card bottom edge and the lifelines end at the bar ('+JSON.stringify(G)+')',!wide||(Math.abs(G.under)<=4&&G.above<=12));
+  ok(w+'x'+h+' plain: the space above and below the card is split, not one band ('+JSON.stringify(G)+')',!wide||(G.topBand<=8&&G.botBand<=8||Math.abs(G.topBand-G.botBand)<=4));
   ok(w+'x'+h+' plain: the page does not scroll',!wide||P.doc<=0);
   if(wide||w===390)ok(w+'x'+h+' plain: lifelines in view or the cue shows',P.inner<=2||P.cue===true);
   if(wide)ok(w+'x'+h+' plain: lifelines fully in view and nothing to scroll (inner '+P.inner+')',P.inner<=2&&P.lfkB<=P.cardB);
@@ -39,8 +52,18 @@ const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3
   // picture question: two pictures inserted in the card
   await J("PIC.urls['t/a']="+JSON.stringify(SVG('#c66'))+";PIC.urls['t/b']="+JSON.stringify(SVG('#6a6'))+";const t=document.querySelector('.q.q2 .qtext');t.insertAdjacentHTML('afterend',qPics({imgs:['t/a','t/b'],ops:['+']}));typeof qScrollCue==='function'&&qScrollCue();0");await sl(500);
   const Q=JSON.parse(await J(M));
-  ok(w+'x'+h+' picture: card ends above the bar ('+JSON.stringify(Q)+')',!wide||Q.cardB<=Q.barT);
+  ok(w+'x'+h+' picture: the card holds the bar and both end inside the screen ('+JSON.stringify(Q)+')',!wide||(Q.cardB<=Q.vh&&Q.barB<=Q.vh&&Q.lfkB<=Q.barT));
   ok(w+'x'+h+' picture: more than fits means a cue',Q.inner<=2||Q.cue===true);
+  // 9.60: a picture question must not cost the lifelines. At 635 px of stage and less the pictures leave the
+  // row and the chip in the header opens them, so what is proved here is that every lifeline is still on screen,
+  // big enough to tap, above the bar, and the top element at its own centre (nothing is drawn over it), and that
+  // the chip that opens the pictures is in the header and is the top element at its centre.
+  const L=JSON.parse(await J("(()=>{const bs=[].slice.call(document.querySelectorAll('.q.q2 .lfk'));const a=document.querySelector('.btns.act').getBoundingClientRect();const r=bs.map(function(b){const x=b.getBoundingClientRect();const e=document.elementFromPoint(Math.round(x.left+x.width/2),Math.round(x.top+x.height/2));return {t:Math.round(x.top),b:Math.round(x.bottom),w:Math.round(x.width),h:Math.round(x.height),hit:!!(e&&(e===b||b.contains(e)))}});return JSON.stringify({n:r.length,barT:Math.round(a.top),r:r})})()"));
+  ok(w+'x'+h+' picture: every lifeline is on screen, tappable and above the bar ('+JSON.stringify(L)+')',!wide||(L.n>=1&&L.r.every(function(x){return x.h>=24&&x.w>=24&&x.t>=0&&x.b<=L.barT&&x.hit})));
+  // where the pictures leave the row, they leave it completely: the row is 0 px and nothing in it is painted, so
+  // the room really went to the lifelines and the answers. Where the stage is tall enough they stay in the row.
+  const PR=JSON.parse(await J("(()=>{const p=document.querySelector('.q.q2 .pics.multi');if(!p)return JSON.stringify({n:0});const x=p.getBoundingClientRect();const im=[].slice.call(p.querySelectorAll('.pic'));return JSON.stringify({n:1,h:Math.round(x.height),painted:im.filter(function(i){return getComputedStyle(i).display!=='none'}).length})})()"));
+  ok(w+'x'+h+' picture: two pictures either stay in the row or leave it completely ('+JSON.stringify(PR)+')',!wide||(PR.n===1&&(h>635?(PR.h>0&&PR.painted===2):(PR.h===0&&PR.painted===0))));
   b.close();await sl(300);
   // home: the title is inside the screen
   if(wide){const b2=await launch(w,h,process.argv[2],false);await sl(2500);await b2.ev('openHome();0');await sl(800);
