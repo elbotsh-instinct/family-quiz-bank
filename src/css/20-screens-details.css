@@ -2214,12 +2214,11 @@ html.display * {
   .q .ring {
     width: 84px;
   }
-  .q .btns {
-    margin: 4px 0 !important;
-  }
-  .q {
-    padding: 10px !important;
-  }
+  /* 9.65: this block is the pre-9.60 tablet layout, and its last two declarations were fighting the structure that
+     replaced it: a forced 10 px padding on the card plus a forced 4 px bottom margin on its buttons put the card's
+     bottom edge 14 px below the action bar's bottom at 820x1180, which is the only viewport in the test matrix inside
+     640-900, so nothing else ever showed it. The card's padding and the bar's margins belong to the current structure
+     now (64-stage-960.css and fitCard), and those two declarations existed only to override them. Both are gone. */
 }
 
 .team .ll {
