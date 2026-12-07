@@ -1,0 +1,91 @@
+// t565: the two end screens fit and wear the game's own colours.
+// The tie screen is terminal: its two team buttons are the only thing a family can do on it, and on 9.61 they were off
+// the screen at 915x412 (642..712 in a 412 viewport), at 1056x660 (665..740 in 660) and mostly off at 320x568. The
+// buttons were also painted in Tailwind cyan and orange, not in the terracotta and mint the scoreboard uses for the
+// two teams. On the winner screen the title wrapped to three lines with a 24 character team name at 412x915 while
+// fitCard scaled the whole block down by 31 percent, which is shrinking the wrong thing.
+// The game is reached by playing: every cell is opened and awarded until the board is empty, which is what puts the
+// app on its end screen. Then the score is set and the screen is measured.
+// What it cannot prove: a real device, and the confetti or the toast layers.
+const {launch}=require('./cdp.js');
+const sl=ms=>new Promise(r=>setTimeout(r,ms));
+let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
+const SIZES0=[[412,915],[412,934],[390,844],[360,640],[320,568],[820,1180],[1920,1080],[1056,660],[915,412]];
+// --size WxH runs one size and exits, appending its verdict to FQ_RESULTS (default /tmp/t565.results), so nine short
+// processes can finish inside a run cap and a killed run still leaves the verdicts of the sizes that finished
+const _a=process.argv.indexOf('--size');
+const SIZES=_a>0?SIZES0.filter(x=>x.join('x')===process.argv[_a+1]):SIZES0;
+if(_a>0&&!SIZES.length){console.log('FAIL unknown size '+process.argv[_a+1]);process.exit(1)}
+const LONG='أبطال المسابقة الكبرى لل';
+let WHERE='start',CUR=null;
+process.on('uncaughtException',async(e)=>{console.log('FAIL uncaught at '+WHERE+': '+e.message);process.exit(1)});
+(async()=>{
+ const b=await launch(412,915,process.env.FQ_PAGE||'/tmp/w/repo/dist/index.html',true);const J=b.ev;CUR=b;await sl(1600);
+ await J("document.fonts&&document.fonts.ready?document.fonts.ready.then(()=>1):1");await sl(120);
+ await J("window.__skipCount=1;S.names=['"+LONG+"','فريق النجوم'];S.pl=[['"+LONG+"','لاعب 2'],['لاعب 3','لاعب 4']];S.cfg=normCfg({cats:[0,1,2,3,4,5,6],rows:3});bbApply();S.view='setup';start();0");await sl(300);
+ // the turn changes after every award, so the next cell is the first unused one for whoever is on turn now
+ // seam: with --size and no --full the board is emptied by marking every cell used and calling resume(), the app's own
+ // route to its end screen. The full play-through (pick and award every cell) runs when no --size is given, or with
+ // --full, and is the proof that the seam reaches the same screen.
+ if(_a>0&&process.argv.indexOf('--full')<0){await J("S.used.forEach(t=>t.forEach(c=>{for(let d=0;d<c.length;d++)c[d]=1}));S.log=[{t:0,p:'"+LONG+"',c:0,d:0,ok:true,pts:3,x:null,s:4},{t:1,p:'لاعب 4',c:1,d:1,ok:true,pts:2,x:null,s:7}];resume();0");await sl(200)}
+ for(let k=0;k<80&&(await J("rem(0)+rem(1)"))>0;k++){
+   // the used map is indexed the same way pick() indexes it: [team][category][difficulty]
+   const got=await J("(()=>{const t=S.turn;for(let c=0;c<7;c++)for(let d=0;d<3;d++)if(!S.used[t][c][d]){pick(c,d);return 1}return 0})()");
+   if(!got)break;
+   for(let i=0;i<12;i++){if(await J("S.view==='q'&&inQ()"))break;await sl(25)}
+   await J("award()");
+   // resume() is the app's own way back to the board (what a reload or the browser back runs), and it puts the game on
+   // its end screen when the last cell is gone. Waiting out the reveal animation instead costs 2 s per cell.
+   await J("resume()");await sl(60)
+ }
+ ok('the board emptied and the app is on its end screen ('+await J("S.view+' rem '+rem(0)+'/'+rem(1)")+')',(await J("S.view"))==='over');
+ for(const [w,h] of SIZES){
+  WHERE=w+'x'+h;
+  await b.send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false});
+  await sl(260);
+  await J("dispatchEvent(new Event('resize'));0");await sl(220);
+  await J("S.score=[5,5];S.tiebreak=null;render();0");await sl(520);
+  // the tie screen: equal scores
+  await J("S.score=[5,5];S.tiebreak=null;render();0");await sl(420);
+  for(let i=0;i<25;i++){if(await J("(document.getAnimations?document.getAnimations().filter(a=>a.playState==='running'&&!(a.effect&&a.effect.target&&a.effect.target.closest&&a.effect.target.closest('svg'))).length:0)===0"))break;await sl(80)}
+  const tie=JSON.parse(await J(`(()=>{const o=document.querySelector('.over');if(!o)return JSON.stringify({none:1});const bs=Array.prototype.slice.call(o.querySelectorAll('.btns button'));
+   const out=bs.map(e=>{const r=e.getBoundingClientRect();const cs=getComputedStyle(e);const m=(cs.backgroundImage||'').match(/rgb\\([^)]*\\)/g)||[cs.backgroundColor];
+    return {t:(e.textContent||'').trim().slice(0,12),top:Math.round(r.top),bot:Math.round(r.bottom),left:Math.round(r.left),right:Math.round(r.right),col:(m[0]||'').replace(/\\s/g,'')}});
+   return JSON.stringify({vh:innerHeight,vw:innerWidth,n:bs.length,btns:out,overBot:Math.round(o.getBoundingClientRect().bottom),note:(()=>{const t=o.querySelector('.tie');return t?Math.round(t.getBoundingClientRect().height):0})()})})()`));
+  ok(w+'x'+h+' the tie screen shows two team buttons',!tie.none&&tie.n===2);
+  if(!tie.none&&tie.n===2){
+   const inside=tie.btns.every(x=>x.top>=0&&x.bot<=tie.vh&&x.left>=0&&x.right<=tie.vw);
+   ok(w+'x'+h+' both tie buttons are fully on screen ('+tie.btns.map(x=>x.top+'..'+x.bot).join(' , ')+' in '+tie.vh+')',inside);
+   // nothing may be scaled: the block's own transform and every ancestor's, read as drawn height over layout height
+   const sc=JSON.parse(await J(`(()=>{const o=document.querySelector('.over');const b=o.querySelector('.big');return JSON.stringify({tr:getComputedStyle(o).transform,k:b.offsetHeight?b.getBoundingClientRect().height/b.offsetHeight:1})})()`));
+   ok(w+'x'+h+' the tie block is not scaled ('+sc.tr+', title drawn at '+sc.k.toFixed(2)+')',(sc.tr==='none'||sc.tr==='')&&sc.k>0.97);
+   ok(w+'x'+h+' the tie buttons keep full size and the note is not empty ('+tie.btns.map(x=>(x.bot-x.top)).join(',')+')',tie.btns.every(x=>x.bot-x.top>=44)&&tie.note>0);
+   const want=['rgb(224,138,106)','rgb(121,183,171)'];
+   ok(w+'x'+h+' the tie buttons use the team colours ('+tie.btns.map(x=>x.col).join(' , ')+')',tie.btns[0].col===want[0]&&tie.btns[1].col===want[1]);
+  }
+  // the winner screen: a 24 character team name must stay on one line, unscaled
+  await J("S.score=[9,7];render();0");await sl(420);
+  // the title carries a one second pop animation, so a transform read too early is the animation, not a fit
+  for(let i=0;i<20;i++){if(await J("(document.getAnimations?document.getAnimations().filter(a=>a.playState==='running').length:0)===0"))break;await sl(80)}
+  const win=JSON.parse(await J(`(()=>{const o=document.querySelector('.over.res');if(!o)return JSON.stringify({none:1});const big=o.querySelector('.big');if(!big)return JSON.stringify({none:1});
+   const cs=getComputedStyle(big);const r=big.getBoundingClientRect();const lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.2;
+   return JSON.stringify({txt:(big.textContent||'').trim(),h:Math.round(r.height),lh:Math.round(lh),lines:Math.round(r.height/lh),textW:big.scrollWidth,boxW:big.clientWidth,tr:cs.transform,fs:cs.fontSize})})()`));
+  ok(w+'x'+h+' the winner screen renders a title',!win.none);
+  if(!win.none){
+   ok(w+'x'+h+' the winner title is one line with a 24 character name ('+win.lines+' lines, '+win.h+'px at '+win.lh+'px, "'+win.txt+'" )',win.lines<=1);
+   // the title fits, or it is at the 30px floor and shows an ellipsis: a 24 character name cannot always fit, and the
+   // rule is shrink first, then ellipsis, never a second line with one word on it
+   const ell=win.textW>win.boxW+1&&parseFloat(win.fs)<=36.5;
+   ok(w+'x'+h+' the winner title fits its box or is at the floor with an ellipsis ('+win.textW+' <= '+win.boxW+' at '+win.fs+(ell?' ellipsis':'')+')',win.textW<=win.boxW+1||ell);
+   ok(w+'x'+h+' the winner title is not scaled by a transform ('+win.tr+')',win.tr==='none'||win.tr==='');
+   const ws=JSON.parse(await J(`(()=>{const o=document.querySelector('.over.res');const b=o.querySelector('.big');return JSON.stringify({tr:getComputedStyle(o).transform,k:b.offsetHeight?b.getBoundingClientRect().height/b.offsetHeight:1})})()`));
+   ok(w+'x'+h+' the winner block is not scaled ('+ws.tr+', title drawn at '+ws.k.toFixed(2)+')',(ws.tr==='none'||ws.tr==='')&&ws.k>0.97);
+   // the same 24 character name sits in the best player line under the podium, and it wrapped there too
+   const mvp=JSON.parse(await J(`(()=>{const b=document.querySelector('.over.res small + b');if(!b)return JSON.stringify({none:1});const cs=getComputedStyle(b);const r=b.getBoundingClientRect();const lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.2;return JSON.stringify({txt:(b.textContent||'').trim(),lines:Math.round(r.height/lh),w:b.scrollWidth,cw:b.clientWidth,fs:cs.fontSize})})()`));
+   if(mvp.none)ok(w+'x'+h+' the best player line is on the winner screen',false);
+   else ok(w+'x'+h+' the best player name is one line with a 24 character name ('+mvp.lines+' lines, "'+mvp.txt.slice(0,26)+'", '+mvp.w+' in '+mvp.cw+' at '+mvp.fs+')',mvp.lines<=1);
+  }
+ }
+ const verdict=fails?'FAILED '+fails:'END SCREENS ALL PASSED';console.log(verdict);
+ if(_a>0)require('fs').appendFileSync(process.env.FQ_RESULTS||'/tmp/t565.results',process.argv[_a+1]+' '+verdict+'\n');
+ process.exit(fails?1:0)})();

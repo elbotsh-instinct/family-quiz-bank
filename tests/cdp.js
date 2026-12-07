@@ -22,7 +22,14 @@ exports.launch=async function(w,h,file,mobile){
  let j;for(let i=0;i<50;i++){try{j=await (await fetch(`http://127.0.0.1:${port}/json`)).json();if(j.find(x=>x.type==='page'))break}catch(e){}await new Promise(r=>setTimeout(r,200))}
  const ws=new WebSocket(j.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
  let id=0;const pend={};ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id]}};
- const send=(method,params={})=>new Promise(r=>{pend[++id]=r;ws.send(JSON.stringify({id,method,params}))});
+ // 9.62: every call has a deadline. A Runtime.evaluate whose promise never settles used to hang the whole test with no
+ // verdict at all: check.sh saw no PASS line, called the test failed, and the log stopped mid sentence (t533 in the
+ // 9.62 gate). A hung call is now a loud failure that names the method and the expression, so a test can never die
+ // silently. 25 s is far above any single call any test makes; FQ_CDP_TIMEOUT overrides it.
+ const TMO=+(process.env.FQ_CDP_TIMEOUT||25000);
+ const send=(method,params={})=>new Promise((res,rej)=>{const i=++id;
+   const t=setTimeout(()=>{delete pend[i];rej(new Error('cdp timeout '+TMO+'ms on '+method+(params&&params.expression?': '+String(params.expression).slice(0,120):'')))},TMO);
+   pend[i]=d=>{clearTimeout(t);res(d)};ws.send(JSON.stringify({id:i,method,params}))});
  await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:!!mobile});
  await send('Page.enable');if(!process.env.HOME_ON)await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.__noHome=1'});await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});await new Promise(r=>setTimeout(r,800));
  // Wait for the app itself, not a fixed delay: a cold browser profile can take longer than the old 800 ms,
