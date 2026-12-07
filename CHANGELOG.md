@@ -5,6 +5,29 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.63] - 2026-12-07 (build 963)
+
+### Changed
+
+- The mini-game's items read «إجابات» (plural) everywhere, the chain rule is one sentence of text, the starter has
+  alternates, and the bus scoring table is on screen.
+- The mini-game header is 89 px at 320x568 instead of 215, and the title is whole at 17 px.
+- The winner title is «الفايز» on its own small label, with the team name alone on the big line at full width. At
+  320 px it is whole: 274 px in 274 px, where it was 291 px in 274 and clipped.
+- «الفايز» is spelled one way everywhere; dialogs sit above toasts and the action bar sits above the confetti.
+- A question's text shrinks to fit instead of scrolling, with a 16 px floor and an overflow measurement that says
+  when even that is not enough. The fit costs six layouts instead of eighty.
+- A picture gives way before the type does, so a picture question keeps its question whole.
+
+### Fixed
+
+- The mini-game score line is back on the 14 px floor.
+
+### Added
+
+- Harness: every browser call has a 45 s deadline, the teardown waits by polling live processes instead of a fixed
+  sleep, and a failing test prints its exit code and its first error line.
+
 ## [9.62] - 2026-12-07 (build 962)
 
 ### Fixed
