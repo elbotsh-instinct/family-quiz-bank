@@ -10,9 +10,13 @@ fs.copyFileSync(FILE,path.join(dir,'index.html'));
 const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.join(dir,u==='/'?'index.html':u);
  if(!fs.existsSync(p)){r.writeHead(404);return r.end('no')}
  const t=p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.html')?'text/html':p.endsWith('.png')?'image/png':'application/octet-stream';
- r.writeHead(200,{'content-type':t});r.end(fs.readFileSync(p))}).listen(8780);
+ r.writeHead(200,{'content-type':t});r.end(fs.readFileSync(p))});
 (async()=>{
- const b=await launch(1280,800,'http://127.0.0.1:8780/index.html',false);
+ // A free port for this run, not a fixed one: a server left over from an earlier run must not
+ // turn this test red (t500 once failed twice on EADDRINUSE and passed on a clean machine).
+ const PORT=await new Promise(res=>srv.listen(0,'127.0.0.1',()=>res(srv.address().port)));
+ const BASE='http://127.0.0.1:'+PORT;
+ const b=await launch(1280,800,BASE+'/index.html',false);
  await sl(3000);
  const regs=await b.ev("(async()=>{const r=await navigator.serviceWorker.getRegistrations();return r.length})()");
  ok('service worker is running',regs>0);

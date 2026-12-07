@@ -24,7 +24,10 @@ let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
  ok('8 GB + auto stays full at once',await J("document.documentElement.getAttribute('data-perf')==='full'"));
 
  // real probe with a slowed-down frame clock, then a normal one
- const probe=async(ms)=>J(`(async()=>{const raf=window.requestAnimationFrame;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),${ms});const g=await new Promise(r=>FQ.perf.probe(r));window.requestAnimationFrame=raf;return JSON.stringify([g&&g.length,g&&FQ.perf.judge(g)])})()`);
+ // the probe waits for real frames through a replaced requestAnimationFrame; on a loaded machine a throttled timer
+ // can stall that wait forever, and a hung test is reported as a test that could not run (it did, inside gate
+ // slices, while passing alone). Eight seconds without frames resolves to null, which fails the assertion loudly.
+ const probe=async(ms)=>J(`(async()=>{const raf=window.requestAnimationFrame;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),${ms});const g=await Promise.race([new Promise(r=>FQ.perf.probe(r)),new Promise(r=>setTimeout(()=>r(null),8000))]);window.requestAnimationFrame=raf;return JSON.stringify([g&&g.length,g&&FQ.perf.judge(g)])})()`);
  ok('probe on slow frames says light',await probe(60)==='[20,true]');
  ok('probe on fast frames says full',await probe(16)==='[20,false]');
  // settings row

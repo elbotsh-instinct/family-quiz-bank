@@ -13,10 +13,14 @@ for(const f of ['version.json','sw.js','manifest.webmanifest','icon-192.png','ic
 const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.join(dir,u==='/'?'index.html':u);
  if(!fs.existsSync(p)){r.writeHead(404);return r.end('no')}
  const t=p.endsWith('.json')?'application/json':p.endsWith('.html')?'text/html':p.endsWith('.png')?'image/png':'application/octet-stream';
- r.writeHead(200,{'content-type':t});r.end(fs.readFileSync(p))}).listen(8798);
+ r.writeHead(200,{'content-type':t});r.end(fs.readFileSync(p))});
 const ENTER="(()=>{for(let c=0;c<7;c++)for(let d=0;d<3;d++)if(!S.used[S.turn][c][d]){pick(c,d);return}})()";
 (async()=>{
- const b=await launch(1024,768,'http://127.0.0.1:8798/index.html',false);
+ // A free port for this run, not a fixed one: a server left over from an earlier run must not
+ // turn this test red (t500 once failed twice on EADDRINUSE and passed on a clean machine).
+ const PORT=await new Promise(res=>srv.listen(0,'127.0.0.1',()=>res(srv.address().port)));
+ const BASE='http://127.0.0.1:'+PORT;
+ const b=await launch(1024,768,BASE+'/index.html',false);
  await sl(1600);
  await b.ev("window.__skipCount=1;sample();start();0");await sl(700);
  await b.ev(ENTER);await sl(900);

@@ -4,8 +4,16 @@ const CHROME=(()=>{const c=[process.env.CHROME_BIN,'google-chrome','google-chrom
  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean);
  for(const n of c){try{if(n.includes('/')?fs.existsSync(n):execSync('command -v '+n,{stdio:['ignore','pipe','ignore']}).toString().trim())return n}catch(e){}}
  throw new Error('no chrome found: set CHROME_BIN to the browser binary')})();
+// The debugging port has to be free before the browser is told to use it. It used to be random in 9300-9800, and a
+// chrome left behind by an earlier run could already own the number: the new browser then failed to bind, the
+// lookup below found the OLD browser's page, and the test drove a different page while reporting a failure of its
+// own. That is a random failure in whichever test ran next, which is exactly what t350, t430, t480 and t531 did.
+const net=require('net');
+const freePort=()=>new Promise(res=>{const s=net.createServer();s.unref();s.on('error',()=>res(0));
+ s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p))})});
 exports.launch=async function(w,h,file,mobile){
- const port=9300+Math.floor(Math.random()*500);
+ let port=await freePort();
+ if(!port) port=9300+Math.floor(Math.random()*500);
  // A fresh profile directory per launch, deleted on close. The old name was fq-chrome-<random port>, so two
  // runs could land on the same port and inherit each other's localStorage: that is how one shot set came out
  // with the team names a t66 run had saved, and it made the shot matrix non deterministic.
