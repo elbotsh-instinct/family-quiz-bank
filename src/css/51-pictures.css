@@ -34,7 +34,7 @@
   flex: none;
   font-size: 28px;
   font-weight: 800;
-  color: var(--accent, var(--fq-honey));
+  color: var(--fq-honey);
   line-height: 1;
 }
 .pic.nopic {
@@ -121,11 +121,14 @@
 }
 
 /* 9.59: the picture takes the room the question card has left, in CSS, with nothing measured.
-   The card is a flex column with a maximum height (the room above the action bar). The picture box starts at the
-   size the old max-height rules gave it (30vh, 44vh for a portrait picture, 24vh from 901 px wide) and is the one
-   child allowed to shrink, down to 48 px, when the card is too full. The image is laid over the box (contain), so
-   it never pushes the box taller than the room, and it is always whole. A card with room to spare keeps the
-   normal size, because a flex item only shrinks when it has to. */
+   The picture box is the one flexible child of the card. The basis declared below (30vh, 44vh for a portrait
+   picture, 24vh from 901 px wide) is not what decides its height: 9.68 measured the computed flex at 390x844,
+   820x1180, 1056x660 and 1920x1080 and it is 1 1 0 with flex-basis 0px at all four, so the row starts at zero and
+   grows into whatever the card has left after the other children, minus about 16 px of its own margins (row 267
+   against 283.4 of leftover room, 622.6 against 638.6, 226.3 against 242.3, 262.3 against 278.3). It never
+   shrinks from 30vh because it never starts there. The 48 px floor still applies when the card is too full, and
+   under 635 px of stage the row leaves entirely and the chip opens the picture (64-stage-960.css). The image is
+   laid over the box with contain, so it never pushes the box taller than the room and it is always whole. */
 html.fq-lay[data-view='q'] .q.q2:not(.picside) > .pics.one {
   position: relative;
   flex: 0 1 30vh;
