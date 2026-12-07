@@ -5,6 +5,20 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.66] - 2026-12-07 (build 966)
+
+### Fixed
+
+- The «جاوب: <name>» line under the header wraps to a second line when a team name is long, and clamps there with a
+  visible ellipsis as the fallback: `white-space: normal`, `overflow-wrap: anywhere` and a two-line clamp under 600 px
+  wide, no font shrink and no viewport-specific rule. The old short-screen override that set `text-overflow: clip` on
+  that line is gone. At 320x568 with a 77-character name the box holds about 43 px and the text about 88 px over two
+  lines, the second line ending in an ellipsis, and the page does not scroll; a picture question at 320x568 behaves the
+  same, and the team chip with that name stays inside its border instead of running over the timer ring.
+- The picture row at 820x1180 moves its cap up by the leftover, so the picture takes the slack and the action bar stays
+  on the card's bottom edge.
+- The landscape tie screen keeps its three instruction lines with the page height equal to the viewport.
+
 ## [9.65] - 2026-12-07 (build 965)
 
 ### Fixed
