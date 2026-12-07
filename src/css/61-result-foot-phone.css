@@ -158,3 +158,16 @@ html.fq-lay .over.res .stats .rk {
     padding-block: 6px;
   }
 }
+
+/* 9.68: at 320 wide the winner sheet is 4.2 px taller than the screen once BOTH tiebreak cards are drawn. Measured
+   with three players a side and a 24 character name: .hl is 196.75 px with the best-player and fastest-answer cards,
+   the last row ends at 564.2 in a 568 viewport, and the wrapper's 8 px bottom padding takes the page to 572.2. With
+   one card (.hl 92.38) it reads 568/568, which is why every earlier measurement looked clean: those logs carried no
+   seconds value, so the fastest-answer card never rendered. 360 reads 640/640 and 412 reads 915/915. The 6 px comes
+   out of the sheet's own bottom padding, not out of the cards and not out of a gap a reader sees between two blocks:
+   the two cards are the point of the screen and their type is not touched. t571 asserts both cards are drawn and the page equals the viewport at 320 and 360. */
+@media (max-width: 340px) {
+  html.fq-lay .over.res {
+    padding-bottom: 6px;
+  }
+}
