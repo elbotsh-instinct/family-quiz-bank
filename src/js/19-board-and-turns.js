@@ -158,7 +158,7 @@ function qView() {
         : `<div class="btns act"><button class="ok" onclick="award()">${STR('board.right_points', {n: pts()})}</button><button class="no" onclick="wrong()">${STR('mini.answer.wrong')}${who && c.stage < 2 ? STR('board.next_clue') : ''}</button></div></div>`;
   return h;
 }
-function statsHTML() {
+function statsHTML(w) {
   return (
     '<div class="stats">' +
     [0, 1]
@@ -182,7 +182,7 @@ function statsHTML() {
           };
         });
         const top = Math.max(1, ...pl.map((x) => x.p));
-        return `<div class="st t${t}"><h4>${bn(t)}: ${S.score[t]}</h4>${best && best.p > 0 ? `<div class="best">${STR('board.best_category', {name: best.n, points: ptl(best.p)})}</div>` : ''}<table>${pl.map((x) => `<tr><td>${E(x.n)}<div class="bar2"><i style="width:${(x.p / top) * 100}%"></i></div></td><td>${x.ok}/${x.tot}</td><td>${x.p}</td></tr>`).join('')}</table><div class="chips">${cat.map((x) => `<span>${x.n} <b>${x.p}</b></span>`).join('')}</div></div>`;
+        return `<div class="st t${t}"><h4><b class="rk" aria-hidden="true">${t === w ? 1 : 2}</b> <bdi>${bn(t)}</bdi>: ${S.score[t]}</h4><div class="stb">${best && best.p > 0 ? `<div class="best">${STR('board.best_category', {name: best.n, points: ptl(best.p)})}</div>` : ''}<table>${pl.map((x) => `<tr><td>${E(x.n)}<div class="bar2"><i style="width:${(x.p / top) * 100}%"></i></div></td><td>${x.ok}/${x.tot}</td><td>${x.p}</td></tr>`).join('')}</table><div class="chips">${cat.map((x) => `<span>${x.n} <b>${x.p}</b></span>`).join('')}</div></div></div>`;
       })
       .join('') +
     '</div>'
@@ -227,11 +227,43 @@ function overView() {
   return (
     toolbar() +
     topbar() +
-    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="wlab">${STR('board.winner')}</div><div class="big">${bn(w)}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<div class="final">${S.tiebreak != null ? STR('board.after_tiebreak') : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML()}<div class="foot"><button onclick="confetti()" class="sm">${ico('party')} ${STR('board.confetti')}</button><button onclick="playAgain()" class="sm">${ico('replay')} ${STR('board.play_again')}</button><button onclick="toHome()" class="sm">${STR('board.back_to_setup')}</button>${CFG.wh ? '<button onclick="wheelOpen()" class="sm">' + STR('settings.wheel.title') + '</button>' : ''}</div></div>`
+    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="wlab">${STR('board.winner')}</div><div class="big">${bn(w)}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<button type="button" class="detbtn" aria-expanded="false" aria-controls="detbody" >${STR('board.details')}</button><div class="detbody" id="detbody"><button type="button" class="detclose" aria-label="${STR('board.details_close')}" title="${STR('board.details_close')}" >✕</button><div class="final">${S.tiebreak != null ? STR('board.after_tiebreak') : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML(w)}</div><div class="foot"><button onclick="confetti()" class="sm">${ico('party')} ${STR('board.confetti')}</button><button onclick="playAgain()" class="sm">${ico('replay')} ${STR('board.play_again')}</button><button onclick="toHome()" class="sm">${STR('board.back_to_setup')}</button>${CFG.wh ? '<button onclick="wheelOpen()" class="sm">' + STR('settings.wheel.title') + '</button>' : ''}</div></div>`
   );
 }
-function playAgain() {
-  ask(STR('board.new_round_confirm'), STR('board.new_round_yes'), () => {
+// 9.67: the winner screen's detail (the per-player rows, the category chips and the best category) is folded behind
+// one row, closed by default. The screen is a result sheet the family reads for a few seconds, and at phone sizes the
+// detail alone was taller than the screen: at 320x568 the page was 1221 px for a 568 px screen, and the sticky footer
+// sat on top of the bottom team card. The panel is drawn over the screen instead of pushing it, so opening the detail
+// never grows the page and never hides a row behind the buttons; the detail scrolls inside the panel, and the panel
+// closes with its own button.
+function detToggle(force) {
+  try {
+    const o = document.querySelector('.over.res');
+    if (!o) return;
+    const on = typeof force === 'boolean' ? force : !o.classList.contains('detopen');
+    o.classList.toggle('detopen', on);
+    // 9.67: the app root is .wrap with position relative and z-index 1, so nothing inside it can paint over the
+    // confetti layer, which is fixed at z-index 50 as a sibling of .wrap. Raising the panel's own z-index was a no-op
+    // for exactly that reason. While the details are open the root goes to 60 and the squares fall behind the sheet.
+    document.body.classList.toggle('detopen', on);
+    const btn = o.querySelector('.detbtn');
+    if (btn) btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    const body = o.querySelector('.detbody');
+    if (body && on) body.scrollTop = 0;
+  } catch (e) { diag('19-board-and-turns.js:detToggle', e); }
+}
+// 9.67: the sheet's two controls are wired by one delegated listener, not by inline handlers. The winner template is a
+// string that re-renders on every render(), so binding the two elements would either double-bind or need re-binding;
+// a listener on the document cannot do either, and it adds nothing to the inline handler list (t520). detToggle stays
+// the one function that owns the sheet.
+document.addEventListener('click', (e) => {
+  try {
+    const el = e.target && e.target.closest ? e.target.closest('.over.res .detbtn, .over.res .detclose') : null;
+    if (!el) return;
+    detToggle(el.classList.contains('detclose') ? false : undefined);
+  } catch (err) { diag('19-board-and-turns.js:detClick', err); }
+});
+function playAgain() {  ask(STR('board.new_round_confirm'), STR('board.new_round_yes'), () => {
     tStop();
     for (const k of [
       'used',
