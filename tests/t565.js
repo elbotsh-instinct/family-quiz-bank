@@ -16,7 +16,7 @@ const SIZES0=[[412,915],[412,934],[390,844],[360,640],[320,568],[820,1180],[1920
 const _a=process.argv.indexOf('--size');
 const SIZES=_a>0?SIZES0.filter(x=>x.join('x')===process.argv[_a+1]):SIZES0;
 if(_a>0&&!SIZES.length){console.log('FAIL unknown size '+process.argv[_a+1]);process.exit(1)}
-const LONG='أبطال المسابقة الكبرى لل';
+const LONG='الفريق الأحمر الكبير جدا'; // the auditor's name on live 9.63: 24 characters, the longest the setup allows
 let WHERE='start',CUR=null;
 process.on('uncaughtException',async(e)=>{console.log('FAIL uncaught at '+WHERE+': '+e.message);process.exit(1)});
 (async()=>{
@@ -81,11 +81,13 @@ process.on('uncaughtException',async(e)=>{console.log('FAIL uncaught at '+WHERE+
   ok(w+'x'+h+' the big line is the team name alone with «الفايز» on its own label above it ('+JSON.stringify(lab)+')',
     !!lab.lab && lab.big===lab.name && lab.labB!==null && lab.bigT!==null && lab.labB<=lab.bigT+1);
   if(!win.none){
-   ok(w+'x'+h+' the winner title is one line with a 24 character name ('+win.lines+' lines, '+win.h+'px at '+win.lh+'px, "'+win.txt+'" )',win.lines<=1);
-   // the title fits, or it is at the 30px floor and shows an ellipsis: a 24 character name cannot always fit, and the
-   // rule is shrink first, then ellipsis, never a second line with one word on it
-   const ell=win.textW>win.boxW+1&&parseFloat(win.fs)<=36.5;
-   ok(w+'x'+h+' the winner title fits its box or is at the floor with an ellipsis ('+win.textW+' <= '+win.boxW+' at '+win.fs+(ell?' ellipsis':'')+')',win.textW<=win.boxW+1||ell);
+   ok(w+'x'+h+' the winner title is one line or two with a 24 character name ('+win.lines+' lines, '+win.h+'px at '+win.lh+'px, "'+win.txt+'" )',win.lines<=2);
+   // 9.63b: the whole name, always. This check used to accept an ellipsis at the floor, and that is exactly the defect
+   // the auditor found on live 9.63: at 320 a 24 character name needed 356 px in a 274 px box and 82 px was cut. The
+   // rule now is shrink to a 20 px floor, then wrap to a second line, and never truncate: a winner title that cuts
+   // the name has failed at its only job. Fails on the 809af5c tree, where the floor is 36 px and the ellipsis takes
+   // over (textW > boxW with the name cut).
+   ok(w+'x'+h+' the winner title shows the whole name, shrunk and wrapped, never ellipsised ('+win.textW+' <= '+win.boxW+' at '+win.fs+', '+win.lines+' lines)',win.textW<=win.boxW+1&&win.lines<=2);
    ok(w+'x'+h+' the winner title is not scaled by a transform ('+win.tr+')',win.tr==='none'||win.tr==='');
    const ws=JSON.parse(await J(`(()=>{const o=document.querySelector('.over.res');const b=o.querySelector('.big');return JSON.stringify({tr:getComputedStyle(o).transform,k:b.offsetHeight?b.getBoundingClientRect().height/b.offsetHeight:1})})()`));
    ok(w+'x'+h+' the winner block is not scaled ('+ws.tr+', title drawn at '+ws.k.toFixed(2)+')',(ws.tr==='none'||ws.tr==='')&&ws.k>0.97);
