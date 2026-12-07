@@ -26,12 +26,18 @@ def main():
     a = mask(open(page, encoding='utf-8').read())
     out = tempfile.mkdtemp(prefix='fq-drift-')
     try:
-        r = subprocess.run([sys.executable, 'build.py', '--bank', 'bank.json', '--out', out],
+        before = open(page, 'rb').read()
+        r = subprocess.run([sys.executable, 'build.py', '--bank', 'bank.json', '--out', out, '--no-root'],
                            cwd=root, capture_output=True, text=True)
         built = os.path.join(out, 'index.html')
         if r.returncode != 0 or not os.path.exists(built):
             print('the build failed, so the page cannot be compared: ' + (r.stderr or r.stdout).strip()[-300:])
             return 2
+        # the check must never repair its own evidence: the root page is read-only for this run, and if anything
+        # rewrote it the comparison above is worthless, so that is a failure in its own right
+        if open(page, 'rb').read() != before:
+            print('the drift check rewrote the page it was checking, so its own result cannot be trusted')
+            return 3
         b = mask(open(built, encoding='utf-8').read())
         if a == b:
             print('the committed page is what src builds (%d bytes)' % len(a))

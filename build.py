@@ -128,7 +128,7 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     # The root page and the built page have to be the same file. The handover carries the root index.html and the
     # site serves dist/, so a tree where the two disagree ships one page and publishes another. It is written here,
     # from the same string, so they cannot drift; check.sh compares the two files on every run as well.
-    if os.path.abspath(out_dir) != os.path.abspath(HERE):
+    if os.path.abspath(out_dir) != os.path.abspath(HERE) and not a.no_root:
         with open(os.path.join(HERE, 'index.html'), 'w', encoding='utf-8', newline='') as f:
             f.write(page)
     with open(os.path.join(out_dir, 'version.json'), 'w', encoding='utf-8') as f:
@@ -158,6 +158,8 @@ if __name__ == '__main__':
     ap.add_argument('--bank', default=os.path.join(HERE, 'bank.json'))
     ap.add_argument('--out', default=os.path.join(HERE, 'dist'))
     ap.add_argument('--keep-stage1', action='store_true')
+    ap.add_argument('--no-root', action='store_true',
+                    help='do not write the repo-root index.html (the drift check must not repair the page it checks)')
     ap.add_argument('--protect', action='store_true', help='minify + obfuscate, add the copyright header')
     a = ap.parse_args()
     print('built %s (build %d), %d bytes -> %s' % (*build(a.bank, a.out, a.keep_stage1, a.protect), a.out))

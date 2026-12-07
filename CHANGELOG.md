@@ -5,6 +5,39 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.62] - 2026-12-07 (build 962)
+
+### Fixed
+
+- The tie screen's two team buttons are on the screen at every size, at full size, without scrolling and without the
+  block being scaled. They sat at 642..712 in a 412 px viewport at 915x412, at 665..740 in 660 at 1056x660, and
+  mostly off at 320x568. On a short screen the trophy is 48 px, on a 320 wide phone it steps aside, and on a landscape
+  phone shorter than 430 px it moves beside the title, so the buttons keep their size. The note stays, as one line
+  («أسرع فريق يجاوب صح يكسب») on a landscape phone.
+- The tie buttons wear the game's own colours (terracotta and mint). They were Tailwind cyan and orange, colours that
+  appear nowhere else in the game.
+- The winner screen is no longer scaled. An end-block fit scaled the whole screen when it ran past the viewport, so the
+  title was drawn at 17 px on a 320 phone and 22 px at 915x412 while its own transform read as none. Nothing on either
+  end screen is scaled now; the winner screen scrolls instead, because it is a report you read.
+- The winner title stays on one line: its type shrinks to fit and below a 36 px floor the ellipsis takes over. The best
+  player line under the podium does the same, so a 24 character team or player name never wraps a lone word.
+- The cancel button in the lifeline confirm dialogs («حذف إجابتين», «تلميح») rendered as an empty 48x61 box: the
+  button's markup was broken inside the template literal. It reads «إلغاء» again.
+- «دور فريق الفريق 2» is gone. One helper builds a «team X» sentence and adds the word «فريق» only when the name does
+  not already start with it, so the default team name is no longer doubled in the turn, playing and time up lines.
+
+### Added
+
+- t564 header overlap: the card centres in the band under the teams bar at the seven audited sizes, driven by playing,
+  in the plain and the four-choice state. Ten consecutive passes before it was wired.
+- t565 end screens: nine sizes, one process per size through a seam that reaches the end screen by the app's own route,
+  plus one full play-through per run that proves the seam matches reality. Asserts the tie buttons are on screen at full
+  size, the team colours, that nothing is scaled (drawn height over layout height), the one line title and best player
+  name, and that the tie note is present.
+- t566 lifeline confirm dialogs: no unlabelled button, the cancel button reads the cancel string.
+- t567 team word: four name cases (default, already «فريق», plain, «الفريق ...») never double the word.
+- t548 measures the top band under the teams bar, the same band the card is centred in.
+
 ## [9.61] - 2026-12-07 (build 961)
 
 ### Fixed
