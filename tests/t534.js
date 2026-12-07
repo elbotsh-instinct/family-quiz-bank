@@ -75,7 +75,12 @@ const {launch}=require('./cdp.js');
    const dup=all.filter((x,i)=>all.findIndex(y=>y.k===x.k)!==i).length;
    return JSON.stringify({placed:all.length,shared:shared,dup:dup})
  })()`));
- ok('a shared answer across two topics is placed only once on the board',cross.shared===1);
+ // 9.65: the promise is "at most once", not "exactly once". Each topic draws 4 of its 6 items, so a topic omits
+ // any given item with probability C(5,4)/C(6,4) = 1/3, and both topics omit the shared one (1/3)^2 = 1/9 of the time.
+ // Measured 2026-12-07 on this tree, 40 consecutive draws of exactly this setup: shared placed once 36 times, zero
+ // times 4 times, twice never, and 0 duplicate answers on the board in all 40. The old assertion demanded exactly
+ // once and was red at random forever; it is the draw behaving as designed, not a de-dupe defect.
+ ok('a shared answer across two topics is placed at most once on the board',cross.shared<=1);
  ok('no answer repeats anywhere on a board with room',cross.dup===0&&cross.placed>=8);
 
  // D: the same pool with enough distinct answers does not repeat
