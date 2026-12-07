@@ -329,10 +329,22 @@ if (S.view === 'q' && S.cur) {
 }
 if (S.score) shown = [S.score[0], S.score[1]];
 render();
-try {
-  if (PRE === null && !DISPLAY && !window.__noHome) openHome();
-  else openSplash();
-} catch (e) { diag('19-board-and-turns.js:299', e); }
+// 9.68: the first screen opens after the whole page is parsed. This used to run while this file was still being
+// parsed, before 21-room-scene.js had assigned FQ.hScene, so openHome() threw on every load; the catch below filed
+// the throw in DIAG (nothing reads DIAG in a normal run) and the app stayed on the setup screen with no #home at
+// all. It was never a first-open-only path: PRE is the build-time constant in this build, so it is null on every
+// load. The boot now waits for DOMContentLoaded, which is after the last inline script, and a failure prints.
+function bootFirstScreen() {
+  try {
+    if (PRE === null && !DISPLAY && !window.__noHome) openHome();
+    else openSplash();
+  } catch (e) {
+    diag('19-board-and-turns.js:boot', e);
+    if (window.console && console.error) console.error('[boot] the first screen did not open:', (e && e.message) || e);
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootFirstScreen, { once: true });
+else bootFirstScreen();
 window.addEventListener('beforeunload', (e) => {
   if (FQ.modes.busy()) {
     e.preventDefault();
