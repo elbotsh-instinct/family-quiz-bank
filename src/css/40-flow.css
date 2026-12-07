@@ -658,7 +658,9 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   }
 }
 .md {
-  z-index: 1000;
+  /* 9.63: the toast sits at 3000 and used to paint over an open dialog, so a toast could cover the words of a question
+     the dialog was asking. A dialog is the thing the player has to answer, so it goes above the toast. */
+  z-index: 3200;
 }
 .fx {
   z-index: 1100;
