@@ -450,6 +450,7 @@ const RM = () => {
       const r = _r.apply(this, arguments);
       try {
         fitCard();
+        fitEnd();
       } catch (e) {}
       // once more on the next frame: the first pass can run before the card has a height or before a picture
       // has loaded, and a decision taken then would stick for the whole question
@@ -457,6 +458,7 @@ const RM = () => {
         requestAnimationFrame(() => {
           try {
             fitCard();
+            fitEnd();
           } catch (e) {}
         });
       return r;
@@ -476,6 +478,7 @@ const RM = () => {
   addEventListener('resize', () => {
     try {
       fitCard();
+      fitEnd();
     } catch (e) {}
   });
 })();
@@ -486,6 +489,46 @@ const RM = () => {
 // The second job is the picture: the card is laid out with the real picture first, and only if that overflows
 // does this question get the thumbnail. That is why a short question at 360 keeps its picture and a long one
 // does not: the room is what decides, not the screen size.
+// 9.62: the two end screens. The tie screen is terminal: its two team buttons are the only thing a family can do on
+// it, and on 9.61 they sat at 642..712 in a 412px viewport at 915x412, so a landscape phone could not pick a winner
+// without scrolling a screen that looks like a poster. The block shrinks to fit instead of running long. On the
+// winner screen the title stays on one line: its type shrinks until the text fits, and below a 30px floor the CSS
+// ellipsis takes over, so a 24 character team name never wraps a lone word onto a second line.
+function fitEnd() {
+  try {
+    const o = document.querySelector('.over');
+    if (!o) return;
+    const big = o.querySelector('.big');
+    if (big) {
+      big.style.fontSize = '';
+      let fs = parseFloat(getComputedStyle(big).fontSize) || 32;
+      // scrollWidth is the laid-out width of the text, and unlike a range rect it ignores the pop animation's
+      // transform: measuring during the animation made every title look like it already fitted
+      const tw = () => big.scrollWidth;
+      // the box the title has to fit is its parent's content width: the title is as wide as its text when the screen
+      // has not been laid out yet, so comparing against its own width can stop the shrink before it starts
+      const box = () => {
+        const pa = big.parentElement;
+        if (!pa) return 0;
+        const cs = getComputedStyle(pa);
+        return pa.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      };
+      let guard = 0;
+      while (box() > 0 && tw() > box() && fs > 36 && guard++ < 60) {
+        fs -= 1;
+        big.style.fontSize = fs + 'px';
+      }
+    }
+    o.style.transform = '';
+    o.style.transformOrigin = '';
+    o.style.marginBottom = '';
+    // 9.62: this used to scale the whole end block when it ran past the screen, and that scale is what drew the
+    // winner title at 17 px on a 320 phone. The title was not transformed, its parent was, so the fit looked right
+    // while the text was unreadable: scaling a block to fit is not a fit, it is a smaller screen. The tie screen is
+    // laid out to fit at full size (the short-height rules in 64-stage-960.css) and the winner screen is allowed to
+    // scroll because it is a report you read. t565 fails if either end screen is scaled again.
+  } catch (e) {}
+}
 function fitCard() {
   try {
     const q = document.querySelector("html[data-view='q'] .q.q2");
@@ -513,7 +556,14 @@ function fitCard() {
     const wrap = q.parentElement;
     if (wrap && !over()) {
       const wcs = getComputedStyle(wrap);
-      const avail = wrap.getBoundingClientRect().height - (parseFloat(wcs.paddingTop) || 0) - (parseFloat(wcs.paddingBottom) || 0);
+      // 9.62: the free space starts under the teams bar, not at the top of the stage. The stage is the whole screen
+      // and the bar is drawn over it, so centering against the stage put the card on top of the bar at 320x568 and
+      // 915x412. Every measurement below uses this band, so nothing can be drawn over the bar.
+      const sbEl = document.querySelector('.sbar');
+      const wrapR = wrap.getBoundingClientRect();
+      const topBound = Math.max(wrapR.top + (parseFloat(wcs.paddingTop) || 0), sbEl ? sbEl.getBoundingClientRect().bottom : 0);
+      const botBound = wrapR.bottom; // the visible gap is measured to the screen's bottom edge, so the band ends there
+      const avail = Math.max(0, botBound - topBound);
       const left = avail - q.getBoundingClientRect().height;
       if (left > 8 && ch) {
         const boxes = Array.prototype.slice.call(ch.children);
@@ -545,12 +595,19 @@ function fitCard() {
       q.classList.add('qshort');
       q.style.marginBlockStart = '0px';
       const h2 = q.getBoundingClientRect().height;
+      const natTop = q.getBoundingClientRect().top;
       const left2 = avail - h2;
-      if (left2 > 8) {
-        // the card is centered by the band the player sees, not by the box it happens to sit in: the offset it
-        // already has inside the stage is taken off the top margin, so the background above and below is equal
-        const off = q.getBoundingClientRect().top - wrap.getBoundingClientRect().top - (parseFloat(wcs.paddingTop) || 0);
-        q.style.marginBlockStart = Math.round(left2 / 2 - off) + 'px';
+      if (left2 > 1) { // even 6px of slack is split evenly: a card that stops 6px short at the bottom and 0 at the top is the same hole, mirrored
+        // the card is centered inside the band under the bar, and the margin is never negative: the card's top
+        // clamps to the band's top, so it cannot reach the bar even when the arithmetic would put it there
+        const desired = topBound + left2 / 2;
+        q.style.marginBlockStart = Math.max(0, Math.round(desired - natTop)) + 'px';
+        // a rounded margin can leave the card's own box a pixel shorter than the rows inside it, which shows up as a
+        // one pixel scroll on the card (t559 caught exactly that at 320x568 halved). The card grows to its content
+        // instead: growing the box is not the same as shaving a gap, nothing outside the card moves.
+        q.style.minHeight = '';
+        const over = q.scrollHeight - q.clientHeight;
+        if (over > 0) q.style.minHeight = Math.ceil(q.getBoundingClientRect().height + over) + 'px';
       } else q.classList.remove('qshort');
     }
   } catch (e) {}

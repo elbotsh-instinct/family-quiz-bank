@@ -222,7 +222,7 @@ function overView() {
     return (
       toolbar() +
       topbar() +
-      `<div class="over"><div class="trophy">${ico('scale')}</div><div class="big">${STR('board.tie')}</div><div class="tie">${STR('board.tie_note')}</div><div class="btns"><button class="ok" style="background:linear-gradient(135deg,#0891b2,#164e63)" onclick="tieWin(0)">${bn(0)}</button><button class="ok" style="background:linear-gradient(135deg,#ea580c,#7c2d12)" onclick="tieWin(1)">${bn(1)}</button></div></div>`
+      `<div class="over"><div class="trophy">${ico('scale')}</div><div class="big">${STR('board.tie')}</div><div class="tie"><span class="tfull">${STR('board.tie_note')}</span><span class="tshort">${STR('board.tie_short')}</span></div><div class="btns"><button class="ok tieb t0" onclick="tieWin(0)">${bn(0)}</button><button class="ok tieb t1" onclick="tieWin(1)">${bn(1)}</button></div></div>`
     );
   return (
     toolbar() +

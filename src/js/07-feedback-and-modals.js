@@ -221,6 +221,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (S.view === 'setup') return;
+  if (countLocked()) return; // no shortcut judges a question while the splash or the count is up
   const kk = k.length === 1 ? k.toLowerCase() : k;
   const m = {
     Enter: award,
