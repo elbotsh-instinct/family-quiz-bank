@@ -275,11 +275,11 @@ html[data-view='q'] .q.q2 .btns.act button {
   /* A phone has to hold the whole question: with four choices revealed the card grew past the screen and
      the last choice sat behind the fixed action bar. Cap the card to the space above the bar and let it
      scroll inside itself, so the bar and every choice stay reachable without scrolling the page. */
-  /* 9.60: the room the card gets is measured, not guessed. --fq-cardmax is the distance from the card's top to the
-     action bar's top, set on every render and resize (fitCard in 18-flow.js). The old constant here was 228 px
-     while the bar measured 52 to 84, which left 65 px of empty page above the bar while the card still scrolled. */
+  /* 9.68: the max-height cap that stood here is gone. 64-stage-960.css:20 sets max-height: none on the same box in
+     the fq-lay layout, which is the layout the app runs, and --fq-cardmax was never set by anything: the computed
+     max-height measured "none" at 320x568, 390x844, 820x1180, 1056x660, 915x412 and 1920x1080. Deleting the
+     declaration changed none of those six. The overflow stays. */
   html[data-view='q'] .wrap .q.q2 {
-    max-height: var(--fq-cardmax, calc(100dvh - 228px));
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -493,7 +493,6 @@ html[data-view='q'] .q.q2 .btns.act button {
    since 9.5. Pictures are sized from the room that is left, not from a fixed share of the screen. */
 @media (min-width: 601px) {
   html.fq-lay[data-view='q'] .wrap .q.q2 {
-    max-height: var(--fq-cardmax, calc(100dvh - 206px));
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
@@ -587,7 +586,6 @@ html.fq-lay[data-view='q'] .q.q2.qmore::after {
     font-size: 20px;
   }
   html.fq-lay[data-view='q'] .wrap .q.q2 {
-    max-height: var(--fq-cardmax, calc(100dvh - 146px));
     padding-bottom: 0;
   }
   html.fq-lay[data-view='q'] .q.q2 .qtext {
