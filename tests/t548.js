@@ -81,7 +81,7 @@ const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3
   // the room really went to the lifelines and the answers. Where the stage is tall enough they stay in the row.
   const PR=JSON.parse(await J("(()=>{const p=document.querySelector('.q.q2 .pics.multi');if(!p)return JSON.stringify({n:0});const x=p.getBoundingClientRect();const im=[].slice.call(p.querySelectorAll('.pic'));return JSON.stringify({n:1,h:Math.round(x.height),painted:im.filter(function(i){return getComputedStyle(i).display!=='none'}).length})})()"));
   ok(w+'x'+h+' picture: two pictures either stay in the row or leave it completely ('+JSON.stringify(PR)+')',!wide||(PR.n===1&&(h>635?(PR.h>0&&PR.painted===2):(PR.h===0&&PR.painted===0))));
-  // 9.67: one picture is the card's elastic row, so when the stage is taller than the content the row is what takes
+  // 9.66: one picture is the card's elastic row, so when the stage is taller than the content the row is what takes
   // the leftover. It carries a cap, and a row on its cap is a fixed row: at 820x1180 the row sat on the cap with the
   // action bar 95 px above the card's bottom edge, and the slack collected under the buttons as empty card. The bar
   // has to end at the card's bottom edge here for the same 4 px the plain case allows.
