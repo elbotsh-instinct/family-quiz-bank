@@ -127,7 +127,11 @@ The first file under the rule is `src/css/63-wheel.css` (owner `fq-wh`): the pun
 The phone rule that wraps the four result buttons stayed out of that file because it targets the result screen, not the wheel, so it cannot carry the prefix. It lives in `src/css/61-result-foot-phone.css`, in the load position `61-wheel.css` used to hold.
 
 ## Inline handler ratchet (t520)
-`grep -rohE '\bon[a-z]+="' src/js` counts inline handler attributes. The count is 204 and the ceiling lives in `tests/handler-baseline.txt`; `check.sh` fails when the count goes above it. It only ever goes down, and the number in the file is the authority, not anything remembered. It counts text, so a comment that contains `onclick="` will also trip it.
+`grep -rnoE '\bon[a-z]+="[^"]*"' src/js` lists every inline handler with its file. `check.sh` diffs that list against
+`tests/handler-baseline.txt` and fails on any handler that is not in the file, so a *swap* fails even when the count
+is unchanged: changing one handler's text is a new handler and has to be a decision. Removing a handler means
+deleting its line from the baseline. The file is the authority, not a remembered number. It counts text, so a
+comment that contains `onclick="` will also trip it.
 
 ## Design tokens and the hex ratchet (cleanup stage 1, build 9.10)
 src/css/00-tokens.css holds the colour, spacing, radius, shadow and type-size tokens (`--fq-*`). They are not used yet.

@@ -8,7 +8,15 @@ cd "$(dirname "$0")"; T=${FQ_TESTS:-$PWD/tests}; # The gate builds and tests aga
 PIN=$T/fixtures/bank-pinned.json; PINSHA=$T/fixtures/bank-pinned.sha256
 BANK=${1:-$PIN}; F=0
 ok(){ echo "PASS  $1"; }; bad(){ echo "FAIL  $1"; F=1; }
+# 0a1 page drift: the committed page must be what src builds. This runs BEFORE the build below, because build.py
+# writes the root page as well as dist/; a check placed after it would compare the build with itself. It exists
+# because the repo carried a page at 9.60 and a source at 9.57 for three releases and nothing compared them.
+d=$(python3 driftcheck.py 2>&1); if [ $? -eq 0 ]; then ok "page drift: $d"; else bad "page drift: $d"; fi
 python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
+# 0a2 the root page and the built page are the same file: the handover carries the root index.html and the site
+# serves dist/, so a tree where the two disagree ships one page and publishes another. build.py writes both from the
+# same string; this compares them on every run, because that is the only thing that proves it.
+if cmp -s index.html dist/index.html; then ok "root index.html is byte-identical to dist/index.html ($(wc -c < index.html) bytes)"; else bad "root index.html differs from dist/index.html: the handover would carry one page and the site would serve another"; fi
 # 0b the pinned bank: the file the gate tests against must be the file that was pinned
 if [ -f "$PIN" ] && [ -f "$PINSHA" ]; then
   a=$(sha256sum "$PIN" | cut -d' ' -f1); b=$(head -1 "$PINSHA" | tr -d '[:space:]')
@@ -70,12 +78,15 @@ else bad "bank validator: bank_validate.py is not in the tree"; fi
 python3 hexcheck.py || F=1
 # css ownership: new css files must be namespaced, and the unprefixed count may only go down (seam 3)
 python3 css_scope.py || F=1
-# name written once: only src/js/02 may hold the literal game name
-n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/02-state-and-storage.js " ] && ok "game name written in one place (APP_NAME)" || bad "game name found in: $n"
+# name written once: only the strings table may hold the literal game name; APP_NAME reads it
+n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/00e-strings.js " ] && ok "game name written in one place (APP_NAME)" || bad "game name found in: $n"
 n=$(grep -rlE "الطاولة|المليونير|مينيجيمز" src | grep -v "src/js/00d-names.js" | tr '\n' ' '); [ -z "$n" ] && ok "mode names written in one place (FQ.names)" || bad "mode names found in: $n"
 # 2 play tests
 want(){ [ -z "$FQ_ONLY" ] || echo " $FQ_ONLY " | grep -q " $1 "; }  # FQ_ONLY="t63 t66" runs only those tests
-R=$PWD; run(){ pkill -f chrome 2>/dev/null; sleep 3; r=$(cd $T && timeout 110 node $1.js "$R/dist/index.html" 2>&1);  echo "$r"; }
+# a killed gate slice leaves the inner `timeout 110 node tests/tNNN.js` running as an orphan with its browser; the
+# next group then starts on a loaded machine and hits its own timeout, which reads as a broken test (t480 and t531
+# did exactly that in sliced gate runs and passed every time alone). Both are cleared here before every test.
+R=$PWD; run(){ pkill -f chrome 2>/dev/null; pkill -f "node .*tests/t" 2>/dev/null; sleep 3; r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1);  echo "$r"; }
 if want t63; then o=$(run t63); echo "$o" | tail -1 | grep -q '"v":"over"' && echo "$o" | tail -1 | grep -q '"e":""' && ok "t63 full game to the end" || { bad "t63 full game"; echo "$o"|tail -3; }; fi
 if want t66; then o=$(run t66); if echo "$o" | grep -q 'SKIP t66'; then if [ -n "$FQ_FINAL_BANK" ] || [ -n "$CI" ]; then bad "t66 final export: skipped, and a skip is not allowed here (FQ_FINAL_BANK=${FQ_FINAL_BANK:-unset} CI=${CI:-unset})"; else ok "t66 final export skipped: no bank file found (set FQ_FINAL_BANK)"; fi; elif { echo "$o" | grep -q 'played 42 over' && echo "$o" | grep -q 'e= done' && echo "$o" | grep -q 'edTab=false' && echo "$o" | grep -q 'txt=true' && echo "$o" | grep -qE 'slice=[0-9]{1,2}$' && echo "$o" | grep -q 'exporttwice identical apart from the state stamp' && echo "$o" | grep -q 'roundtrip refused by design true'; } ; then ok "t66 final export + play: exported copy opens, no editor tab, sample list emptied, 42 cells played, two exports identical, re-export refused with a reason"; else bad "t66 final export"; echo "$o"|tail -6; fi; fi
 if want t74; then o=$(run t74); echo "$o" | grep -q 'tf end' && ! echo "$o" | grep -q '"e":"[^"]' && ok "t74 mini games (buzz, tf)" || { bad "t74 mini games"; echo "$o"|tail -3; }; fi
@@ -91,11 +102,22 @@ if want t430; then o=$(run t430); echo "$o" | grep -q "ALL BACKUP TESTS PASSED" 
 if want t420; then o=$(run t420); echo "$o" | grep -q "ALL PASSED" && ok "t420 flow screens keep scroll when a tap re-renders" || { bad "t420 scroll"; echo "$o"|tail -5; }; fi
 if want t450; then o=$(run t450); echo "$o" | grep -q "ALL PASSED" && ok "t450 credits screen (46 photos, safe links, no names, 44px)" || { bad "t450 credits"; echo "$o"|tail -5; }; fi
 if want t460; then o=$(run t460); echo "$o" | grep -q "ALL PASSED" && ok "t460 pictures not listed are never dealt; portrait gets taller box" || { bad "t460 pictures"; echo "$o"|tail -6; }; fi
+if want t559; then o=$(run t559 200); echo "$o" | grep -q "ALL PASSED" && ok "t559 question and challenge geometry at the seven audited sizes (four choices visible, picture whole, no bar over a choice)" || { bad "t559 layout"; echo "$o"|tail -8; }; fi
+if want t561; then o=$(run t561 120); echo "$o" | grep -q "ALL PASSED" && ok "t561 the picture chip (it appears only when the picture cannot be readable, a tap opens it bigger than the chip, a tap closes it, the question and the game state are untouched, and a screen with room keeps a real picture and no chip)" || { bad "t561 picture chip"; echo "$o"|tail -6; }; fi
 if want t490; then o=$(run t490); echo "$o" | grep -q "ALL PASSED" && ok "t490 hidden diagnostics log (record, bound, five taps, close)" || { bad "t490 diagnostics"; echo "$o"|tail -6; }; fi
 if want t480; then o=$(run t480); echo "$o" | grep -q "ALL PASSED" && ok "t480 performance mode (auto, light, full)" || { bad "t480 performance mode"; echo "$o"|tail -4; }; fi
 if want t470; then o=$(run t470); echo "$o" | grep -q "ALL PASSED" && ok "t470 font floor: no text under 14px (phone, tablet, TV)" || { bad "t470 font floor"; echo "$o"|tail -4; }; fi
 if want t500; then o=$(run t500); echo "$o" | grep -q "ALL PASSED" && ok "t500 slow link (11 s answer, slow message, timestamp) + room row updates itself" || { bad "t500 slow link"; echo "$o"|tail -8; }; fi
 if want t501; then o=$(run t501); echo "$o" | grep -q "ALL PASSED" && ok "t501 truncated saved page never sticks (worker refuses it, page recovers, cache repaired)" || { bad "t501 truncated cache"; echo "$o"|tail -6; }; fi
+# the five update tests: they were in the tree but not in this file, which is how they stayed silent for three
+# releases. Each one is shown to fail when the thing it guards is broken (FQ_DEFECT=... in the test's header).
+if want t410; then o=$(run t410); echo "$o" | grep -q "WORKER DECISIONS ALL PASSED" && ok "t410 the worker's own decision: a good page is saved, an empty or half-written one is refused and the good copy stays, a whole page from another build is taken on the third try by design, activate keeps this build and fq-prev and deletes older builds" || { bad "t410 worker decisions"; echo "$o"|tail -8; }; fi
+if want t411; then o=$(run t411); echo "$o" | grep -q "SW SKEW AND BANNER ALL PASSED" && ok "t411 sw skew and must-update banner: the worker retries past a CDN serving the old page, a release with minVersion above this build shows its banner and does not reload under the player" || { bad "t411 sw skew"; echo "$o"|tail -8; }; fi
+if want t535; then o=$(run t535); echo "$o" | grep -q "UPDATE PATH ALL PASSED" && ok "t535 update path from the release before this one: page comes up on this build, saved marker and team names survive, worker controls it" || { bad "t535 update path"; echo "$o"|tail -8; }; fi
+if want t536; then o=$(run t536); echo "$o" | grep -q "OFFLINE ALL PASSED" && ok "t536 offline after one online load: server closed, app still comes up whole and playable" || { bad "t536 offline"; echo "$o"|tail -6; }; fi
+if want t537; then o=$(run t537); echo "$o" | grep -q "UPDATE CACHES ALL PASSED" && ok "t537 update caches: this build has its own cache with the bank inside the saved page, the previous build cache is deleted" || { bad "t537 update caches"; echo "$o"|tail -8; }; fi
+if want t554; then o=$(run t554); echo "$o" | grep -q "RENDER SEAM ALL PASSED" && ok "t554 the render seam: only 15-home.js and 18-flow.js assign render, the wrapper still defines it, and it sorts before them" || { bad "t554 render seam"; echo "$o"|tail -6; }; fi
+if want t555; then o=$(run t555); echo "$o" | grep -q "NO DUPLICATES" && ok "t555 mini-game content: no two entries in any list collapse to the same key (the leading ال, the hamza forms, ة/ه, ى/ي, the و spelling)" || { bad "t555 mini-game duplicates"; echo "$o"|tail -6; }; fi
 if want t510; then o=$(python3 ordercheck.py 2>&1); o2=$(python3 tests/t510_order.py 2>&1); echo "$o" | grep -q "^PASS order:" && echo "$o2" | grep -q "ORDER SWAP PASSED" && ok "t510 css order: manifest matches disk and built page, a swapped manifest is refused, restore gives the same page" || { bad "t510 css order"; echo "$o"|tail -3; echo "$o2"|tail -5; }; fi
 if want t532; then o=$(run t532); echo "$o" | grep -q "HINT LIFELINE ALL PASSED" && ok "t532 hint lifeline: refuses on a question with no hint, spends nothing, still works and costs 5 where there is a hint, refunds an old empty-hint purchase once" || { bad "t532 hint lifeline"; echo "$o"|tail -10; }; fi
 if want t533; then o=$(run t533); echo "$o" | grep -q "OPTION ORDER ALL PASSED" && ok "t533 option order: a fresh order per question, never moved by a re-render, the reveal or an undo, spread evenly over 160 draws, ordering items keep their content, the bank keeps its own order, a shuffled bank still exports" || { bad "t533 option order"; echo "$o"|tail -12; }; fi
@@ -103,7 +125,8 @@ if want t534; then o=$(run t534); echo "$o" | grep -q "ANSWER DEDUPE ALL PASSED"
 if want t538; then o=$(run t538); echo "$o" | grep -q "BANK CACHE ALL PASSED" && ok "t538 bank cache: after one online load the bank sits in the build cache, a newer bank replaces it, and with the network gone the cached bank is served and a game starts" || { bad "t538 bank cache"; echo "$o"|tail -10; }; fi
 if want t539; then o=$(run t539); echo "$o" | grep -q "UPDATE BAR ALL PASSED" && ok "t539 update bar: the bar has its own height and the app starts below it, a game in progress only announces, and a page that does not carry the announced build never reaches done" || { bad "t539 update bar"; echo "$o"|tail -10; }; fi
 if want t547; then o=$(run t547); echo "$o" | grep -q "PICTURE ALT ALL PASSED" && ok "t547 picture alt: one picture and two pictures carry only a neutral label, the ialt text never reaches the markup" || { bad "t547 picture alt"; echo "$o"|tail -8; }; fi
-if want t548; then o=$(run t548); echo "$o" | grep -q "LAYOUT ALL PASSED" && ok "t548 layout contract: at 1056x660, 1024x600, 1056x620, 915x412 and 390x640 the card ends above the action bar, the page does not scroll, a median plain question fits, picture questions show the cue, and the home title is on screen" || { bad "t548 layout contract"; echo "$o"|grep FAIL|head -12; }; fi
+if want t548; then o=$(run t548 180); echo "$o" | grep -q "LAYOUT ALL PASSED" && ok "t548 layout contract: at 1056x660, 1024x600, 1056x620, 915x412 and 390x640 the card ends above the action bar, the page does not scroll, a median plain question fits, picture questions show the cue, and the home title is on screen" || { bad "t548 layout contract"; echo "$o"|grep FAIL|head -12; }; fi
+if want t562; then o=$(run t562); echo "$o" | grep -q "ANSWER LABEL ALL PASSED" && ok "t562 answer label: the question header says «جاوب:» once in the plain and the challenge state, and never «::»" || bad "t562 answer label" "$o"; fi
 if want t549; then o=$(run t549); echo "$o" | grep -q "PICTURE REPEAT ALL PASSED" && ok "t549 picture repeats: 300 boards each for flags, landmarks and all three picture topics from the embedded bank, no picture twice on a board (main or alternate), boards still filled" || { bad "t549 picture repeats"; echo "$o"|grep -E "RESULT|FAIL"|head -10; }; fi
 if want t550; then o=$(python3 tests/t550.py 2>&1); echo "$o" | grep -q "BANK SW CACHE ALL PASSED" && ok "t550 sw cache name: carries the bank version, a bank-only change changes sw.js" || { bad "t550 sw cache name"; echo "$o"|grep FAIL|head; }; fi
 if want t551; then o=$(run t551); echo "$o" | grep -q "WARM ALL PASSED" && ok "t551 picture preload: every picture of a dealt board is requested at deal time, main questions first, none twice" || { bad "t551 picture preload"; echo "$o"|grep -E "RESULT|FAIL"|head; }; fi

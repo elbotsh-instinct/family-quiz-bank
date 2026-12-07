@@ -5,6 +5,84 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.61] - 2026-12-07 (build 961)
+
+### Fixed
+
+- The swipe hint under a question («اسحب لتحت...») is gone. It told the player to scroll a card that no longer scrolls.
+- The action bar is the card's last row and the card ends at its bottom edge. On a stage taller than the card the
+  leftover is split evenly above and below, so there is never one band of background under the card.
+- The picture chip is at least 44x44 with the same label and title, and it sits in the header row, so a tap on it
+  always reaches it. At 320 px the counter moves into the who row and the who label still reads whole.
+- The picture on a phone is behind the chip and the card no longer carries 8-10 px of phantom scroll.
+- The answer label reads «جاوب:» instead of «جاوب::».
+- The 1920 picture draws at 144x96, above the 120 px floor.
+
+### Added
+
+- check.sh compares the committed page with a fresh build from src (page drift), so the page and the source cannot
+  come apart again.
+
+## [9.60] - 2026-12-07 (build 960)
+
+### Fixed
+
+- Question screen, every size: the action bar is now a row of the question card instead of a bar drawn over it, so
+  nothing can sit under it. At 1920x1080 that closes the last 4 px, and the dead space above the bar is measured at
+  4 px or less at every audited size.
+- Question screen, short stages (320x568, 915x412) and the phone: the picture leaves the row and a chip in the header
+  opens it, so the four choices, the answer row and the lifelines keep their room. A two-picture question leaves the
+  row the same way, and the chip opens every picture of the question.
+- Question screen: the question text never goes below 20 px. When the room runs out the arrangement changes (gaps,
+  then a compact counter, then the picture behind the chip, then the card scrolls with the bar as its last row),
+  never the type size.
+- «سؤال N من M» is back on every size, written «١/٤٢» when the header is tight.
+- The 390x844 phone fits with twelve pixels to spare instead of exactly zero.
+
+### Added
+
+- t559: the geometry of the question card at the seven audited sizes (390x844, 360x640, 320x568, 820x1180,
+  1920x1080, 1056x660, 915x412): drawn picture width, question font, the counter, dead space, scroll and clipping.
+- t561: the picture chip, opened and closed, with the question and the game state unchanged.
+- t548 extended: a picture question keeps every lifeline on screen, big enough to tap and above the bar.
+
+## [9.59] - 2026-12-06 (build 959)
+
+### Fixed
+
+- Question screen on a short phone: all four choices are on screen without scrolling at 390x844, 360x640, 320x568,
+  915x412 and the sizes between (measured with `tests/t559.js` at seven sizes). Four causes, each fixed where it
+  lives: the question text was pinned at 28 px by an important rule, the choices were one per row on a phone (now two
+  columns), the picture was capped by screen height instead of by the room left in the card, and the question text
+  on a big screen took half the card.
+- The picture is sized in CSS only (no measuring). It is always whole. With the choices showing and a long question
+  it can shrink to 48 px on a phone; on a screen with room (900 px wide or 1000 px tall, never under 600 px tall) it keeps at least 120 px.
+- Home screen at 320 px wide: no tile hangs off the edge (columns may shrink, labels may wrap to two lines).
+- Question card at 820x1180 had 3 px of sideways scroll: the timer ring box was not square.
+- `t460` no longer races the card's entrance animation; `t559` is new and covers the question, picture, challenge
+  and home screens, and the over-shrink case.
+
+## [9.58] - 2026-12-06 (build 958)
+
+### Changed
+
+- Every word on every screen now comes from one strings table (`src/js/00e-strings.js`): 21 files carried 832
+  Arabic literals and now carry none, with six content files named and excluded for a reason. The page is the same
+  page; the wording has one home, so a rewrite of the instructions is one file and not thirty.
+- `gate.sh` is the one entry point for the whole gate and one verdict: it runs every test check.sh knows about, one
+  per call, and a test that never printed PASS counts as never ran. It calls check.sh through `bash`, so a tree
+  restored without executable bits still runs.
+- The five update tests (t410, t411, t535, t536, t537) are back in check.sh. They had been in the tree but not in
+  the runner since 9.53, which is how they stayed silent. t410 now checks the worker's own decisions
+  deterministically, with no browser and no stopwatch; the other four drive a real service worker through an
+  update, a CDN skew, an offline load and the cache cleanup.
+
+### Fixed
+
+- A strings regression the gate caught: the settings file picker carried `toast(STR(...))` inside an `onchange`
+  attribute, a new inline handler and a global looked up at click time. The handler is a plain `bbFile(...)` call
+  again and the confirmation is shown by `bbFile` itself.
+
 ## [Unreleased]
 
 - Repository state: app 9.52 (build 952); the live question bank is v277, 3,511 items. The bank is published on its own schedule, so the live bank runs ahead of the built-in one.
