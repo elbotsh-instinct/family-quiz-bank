@@ -169,6 +169,14 @@ const nm = (t) => {
   return a === o ? a + ' (' + (t + 1) + ')' : a;
 };
 const bn = (t) => '<bdi>' + E(nm(t)) + '</bdi>';
+// 9.62: one helper for a sentence that says "team X" (turn line, playing line, time up line). The default name already
+// starts with the team word, so the old strings printed the word twice. The word is added only when the name does not
+// start with it (with or without the article), here and nowhere else. Both words live in the strings table.
+const teamRef = (t) => {
+  const n = nm(t);
+  const has = new RegExp('^\\s*(' + STR('state.team_the') + ')?' + STR('state.team_word').trim() + '(\\s|$)').test(n);
+  return '<bdi>' + (has ? '' : STR('state.team_word')) + E(n) + '</bdi>';
+};
 const pn = (t, i) => (S.pl[t][i] || '').trim() || STR('state.player_default', {n: i + 1});
 
 // 9.28: the picture cache state lives here so the room scene can ask for pictures

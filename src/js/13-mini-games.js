@@ -588,11 +588,11 @@ function mWhoView() {
   if (t.phase === 'end') return mSolo(mEnd());
   const tm = t.order[t.ri];
   if (t.phase === 'ready')
-    c = `<div class="mp">${STR('mini.who.turn', {team: bn(tm)})}</div><div class="ml">${STR('mini.who.rules', {secs: t.secs})}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whostart')">${STR('mini.button.start')}</button></div><div class="ml">${STR('mini.who.score_line', {team: bn(t.order[0]), score: t.got[t.order[0]]})}${t.ri ? ` · ${bn(t.order[1])} ${t.got[t.order[1]]}` : ''}</div>`;
+    c = `<div class="mp">${STR('mini.who.turn', {team: teamRef(tm)})}</div><div class="ml">${STR('mini.who.rules', {secs: t.secs})}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whostart')">${STR('mini.button.start')}</button></div><div class="ml">${STR('mini.who.score_line', {team: bn(t.order[0]), score: t.got[t.order[0]]})}${t.ri ? ` · ${bn(t.order[1])} ${t.got[t.order[1]]}` : ''}</div>`;
   else if (t.phase === 'play')
-    c = `<div class="ml">${STR('mini.who.playing', {team: bn(tm), score: t.got[tm]})}</div><div class="bign sm2" id="mtm">${t.secs}</div><div class="mp who2">${E(t.cur)}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whook')">${STR('mini.who.got_it')}</button><button type="button" class="mbtn" onpointerdown="MA(event,'whoskip')">${STR('mini.who.skip')}</button></div>`;
+    c = `<div class="ml">${STR('mini.who.playing', {team: teamRef(tm), score: t.got[tm]})}</div><div class="bign sm2" id="mtm">${t.secs}</div><div class="mp who2">${E(t.cur)}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whook')">${STR('mini.who.got_it')}</button><button type="button" class="mbtn" onpointerdown="MA(event,'whoskip')">${STR('mini.who.skip')}</button></div>`;
   else
-    c = `<div class="mp">${STR('mini.who.time_up', {team: bn(tm)})}</div><div class="bign">${t.got[tm]}</div><div class="ml">${STR('mini.who.one_word')}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whonext')">${t.ri === 0 ? STR('mini.who.next_team') : STR('mini.result.score')}</button></div>`;
+    c = `<div class="mp">${STR('mini.who.time_up', {team: teamRef(tm)})}</div><div class="bign">${t.got[tm]}</div><div class="ml">${STR('mini.who.one_word')}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whonext')">${t.ri === 0 ? STR('mini.who.next_team') : STR('mini.result.score')}</button></div>`;
   return mSolo(c);
 }
 function mWhoWord() {

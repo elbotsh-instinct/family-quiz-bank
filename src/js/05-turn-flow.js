@@ -35,6 +35,10 @@ function scoreAdd(t, n, why) {
   return true;
 }
 const inQ = () => S.view === 'q' && S.cur && !S.changing && !SPL;
+// The splash and the 3-2-1 count are the only stretch where the question is on screen but not yet playable. The
+// overlay stops the mouse by itself; this lock stops the keyboard shortcuts and any other path into judging, so an
+// answer pressed early is never recorded. t563 pins it. Tests that skip the count set __skipCount and never see it.
+const countLocked = () => SPL > 0 || !!window.__beat; // SPL is the splash, __beat the count; the elements linger after they finish, so the state, not the DOM
 const snap = () => {
   S.hist.push(
     JSON.stringify({
@@ -225,7 +229,7 @@ function finish(ok, p, x) {
   render();
 }
 function award() {
-  if (!inQ() || S.cur.chal) return;
+  if (countLocked() || !inQ() || S.cur.chal) return;
   const t = S.cur.team,
     p = pts();
   if (!scoreAdd(t, p, 'question')) return;
@@ -236,7 +240,7 @@ function award() {
   buzz(40);
 }
 function wrong() {
-  if (!inQ() || S.cur.chal) return;
+  if (countLocked() || !inQ() || S.cur.chal) return;
   const c = S.cur;
   snap();
   if (c.cat === WHO && c.stage < 2) {

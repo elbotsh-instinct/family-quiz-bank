@@ -1,7 +1,7 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.61';
+const VER='9.62';
 const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
 // The item the team is looking at right now: the swapped-in alternate question when one was used.
 const curItem = () => {
@@ -58,7 +58,7 @@ function askLf(k) {
     msg = STR('life.use_hint_msg');
   }
   modal(
-    `<h3>${ttl}</h3><div style="text-align:right;line-height:1.9;font-size:clamp(16px,2.4vw,22px)">${msg}</div><div class="cfm"><span class="c1">${b}</span><span class="ca">←</span><span class="c2">${a}</span><small>${STR('life.point_word')}</small></div><div class="btns"><button class="ok" onclick="closeModal();${k === 0 ? 'useCh()' : 'useHint()'}">${STR('life.confirm_use')}</button><button class="sm" style="min-height:48px;padding:8px 24px;font-size:18px" onclick="closeModal()"' + STR('settings.button.cancel') + '</button></div>`,
+    `<h3>${ttl}</h3><div style="text-align:right;line-height:1.9;font-size:clamp(16px,2.4vw,22px)">${msg}</div><div class="cfm"><span class="c1">${b}</span><span class="ca">←</span><span class="c2">${a}</span><small>${STR('life.point_word')}</small></div><div class="btns"><button class="ok" onclick="closeModal();${k === 0 ? 'useCh()' : 'useHint()'}">${STR('life.confirm_use')}</button><button class="sm" style="min-height:48px;padding:8px 24px;font-size:18px" onclick="closeModal()">${STR('settings.button.cancel')}</button></div>`,
   );
 }
 function useCh() {
