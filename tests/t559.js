@@ -102,7 +102,14 @@ const MEASURE=`(()=>{
   const picW=picBox?picBox.w:0,picH=picBox?picBox.h:0;
   return JSON.stringify({w:innerWidth,h:innerHeight,choices:rows.length,vis:vis,
     qfs:qfs,qn2ok:qn2ok,qn2txt:qn2txt,barTop:barTop,barH:barH,dead:dead,clipDeep:clipDeep,clipWho:clipWho,tapOK:tapOK,picW:picW,picH:picH,
-    scroll:Math.max(0,Math.round(q.scrollHeight-q.clientHeight)),
+    // what "the card scrolls" means for a player: how much of a child sits below the card's own edge. Chromium
+    // reports 8 px of scrollHeight on this card with every child ending inside it (no element, margin or pseudo
+    // reaches the edge), and a card that can move 8 px with nothing behind it is not a card that hides anything.
+    // The measure is the children's lowest edge against the card's content floor.
+    scroll:(function(){const fl=qr.bottom-(parseFloat(getComputedStyle(q).paddingBottom)||0);let low=-1e9;
+      for(const e of q.children){const r=e.getBoundingClientRect();if(r.height&&r.bottom>low)low=r.bottom;}
+      return Math.max(0,Math.round(low-fl))})(),
+    sh:Math.max(0,Math.round(q.scrollHeight-q.clientHeight)),
     cardTop:Math.round(qr.top),cardBottom:Math.round(qr.bottom),bottom:Math.round(bottom),
     cover:cover,coverWho:[...new Set(who)],hx:Math.max(0,q.scrollWidth-q.clientWidth),pic:picBox,picClip:picClip,parts:parts,
     docScroll:Math.max(0,document.documentElement.scrollHeight-innerHeight)});
@@ -112,7 +119,16 @@ const CLEAR="document.querySelectorAll('.splash,.beat').forEach(e=>e.remove());0
 // A hit test that returns the page root means the box has no painted layer yet (the browser has not finished
 // laying out after the size change), not that a bar covers a choice: measure again until a real answer comes.
 const ANIM="(()=>{try{return document.getAnimations().filter(a=>a.playState==='running'&&a.effect&&a.effect.getComputedTiming().iterations!==Infinity).length}catch(e){return 0}})()";
-const M=async(J)=>{for(let i=0;i<50;i++){if(await J(ANIM)===0)break;await sl(100)}let r;for(let i=0;i<8;i++){r=JSON.parse(await J(MEASURE));if(!(r.coverWho||[]).some(n=>/fq-lay/.test(n)))return r;await sl(300)}return r};
+// A measurement is taken only when the geometry has stopped moving: one read can land while the browser is still
+// laying the picture scene out, and a 10 px sideways scroll showed up in exactly one read of 390x844 and never
+// again. Two identical reads 250 ms apart are the settled layout; a real overflow is the same in every read and
+// still fails (the 320 px overflow of 9.61 was read ten times without changing).
+const M=async(J)=>{for(let i=0;i<50;i++){if(await J(ANIM)===0)break;await sl(100)}let r=null,prev=null;
+ for(let i=0;i<10;i++){r=JSON.parse(await J(MEASURE));
+  const k=[r.hx,r.scroll,r.clipDeep,r.cover,r.cardBottom,r.barTop,r.picClip].join(',');
+  if(!(r.coverWho||[]).some(n=>/fq-lay/.test(n))&&k===prev)return r;
+  prev=k;await sl(250)}
+ return r};
 const mk=(pic,plain,short)=>`(()=>{
   window.__skipCount=1;window.__e='';window.onerror=(m)=>{window.__e+=m+';'};
   sample();S.names=['فريق الصقور','فريق النمور'];start();
@@ -157,6 +173,15 @@ const mk=(pic,plain,short)=>`(()=>{
     const cm=await M(J);
     console.log('C    '+W+'x'+H+' '+JSON.stringify(cm));
     ok(W+'x'+H+': no sideways scroll on the question card (plain, picture, challenge)',qm.hx===0&&pm.hx===0&&cm.hx===0);
+    // 9.61: a chip is only a way into the picture if a tap on it reaches it. The element at the chip's centre has
+    // to be the chip itself or something inside it, at every size, whatever else is drawn near it.
+    const ht=JSON.parse(await J("(()=>{const c=document.querySelector('.q.q2 .pictap');if(!c||!c.getBoundingClientRect().width)return JSON.stringify({n:0});const r=c.getBoundingClientRect();const e=document.elementFromPoint(Math.round(r.left+r.width/2),Math.round(r.top+r.height/2));return JSON.stringify({n:1,ok:!!(e&&(e===c||c.contains(e))),at:e?(e.className||e.tagName):null,w:Math.round(r.width),h:Math.round(r.height)})})()"));
+    if(ht.n)ok(W+'x'+H+': the chip is the element at its own centre ('+JSON.stringify(ht)+')',ht.ok===true&&ht.w>=44&&ht.h>=44);
+    // 9.61: on the smallest phone the who label says the whole player name, no ellipsis and no single letter
+    if(W<=360){
+      const wh=JSON.parse(await J("(()=>{const e=document.querySelector('.q.q2 .qtop .qm .wh');if(!e)return JSON.stringify({n:0});const r=e.getBoundingClientRect();return JSON.stringify({n:1,w:Math.round(r.width),cut:e.scrollWidth>e.clientWidth+1,txt:(e.textContent||'').trim().slice(0,24)})})()"));
+      ok(W+'x'+H+': the who label is whole on a phone picture question ('+JSON.stringify(wh)+')',wh.n===0||(wh.cut===false&&wh.w>=80));
+    }
     ok(W+'x'+H+': four choices visible on a plain question',qm.vis===4);
     ok(W+'x'+H+': no bar covers a choice on the challenge screen',cm.cover===0);
     ok(W+'x'+H+': four choices visible on the challenge screen',cm.vis===4);

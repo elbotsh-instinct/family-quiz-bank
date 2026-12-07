@@ -25,6 +25,14 @@ const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3
   // design. The contract is now the one that matters: the card and the bar both end inside the screen, and the
   // content (the lifeline row) ends at or above the bar's top, so nothing is under the bar.
   ok(w+'x'+h+' plain: the card holds the bar and both end inside the screen ('+JSON.stringify(P)+')',!wide||(P.cardB<=P.vh&&P.barB<=P.vh&&P.lfkB<=P.barT));
+  // 9.61: the bar is the card's last row, so its bottom and the card's bottom are the same edge, and nothing sits
+  // between the last content row and the bar. The stage's leftover is split above and below the card, never left
+  // as one band at the bottom, which on a phone reads as a page that did not finish loading.
+  const G=JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2'),w=q.parentElement,c=q.getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),l=document.querySelector('.lfk').getBoundingClientRect(),wr=w.getBoundingClientRect();return JSON.stringify({under:Math.round(c.bottom-a.bottom),above:Math.round(a.top-l.bottom),topBand:Math.round(c.top-wr.top),botBand:Math.round(wr.bottom-c.bottom)})})()"));
+  // 4 px, not 0: the card draws a 3 px seam under the bar at the wide sizes (its padding box is 0, so the seam is
+  // inside the card's own last row). Anything larger is the bar floating mid-card, which is what this catches.
+  ok(w+'x'+h+' plain: the bar ends at the card bottom edge and the lifelines end at the bar ('+JSON.stringify(G)+')',!wide||(Math.abs(G.under)<=4&&G.above<=12));
+  ok(w+'x'+h+' plain: the space above and below the card is split, not one band ('+JSON.stringify(G)+')',!wide||(G.topBand<=8&&G.botBand<=8||Math.abs(G.topBand-G.botBand)<=4));
   ok(w+'x'+h+' plain: the page does not scroll',!wide||P.doc<=0);
   if(wide||w===390)ok(w+'x'+h+' plain: lifelines in view or the cue shows',P.inner<=2||P.cue===true);
   if(wide)ok(w+'x'+h+' plain: lifelines fully in view and nothing to scroll (inner '+P.inner+')',P.inner<=2&&P.lfkB<=P.cardB);

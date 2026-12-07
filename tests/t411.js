@@ -5,7 +5,9 @@ const { launch } = require('./cdp.js');
 const ms = require('./mksite.js');
 const fs = require('fs'), path = require('path');
 const SRC = process.argv[2].endsWith('index.html') ? path.dirname(process.argv[2]) : process.argv[2];
-const DIR = '/tmp/w/t411site', OLDD = '/tmp/w/t411old', PORT = 8802;
+// a port of its own per run: 8802 fixed meant a server left behind by a killed slice made the next run fail with
+// EADDRINUSE, which reads as a broken updater instead of a busy port
+const DIR = '/tmp/w/t411site', OLDD = '/tmp/w/t411old', PORT = 8802 + Math.floor(Math.random() * 400);
 const N = ms.readBuild(fs.readFileSync(path.join(SRC, 'index.html'), 'utf8'));
 const DEF = process.env.FQ_DEFECT || '';
 const page = (o) => ms.make(DIR, SRC, Object.assign({}, o, { defect: DEF === 'no-banner' ? 'no-banner' : (o.defect || '') }));
