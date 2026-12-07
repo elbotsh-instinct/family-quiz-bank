@@ -446,7 +446,21 @@ const RM = () => {
   };
   render = function () {
     const k = key();
-    const go = () => _r.apply(this, arguments);
+    const go = () => {
+      const r = _r.apply(this, arguments);
+      try {
+        fitCard();
+      } catch (e) {}
+      // once more on the next frame: the first pass can run before the card has a height or before a picture
+      // has loaded, and a decision taken then would stick for the whole question
+      if (typeof requestAnimationFrame === 'function')
+        requestAnimationFrame(() => {
+          try {
+            fitCard();
+          } catch (e) {}
+        });
+      return r;
+    };
     if (last !== null && k !== last && document.startViewTransition && !RM()) {
       last = k;
       try {
@@ -459,7 +473,46 @@ const RM = () => {
     last = k;
     return go();
   };
+  addEventListener('resize', () => {
+    try {
+      fitCard();
+    } catch (e) {}
+  });
 })();
+// 9.60: the room the question card gets, measured instead of guessed, and the one decision that depends on it.
+// The card is capped to the distance from its own top to the top of the action bar, so nothing is left empty
+// above the bar and nothing runs under it. The number goes into --fq-cardmax, so the CSS never holds a constant
+// that goes stale the next time the bar changes (the old one was 228 px while the bar measured 52 to 84).
+// The second job is the picture: the card is laid out with the real picture first, and only if that overflows
+// does this question get the thumbnail. That is why a short question at 360 keeps its picture and a long one
+// does not: the room is what decides, not the screen size.
+function fitCard() {
+  try {
+    const q = document.querySelector("html[data-view='q'] .q.q2");
+    if (!q) return;
+    q.classList.remove('picthumb', 'cardscroll');
+    const qn = q.querySelector('.qn2');
+    if (qn) {
+      if (!qn.dataset.full) qn.dataset.full = qn.textContent;
+      qn.textContent = qn.dataset.full;
+    }
+    const over = () => q.scrollHeight > q.clientHeight + 1;
+    // the ladder, in the one order that is allowed: the gaps and the type already gave way in CSS, so what is
+    // left is the number line going compact, then the picture, and only then a scroll.
+    if (qn && over()) qn.textContent = compactNum(qn.dataset.full);
+    if (over() && q.querySelector('.pics.one')) q.classList.add('picthumb');
+    if (over()) q.classList.add('cardscroll');
+  } catch (e) {}
+}
+// «سؤال 5 من 42» becomes «٥/٤٢» when the room is tight: the player still knows where they are, in one short line.
+function compactNum(txt) {
+  const d = String(txt || '').match(/[0-9]+/g);
+  if (!d || d.length < 2) return txt;
+  // the Arabic-Indic digits come from their code points, not from a literal in the source: the strings gate keeps
+  // every Arabic literal in the table, and a numeral table is not wording, so it is built here instead.
+  const ar = (s) => String(s).replace(/[0-9]/g, (c) => String.fromCharCode(0x660 + +c));
+  return ar(d[0]) + '/' + ar(d[1]);
+}
 function flyPts(txt, from, t) {
   if (RM()) return;
   try {

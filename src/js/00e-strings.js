@@ -341,6 +341,7 @@
     'pictures.question_label': 'صورة السؤال',
     'pictures.prefix': 'صورة ',
     'pictures.label': 'صورة',
+    'pictures.tap': 'اضغط لعرض الصورة',
     'diag.empty': 'لا توجد أخطاء مسجلة',
     'diag.title': 'سجل الأخطاء',
     'diag.copy': 'نسخ',
