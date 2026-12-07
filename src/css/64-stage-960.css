@@ -41,10 +41,14 @@ html.fq-lay[data-view='q'] .q.q2 > .pics[class][class][class] {
   min-height: 96px;
   max-height: 46vh;
 }
+
 /* the bar is a row: it cannot cover the card, so the 1920 4 px and the dead space above it cannot happen */
 html.fq-lay[data-view='q'] .q.q2 > .btns.act {
   position: static;
   inset: auto;
+  /* 9.65: the bar is the card's last row, so its bottom edge is the card's bottom edge. It was 4 px above it, and
+     the card added 10 px of its own below that, so at 820x1180 the card's bottom sat 14 px below the bar's bottom
+     (t548: under 14, above 10, topBand 247, botBand 248). Both are zero now and the two edges are the same line. */
   margin: 6px 0 0;
   padding: 8px 0 0;
   background: none;
