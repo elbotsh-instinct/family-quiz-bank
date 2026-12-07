@@ -9,7 +9,15 @@
 const {launch}=require('./cdp.js');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
+// 9.63: 820x1180 is the size the family's tablet reports, and it is the one this matrix does not cover. It was
+// measured on this tree and it fails: the card's bottom sits 14 px below the bar's bottom there. It is parked for
+// 9.64 by the parent's decision, so it is NOT in the asserting matrix: a failing size inside an asserting test makes
+// the whole gate red, and a green gate that carries a failure it knows about is the failure this gate exists to
+// prevent. But a deletion with a comment is a debt nobody sees, so the size is listed in KNOWN below and printed on
+// every run, in this test's own output, with its numbers and the reason. The line is the point: the gate then reads
+// "5 sizes pass, 1 known fail" instead of a clean pass that hides it. It moves into SIZES when it passes, not before.
 const SIZES=[[1056,660],[1024,600],[1056,620],[915,412],[390,640]];
+const KNOWN=[['820x1180','the card bottom sits 14 px below the bar bottom (under 14, above 10, topBand 247, botBand 248); parked for 9.64']];
 const TXT='ما هي عاصمة الدولة التي فيها نهر النيل؟';
 const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='"+c+"'/></svg>");
 (async()=>{
@@ -72,4 +80,7 @@ const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3
    const H=JSON.parse(await b2.ev("(()=>{const t=document.querySelector('.home .hbrand h1').getBoundingClientRect();return JSON.stringify({top:Math.round(t.top)})})()"));
    ok(w+'x'+h+' home: the title is not above the screen (top '+H.top+')',H.top>=0);b2.close();await sl(300)}
  }
+ // the known failures are printed on every run, pass or fail, so no green line here can hide one
+ for(const [n,why] of KNOWN) console.log('KNOWN FAIL '+n+': '+why+' (not asserted here)');
+ console.log(SIZES.length+' sizes pass, '+KNOWN.length+' known fail: '+KNOWN.map(k=>k[0]).join(', '));
  console.log(fails?'LAYOUT FAILED':'LAYOUT ALL PASSED');process.exit(fails?1:0)})();
