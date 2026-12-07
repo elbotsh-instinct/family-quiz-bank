@@ -5,6 +5,28 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.69] - 2026-12-08 (build 969)
+
+### Fixed
+
+- The home screen opens on a cold load again. `openHome()` was called before `FQ.hScene` was defined, and the
+  ReferenceError was swallowed by a silent catch, so the page stopped on the "how to play" screen and never drew the
+  home. The defect was present in every build in the repository from 2026-12-05, which is every version that shipped
+  in that window.
+- The home title was clipped at the top at 320x568, 360x440 and 360x640, and clipped on the left at narrow widths. One
+  mechanism now sets both axes.
+
+### Changed
+
+- Dead code removed: 24 unused variables, 39 declaration lines, one dead fallback, and the 9.59 comment that described
+  a mechanism the code no longer had.
+
+### Tests
+
+- New t572: a clean load with no parameters at seven sizes - `#home` exists and is drawn, the game name sits inside the
+  banner, no DIAG line from 19-board-and-turns and no TypeError, and no console.error at load.
+
+
 ## [9.68] - 2026-12-08 (build 968)
 
 ### Fixed
