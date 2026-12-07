@@ -72,11 +72,17 @@ function qView() {
   const dots = Array.from({ length: NR() }, (_, i) => `<i class="${i <= c.d ? 'on' : ''}"></i>`).join('');
   const whoTxt =
     ch === 2
-      ? `<span class="chb">${STR('board.challenge_badge')}</span> ${STR('board.answers')}: <b>${bn(1 - at)}</b>`
+      ? `<span class="chb">${STR('board.challenge_badge')}</span> ${STR('board.answers')} <b>${bn(1 - at)}</b>`
       : ch === 1
         ? `${STR('board.answer_of')} <b>${bn(at)}</b> ${STR('board.wrong')}`
-        : `${STR('board.answers')}: <b>${bn(at)}</b> <span class="pn2">(${E(c.who || player(at))})</span>`;
-  h += `<div class="q q2 t${ch === 2 ? 1 - c.team : c.team}"><div class="qtop"><div class="qm"><span class="cb">${CATS[c.cat]}</span><span class="dd" role="img" aria-label="${dnl(c.d)}">${dots}</span><span class="wh">${whoTxt}</span>${q.imgs && q.imgs.length > 0 ? `<button type="button" class="pictap" data-pid="${E(q.imgs[0])}" aria-label="${STR('pictures.tap')}" title="${STR('pictures.tap')}">${STR('pictures.tap')}</button>` : ''}</div><div class="qside"><div class="pts">${ptl(ch ? c.cp : pts())}${c.halved || c.hint ? `<small>${c.halved ? STR('board.choices_suffix') : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? STR('board.hint_suffix') : ''}</small>` : ''}</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="${STR('board.restart_timer')}" title="${STR('board.restart_timer')}" onclick="tStart();paintTimer()">${IRST}</button></div></div></div></div><div class="qn2">${STR('flow.progress', {i: Math.min(2 * TOT(), S.log.length + 1), n: 2 * TOT()})}</div><div id="tz" class="tz">${STR('board.time_up')}</div>`;
+        : `${STR('board.answers')} <b>${bn(at)}</b> <span class="pn2">(${E(c.who || player(at))})</span>`;
+  // 9.61: the chip that opens a picture is a child of the card, not of the who line, so the header grid can give
+  // it a cell of its own. Laid over the header it cost nothing in height but another element owned the point at
+  // its centre, and a tap there never reached it.
+  const chip = q.imgs && q.imgs.length
+    ? `<button type="button" class="pictap" data-pid="${E(q.imgs[0])}" aria-label="${STR('pictures.tap')}" title="${STR('pictures.tap')}"><span class="ptx">${STR('pictures.chip')}</span><span class="pty">${STR('pictures.tap')}</span></button>`
+    : '';
+  h += `<div class="q q2 t${ch === 2 ? 1 - c.team : c.team}"><div class="qtop"><div class="qm"><span class="cb">${CATS[c.cat]}</span><span class="dd" role="img" aria-label="${dnl(c.d)}">${dots}</span><span class="wh">${whoTxt}</span></div><div class="qside"><div class="pts">${ptl(ch ? c.cp : pts())}${c.halved || c.hint ? `<small>${c.halved ? STR('board.choices_suffix') : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? STR('board.hint_suffix') : ''}</small>` : ''}</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="${STR('board.restart_timer')}" title="${STR('board.restart_timer')}" onclick="tStart();paintTimer()">${IRST}</button></div></div></div></div>${chip}<div class="qn2">${STR('flow.progress', {i: Math.min(2 * TOT(), S.log.length + 1), n: 2 * TOT()})}</div><div id="tz" class="tz">${STR('board.time_up')}</div>`;
   if (who) {
     h += `<div class="text qtext">${STR('board.who_prefix')} ${E(q.q)}</div>`;
     for (let i = 0; i <= c.stage; i++)

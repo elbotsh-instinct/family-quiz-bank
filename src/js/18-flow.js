@@ -502,6 +502,57 @@ function fitCard() {
     if (qn && over()) qn.textContent = compactNum(qn.dataset.full);
     if (over() && q.querySelector('.pics.one')) q.classList.add('picthumb');
     if (over()) q.classList.add('cardscroll');
+    // 9.61: when the stage is taller than the card, the leftover goes into the four choice boxes first, up to a
+    // third of their natural height (past that the choices look like banners and the question loses its weight),
+    // and whatever is still left is split above and below by centering the card. A single band at the bottom of a
+    // phone reads as a page that failed to finish loading.
+    q.style.removeProperty('--chgmin');
+    q.classList.remove('qshort');
+    const ch = q.querySelector('.ch');
+    if (ch) ch.classList.remove('chgrow');
+    const wrap = q.parentElement;
+    if (wrap && !over()) {
+      const wcs = getComputedStyle(wrap);
+      const avail = wrap.getBoundingClientRect().height - (parseFloat(wcs.paddingTop) || 0) - (parseFloat(wcs.paddingBottom) || 0);
+      const left = avail - q.getBoundingClientRect().height;
+      if (left > 8 && ch) {
+        const boxes = Array.prototype.slice.call(ch.children);
+        if (boxes.length) {
+          const nat = boxes[0].getBoundingClientRect().height;
+          const grow = Math.min(left / boxes.length, nat * 0.35);
+          if (grow > 1) {
+            q.style.setProperty('--chgmin', nat + grow + 'px');
+            ch.classList.add('chgrow');
+            // growing the boxes is only allowed if the card still fits afterwards: the measurement above was taken
+            // before the growth, and a grown row is exactly what puts the card back into a scroll
+            if (q.scrollHeight > q.clientHeight + 1) {
+              q.style.removeProperty('--chgmin');
+              ch.classList.remove('chgrow');
+            }
+          }
+        }
+      }
+      // the card is a stretched flex item, so it is as tall as the stage whether or not its content needs it. When
+      // there is still room after the boxes have grown (or when there are no boxes to grow), the card takes its
+      // content's height and centers: the bands above and below are then equal, and the bar is the card's last row.
+      // If the card fills the stage on its own, the class comes straight back off.
+      // a live picture row is the row that takes the stage's leftover (it is the card's elastic row), so a card
+      // holding one keeps its full height: shrinking it to its content would shrink the picture with it, and the
+      // picture is the thing the room is for.
+      const picsRow = q.querySelector('.pics.one');
+      const picsLive = !!picsRow && picsRow.getBoundingClientRect().height > 40;
+      if (picsLive) { q.style.removeProperty('margin-block-start'); return; }
+      q.classList.add('qshort');
+      q.style.marginBlockStart = '0px';
+      const h2 = q.getBoundingClientRect().height;
+      const left2 = avail - h2;
+      if (left2 > 8) {
+        // the card is centered by the band the player sees, not by the box it happens to sit in: the offset it
+        // already has inside the stage is taken off the top margin, so the background above and below is equal
+        const off = q.getBoundingClientRect().top - wrap.getBoundingClientRect().top - (parseFloat(wcs.paddingTop) || 0);
+        q.style.marginBlockStart = Math.round(left2 / 2 - off) + 'px';
+      } else q.classList.remove('qshort');
+    }
   } catch (e) {}
 }
 // «سؤال 5 من 42» becomes «٥/٤٢» when the room is tight: the player still knows where they are, in one short line.
