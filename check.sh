@@ -8,6 +8,10 @@ cd "$(dirname "$0")"; T=${FQ_TESTS:-$PWD/tests}; # The gate builds and tests aga
 PIN=$T/fixtures/bank-pinned.json; PINSHA=$T/fixtures/bank-pinned.sha256
 BANK=${1:-$PIN}; F=0
 ok(){ echo "PASS  $1"; }; bad(){ echo "FAIL  $1"; F=1; }
+# 0a1 page drift: the committed page must be what src builds. This runs BEFORE the build below, because build.py
+# writes the root page as well as dist/; a check placed after it would compare the build with itself. It exists
+# because the repo carried a page at 9.60 and a source at 9.57 for three releases and nothing compared them.
+d=$(python3 driftcheck.py 2>&1); if [ $? -eq 0 ]; then ok "page drift: $d"; else bad "page drift: $d"; fi
 python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
 # 0a2 the root page and the built page are the same file: the handover carries the root index.html and the site
 # serves dist/, so a tree where the two disagree ships one page and publishes another. build.py writes both from the
@@ -79,7 +83,10 @@ n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/00
 n=$(grep -rlE "الطاولة|المليونير|مينيجيمز" src | grep -v "src/js/00d-names.js" | tr '\n' ' '); [ -z "$n" ] && ok "mode names written in one place (FQ.names)" || bad "mode names found in: $n"
 # 2 play tests
 want(){ [ -z "$FQ_ONLY" ] || echo " $FQ_ONLY " | grep -q " $1 "; }  # FQ_ONLY="t63 t66" runs only those tests
-R=$PWD; run(){ pkill -f chrome 2>/dev/null; sleep 3; r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1);  echo "$r"; }
+# a killed gate slice leaves the inner `timeout 110 node tests/tNNN.js` running as an orphan with its browser; the
+# next group then starts on a loaded machine and hits its own timeout, which reads as a broken test (t480 and t531
+# did exactly that in sliced gate runs and passed every time alone). Both are cleared here before every test.
+R=$PWD; run(){ pkill -f chrome 2>/dev/null; pkill -f "node .*tests/t" 2>/dev/null; sleep 3; r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1);  echo "$r"; }
 if want t63; then o=$(run t63); echo "$o" | tail -1 | grep -q '"v":"over"' && echo "$o" | tail -1 | grep -q '"e":""' && ok "t63 full game to the end" || { bad "t63 full game"; echo "$o"|tail -3; }; fi
 if want t66; then o=$(run t66); if echo "$o" | grep -q 'SKIP t66'; then if [ -n "$FQ_FINAL_BANK" ] || [ -n "$CI" ]; then bad "t66 final export: skipped, and a skip is not allowed here (FQ_FINAL_BANK=${FQ_FINAL_BANK:-unset} CI=${CI:-unset})"; else ok "t66 final export skipped: no bank file found (set FQ_FINAL_BANK)"; fi; elif { echo "$o" | grep -q 'played 42 over' && echo "$o" | grep -q 'e= done' && echo "$o" | grep -q 'edTab=false' && echo "$o" | grep -q 'txt=true' && echo "$o" | grep -qE 'slice=[0-9]{1,2}$' && echo "$o" | grep -q 'exporttwice identical apart from the state stamp' && echo "$o" | grep -q 'roundtrip refused by design true'; } ; then ok "t66 final export + play: exported copy opens, no editor tab, sample list emptied, 42 cells played, two exports identical, re-export refused with a reason"; else bad "t66 final export"; echo "$o"|tail -6; fi; fi
 if want t74; then o=$(run t74); echo "$o" | grep -q 'tf end' && ! echo "$o" | grep -q '"e":"[^"]' && ok "t74 mini games (buzz, tf)" || { bad "t74 mini games"; echo "$o"|tail -3; }; fi
@@ -118,7 +125,8 @@ if want t534; then o=$(run t534); echo "$o" | grep -q "ANSWER DEDUPE ALL PASSED"
 if want t538; then o=$(run t538); echo "$o" | grep -q "BANK CACHE ALL PASSED" && ok "t538 bank cache: after one online load the bank sits in the build cache, a newer bank replaces it, and with the network gone the cached bank is served and a game starts" || { bad "t538 bank cache"; echo "$o"|tail -10; }; fi
 if want t539; then o=$(run t539); echo "$o" | grep -q "UPDATE BAR ALL PASSED" && ok "t539 update bar: the bar has its own height and the app starts below it, a game in progress only announces, and a page that does not carry the announced build never reaches done" || { bad "t539 update bar"; echo "$o"|tail -10; }; fi
 if want t547; then o=$(run t547); echo "$o" | grep -q "PICTURE ALT ALL PASSED" && ok "t547 picture alt: one picture and two pictures carry only a neutral label, the ialt text never reaches the markup" || { bad "t547 picture alt"; echo "$o"|tail -8; }; fi
-if want t548; then o=$(run t548); echo "$o" | grep -q "LAYOUT ALL PASSED" && ok "t548 layout contract: at 1056x660, 1024x600, 1056x620, 915x412 and 390x640 the card ends above the action bar, the page does not scroll, a median plain question fits, picture questions show the cue, and the home title is on screen" || { bad "t548 layout contract"; echo "$o"|grep FAIL|head -12; }; fi
+if want t548; then o=$(run t548 180); echo "$o" | grep -q "LAYOUT ALL PASSED" && ok "t548 layout contract: at 1056x660, 1024x600, 1056x620, 915x412 and 390x640 the card ends above the action bar, the page does not scroll, a median plain question fits, picture questions show the cue, and the home title is on screen" || { bad "t548 layout contract"; echo "$o"|grep FAIL|head -12; }; fi
+if want t562; then o=$(run t562); echo "$o" | grep -q "ANSWER LABEL ALL PASSED" && ok "t562 answer label: the question header says «جاوب:» once in the plain and the challenge state, and never «::»" || bad "t562 answer label" "$o"; fi
 if want t549; then o=$(run t549); echo "$o" | grep -q "PICTURE REPEAT ALL PASSED" && ok "t549 picture repeats: 300 boards each for flags, landmarks and all three picture topics from the embedded bank, no picture twice on a board (main or alternate), boards still filled" || { bad "t549 picture repeats"; echo "$o"|grep -E "RESULT|FAIL"|head -10; }; fi
 if want t550; then o=$(python3 tests/t550.py 2>&1); echo "$o" | grep -q "BANK SW CACHE ALL PASSED" && ok "t550 sw cache name: carries the bank version, a bank-only change changes sw.js" || { bad "t550 sw cache name"; echo "$o"|grep FAIL|head; }; fi
 if want t551; then o=$(run t551); echo "$o" | grep -q "WARM ALL PASSED" && ok "t551 picture preload: every picture of a dealt board is requested at deal time, main questions first, none twice" || { bad "t551 picture preload"; echo "$o"|grep -E "RESULT|FAIL"|head; }; fi

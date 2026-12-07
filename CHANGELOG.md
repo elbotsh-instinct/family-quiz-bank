@@ -5,6 +5,24 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.61] - 2026-12-07 (build 961)
+
+### Fixed
+
+- The swipe hint under a question («اسحب لتحت...») is gone. It told the player to scroll a card that no longer scrolls.
+- The action bar is the card's last row and the card ends at its bottom edge. On a stage taller than the card the
+  leftover is split evenly above and below, so there is never one band of background under the card.
+- The picture chip is at least 44x44 with the same label and title, and it sits in the header row, so a tap on it
+  always reaches it. At 320 px the counter moves into the who row and the who label still reads whole.
+- The picture on a phone is behind the chip and the card no longer carries 8-10 px of phantom scroll.
+- The answer label reads «جاوب:» instead of «جاوب::».
+- The 1920 picture draws at 144x96, above the 120 px floor.
+
+### Added
+
+- check.sh compares the committed page with a fresh build from src (page drift), so the page and the source cannot
+  come apart again.
+
 ## [9.60] - 2026-12-07 (build 960)
 
 ### Fixed

@@ -24,13 +24,17 @@
 # dist) wipes the recorded results, so a stale pass can never be reused.
 #
 # Tunables: FQ_GROUP_SIZE (tests per group, default 1), FQ_GROUP_TIMEOUT (seconds per check.sh call, default 110),
+# FQ_GATE_BUDGET (seconds before this run stops between groups, default 0 = no limit),
 # FQ_GATE_OUT (where the group logs go, default /tmp/gate).
 set -u
 cd "$(dirname "$0")"
 BANK=${1:-tests/fixtures/bank-pinned.json}
 OUT=${FQ_GATE_OUT:-/tmp/gate}
 SZ=${FQ_GROUP_SIZE:-1}  # one test per check.sh call by default: see the note below
-TMO=${FQ_GROUP_TIMEOUT:-110}
+# A group timeout shorter than a test's own timeout turns a passing test into a TIMEOUT: t548 takes about 130 s
+# and t561 about 120 s, so the group cap is 200 s. The 110 s default is what made both look like tests that could
+# not run.
+TMO=${FQ_GROUP_TIMEOUT:-200}
 mkdir -p "$OUT"
 
 # The stamp is the source tree, not dist: the prepare step rebuilds dist every time, so a dist timestamp would
@@ -87,10 +91,21 @@ run_group() { # $1 = group number, $2.. = tests
   if okf "$f"; then echo "G$g     passed  ($ids)"; else echo "G$g     FAILED  ($ids)"; grep "^FAIL" "$f" | head -5; fi
 }
 
+# A slice budget, so a gate run can stop BETWEEN groups instead of being killed inside one. A killed group leaves
+# its browser and its node process behind, and the next test then fails for a reason that has nothing to do with the
+# code: t430, t480 and t531 each failed once in sliced runs and passed alone every time. With a budget the run
+# stops cleanly and the next call continues from the recorded groups.
+BUD=${FQ_GATE_BUDGET:-0}; T0=$SECONDS
 for t in $ALL; do
   cur="$cur $t"
   c=$(echo $cur | wc -w)
-  if [ "$c" -ge "$SZ" ]; then n=$((n+1)); run_group $n $cur; cur=""; fi
+  if [ "$c" -ge "$SZ" ]; then
+    n=$((n+1)); run_group $n $cur; cur=""
+    if [ "$BUD" -gt 0 ] && [ $((SECONDS-T0)) -ge "$BUD" ]; then
+      echo "GATE: slice budget ${BUD}s reached after G$n; run the gate again to continue"
+      exit 0
+    fi
+  fi
 done
 [ -n "$cur" ] && { n=$((n+1)); run_group $n $cur; }
 
