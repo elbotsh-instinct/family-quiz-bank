@@ -270,9 +270,11 @@ html[data-view='q'] .q.q2 .btns.act button {
   /* A phone has to hold the whole question: with four choices revealed the card grew past the screen and
      the last choice sat behind the fixed action bar. Cap the card to the space above the bar and let it
      scroll inside itself, so the bar and every choice stay reachable without scrolling the page. */
+  /* 9.60: the room the card gets is measured, not guessed. --fq-cardmax is the distance from the card's top to the
+     action bar's top, set on every render and resize (fitCard in 18-flow.js). The old constant here was 228 px
+     while the bar measured 52 to 84, which left 65 px of empty page above the bar while the card still scrolled. */
   html[data-view='q'] .wrap .q.q2 {
-    max-height: calc(100vh - 228px);
-    max-height: calc(100dvh - 228px);
+    max-height: var(--fq-cardmax, calc(100dvh - 228px));
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -443,19 +445,10 @@ html[data-view='q'] .q.q2 .btns.act button {
     margin-top: 4px;
   }
 }
-@media (max-width: 600px) and (max-height: 700px) {
-  /* on a short phone the card has to scroll; say so instead of hiding it */
-  html[data-view='q'] .wrap::after {
-    content: 'اسحب لتحت تلاقي المساعدات واظهر الإجابة';
-    position: fixed;
-    inset-inline: 0;
-    bottom: calc(88px + env(safe-area-inset-bottom));
-    text-align: center;
-    font-size: 14px;
-    color: rgba(255, 255, 255, 0.55);
-    pointer-events: none;
-  }
-}
+/* 9.61: the hint line that told the player to swipe down for the lifelines is gone. It was a fixed line at
+   bottom: 88px, the old fixed bar's height; in 9.60 the bar became a row of the card and the lifeline row moved
+   down, so the line landed across the lifelines at 360x640. It also had nothing left to say: the card does not
+   scroll at any of the seven audited sizes. Nothing tells the player to scroll now. */
 
 /* Wider than a phone, the card used to run under the fixed action bar: the page scrolled, but at rest the
    bar covered the lifelines and, with pictures, part of the pictures too. The card is capped to the space
@@ -463,8 +456,7 @@ html[data-view='q'] .q.q2 .btns.act button {
    since 9.5. Pictures are sized from the room that is left, not from a fixed share of the screen. */
 @media (min-width: 601px) {
   html.fq-lay[data-view='q'] .wrap .q.q2 {
-    max-height: calc(100vh - 206px);
-    max-height: calc(100dvh - 206px);
+    max-height: var(--fq-cardmax, calc(100dvh - 206px));
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
@@ -515,12 +507,14 @@ html[data-view='q'] .q.q2 .btns.act button {
 /* the cue: a fade and an arrow at the foot of the card while something is still below it */
 html.fq-lay[data-view='q'] .q.q2.qmore::after {
   content: '▾';
-  position: sticky;
+  /* absolute, not sticky: a sticky box adds its own 36px to the card's scrollHeight, so the cue made the card
+     read as overflowing because the cue was there, and the cue only shows when the card overflows. Out of flow it
+     costs the layout nothing and the measurement stays honest. */
+  position: absolute;
   bottom: 0;
+  inset-inline: 0;
   display: block;
-  flex: none;
   height: 36px;
-  margin-top: -36px;
   line-height: 44px;
   text-align: center;
   font-size: 22px;
@@ -553,8 +547,7 @@ html.fq-lay[data-view='q'] .q.q2.qmore::after {
     font-size: 20px;
   }
   html.fq-lay[data-view='q'] .wrap .q.q2 {
-    max-height: calc(100vh - 146px);
-    max-height: calc(100dvh - 146px);
+    max-height: var(--fq-cardmax, calc(100dvh - 146px));
     padding-bottom: 0;
   }
   html.fq-lay[data-view='q'] .q.q2 .qtext {
@@ -621,4 +614,171 @@ html.fq-lay[data-view='q'] .q.q2 #tz {
   margin: 2px 0 0;
   text-align: center;
   line-height: 1.2;
+}
+
+/* 9.59: on a short phone the question screen has to fit without scrolling. Measured at 360x640 and 320x568 on
+   9.58: the card was 412 px of visible room holding 778 px of content, so none of the four choices (the choices
+   lifeline), the bottom of the picture, and the sticky action bar were on screen at rest, and the bar sat over a
+   choice. The cause is the sum of the rows, not one rule, so every row is tightened here and nothing else is
+   touched: this block only applies when the viewport is 760 px or shorter. Taller screens keep 9.58's numbers. */
+@media (max-height: 760px) {
+  html.fq-lay[data-view='q'] .wrap .q.q2 {
+    padding: 2px 8px calc(38px + env(safe-area-inset-bottom));
+  }
+  html.fq-lay[data-view='q'] .q.q2 .qtop {
+    gap: 2px 6px;
+    font-size: 14px;
+    margin-bottom: 0;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .qside {
+    gap: 8px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .cb {
+    padding: 3px 10px;
+    font-size: 14px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .dd i {
+    width: 7px;
+    height: 7px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .pts {
+    font-size: 14px;
+    padding: 2px 10px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .ring {
+    width: 44px;
+    height: 44px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .ring .num {
+    font-size: 17px;
+  }
+  /* 9.60: «سؤال N من M» stays on screen at every size. On a short screen it goes small and quiet, it does not
+     disappear: the line is how a player knows where they are in the round. */
+  html.fq-lay[data-view='q'] .q.q2 .qn2 {
+    font-size: 12px;
+    margin: 0;
+    line-height: 1.15;
+  }
+  /* 41-board-question.css pins the question text at 28 px as important, and on a short phone that alone is the
+     difference between four choices on screen and none. The pin reads --qtext-fs, so the size is set here, for
+     a short screen only. */
+  /* 9.60: 20 px is the floor. The audit measured 17 px at 320 and 18.7 at 360 with the 17 px floor. */
+  html.fq-lay[data-view='q'] .q.q2 {
+    --qtext-fs: clamp(20px, 5.2vw, 23px);
+  }
+  html.fq-lay[data-view='q'] .q.q2 .text.qtext {
+    line-height: 1.3;
+    padding: 4px 2px 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .ch {
+    gap: 6px;
+    font-size: clamp(13px, 3.9vw, 16px);
+  }
+  html.fq-lay[data-view='q'] .q.q2 .ch div {
+    padding: 4px 8px;
+    border-radius: 10px;
+    border-inline-start-width: 4px;
+    line-height: 1.25;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .btns.ansrow .ans2 {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfp {
+    margin-top: 4px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfp .lfk {
+    padding: 2px 6px;
+    min-height: 44px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfp .lfk b {
+    font-size: 12px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfp .lfk small {
+    font-size: 9px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .btns.act {
+    padding: 4px 0 2px;
+    margin-top: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .btns.act .ok,
+  html.fq-lay[data-view='q'] .q.q2 .btns.act .no {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+/* 9.59: on a phone the four choices were one per row, four rows deep, which is most of why the card could not hold
+   them at 390x844. Two columns halve that, and both choices still fit: the longest test choice is 95 px of text
+   in a 155 px column. One column is not an option, it is taller. */
+@media (max-width: 600px) {
+  html.fq-lay[data-view='q'] .q.q2 .ch {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* 9.59: at 1920x1080 the choices row was 214 px because each choice had 22 px of padding; the card needed 250 px
+   of room back. The padding follows the screen height instead of a fixed cap. */
+@media (min-width: 901px) and (max-height: 1200px) {
+  html.fq-lay[data-view='q'] .q.q2 .ch div {
+    padding: clamp(6px, 1.1vh, 14px);
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfp .lfk {
+    min-height: 44px;
+  }
+}
+
+/* 9.59: a landscape phone 412 px tall (915x412) has 266 px of card room, and the header plus the four choices alone
+   are 250 of it. Everything above the choices is trimmed here so a plain question fits; a picture question at this
+   height is reported as a known limit rather than pretended away. */
+@media (max-height: 460px) {
+  html.fq-lay[data-view='q'] .q.q2 {
+    --qtext-fs: clamp(15px, 4vw, 20px);
+    padding: 2px 8px calc(28px + env(safe-area-inset-bottom));
+  }
+  html.fq-lay[data-view='q'] .q.q2 .qtop {
+    font-size: 13px;
+    gap: 2px 6px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .ring {
+    width: 40px;
+    height: 40px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .ring .num {
+    font-size: 16px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .ch {
+    gap: 5px;
+    font-size: clamp(12px, 2.6vw, 15px);
+  }
+  html.fq-lay[data-view='q'] .q.q2 .ch div {
+    padding: 3px 7px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfp {
+    margin-top: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfp .lfk {
+    min-height: 40px;
+    padding: 1px 5px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfp .lfk small {
+    font-size: 8px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .btns.act {
+    padding: 2px 0;
+    margin-top: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .btns.act .ok,
+  html.fq-lay[data-view='q'] .q.q2 .btns.act .no {
+    min-height: 40px;
+    font-size: 15px;
+  }
+}
+
+/* 9.59: at 820x1180 the card had 3 px of sideways scroll. Cause: the timer ring's width follows --rw (an
+   important rule in 20-screens-details.css) while this file fixed its height at 104 px, so the box was not square
+   and the svg, turned 90 degrees, stuck out of the card by 3 px. The height now follows the width. */
+html.fq-lay[data-view='q'] .q.q2 .tw2 .ring {
+  height: auto;
+  aspect-ratio: 1;
 }

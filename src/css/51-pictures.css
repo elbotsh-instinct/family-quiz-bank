@@ -119,3 +119,56 @@
     max-width: 18vw;
   }
 }
+
+/* 9.59: the picture takes the room the question card has left, in CSS, with nothing measured.
+   The card is a flex column with a maximum height (the room above the action bar). The picture box starts at the
+   size the old max-height rules gave it (30vh, 44vh for a portrait picture, 24vh from 901 px wide) and is the one
+   child allowed to shrink, down to 48 px, when the card is too full. The image is laid over the box (contain), so
+   it never pushes the box taller than the room, and it is always whole. A card with room to spare keeps the
+   normal size, because a flex item only shrinks when it has to. */
+html.fq-lay[data-view='q'] .q.q2:not(.picside) > .pics.one {
+  position: relative;
+  flex: 0 1 30vh;
+  min-height: 48px;
+}
+html.fq-lay[data-view='q'] .q.q2:not(.picside) > .pics.one:has(.pic.tall) {
+  flex-basis: 44vh;
+}
+@media (min-width: 901px) {
+  html.fq-lay[data-view='q'] .q.q2:not(.picside) > .pics.one {
+    flex-basis: 24vh;
+  }
+}
+html.fq-lay[data-view='q'] .q.q2:not(.picside) > .pics.one .pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  background: none;
+  box-shadow: none;
+}
+/* wide screens, picture beside the text: no flex-shrink there, so the cap itself follows the screen height */
+@media (min-width: 1100px) {
+  html.fq-lay[data-view='q'] .q.q2.picside .pics.one .pic {
+    max-height: min(46vh, max(120px, calc(100dvh - 700px)));
+  }
+  html.fq-lay[data-view='q'] .q.q2.picside .pics.one .pic.tall {
+    max-height: min(54vh, max(120px, calc(100dvh - 700px)));
+  }
+}
+
+/* 9.59: on a screen with room (900 px wide or more, or 1000 px tall or more, and never under 600 px tall) a picture
+   question keeps at least 120 px of picture. A phone held sideways is exempt by geometry. The room comes from
+   the question text, which is the biggest thing on the card there: with a picture it is capped by the screen
+   height (4vh), so a picture question no longer spends the card on type that a TV would show smaller anyway. */
+@media ((min-width: 900px) or (min-height: 1000px)) and (min-height: 600px) {
+  html.fq-lay[data-view='q'] .q.q2:has(.pics.one) {
+    --qtext-fs: clamp(28px, min(4vw, 4vh), 56px);
+  }
+  html.fq-lay[data-view='q'] .q.q2:not(.picside) > .pics.one {
+    min-height: 120px;
+  }
+}
