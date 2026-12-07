@@ -626,7 +626,7 @@ function fitCard() {
       const picsLive = !!picsRow && picsRow.getBoundingClientRect().height > 40;
       if (picsLive) {
         q.style.removeProperty('margin-block-start');
-        // 9.67: the picture row is the card's elastic row, but it carries a cap (46vh), and a row sitting on its cap
+        // 9.66: the picture row is the card's elastic row, but it carries a cap (46vh), and a row sitting on its cap
         // has stopped being elastic. The card is a stretched flex item, so its height comes from the stage and not
         // from its content: at 820x1180 with a picture question the row was on the cap at 543 px and the action bar
         // ended 95 px above the card's bottom edge, which is a band of empty card under the buttons. The cap moves
