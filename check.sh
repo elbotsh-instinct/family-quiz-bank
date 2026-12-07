@@ -141,6 +141,7 @@ if want t450; then o=$(run t450); echo "$o" | grep -q "ALL PASSED" && ok "t450 c
 if want t460; then o=$(run t460); echo "$o" | grep -q "ALL PASSED" && ok "t460 pictures not listed are never dealt; portrait gets taller box" || { bad "t460 pictures"; showfail "$o"; }; fi
 if want t559; then o=$(run t559 200); echo "$o" | grep -q "ALL PASSED" && ok "t559 question and challenge geometry at the seven audited sizes (four choices visible, picture whole, no bar over a choice)" || { bad "t559 layout"; showfail "$o"; }; fi
 if want t561; then o=$(run t561 120); echo "$o" | grep -q "ALL PASSED" && ok "t561 the picture chip (it appears only when the picture cannot be readable, a tap opens it bigger than the chip, a tap closes it, the question and the game state are untouched, and a screen with room keeps a real picture and no chip)" || { bad "t561 picture chip"; showfail "$o"; }; fi
+if want t571; then o=$(run t571 200); echo "$o" | grep -q "GEOMETRY ALL PASSED" && ok "t571 question geometry numbers at eight sizes (the question text is never under 20 px, a drawn picture is whole and at least 120 px on its smaller side where the CSS promises one and at least 48 px elsewhere, the chip is the top element when the picture cannot be drawn, and the action bar sits inside the card)" || { bad "t571 geometry numbers"; showfail "$o"; }; fi
 if want t490; then o=$(run t490); echo "$o" | grep -q "ALL PASSED" && ok "t490 hidden diagnostics log (record, bound, five taps, close)" || { bad "t490 diagnostics"; showfail "$o"; }; fi
 if want t480; then o=$(run t480); echo "$o" | grep -q "ALL PASSED" && ok "t480 performance mode (auto, light, full)" || { bad "t480 performance mode"; showfail "$o"; }; fi
 if want t470; then o=$(run t470); echo "$o" | grep -q "ALL PASSED" && ok "t470 font floor: no text under 14px (phone, tablet, TV)" || { bad "t470 font floor"; showfail "$o"; }; fi
@@ -225,7 +226,7 @@ else
   echo "VERDICTS  $REPORTED reported of $WANTED wanted"
   [ "$WANTED" -eq 0 ] && bad "verdict count: no tests were wanted, and a run with nothing to check is not a pass"
   [ "$REPORTED" -ne "$WANTED" ] && bad "verdict count: $WANTED tests wanted, $REPORTED reported a verdict"
-  if [ -z "${FQ_ONLY:-}" ] && [ "$WANTED" -ne 63 ]; then bad "verdict count: this is a full run but wanted $WANTED tests, and check.sh knows 63"; fi
+  if [ -z "${FQ_ONLY:-}" ]; then KNOWN=$(grep -oE "want t[0-9]+" "$0" | sed 's/want //' | awk '!seen[$0]++' | wc -l); [ "$WANTED" -ne "$KNOWN" ] && bad "verdict count: this is a full run but wanted $WANTED tests, and check.sh lists $KNOWN"; fi
 fi
 rm -f "$VERDICTS"
 [ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F
