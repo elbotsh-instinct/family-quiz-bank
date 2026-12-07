@@ -5,6 +5,36 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.65] - 2026-12-07 (build 965)
+
+### Fixed
+
+- The play header on a phone is two rows: the turn dot and the score on the first, the team name on its own row at the
+  full width of the chip, wrapping instead of ellipsising, with a 16 px floor. «الفريق الأحمر» is whole on one line at
+  16 px at 320, 390 and 412, and the longest name the setup allows («الفريق الأحمر الكبير جدا») is whole in two lines.
+  The name box is 109 px at 320, 144 at 390 and 155 at 412; the bar is 52 px with a normal name and 71 px with 24
+  characters, against 48 px before.
+- 820x1180 is inside t548's asserting matrix again and passes: under 0, above 10, topBand 293, botBand 292. The matrix
+  reads "6 sizes pass, 0 known fail", and the parked size from 9.63 is gone.
+- t534 asserted that a shared answer across two topics is placed exactly once. The board only promises at most once,
+  and each topic draws 4 of its 6 items, so a topic omits any given item with probability 1/3 and both omit the shared
+  one about one run in nine: the test was red at random, not the game. It asserts at most once now, with the
+  arithmetic and the 36/4/0-of-40 measurement recorded beside it.
+
+### Changed
+
+- The gate identifies the tree it ran on, not just a commit: it stamps on `git diff HEAD`, and in a tree with no .git
+  the stamp is the hash of the files themselves. Before this, two different trees carrying the same bank got the same
+  stamp and 63 cached greens were served for the wrong tree.
+- The gate counts its own verdicts: a test that was wanted and never reported is a failure, and a run that wanted
+  nothing at all is a failure too, so "ALL CHECKS PASSED" can no longer be printed by a run that ran nothing.
+- A gate group no longer repeats the prepare block it has already passed (FQ_SKIP_PREP is honoured): about 5 s off
+  each of the 63 groups.
+- t548's known-fail line reaches the gate log on a passing run.
+- The 9.63 entry is restored here. It was written for 9.63 but the 9.64 build was made on a tree that did not
+  carry it, so the changelog shipped with 9.64 jumped from 9.64 straight to 9.62. The entry is as it was written at the
+  time; only its place in the file was missing.
+
 ## [9.64] - 2026-12-07 (build 964)
 
 ### Fixed
@@ -18,6 +48,29 @@ The question bank has its own version, written `vNNN` with its item count beside
 ### Added
 
 - t565 carries the auditor's exact 24-character name at all nine sizes, so the class is measured, not one sample of it.
+
+## [9.63] - 2026-12-07 (build 963)
+
+### Changed
+
+- The mini-game's items read «إجابات» (plural) everywhere, the chain rule is one sentence of text, the starter has
+  alternates, and the bus scoring table is on screen.
+- The mini-game header is 89 px at 320x568 instead of 215, and the title is whole at 17 px.
+- The winner title is «الفايز» on its own small label, with the team name alone on the big line at full width. At
+  320 px it is whole: 274 px in 274 px, where it was 291 px in 274 and clipped.
+- «الفايز» is spelled one way everywhere; dialogs sit above toasts and the action bar sits above the confetti.
+- A question's text shrinks to fit instead of scrolling, with a 16 px floor and an overflow measurement that says
+  when even that is not enough. The fit costs six layouts instead of eighty.
+- A picture gives way before the type does, so a picture question keeps its question whole.
+
+### Fixed
+
+- The mini-game score line is back on the 14 px floor.
+
+### Added
+
+- Harness: every browser call has a 45 s deadline, the teardown waits by polling live processes instead of a fixed
+  sleep, and a failing test prints its exit code and its first error line.
 
 ## [9.62] - 2026-12-07 (build 962)
 
