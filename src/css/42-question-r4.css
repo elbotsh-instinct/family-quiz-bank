@@ -1,6 +1,9 @@
 /* Round 4 B2: slim team bar and question screen. Scoped to .q2 / .sbar so other screens stay as they are. */
 .sbar {
   display: flex;
+  /* 9.65: the two chips share a height even when one team's name wraps to two lines and the other's does not: a
+     header where one chip is taller than the other reads as a mistake, not as information. */
+  align-items: stretch;
   gap: 10px;
   width: min(100% - 24px, 1100px);
   margin: 6px auto 0;
@@ -392,9 +395,25 @@ html[data-view='q'] .q.q2 .btns.act button {
   .sb {
     padding: 0 12px;
     gap: 8px;
+    /* 9.65: the two chips were 143 px wide with about 56 px left for the name, so both teams read «الفريق ...» and
+       «الفريق ا...»: every name starts with «الفريق», so the cut removed the only part that tells them apart. The
+       chip now takes two rows: the dot and the score on the first, the name on its own row at the full chip width.
+       Nothing shrinks below 16 px and the name wraps instead of ellipsising, so a 24 character name is whole in two
+       lines and a normal one is whole in one. */
+    flex-wrap: wrap;
+    row-gap: 0;
+    align-content: center;
+    padding-block: 4px;
   }
   .sb .sn {
     font-size: 16px;
+    flex: 1 1 100%;
+    order: 3;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.15;
+    max-height: 2.3em;
   }
   .sb .sc {
     font-size: 24px;
@@ -463,7 +482,10 @@ html[data-view='q'] .q.q2 .btns.act button {
     overflow-x: hidden;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 10px;
+    /* 9.65: no bottom padding under the action bar. The bar is the card's last row, so the card's bottom edge and the
+       bar's bottom edge are the same line; the 10 px here plus the bar's own 4 px margin put the card 14 px below the
+       bar at 820x1180 (t548: under 14, above 10). */
+    padding-bottom: 0;
     scrollbar-width: none;
   }
   html.fq-lay[data-view='q'] .wrap .q.q2::-webkit-scrollbar {
