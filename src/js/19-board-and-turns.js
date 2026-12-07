@@ -98,7 +98,7 @@ function qView() {
         : '');
     if (c.halved)
       h += q.ch.length
-        ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div>`
+        ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div><div class="chcnt"></div>`
         : '<div class="box">' + STR('board.read_choices') + '</div>';
     if (c.hint) h += `<div class="box">${E(q.hint || STR('board.give_hint'))}</div>`;
   }
@@ -227,7 +227,7 @@ function overView() {
   return (
     toolbar() +
     topbar() +
-    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="big">${STR('board.winner', {team: bn(w)})}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<div class="final">${S.tiebreak != null ? STR('board.after_tiebreak') : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML()}<div class="foot"><button onclick="confetti()" class="sm">${ico('party')} ${STR('board.confetti')}</button><button onclick="playAgain()" class="sm">${ico('replay')} ${STR('board.play_again')}</button><button onclick="toHome()" class="sm">${STR('board.back_to_setup')}</button>${CFG.wh ? '<button onclick="wheelOpen()" class="sm">' + STR('settings.wheel.title') + '</button>' : ''}</div></div>`
+    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="wlab">${STR('board.winner')}</div><div class="big">${bn(w)}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<div class="final">${S.tiebreak != null ? STR('board.after_tiebreak') : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML()}<div class="foot"><button onclick="confetti()" class="sm">${ico('party')} ${STR('board.confetti')}</button><button onclick="playAgain()" class="sm">${ico('replay')} ${STR('board.play_again')}</button><button onclick="toHome()" class="sm">${STR('board.back_to_setup')}</button>${CFG.wh ? '<button onclick="wheelOpen()" class="sm">' + STR('settings.wheel.title') + '</button>' : ''}</div></div>`
   );
 }
 function playAgain() {
@@ -259,7 +259,10 @@ function playAgain() {
 function qScrollCue() {
   const q = document.querySelector('html[data-view="q"] .q.q2');
   if (!q) return;
-  const upd = () => q.classList.toggle('qmore', q.scrollHeight - q.clientHeight - q.scrollTop > 6);
+  // 9.63: measured with qOver, the honest overflow. scrollHeight - clientHeight reports 8 px on a card that fits,
+  // because the sticky action row inflates scrollHeight, and this cue is what tells a player to scroll: an arrow
+  // with nothing below it is a wrong instruction.
+  const upd = () => q.classList.toggle('qmore', qOver(q) - q.scrollTop > 6);
   if (!q.__cue) {
     q.__cue = 1;
     q.addEventListener('scroll', upd, { passive: true });

@@ -96,12 +96,14 @@ function picFitView() {
     if (qEl) qEl.classList.toggle('picside', ps.length > 0 && window.innerWidth >= 1100);
     ps.forEach((e) => (e.style.maxHeight = ''));
     const qt = document.querySelector('.q .qtext');
-    if (qt) {
-      qt.style.removeProperty('font-size');
-      qt.style.removeProperty('min-height');
-    }
+    // 9.63: the question text's size belongs to fitCard now, because a long question shrinks its own text before the
+    // card is allowed to scroll. This used to clear that size, and it runs 150 and 450 ms after every resize, so it
+    // put the text back at its natural size with the card already overflowing and nothing re-fitted it afterwards.
+    if (qt) qt.style.removeProperty('min-height');
     const row = document.querySelector('.q .lfrow');
     if (row) row.style.marginTop = '';
+    // the picture changed the room the card has, so the card's own decision is taken again on the settled layout
+    if (typeof fitCard === 'function') fitCard();
     if (typeof qScrollCue === 'function') qScrollCue();
   } catch (e) { diag('23-pictures.js:122', e); }
 }
