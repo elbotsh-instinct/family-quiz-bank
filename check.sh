@@ -12,11 +12,14 @@ ok(){ echo "PASS  $1"; }; bad(){ echo "FAIL  $1"; F=1; }
 # writes the root page as well as dist/; a check placed after it would compare the build with itself. It exists
 # because the repo carried a page at 9.60 and a source at 9.57 for three releases and nothing compared them.
 d=$(python3 driftcheck.py 2>&1); if [ $? -eq 0 ]; then ok "page drift: $d"; else bad "page drift: $d"; fi
+# 0a1b the page as it stands before the build, kept so 0a2 compares against what was committed and not
+# against a page this run has just written (build.py rewrites the root page, so a post-build compare proves nothing)
+cp index.html /tmp/chk_page_before.html 2>/dev/null
 python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
 # 0a2 the root page and the built page are the same file: the handover carries the root index.html and the site
 # serves dist/, so a tree where the two disagree ships one page and publishes another. build.py writes both from the
 # same string; this compares them on every run, because that is the only thing that proves it.
-if cmp -s index.html dist/index.html; then ok "root index.html is byte-identical to dist/index.html ($(wc -c < index.html) bytes)"; else bad "root index.html differs from dist/index.html: the handover would carry one page and the site would serve another"; fi
+if cmp -s /tmp/chk_page_before.html dist/index.html; then ok "root index.html (as committed, before the build) is byte-identical to dist/index.html ($(wc -c < /tmp/chk_page_before.html) bytes)"; else bad "root index.html differs from dist/index.html: the handover would carry one page and the site would serve another"; fi
 # 0b the pinned bank: the file the gate tests against must be the file that was pinned
 if [ -f "$PIN" ] && [ -f "$PINSHA" ]; then
   a=$(sha256sum "$PIN" | cut -d' ' -f1); b=$(head -1 "$PINSHA" | tr -d '[:space:]')
@@ -127,6 +130,22 @@ if want t539; then o=$(run t539); echo "$o" | grep -q "UPDATE BAR ALL PASSED" &&
 if want t547; then o=$(run t547); echo "$o" | grep -q "PICTURE ALT ALL PASSED" && ok "t547 picture alt: one picture and two pictures carry only a neutral label, the ialt text never reaches the markup" || { bad "t547 picture alt"; echo "$o"|tail -8; }; fi
 if want t548; then o=$(run t548 180); echo "$o" | grep -q "LAYOUT ALL PASSED" && ok "t548 layout contract: at 1056x660, 1024x600, 1056x620, 915x412 and 390x640 the card ends above the action bar, the page does not scroll, a median plain question fits, picture questions show the cue, and the home title is on screen" || { bad "t548 layout contract"; echo "$o"|grep FAIL|head -12; }; fi
 if want t562; then o=$(run t562); echo "$o" | grep -q "ANSWER LABEL ALL PASSED" && ok "t562 answer label: the question header says «جاوب:» once in the plain and the challenge state, and never «::»" || bad "t562 answer label" "$o"; fi
+if want t563; then o=$(run t563 120); echo "$o" | grep -q "ALL PASSED" && ok "t563 countdown input lock: a click and the Enter, Backspace and x shortcuts pressed while the splash or the 3-2-1 count is up record nothing, and the same click scores once the count is over" || { bad "t563 countdown input lock"; echo "$o" | tail -20; }; fi
+if want t564; then o=$(run t564 200); echo "$o" | grep -q "HEADER OVERLAP ALL PASSED" && ok "t564 header overlap: driven by playing, in the plain and the four-choice state at the seven sizes, the card top is at or below the teams bar bottom, no card descendant intersects the bar, and no leaf text is clipped" || { bad "t564 header overlap"; echo "$o" | tail -20; }; fi
+if want t565; then
+  # one process per size through the seam (end screen reached by marking the board used and calling resume()), plus one
+  # full play-through at 412x915 that proves the seam reaches the same screen; every size must print its verdict
+  o=""; allok=1
+  for z in 412x915 412x934 390x844 360x640 320x568 820x1180 1920x1080 1056x660 915x412; do
+    r=$(timeout 100 node tests/t565.js --size $z 2>&1); pkill -f /opt/google/chrome/chrome 2>/dev/null
+    echo "$r" | grep -q "END SCREENS ALL PASSED" || { allok=0; o="$o"$'\n'"$z: $(echo "$r" | grep '^FAIL' | head -3)"; }
+  done
+  r=$(timeout 100 node tests/t565.js --size 412x915 --full 2>&1); pkill -f /opt/google/chrome/chrome 2>/dev/null
+  echo "$r" | grep -q "END SCREENS ALL PASSED" || { allok=0; o="$o"$'\n'"full play-through: $(echo "$r" | grep '^FAIL' | head -3)"; }
+  [ $allok = 1 ] && ok "t565 end screens at nine sizes (one process each, seam) plus one full play-through: tie buttons on screen at full size, team colours, nothing scaled, winner title and best player name one line with a 24 character name" || { bad "t565 end screens"; echo "$o"; }
+fi
+if want t566; then o=$(run t566 60); echo "$o" | grep -q "LF DIALOG ALL PASSED" && ok "t566 lifeline confirm dialogs: no unlabelled button, the cancel button reads the cancel string (both dialogs)" || { bad "t566 lifeline dialog"; echo "$o" | tail -10; }; fi
+if want t567; then o=$(run t567 60); echo "$o" | grep -q "TEAM WORD ALL PASSED" && ok "t567 team word: teamRef adds «فريق» only when the name does not start with it, so the turn, playing and time up lines never print «فريق الفريق 2» (four name cases)" || { bad "t567 team word"; echo "$o" | tail -10; }; fi
 if want t549; then o=$(run t549); echo "$o" | grep -q "PICTURE REPEAT ALL PASSED" && ok "t549 picture repeats: 300 boards each for flags, landmarks and all three picture topics from the embedded bank, no picture twice on a board (main or alternate), boards still filled" || { bad "t549 picture repeats"; echo "$o"|grep -E "RESULT|FAIL"|head -10; }; fi
 if want t550; then o=$(python3 tests/t550.py 2>&1); echo "$o" | grep -q "BANK SW CACHE ALL PASSED" && ok "t550 sw cache name: carries the bank version, a bank-only change changes sw.js" || { bad "t550 sw cache name"; echo "$o"|grep FAIL|head; }; fi
 if want t551; then o=$(run t551); echo "$o" | grep -q "WARM ALL PASSED" && ok "t551 picture preload: every picture of a dealt board is requested at deal time, main questions first, none twice" || { bad "t551 picture preload"; echo "$o"|grep -E "RESULT|FAIL"|head; }; fi
