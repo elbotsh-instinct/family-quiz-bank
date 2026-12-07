@@ -539,11 +539,38 @@ function fitCard() {
       if (!qn.dataset.full) qn.dataset.full = qn.textContent;
       qn.textContent = qn.dataset.full;
     }
-    const over = () => q.scrollHeight > q.clientHeight + 1;
+    const overPx = () => qOver(q);
+    const over = () => overPx() > 1;
     // the ladder, in the one order that is allowed: the gaps and the type already gave way in CSS, so what is
-    // left is the number line going compact, then the picture, and only then a scroll.
+    // left is the number line going compact, then the text, then the picture, and only then a scroll.
     if (qn && over()) qn.textContent = compactNum(qn.dataset.full);
+    // 9.63: the text gives way before the card does. A 151 character question, or four long choices, used to end in
+    // a card that scrolls, so the last choice sat below the fold on a phone. The text shrinks instead, down to 16 px
+    // and no further: a family reads this on a shared tablet and the reader may be a grandparent, so a choice at
+    // 12 px is not a choice, it is a squint. Only the text moves. The card, the header, the timer and the bars keep
+    // their size, because scaling a block to fit is what drew the winner title at 17 px in 9.62. Whatever still
+    // does not fit at 16 px takes the next rung of the ladder.
+    const qtx = q.querySelector('.qtext'),
+      chEl = q.querySelector('.ch'),
+      chBoxes = chEl ? Array.prototype.slice.call(chEl.children) : [],
+      chCnt = q.querySelector('.chcnt');
+    if (qtx) qtx.style.removeProperty('font-size');
+    chBoxes.forEach((b) => b.style.removeProperty('font-size'));
+    if (chEl) {
+      chEl.classList.remove('chscroll');
+      chEl.style.removeProperty('max-height');
+    }
+    if (chCnt) chCnt.textContent = '';
+    // a card that has not been laid out yet reports no overflow at all (or a fake one), and a size chosen then would
+    // stick for the whole question. The rAF pass and the picture pass both call back here once there is a layout.
+    const laid = q.clientHeight > 40;
+    // the picture gives way before the type does: 9.60 made the media row the one elastic row, so the answers and the
+    // question keep their size and the picture leaves. Taking the text first shrank a picture question's question to
+    // 18 px at 360x640 to keep a picture that was about to leave anyway (t559 caught it).
     if (over() && q.querySelector('.pics.one')) q.classList.add('picthumb');
+    if (laid && over()) shrinkText(qtx ? [qtx] : [], overPx, 16);
+    if (laid && over()) shrinkText(chBoxes, overPx, 16);
+    if (over()) chScroll(chEl, chBoxes, chCnt, overPx);
     if (over()) q.classList.add('cardscroll');
     // 9.61: when the stage is taller than the card, the leftover goes into the four choice boxes first, up to a
     // third of their natural height (past that the choices look like banners and the question loses its weight),
@@ -606,11 +633,80 @@ function fitCard() {
         // one pixel scroll on the card (t559 caught exactly that at 320x568 halved). The card grows to its content
         // instead: growing the box is not the same as shaving a gap, nothing outside the card moves.
         q.style.minHeight = '';
-        const over = q.scrollHeight - q.clientHeight;
+        const over = qOver(q);
         if (over > 0) q.style.minHeight = Math.ceil(q.getBoundingClientRect().height + over) + 'px';
       } else q.classList.remove('qshort');
     }
   } catch (e) {}
+}
+// 9.63: how far the card's content reaches below the visible card, in pixels. Not scrollHeight - clientHeight: the
+// action row is position:sticky, and inside a scroll container a sticky row inflates scrollHeight, so that
+// subtraction reports 8 px of overflow on a card with room to spare, and once the cardscroll class is on it reports
+// it forever. The flow position of the lowest child is the honest number. offsetTop is layout, not paint, so a
+// sticky row that is currently stuck still reports where it would sit unscrolled, and the card is the offsetParent
+// (it is position:relative), so no other box can shift the arithmetic.
+function qOver(q) {
+  let b = 0;
+  const kids = q.children || [];
+  for (let i = 0; i < kids.length; i++) {
+    const el = kids[i];
+    if (!el.offsetHeight) continue;
+    const x = el.offsetTop + el.offsetHeight;
+    if (x > b) b = x;
+  }
+  b += parseFloat(getComputedStyle(q).paddingBottom) || 0;
+  return Math.max(0, Math.round(b - q.clientHeight));
+}
+// 9.63 (cause 2): four ~100 character ordering choices are a list, and no text size makes a list of four fit a phone
+// card. The choices column becomes its own scroll area instead of the card scrolling: the question, the timer and the
+// bars stay exactly where they are, the last box is left peeking so the count is visible, and a line under the column
+// says how many there are. Only a column with more than two boxes takes this rung, and only when at least two taps
+// fit, because a scroll window smaller than two choices is not a list, it is a sliver.
+function chScroll(chEl, boxes, cnt, overPx) {
+  if (!chEl || boxes.length < 3) return;
+  const hNow = chEl.getBoundingClientRect().height;
+  if (!(hNow > 0)) return;
+  const ar = String(boxes.length).replace(/[0-9]/g, (c) => String.fromCharCode(0x660 + +c));
+  if (cnt) cnt.textContent = STR('board.choices_more', { n: ar });
+  const cntH = cnt ? Math.ceil(cnt.getBoundingClientRect().height) + 4 : 0;
+  const room = Math.round(hNow - overPx() - cntH);
+  if (room < 96) {
+    if (cnt) cnt.textContent = '';
+    return;
+  }
+  chEl.style.setProperty('max-height', room + 'px', 'important');
+  chEl.classList.add('chscroll');
+}
+// 9.63: shrink a set of text blocks until the card stops overflowing, but never below `floor`. The blocks in a set
+// share one size, because four choices at four different sizes is not a fit, it is a mistake. The height of a block
+// is a whole number of lines and a line is proportional to the font size, so the estimate below lands within a line
+// or two and the loop only has to settle the last few pixels.
+function shrinkText(els, overPx, floor) {
+  const list = (els || []).filter(Boolean);
+  if (!list.length || overPx() <= 1) return;
+  const fs0 = parseFloat(getComputedStyle(list[0]).fontSize) || 0;
+  if (!(fs0 > floor)) return;
+  const set = (fs) => list.forEach((el) => el.style.setProperty('font-size', fs + 'px', 'important'));
+  // the floor is tried first: if the text cannot fit even at 16 px the caller takes the next rung, and nothing else is
+  // measured. If it does fit, a bounded search finds the largest size that does.
+  set(floor);
+  if (overPx() > 1) return;
+  // 9.63: at most four steps, because every step is a layout. The first version walked one pixel at a time in both
+  // directions, up to eighty reflows per call on a card that is re-fitted on every render, and t559 started timing out
+  // inside the gate on a loaded machine: a fit that costs eighty layouts is not a fit, it is a stall.
+  let lo = floor,
+    hi = fs0,
+    best = floor;
+  for (let i = 0; i < 4 && hi - lo > 1; i++) {
+    const mid = Math.round((lo + hi) / 2);
+    set(mid);
+    if (overPx() > 1) hi = mid;
+    else {
+      best = mid;
+      lo = mid;
+    }
+  }
+  set(best);
 }
 // «سؤال 5 من 42» becomes «٥/٤٢» when the room is tight: the player still knows where they are, in one short line.
 function compactNum(txt) {

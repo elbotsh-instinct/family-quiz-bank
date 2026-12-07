@@ -85,7 +85,7 @@ function mTimer(sec, onEnd) {
 function miniOpen() {
   if (document.getElementById('mini')) return;
   const pl = [0, 1].map((t) => (S.pl && S.pl[t]) || []);
-  M = { g: 'menu', sc: [0, 0], names: [pl[0][0] || '', pl[1][0] || ''], pl, flip: false, t: null };
+  M = { g: 'menu', sc: [0, 0], names: [pl[0][0] || '', pl[1][0] || ''], pl, flip: false, st: null, t: null };
   const d = document.createElement('div');
   d.id = 'mini';
   d.className = 'mn';
@@ -146,7 +146,7 @@ function mHead() {
     who: STR('mini.name.who'),
     bus: STR('mini.name.bus'),
   }[M.g];
-  return `<div class="mt"><button type="button" class="mx" aria-label="${STR('mini.header.close')}" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">' + STR('mini.header.menu') + '</button>' : ''}<b class="mtt">${T}</b><span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span><button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="${STR('mini.header.flip_title')}">⟲ ${STR('mini.header.flip')}</button></div>`;
+  return `<div class="mt"><button type="button" class="mx" aria-label="${STR('mini.header.close')}" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">' + STR('mini.header.menu') + '</button>' : ''}<b class="mtt">${T}</b><span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span><button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="${STR('mini.header.flip_title')}">⟲ <span class="mfl">${STR('mini.header.flip')}</span></button></div>`;
 }
 function mSide(p, inner, act) {
   return `<div class="ms s${p} ${p === 1 && M.flip ? 'flip' : ''} ${act ? 'act' : ''}"><div class="mn2">${E(mnm(p))}</div>${inner}</div>`;
@@ -292,11 +292,15 @@ MF.bidres = (ok) => {
 };
 // ---- 2 and 5 turn games
 function mTurnNew(k) {
+  // 9.63: the starter alternates between rounds. It was a fresh coin toss every round, so the same player could start
+  // two rounds in a row (a family notices that out loud). The first round of a session is a coin toss; after that it
+  // alternates, and the session's turn order starts over when the mini-game menu is reopened.
+  M.st = M.st == null ? (Math.random() < 0.5 ? 0 : 1) : 1 - M.st;
   M.t = {
     kind: k,
     topic: k === 'mara' ? mPick('mara', MARAT) : '',
     letter: k === 'chain' ? mR(CHL) : '',
-    turn: Math.random() < 0.5 ? 0 : 1,
+    turn: M.st,
     count: 0,
     phase: 'ready',
   };
