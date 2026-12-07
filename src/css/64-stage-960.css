@@ -102,6 +102,9 @@ html.fq-lay[data-view='q'] .q.q2.picthumb .pictap {
   font-size: 15px;
   font-weight: 700;
 }
+html.fq-lay[data-view='q'] .q.q2 .pictap .ptx {
+  display: none;
+}
 html.fq-lay[data-view='q'] .q.q2.picthumb .pictap::before {
   content: '';
   width: 16px;
@@ -148,6 +151,12 @@ html.fq-lay[data-view='q'] .q.q2 {
    leaves the row. The chip that opens it sits in the header, where the header already has a line, so the
    picture costs the card no height at all. What leaves is the picture, not the type and not the answers. */
 @media (max-height: 635px) {
+  /* 9.61: at 320x568 and 915x412 the content is shorter than the stage, and the card kept stretching to fill it,
+     which left 63 px of empty card under the action bar at 320 and 74 px at 915x412. The bar is the card's last
+     row, so on a short stage the card ends where its last row ends. */
+  html.fq-lay[data-view='q'] .wrap .q.q2 {
+    flex: 0 1 auto;
+  }
   /* 51-pictures.css sizes the picture box with the same selector plus :not(.picside); the [class] here is one
      more class-level of specificity so this rule wins without needing one */
   html.fq-lay[data-view='q'] .q.q2:not(.picside) > .pics.one[class][class] {
@@ -194,6 +203,87 @@ html.fq-lay[data-view='q'] .q.q2 {
   html.fq-lay[data-view='q'] .q.q2 .ch {
     gap: 4px;
   }
+  /* 9.61: a 44 px chip inside the who line made that row 14 px taller, and at 320x568 on a picture question that
+     was 3 px of scroll inside the card. Shaving it out of the gaps is how 9.59 happened, so the arrangement
+     changes instead: on a phone picture question the card is a grid, the chip holds a cell of its own in the
+     leading column across the who row and the counter row, and those two lines sit beside it. Nothing is laid
+     over anything, so the chip is the top element at its own centre, and the header costs no extra height. */
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-content: start;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) > * {
+    grid-column: 1 / -1;
+    /* a row that spans both columns still has a min-content width, and a grid lets it push the flexible column
+       past the card. That is what put 25 px of sideways scroll on a 320 picture question. */
+    min-width: 0;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) > .qtop {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) > .qn2 {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) > .pictap[class] {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    display: inline-flex;
+    width: 64px;
+    height: 44px;
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 11px;
+    justify-content: center;
+  }
+  /* the chip keeps its word on a phone: a picture glyph alone reads as decoration, and the point of the chip is
+     that someone who has never seen the app knows there is a picture behind it and that it can be tapped */
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) > .pictap[class] .ptx {
+    display: inline;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) > .pictap[class] .pty {
+    display: none;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) > .pictap[class]::before {
+    width: 18px;
+    height: 18px;
+  }
+  /* the score panel is allowed to give up width before the card does: 25 px of sideways scroll at 320 came from
+     the header's two columns asking for more than the card has */
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qside {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qm {
+    min-width: 0;
+    overflow: hidden;
+  }
+  /* the score panel is what put 25 px of sideways scroll on the card at 320: 121 px of points line inside a
+     240 px header column. It is a number and a badge, not a player name, so it is the one thing in the row that
+     may cut. */
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qside {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qside .pts {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* the difficulty dots give way on a phone picture question, so the who label and the score panel both fit */
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qm .dd {
+    display: none;
+  }
+  /* the who label says the whole player name on a picture question: it has the room now, and an ellipsis there
+     reads as a broken line */
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qm .wh {
+    text-overflow: clip;
+  }
   html.fq-lay[data-view='q'] .q.q2 > .btns.act {
     margin-top: 2px;
     padding-top: 4px;
@@ -224,35 +314,6 @@ html.fq-lay[data-view='q'] .q.q2 {
     margin: 0;
   }
 }
-/* the chip in the header: a picture the card could not hold, one tap away, in the app's own language */
-html.fq-lay[data-view='q'] .q.q2 .pictap {
-  display: none;
-}
-html.fq-lay[data-view='q'] .q.q2.picthumb .pictap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card2);
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-html.fq-lay[data-view='q'] .q.q2.picthumb .pictap::before {
-  content: '';
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  background: currentColor;
-  opacity: 0.5;
-  clip-path: polygon(0 100%, 0 0, 100% 0, 100% 100%, 62% 100%, 50% 74%, 38% 100%);
-}
-
 /* 9.60: on a screen with room, a picture question keeps a real picture (120 px wide at least) and the rows that
    make room for it are the ones that give way: the type cap drops from 4vh to 3.4vh on a picture question and the
    choice boxes lose their extra padding. The type is never below 20 px; this is a cap on a big screen, not a
@@ -301,22 +362,29 @@ html.fq-lay[data-view='q'] .q.q2.picthumb .pictap::before {
   }
 }
 
-/* 9.60: on a phone the chip in the header is an icon, not a sentence. With the words it pushed the header onto a
-   second line and cost the card 37 px at 390, which is exactly the room the picture question needed. The button
-   keeps its aria-label, so it still says what it does. */
+/* 9.61: on a phone the chip is a button, not a thumbnail. It was 30 by 30 and icon only, and 30 px is not a
+   target for someone at the table who has never seen the app: it read as decoration. It is at least 44 by 44
+   now, inside the header row, with the word «صورة» beside the picture glyph. The who line beside it gives up
+   the room, as it already did. */
 @media (max-width: 600px) {
   html.fq-lay[data-view='q'] .q.q2 .pictap[class] {
-    font-size: 0;
-    gap: 0;
-    width: 30px;
-    min-height: 30px;
-    padding: 0;
+    gap: 5px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 13px;
     justify-content: center;
   }
   html.fq-lay[data-view='q'] .q.q2 .pictap[class]::before {
     width: 16px;
     height: 16px;
-    opacity: 0.7;
+    opacity: 0.85;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .pictap[class] .ptx {
+    display: inline;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .pictap[class] .pty {
+    display: none;
   }
 }
 
@@ -335,4 +403,15 @@ html.fq-lay[data-view='q'] .q.q2.picthumb .pictap::before {
     padding-top: 4px;
     margin-top: 2px;
   }
+}
+
+/* 9.61: the choice boxes take the stage's leftover first (fitCard sets --chgmin and the chgrow class), up to a
+   third of their own height, and the card is centered in what is left so the band above it and the band below it
+   are equal. A single band under the card reads as a page that did not finish loading. */
+html.fq-lay[data-view='q'] .q.q2 .ch.chgrow > div {
+  min-height: var(--chgmin, 0px);
+}
+html.fq-lay[data-view='q'] .wrap .q.q2.qshort {
+  flex: 0 1 auto;
+  padding-bottom: 0;
 }

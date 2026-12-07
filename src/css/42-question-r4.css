@@ -445,19 +445,10 @@ html[data-view='q'] .q.q2 .btns.act button {
     margin-top: 4px;
   }
 }
-@media (max-width: 600px) and (max-height: 700px) {
-  /* on a short phone the card has to scroll; say so instead of hiding it */
-  html[data-view='q'] .wrap::after {
-    content: 'اسحب لتحت تلاقي المساعدات واظهر الإجابة';
-    position: fixed;
-    inset-inline: 0;
-    bottom: calc(88px + env(safe-area-inset-bottom));
-    text-align: center;
-    font-size: 14px;
-    color: rgba(255, 255, 255, 0.55);
-    pointer-events: none;
-  }
-}
+/* 9.61: the hint line that told the player to swipe down for the lifelines is gone. It was a fixed line at
+   bottom: 88px, the old fixed bar's height; in 9.60 the bar became a row of the card and the lifeline row moved
+   down, so the line landed across the lifelines at 360x640. It also had nothing left to say: the card does not
+   scroll at any of the seven audited sizes. Nothing tells the player to scroll now. */
 
 /* Wider than a phone, the card used to run under the fixed action bar: the page scrolled, but at rest the
    bar covered the lifelines and, with pictures, part of the pictures too. The card is capped to the space
@@ -516,12 +507,14 @@ html[data-view='q'] .q.q2 .btns.act button {
 /* the cue: a fade and an arrow at the foot of the card while something is still below it */
 html.fq-lay[data-view='q'] .q.q2.qmore::after {
   content: '▾';
-  position: sticky;
+  /* absolute, not sticky: a sticky box adds its own 36px to the card's scrollHeight, so the cue made the card
+     read as overflowing because the cue was there, and the cue only shows when the card overflows. Out of flow it
+     costs the layout nothing and the measurement stays honest. */
+  position: absolute;
   bottom: 0;
+  inset-inline: 0;
   display: block;
-  flex: none;
   height: 36px;
-  margin-top: -36px;
   line-height: 44px;
   text-align: center;
   font-size: 22px;
