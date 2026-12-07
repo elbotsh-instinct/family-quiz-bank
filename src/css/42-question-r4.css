@@ -359,10 +359,10 @@ html[data-view='q'] .q.q2 .btns.act button {
     gap: 6px;
     font-size: 14px;
   }
-  /* 9.65b: the «جاوب: <name>» line was 173 px wide against 234 px of text at 320 with a 24 character name, so it cut
+  /* 9.66: the «جاوب: <name>» line was 173 px wide against 234 px of text at 320 with a 24 character name, so it cut
      mid word with no ellipsis. It wraps to a second line now and clamps there with a visible ellipsis, so the reader
      sees the cut and the name keeps the part that distinguishes it.
-     9.67: the clamp alone does not draw that ellipsis. text-overflow is not set here, so the line took the initial
+     9.66: the clamp alone does not draw that ellipsis. text-overflow is not set here, so the line took the initial
      value, clip, and a name longer than two lines ended mid word with no marker at all: at 320x568 a 77 character
      name sat in a 43 px box with 88 px of text in it. The ellipsis is the whole point of the clamp, so it is set. */
   html[data-view='q'] .q.q2 .qm .wh {
@@ -420,7 +420,7 @@ html[data-view='q'] .q.q2 .btns.act button {
     flex: 1 1 100%;
     order: 3;
     white-space: normal;
-    /* 9.67: a name longer than the two lines this box allows used to spill out of the chip and over the timer ring,
+    /* 9.66: a name longer than the two lines this box allows used to spill out of the chip and over the timer ring,
        because the box was capped with overflow visible. It clamps at two lines with an ellipsis now, the same rule
        the «جاوب:» line follows: a box that has to cut says it cut. Names the setup allows never reach two lines. */
     overflow: hidden;
