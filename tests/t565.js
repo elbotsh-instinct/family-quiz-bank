@@ -71,6 +71,15 @@ process.on('uncaughtException',async(e)=>{console.log('FAIL uncaught at '+WHERE+
    const cs=getComputedStyle(big);const r=big.getBoundingClientRect();const lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.2;
    return JSON.stringify({txt:(big.textContent||'').trim(),h:Math.round(r.height),lh:Math.round(lh),lines:Math.round(r.height/lh),textW:big.scrollWidth,boxW:big.clientWidth,tr:cs.transform,fs:cs.fontSize})})()`));
   ok(w+'x'+h+' the winner screen renders a title',!win.none);
+  // 9.63: the label and the name are two lines. The prefix used to share the line and ate about 60 px of a 274 px
+  // line at 320, so the name was ellipsised and the title lost the one thing it exists to say. This check fails on
+  // the 8631081 tree, where the big line reads «الفايز: <name>» and there is no label element at all.
+  const lab=JSON.parse(await J(`(()=>{const o=document.querySelector('.over.res');const b=o.querySelector('.big');const l=o.querySelector('.wlab');
+    const wv=S.score[0]>=S.score[1]?0:1;
+    return JSON.stringify({big:b?(b.textContent||'').trim():null,name:String(S.names[wv]).trim(),lab:l?(l.textContent||'').trim():null,
+      labB:l?Math.round(l.getBoundingClientRect().bottom):null,bigT:b?Math.round(b.getBoundingClientRect().top):null})})()`));
+  ok(w+'x'+h+' the big line is the team name alone with «الفايز» on its own label above it ('+JSON.stringify(lab)+')',
+    !!lab.lab && lab.big===lab.name && lab.labB!==null && lab.bigT!==null && lab.labB<=lab.bigT+1);
   if(!win.none){
    ok(w+'x'+h+' the winner title is one line with a 24 character name ('+win.lines+' lines, '+win.h+'px at '+win.lh+'px, "'+win.txt+'" )',win.lines<=1);
    // the title fits, or it is at the 30px floor and shows an ellipsis: a 24 character name cannot always fit, and the
