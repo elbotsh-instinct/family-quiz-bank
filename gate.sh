@@ -64,6 +64,25 @@ fi
 # 1. the test groups, sized so one check.sh call fits the time a single command is given
 n=0
 cur=""
+# 9.63: wait until the browsers of the previous group are actually gone before starting the next one. This was
+# `pkill -f chrome; sleep 1`, and one second was a guess: t559 then failed inside the gate with a 25 s cdp deadline
+# on a different trivial call each time (document.getAnimations, querySelectorAll('.splash,.beat'), a wrong() setup)
+# while passing standalone in 102 s with the same deadline. A different call failing each run means the box was
+# still shedding the previous group's browsers, not that the page was stuck. Poll instead of guessing.
+wait_chrome_gone() {
+  pkill -f chrome 2>/dev/null; pkill -f "node .*tests/t" 2>/dev/null
+  # Only live processes count. This box's PID 1 never reaps, so the process table carries thousands of zombies that
+  # still match "chrome": a poll on the name alone can only ever time out, which is what this did for two hours.
+  # Zombies are the sandbox's business; we work around them, we do not reap them and we do not touch PID 1.
+  # Note that pkill -f matches a full command line, so any shell whose own argv mentions chrome dies with the
+  # browsers. That is why this function lives in a script and is not eval'd from a one-liner.
+  local i=0
+  while [ "$(ps -eo stat=,comm= 2>/dev/null | awk '$1 !~ /^Z/ && $2 ~ /chrome/' | wc -l)" -gt 0 ] && [ $i -lt 8 ]; do
+    sleep 0.5; i=$((i+1))
+  done
+  sleep 0.5   # the profile and the cdp port are released just after the last process exits
+}
+
 run_group() { # $1 = group number, $2.. = tests
   local g=$1; shift
   local ids="$*"
@@ -71,7 +90,7 @@ run_group() { # $1 = group number, $2.. = tests
   if [ -f "$f" ] && okf "$f"; then echo "G$g     cached  ($ids)"; return 0; fi
   # 9.60: a browser left behind by the group before is what ran this box out of process slots at group 36.
   # One cleanup here bounds it, so a gate that starts finishes.
-  pkill -f chrome 2>/dev/null; sleep 1
+  wait_chrome_gone
   GT="$TMO"; case " $ids " in *" t559 "*) GT=220;; esac  # t559 carries a longer limit: it measures seven screen sizes in one process
   FQ_SKIP_PREP=1 FQ_ONLY="$ids" timeout "$GT" bash ./check.sh "$BANK" > "$f" 2>&1
   local rc=$?
