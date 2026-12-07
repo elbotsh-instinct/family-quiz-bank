@@ -270,9 +270,11 @@ html[data-view='q'] .q.q2 .btns.act button {
   /* A phone has to hold the whole question: with four choices revealed the card grew past the screen and
      the last choice sat behind the fixed action bar. Cap the card to the space above the bar and let it
      scroll inside itself, so the bar and every choice stay reachable without scrolling the page. */
+  /* 9.60: the room the card gets is measured, not guessed. --fq-cardmax is the distance from the card's top to the
+     action bar's top, set on every render and resize (fitCard in 18-flow.js). The old constant here was 228 px
+     while the bar measured 52 to 84, which left 65 px of empty page above the bar while the card still scrolled. */
   html[data-view='q'] .wrap .q.q2 {
-    max-height: calc(100vh - 228px);
-    max-height: calc(100dvh - 228px);
+    max-height: var(--fq-cardmax, calc(100dvh - 228px));
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -463,8 +465,7 @@ html[data-view='q'] .q.q2 .btns.act button {
    since 9.5. Pictures are sized from the room that is left, not from a fixed share of the screen. */
 @media (min-width: 601px) {
   html.fq-lay[data-view='q'] .wrap .q.q2 {
-    max-height: calc(100vh - 206px);
-    max-height: calc(100dvh - 206px);
+    max-height: var(--fq-cardmax, calc(100dvh - 206px));
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
@@ -553,8 +554,7 @@ html.fq-lay[data-view='q'] .q.q2.qmore::after {
     font-size: 20px;
   }
   html.fq-lay[data-view='q'] .wrap .q.q2 {
-    max-height: calc(100vh - 146px);
-    max-height: calc(100dvh - 146px);
+    max-height: var(--fq-cardmax, calc(100dvh - 146px));
     padding-bottom: 0;
   }
   html.fq-lay[data-view='q'] .q.q2 .qtext {
@@ -659,14 +659,19 @@ html.fq-lay[data-view='q'] .q.q2 #tz {
   html.fq-lay[data-view='q'] .q.q2 .ring .num {
     font-size: 17px;
   }
+  /* 9.60: «سؤال N من M» stays on screen at every size. On a short screen it goes small and quiet, it does not
+     disappear: the line is how a player knows where they are in the round. */
   html.fq-lay[data-view='q'] .q.q2 .qn2 {
-    display: none;
+    font-size: 12px;
+    margin: 0;
+    line-height: 1.15;
   }
   /* 41-board-question.css pins the question text at 28 px as important, and on a short phone that alone is the
      difference between four choices on screen and none. The pin reads --qtext-fs, so the size is set here, for
      a short screen only. */
+  /* 9.60: 20 px is the floor. The audit measured 17 px at 320 and 18.7 at 360 with the 17 px floor. */
   html.fq-lay[data-view='q'] .q.q2 {
-    --qtext-fs: clamp(17px, 5.2vw, 23px);
+    --qtext-fs: clamp(20px, 5.2vw, 23px);
   }
   html.fq-lay[data-view='q'] .q.q2 .text.qtext {
     line-height: 1.3;
