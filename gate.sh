@@ -40,14 +40,44 @@ mkdir -p "$OUT"
 # The stamp is the source tree, not dist: the prepare step rebuilds dist every time, so a dist timestamp would
 # make every run look like a new tree and nothing would ever be reused. Any commit, any uncommitted edit to the
 # sources, or a different bank file wipes the recorded results.
-STAMP="$(git rev-parse HEAD 2>/dev/null || echo nogit)-$(git diff 2>/dev/null | sha1sum | cut -d' ' -f1)-$(sha1sum "$BANK" 2>/dev/null | cut -d' ' -f1)"
+# 9.65: the stamp has to identify the tree, not just a commit. Two holes are closed here.
+# H1: `git diff` sees unstaged changes only, so a staged edit left the stamp still and a cached green survived a
+# changed tree. It is `git diff HEAD` now, which covers staged and unstaged alike.
+# H5: with no .git (a tree unpacked from a tarball) the stamp used to be "nogit" plus the sha1 of an empty diff, which
+# is character-identical for any two trees carrying the same bank. That served 63 cached greens for the wrong tree on
+# 2026-12-07. Where there is no commit, the identity is the files: the sha256 of the sorted per-file sha256 list, the
+# same list pack_artifact.py ships as ARTIFACT-SHA256.txt.
+if HEADREV="$(git rev-parse HEAD 2>/dev/null)"; then
+  STAMP="$HEADREV-$(git diff HEAD 2>/dev/null | sha1sum | cut -d' ' -f1)-$(sha1sum "$BANK" 2>/dev/null | cut -d' ' -f1)"
+else
+  TH="$(python3 - <<'PYTREE'
+import hashlib, os, re
+SKIP = re.compile(r'(^|/)(dist|node_modules|__pycache__|\.git)(/|$)|\.zip$|\.hex$|fq-bank|final_bank|\.key$|\.DS_Store|(^|/)\.env')
+files = []
+for root, dirs, fs in os.walk('.'):
+    dirs[:] = [d for d in dirs if d not in ('dist', 'node_modules', '__pycache__', '.git')]
+    for f in fs:
+        q = os.path.relpath(os.path.join(root, f), '.')
+        if not SKIP.search(q):
+            files.append(q)
+files.sort()
+h = hashlib.sha256()
+for q in files:
+    h.update(hashlib.sha256(open(q, 'rb').read()).hexdigest().encode() + b'  ' + q.encode() + b'\n')
+print(h.hexdigest()[:32])
+PYTREE
+)"
+  STAMP="nogit-$TH-$(sha1sum "$BANK" 2>/dev/null | cut -d' ' -f1)"
+fi
 if [ -f "$OUT/stamp" ] && [ "$(cat "$OUT/stamp")" != "$STAMP" ]; then
   rm -f "$OUT"/group*.txt "$OUT"/prep.txt
 fi
 echo "$STAMP" > "$OUT/stamp"
 
 # every test check.sh knows about, in the order check.sh runs them
-ALL=$(grep -o "want t[0-9]*" check.sh | sed 's/want //' | awk '!seen[$0]++')
+# 9.65: [0-9]+ not [0-9]*. The looser pattern matched its own source text ("want t" inside a pattern string) and
+# produced a phantom test named "t", which then failed every gate. The bracket after "t" is not a digit.
+ALL=$(grep -oE "want t[0-9]+" check.sh | sed 's/want //' | awk '!seen[$0]++')
 if [ -z "$ALL" ]; then echo "GATE: no tests found in check.sh"; exit 1; fi
 
 okf() { grep -q "^ALL CHECKS PASSED" "$1"; }
