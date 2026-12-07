@@ -198,6 +198,17 @@ const mk=(pic,plain,short)=>`(()=>{
     ok(sz+'nothing is clipped inside the card (Q '+qm.clipDeep+' '+qm.clipWho+', P '+pm.clipDeep+' '+pm.clipWho+', C '+cm.clipDeep+' '+cm.clipWho+')',[qm,pm,cm].every(m=>m.clipDeep<=1));
     ok(sz+'no scroll on the question card (Q '+qm.scroll+', P '+pm.scroll+', C '+cm.scroll+')',[qm,pm,cm].every(m=>m.scroll===0));
     ok(sz+'picture at least 120 px wide with four choices, or behind a tap (P '+pm.picW+'x'+pm.picH+', tap '+pm.tapOK+')',pm.picW>=120||pm.tapOK);
+    // 9.67: when the who label has to cut, it says so. The label wraps to two lines and clamps there, and a clamp
+    // whose text-overflow is clip cuts the second line mid word with no marker, so a name longer than two lines read
+    // as a name that simply ended. This asserts the marker is available and that the label really is at its clamp
+    // with content left over, which is the only state where the marker is what the reader sees. What it cannot
+    // prove: that the pixels draw it. The screenshot in the report shows that.
+    if(W<=600){
+      const LN='الفريق الأحمر الكبير جدا والصغير كمان واللي ماحدش يعرفه من الفريق التاني خالص';
+      await J("(()=>{S.names=["+JSON.stringify(LN)+",'ب'];start();S.turn=0;S.view='board';S.cur=null;pick(0,0);tStop();render();return 0})()");await sl(800);
+      const LL=JSON.parse(await J("(()=>{const e=document.querySelector('.q.q2 .qtop .qm .wh');if(!e)return JSON.stringify({n:0});const cs=getComputedStyle(e);const r=e.getBoundingClientRect();return JSON.stringify({n:1,te:cs.textOverflow,h:Math.round(r.height),sh:e.scrollHeight,doc:document.scrollingElement.scrollHeight-innerHeight})})()"));
+      ok(W+'x'+H+': a who label longer than its two lines carries an ellipsis ('+JSON.stringify(LL)+')',LL.n===1&&LL.te==='ellipsis'&&LL.sh>LL.h+1&&LL.doc<=0);
+    }
     if(process.env.FQ_SHOTS){await J(mk(false));await sl(400);await b.shot(`${SD}/t559_q_${W}x${H}.png`);
       await J(mk(true));await sl(400);await b.shot(`${SD}/t559_p_${W}x${H}.png`);}
     b.close();
