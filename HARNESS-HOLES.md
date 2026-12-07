@@ -16,46 +16,16 @@ Fix, one line: `git diff HEAD` instead of `git diff`. It moves the stamp once, s
 Why deferring is safe today: the tree is clean, every change is committed, and the gate stamp on disk
 (ca3d6ea-<empty diff>-<bank>) matches the tree it is running against.
 
-## H2. Six tests carry the developer's own page path instead of taking it from the caller (found 2026-12-07, by the clean-machine gate)
+## H5. With no .git the gate stamp is identical between trees, and it served 63 cached greens for the wrong tree (found 2026-12-07)
 
-`tests/t564.js` line 45:
+gate.sh builds its stamp as `$(git rev-parse HEAD || echo nogit)-$(git diff | sha1sum)-$(sha1sum "$BANK")`. In a tree
+unpacked from a tarball there is no .git, so the stamp is `nogit` + sha1 of an empty diff + the bank sha, and it is
+**character-identical for any two trees that carry the same bank**, whatever their code. On the f3c9dbd tarball the
+first launch printed `PREP cached` and `G1 cached` and reached `GATE: PASSED` in six seconds with all 63 groups
+cached from the 809af5c tree: a verdict about the wrong tree, which is exactly what cost an hour this morning.
 
-    const b=await launch(w,h,'/tmp/w/repo/dist/index.html',true);
+Fix: when `git rev-parse HEAD` fails, derive the tree identity from the files - sha256 of the sorted per-file sha256
+list, which is what pack_artifact.py already writes as ARTIFACT-SHA256.txt - and use that in the stamp.
 
-check.sh passes the built page as `argv[2]`, and every other layout test uses `process.argv[2]`. t564 ignores it, so
-on any box where the repo is not at `/tmp/w/repo` the test drives a page that never loaded: it dies in 4 s with
-`ReferenceError: normCfg is not defined` and `CRASH at 390x844`, on a tree whose page is fine. Reproduced twice,
-standalone and in gate group 40.
-
-Five more tests carry the same path as a default: t565, t566, t567, t568, t569, each as
-`process.env.FQ_PAGE||'/tmp/w/repo/dist/index.html'`. They work on a fresh box only if FQ_PAGE is set.
-
-Fix: every test takes the page from `process.argv[2]` (or `FQ_PAGE` for the ones that want an override), and no test
-carries a path of its own. `grep -rn "/tmp/w/repo" tests/` must come back empty.
-
-Workaround used for the 9.63 gate (environment only, stamp unchanged): `/tmp/w/repo` was symlinked to the extracted
-tree, so the hardcoded path resolves to the same `dist/index.html` the rest of the gate drives. With the symlink,
-t564 passes (22 assertions, HEADER OVERLAP ALL PASSED).
-
-## H3. gate.sh exports FQ_SKIP_PREP=1 and check.sh never reads it (found 2026-12-07, in the clean-machine gate)
-
-gate.sh's run_group does `FQ_SKIP_PREP=1 FQ_ONLY="$ids" timeout ... bash ./check.sh`. check.sh has no reference to
-FQ_SKIP_PREP, so every group runs the whole prepare block again: page drift, two builds, the bank validator, the
-static checks, the release build. Measured at about 5 s a group, which is 63 x 5 s of the gate spent rebuilding the
-same page 63 times, and on a box where one command gets 120 s it is the margin that decides whether a group fits.
-
-Fix: honour the variable in check.sh (skip 0a1 through 1 and 0c when it is set, since prep already proved them for
-this stamp), or stop exporting it so nobody believes it works.
-
-## H4. The gate log never carries t548's known-fail line on a passing run (found 2026-12-07)
-
-t548 prints, on every run, `5 sizes pass, 1 known fail: 820x1180` plus the KNOWN FAIL line with its numbers. check.sh
-captures the test's whole output in a variable and echoes it only in the failing branch:
-
-    if want t548; then o=$(run t548 180); echo "$o" | grep -q "LAYOUT ALL PASSED" && ok "..." || { bad "..."; echo "$o"|grep FAIL|head -12; }; fi
-
-So on a pass the line is produced and thrown away, and group37.txt reads clean. That is the shape the parent ruled
-out on 2026-12-07: a gate that reads green while the parked failure is nowhere in the log. The 9.63 gate passed 63
-of 63 with the line missing from the log, and the verdict was accepted on the test's own standalone output instead.
-
-Fix: in the passing branch, also `echo "$o" | grep -i "known fail"`. One line, no behaviour change.
+Until then, on a nogit tree: run the gate with a fresh `FQ_GATE_OUT` directory, and treat the tarball sha256 plus the
+built page sha256 as the tree identity. Never trust a cache hit on a nogit stamp.
