@@ -15,10 +15,14 @@ fs.writeFileSync(path.join(dir,'version.json'),JSON.stringify({version:'9.99',bu
 const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.join(dir,u==='/'?'index.html':u);
  if(!fs.existsSync(p)){r.writeHead(404);return r.end('no')}
  const t=p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.html')?'text/html':p.endsWith('.png')?'image/png':'application/octet-stream';
- const b=fs.readFileSync(p);r.writeHead(200,{'content-type':t,'content-length':b.length});r.end(b)}).listen(8794);
+ const b=fs.readFileSync(p);r.writeHead(200,{'content-type':t,'content-length':b.length});r.end(b)});
 (async()=>{
+ // A free port for this run, not a fixed one: a server left over from an earlier run must not
+ // turn this test red (t500 once failed twice on EADDRINUSE and passed on a clean machine).
+ const PORT=await new Promise(res=>srv.listen(0,'127.0.0.1',()=>res(srv.address().port)));
+ const BASE='http://127.0.0.1:'+PORT;
  await sl(700);
- const b=await launch(820,1180,'http://127.0.0.1:8794/index.html',true);
+ const b=await launch(820,1180,BASE+'/index.html',true);
  await sl(3500);
  ok('the app runs',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")===WANT_BUILD);
  // A) a game in progress: the check must announce, never apply

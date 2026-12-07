@@ -68,10 +68,40 @@ const MEASURE=`(()=>{
   const pic=q.querySelector('.pics .pic');
   let picClip=0,picBox=null;
   if(pic){const r=pic.getBoundingClientRect();
-    picBox={h:Math.round(r.height),w:Math.round(r.width),bottom:Math.round(r.bottom)};
+    // the size actually drawn, not the box the image is laid over: with object-fit contain a wide box can
+    // hold a small picture, and the audit's numbers are drawn sizes.
+    let pw=Math.round(r.width),ph=Math.round(r.height);
+    const nw=pic.naturalWidth||0,nh=pic.naturalHeight||0;
+    if(nw&&nh){const sc=Math.min(r.width/nw,r.height/nh);pw=Math.round(nw*sc);ph=Math.round(nh*sc)}
+    picBox={h:ph,w:pw,boxW:Math.round(r.width),boxH:Math.round(r.height),bottom:Math.round(r.bottom)};
     picClip=Math.max(0,Math.round(r.bottom-bottom));}
   const parts=[...q.children].map(e=>[e.className.replace(/\\s+/g,'.').slice(0,22),Math.round(e.getBoundingClientRect().height)]);
+  // 9.60: the things 9.59 made worse while passing the checks above. The audit read the live page and found a
+  // picture squeezed to 64x48, the question text at 17 px, the progress line gone, and 65 px of empty space
+  // above the bar while the card still scrolled. None of that was measured here, so none of it failed.
+  const txt=q.querySelector('.text.qtext');
+  const qfs=txt?Math.round(parseFloat(getComputedStyle(txt).fontSize)*10)/10:0;
+  const qn2=q.querySelector('.qn2');
+  const qn2ok=!!qn2&&qn2.offsetParent!==null&&qn2.getBoundingClientRect().height>1;
+  const qn2txt=qn2?(qn2.innerText||'').replace(/\\s+/g,' ').trim().slice(0,24):'';
+  // 9.60: the bar is a row inside the card now, not a fixed overlay, so it is found by class alone.
+  const act=q.querySelector('.btns.act')||[...q.parentElement.querySelectorAll('.btns.act')][0];
+  const br=act?act.getBoundingClientRect():null;
+  const barTop=br?Math.round(br.top):-1,barH=br?Math.round(br.height):0;
+  const dead=br?Math.max(0,Math.round(br.top-qr.bottom)):0;
+  let clipDeep=0,clipWho='';
+  for(const e of q.querySelectorAll('*')){
+    const cs=getComputedStyle(e);
+    if(cs.position==='absolute'||cs.position==='fixed'||cs.display==='none'||cs.visibility==='hidden')continue;
+    const r=e.getBoundingClientRect();if(r.height<2)continue;
+    const ov=Math.round(r.bottom-bottom);
+    if(ov>clipDeep){clipDeep=ov;clipWho=String(e.className||e.tagName).slice(0,22)}
+  }
+  const tapEl=q.querySelector('.pictap,.picopen');
+  const tapOK=!!tapEl&&tapEl.offsetParent!==null&&(tapEl.innerText||'').trim().length>3;
+  const picW=picBox?picBox.w:0,picH=picBox?picBox.h:0;
   return JSON.stringify({w:innerWidth,h:innerHeight,choices:rows.length,vis:vis,
+    qfs:qfs,qn2ok:qn2ok,qn2txt:qn2txt,barTop:barTop,barH:barH,dead:dead,clipDeep:clipDeep,clipWho:clipWho,tapOK:tapOK,picW:picW,picH:picH,
     scroll:Math.max(0,Math.round(q.scrollHeight-q.clientHeight)),
     cardTop:Math.round(qr.top),cardBottom:Math.round(qr.bottom),bottom:Math.round(bottom),
     cover:cover,coverWho:[...new Set(who)],hx:Math.max(0,q.scrollWidth-q.clientWidth),pic:picBox,picClip:picClip,parts:parts,
@@ -89,7 +119,7 @@ const mk=(pic,plain,short)=>`(()=>{
   const q=S.bank[S.turn][0][0];
   q.q=${JSON.stringify(short?'سؤال قصير':'سؤال تجريبي للقياس فيه كلام طويل شوية عشان نشوف السؤال بياخد كام سطر على الموبايل')};
   q.a='الجواب الصح';q.ex='';q.ch=['الاختيار الأول','الاختيار التاني','الاختيار التالت','الاختيار الرابع'];
-  q.imgs=${pic?"['lm/tall']":"[]"};q.ialt=${pic?"['صورة']":"[]"};q.cat=0;q.d=1;
+  q.imgs=${pic?"['lm/land']":"[]"};q.ialt=${pic?"['صورة']":"[]"};q.cat=0;q.d=1;
   S.view='board';pick(0,0);${plain?'':'S.cur.halved=true;'}render();
   // the start splash removes itself after 2.3 s; a measurement taken under it is a measurement of the splash
   document.querySelectorAll('.splash,.beat').forEach(e=>e.remove());return 0})()`;
@@ -116,7 +146,7 @@ const mk=(pic,plain,short)=>`(()=>{
     if(process.env.FQ_PLANT==='shrink'){await J("(()=>{const st=document.createElement('style');st.textContent='.pics,.pics .pic{height:48px!important;min-height:0!important;max-height:48px!important;flex:0 0 48px!important}';document.head.appendChild(st);0})()");await sl(300)}
     const tm=JSON.parse(await J(`(()=>{const c=document.querySelector('html[data-view="q"] .q.q2');const cr=c.getBoundingClientRect();const bs=[...document.querySelectorAll('button')].filter(b=>b.offsetParent);const okb=bs.find(b=>b.innerText.includes('صح'));const lf=bs.filter(b=>/اختيارات|تلميح|غيّر/.test(b.innerText));if(!okb||!lf.length)return JSON.stringify({err:1});return JSON.stringify({lfBottom:Math.round(Math.max(...lf.map(b=>b.getBoundingClientRect().bottom))),barTop:Math.round(okb.getBoundingClientRect().top),cardBottom:Math.round(cr.bottom),sh:c.scrollHeight,ch:c.clientHeight,picH:Math.round((c.querySelector('.pics .pic')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height)})})()`));
     console.log('T    '+W+'x'+H+' '+JSON.stringify(tm));
-    if((W>=900||H>=1000)&&H>=600)ok(W+'x'+H+': a picture question with the choices showing keeps at least 120 px of picture: '+(pm.pic?pm.pic.h:0),!!pm.pic&&pm.pic.h>=120);
+    if((W>=900||H>=1000)&&H>=600)ok(W+'x'+H+': a picture question with the choices showing keeps at least 120 px of picture drawn: '+(pm.pic?pm.pic.w+'x'+pm.pic.h:'none'),!!pm.pic&&pm.pic.w>=120);
     // the challenge screen: a wrong answer starts it, then the choices show
     await J("(()=>{S.chal=true;start();return 0})()");await sl(300);
     await J(`(()=>{const q=S.bank[S.turn][0][0];
@@ -135,6 +165,14 @@ const mk=(pic,plain,short)=>`(()=>{
     // Over-shrink guard: a fit-only check passes a picture squeezed to the floor on a screen with room to spare.
     // On a tall screen the picture, with no choices lifeline and a short question, must keep a real size.
     if(H>=1000)ok(W+'x'+H+': a tall screen with room keeps a real picture (not the 48 px floor): '+tm.picH,tm.picH>=200);
+    // 9.60 criteria, each one a number from the live page audit rather than a shape.
+    const sz=W+'x'+H+': ';
+    ok(sz+'question text is at least 20 px (Q '+qm.qfs+', P '+pm.qfs+', C '+cm.qfs+')',qm.qfs>=20&&pm.qfs>=20&&cm.qfs>=20);
+    ok(sz+'the «سؤال N من M» line is on screen (Q '+qm.qn2ok+' "'+qm.qn2txt+'", P '+pm.qn2ok+')',qm.qn2ok&&pm.qn2ok);
+    ok(sz+'no dead space above the action bar while the card scrolls (Q '+qm.dead+', P '+pm.dead+', C '+cm.dead+', bar '+qm.barH+')',[qm,pm,cm].every(m=>m.dead<=1||m.scroll===0));
+    ok(sz+'nothing is clipped inside the card (Q '+qm.clipDeep+' '+qm.clipWho+', P '+pm.clipDeep+' '+pm.clipWho+', C '+cm.clipDeep+' '+cm.clipWho+')',[qm,pm,cm].every(m=>m.clipDeep<=1));
+    ok(sz+'no scroll on the question card (Q '+qm.scroll+', P '+pm.scroll+', C '+cm.scroll+')',[qm,pm,cm].every(m=>m.scroll===0));
+    ok(sz+'picture at least 120 px wide with four choices, or behind a tap (P '+pm.picW+'x'+pm.picH+', tap '+pm.tapOK+')',pm.picW>=120||pm.tapOK);
     if(process.env.FQ_SHOTS){await J(mk(false));await sl(400);await b.shot(`${SD}/t559_q_${W}x${H}.png`);
       await J(mk(true));await sl(400);await b.shot(`${SD}/t559_p_${W}x${H}.png`);}
     b.close();

@@ -16,10 +16,14 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.joi
  if(!fs.existsSync(p)){r.writeHead(404);return r.end('no')}
  const t=p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.html')?'text/html':p.endsWith('.png')?'image/png':'application/octet-stream';
  if(u==='/bank.json'&&bankMode==='new'){const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version='vTEST-NEW';r.writeHead(200,{'content-type':t});return r.end(JSON.stringify(j))}
- r.writeHead(200,{'content-type':t});r.end(fs.readFileSync(p))}).listen(8793);
+ r.writeHead(200,{'content-type':t});r.end(fs.readFileSync(p))});
 (async()=>{
+ // A free port for this run, not a fixed one: a server left over from an earlier run must not
+ // turn this test red (t500 once failed twice on EADDRINUSE and passed on a clean machine).
+ const PORT=await new Promise(res=>srv.listen(0,'127.0.0.1',()=>res(srv.address().port)));
+ const BASE='http://127.0.0.1:'+PORT;
  await sl(700);
- const b=await launch(1280,800,'http://127.0.0.1:8793/index.html',false);
+ const b=await launch(1280,800,BASE+'/index.html',false);
  await sl(4000);
  ok('the app runs online first',await b.ev("(()=>{try{return String(APP_BUILD)}catch(e){return 'none'}})()")===WANT_BUILD);
  const ctl=await b.ev("(async()=>{await navigator.serviceWorker.ready;return navigator.serviceWorker.controller?1:0})()");
