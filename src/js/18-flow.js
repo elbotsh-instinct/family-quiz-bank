@@ -482,10 +482,13 @@ const RM = () => {
     } catch (e) {}
   });
 })();
-// 9.60: the room the question card gets, measured instead of guessed, and the one decision that depends on it.
-// The card is capped to the distance from its own top to the top of the action bar, so nothing is left empty
-// above the bar and nothing runs under it. The number goes into --fq-cardmax, so the CSS never holds a constant
-// that goes stale the next time the bar changes (the old one was 228 px while the bar measured 52 to 84).
+// 9.60: the fit of the question card, and the one decision that depends on it.
+// fitCard() takes the rungs in order: the number line goes compact, then the question text and the choices shrink
+// (to 16 px, never below), then the picture leaves and the chip opens it, then the card scrolls inside itself.
+// It also centers the card in the band under the team bar when the card is not over.
+// 9.68: this used to say the card was capped to the distance to the action bar through --fq-cardmax. Nothing sets
+// that variable and 64-stage-960.css:20 sets max-height: none on the card, so the cap was dead; the three dead
+// declarations are deleted from 42-question-r4.css and this comment no longer claims a measurement it does not make.
 // The second job is the picture: the card is laid out with the real picture first, and only if that overflows
 // does this question get the thumbnail. That is why a short question at 360 keeps its picture and a long one
 // does not: the room is what decides, not the screen size.
