@@ -316,11 +316,6 @@ html[data-theme='warm'] .cfm {
 }
 html[data-theme='warm'] {
   --sc-wall: #3a2f27;
-  --sc-sofa: #5b3d34;
-  --sc-sofa2: #7a5646;
-  --sc-rug: #4a3a2f;
-  --sc-sky: #2b2a3e;
-  --sc-cur: #c8956d;
   --sc-lamp: #f0c27a;
 }
 html[data-theme='tiles'] {
@@ -633,11 +628,6 @@ html[data-theme='tiles'] .cfm {
 }
 html[data-theme='tiles'] {
   --sc-wall: #2a3350;
-  --sc-sofa: #2f4568;
-  --sc-sofa2: #3f5f86;
-  --sc-rug: #27324f;
-  --sc-sky: #243a5e;
-  --sc-cur: #c88a6a;
   --sc-lamp: #ffd08a;
 }
 html[data-theme='lantern'] {
@@ -950,20 +940,10 @@ html[data-theme='lantern'] .cfm {
 }
 html[data-theme='lantern'] {
   --sc-wall: #322842;
-  --sc-sofa: #4a3466;
-  --sc-sofa2: #62467f;
-  --sc-rug: #3a2d52;
-  --sc-sky: #1e2a52;
-  --sc-cur: #a87fb0;
   --sc-lamp: #ffd27a;
 }
 html:not([data-theme='warm']):not([data-theme='tiles']):not([data-theme='lantern']) {
   --sc-wall: #2a2d33;
-  --sc-sofa: #4a5060;
-  --sc-sofa2: #5a6070;
-  --sc-rug: #23262b;
-  --sc-sky: #2c3a52;
-  --sc-cur: #6a5a4a;
   --sc-lamp: #f0c27a;
 }
 
