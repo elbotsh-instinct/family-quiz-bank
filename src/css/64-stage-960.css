@@ -283,11 +283,12 @@ html.fq-lay[data-view='q'] .q.q2 {
   html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qm .dd {
     display: none;
   }
-  /* the who label says the whole player name on a picture question: it has the room now, and an ellipsis there
-     reads as a broken line */
-  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qm .wh {
-    text-overflow: clip;
-  }
+  /* 9.67: this block used to force text-overflow: clip on the who label of a picture question, with the note that
+     the label had the room and an ellipsis there would read as a broken line. That was true when the label was one
+     line that never wrapped. Since 9.65b the label wraps to two lines and clamps, and a clip on a clamped box cuts
+     the second line with no marker, so the reader cannot tell a name that ended from a name that was cut. It was
+     the one thing standing between the clamp and its ellipsis on a short screen, which is exactly the size the
+     wrap was built for (320x568). Removed, not scoped: there is no case left where cutting silently is right. */
   html.fq-lay[data-view='q'] .q.q2 > .btns.act {
     margin-top: 2px;
     padding-top: 4px;
@@ -491,19 +492,29 @@ html.fq-lay .over.res small + b {
     align-items: center;
     column-gap: 14px;
   }
+  /* 9.65b: the compact landscape layout dropped two of the three instruction lines and kept only «أسرع فريق يجاوب صح
+     يكسب», so the host lost the wording at the one size where a room reads it off a phone on its side. The full note
+     stays, at a type size that fits the row: two sentences at 15 px rather than one at 18 px. */
   html.fq-lay .over:not(.res) .tie {
-    font-size: 18px;
+    font-size: 14px;
+    line-height: 1.25;
     margin: 0;
   }
   html.fq-lay .over:not(.res) .tie .tfull {
-    display: none;
+    display: block;
   }
   html.fq-lay .over:not(.res) .tie  span.tshort {
-    display: inline;
+    display: none;
   }
   html.fq-lay .over:not(.res) .btns {
     grid-column: 1 / -1;
     justify-self: center;
+  }
+  /* 9.65b: with the full note back, the page ran 10 px past the screen at 915x412 (wrap 422 against 412). The wrap's
+     20 px bottom padding is what a taller screen can afford; at this height the page has to end exactly at the screen
+     edge, which is the playtester's rule. */
+  html.fq-lay .wrap {
+    padding-bottom: 8px;
   }
 }
 
