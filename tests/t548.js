@@ -16,8 +16,12 @@ let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 // prevent. But a deletion with a comment is a debt nobody sees, so the size is listed in KNOWN below and printed on
 // every run, in this test's own output, with its numbers and the reason. The line is the point: the gate then reads
 // "5 sizes pass, 1 known fail" instead of a clean pass that hides it. It moves into SIZES when it passes, not before.
-const SIZES=[[1056,660],[1024,600],[1056,620],[915,412],[390,640]];
-const KNOWN=[['820x1180','the card bottom sits 14 px below the bar bottom (under 14, above 10, topBand 247, botBand 248); parked for 9.64']];
+const SIZES=[[1056,660],[1024,600],[1056,620],[915,412],[390,640],[820,1180]];
+// 9.65: 820x1180 came back into the matrix. It was out because it failed (under 14, above 10) and a failing size inside
+// an asserting test makes the whole gate red; it is fixed in 18-flow.js fitCard, which pins the card's bottom edge to
+// the bar's, and it now measures under 0, above 10, topBand 293, botBand 292. The KNOWN list stays as the place a
+// parked size lives, printed on every run, and it is empty.
+const KNOWN=[];
 const TXT='ما هي عاصمة الدولة التي فيها نهر النيل؟';
 const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='"+c+"'/></svg>");
 (async()=>{
@@ -25,7 +29,10 @@ const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3
   const b=await launch(w,h,process.argv[2],false);const J=b.ev;await sl(2500);
   await J("window.__skipCount=1;S.names=['a','b'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();0");await sl(700);
   await J("S.turn=0;S.view='board';S.cur=null;pick(0,0);tStop();render();0");await sl(500);
-  const fix="(()=>{const t=document.querySelector('.q.q2 .qtext');t.textContent="+JSON.stringify(TXT)+";return 0})()";
+  // 9.65: the text is replaced after render, which changes the card's height. fitCard is what the app runs on a real
+  // render, and without it the centring keeps the margin it computed for the shorter text, so the bands above and below
+  // the card are unequal at 820x1180 for a reason the player never sees.
+  const fix="(()=>{const t=document.querySelector('.q.q2 .qtext');t.textContent="+JSON.stringify(TXT)+";if(typeof fitCard==='function')fitCard();return 0})()";
   const M=`(()=>{const q=document.querySelector('.q.q2'),r=q.getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),l=document.querySelector('.lfk').getBoundingClientRect();return JSON.stringify({cardB:Math.round(r.bottom),barT:Math.round(a.top),barB:Math.round(a.bottom),vh:innerHeight,inner:q.scrollHeight-q.clientHeight,lfkB:Math.round(l.bottom),doc:document.scrollingElement.scrollHeight-innerHeight,cue:q.classList.contains('qmore')})})()`;
   await J(fix);await sl(300);await J("typeof qScrollCue==='function'&&qScrollCue();0");
   const P=JSON.parse(await J(M));const wide=w>600;
