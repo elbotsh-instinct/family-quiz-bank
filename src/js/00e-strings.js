@@ -667,6 +667,8 @@
     'board.confetti': 'احتفال',
     'board.play_again': 'العب تاني',
     'board.back_to_setup': 'رجوع للتجهيز',
+    'board.details': 'تفاصيل اللاعبين',
+    'board.details_close': 'اقفل التفاصيل',
 
     // ---- lifelines, undo, the import confirmations ----
     'life.no_hint': 'مفيش تلميح على السؤال ده',
