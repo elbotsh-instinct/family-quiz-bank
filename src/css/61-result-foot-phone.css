@@ -10,3 +10,151 @@
     flex: 1 1 40%;
   }
 }
+
+/* 9.67: the winner screen is a result sheet, not a page.
+   On 9.66 it was 1221 px tall at 320x568 and 1353 at 390x844, with the footer stuck to the bottom of the screen on
+   top of the bottom team card. Two rules fix that: the footer is the page's last row instead of a sticky overlay, and
+   the per-player detail is folded behind one row, closed by default. What stays on the first screen is what the
+   family reads: the trophy, the two highlight cards, the two team cards with their score and rank, and the buttons.
+   The detail opens over the screen, so opening it never grows the page and never hides a row behind the buttons. */
+html.fq-lay .over.res .foot {
+  position: static;
+  margin-top: 10px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+html.fq-lay .over.res .detbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  margin: 10px auto 0;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--fq-w08);
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+html.fq-lay .over.res .detbtn::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+}
+html.fq-lay .over.res.detopen .detbtn::after {
+  transform: rotate(-135deg) translateY(-2px);
+}
+/* closed: the detail costs nothing, not even a hidden box */
+html.fq-lay .over.res .detbody {
+  display: none;
+}
+/* 9.67: what this protects is the app root's z-index. .wrap is position: relative and z-index 1, so it is a stacking
+   context of its own, and the confetti is position: fixed at z-index 50 as a sibling of .wrap: nothing inside the root
+   can paint over it, whatever z-index it is given. Raising the panel, and then .over, did nothing for exactly that
+   reason. While the details are open the root itself goes to 60 (body.detopen .wrap, set by detToggle) and the squares
+   fall behind the sheet. The two rules on .over below are kept as the local statement of intent; the root decides. */
+html.fq-lay .over.res.detopen {
+  z-index: 60;
+}
+/* and the rule that actually decides it: the app root is a stacking context of its own at z-index 1, so everything
+   inside it, panel included, paints below the confetti whatever its own z-index says. The root is raised while the
+   sheet is open (detToggle sets this class), which is one line and leaves the DOM where it is. */
+body.detopen .wrap {
+  z-index: 60;
+}
+/* open: a panel over the screen with its own scroll, so the page height does not change */
+html.fq-lay .over.res.detopen .detbody {
+  display: block;
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  top: 52px;
+  bottom: 12px;
+  z-index: 55;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 18px 40px var(--fq-k65);
+}
+html.fq-lay .over.res .detclose {
+  position: sticky;
+  top: 0;
+  float: inline-end;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 1;
+}
+/* the rank lives in the team card header where the podium is not drawn: the podium carries it above 760 px of height,
+   and below that the card is the only place a family can read who came first */
+html.fq-lay .over.res .stats .rk {
+  display: none;
+}
+@media (max-height: 760px) {
+  html.fq-lay .over.res .stats .rk {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    margin-inline-end: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: var(--fq-cocoa-2);
+    font-size: 13px;
+    font-weight: 900;
+    vertical-align: middle;
+  }
+}
+
+/* 9.67: a landscape phone (412 px tall) still carried the 26 px block padding and a 75 px trophy block, and the
+   closed sheet came out 476 px against a 412 px screen. Nothing here removes content: the padding comes down and the
+   trophy becomes a 40 px icon beside the title instead of a block above it. The title, the highlight cards, both team
+   cards and all three buttons stay exactly as they are. */
+@media (max-height: 480px) {
+  html.fq-lay .over.res {
+    padding-block: 8px;
+  }
+  /* in the flow, not over it: a 40 px icon above the title costs 40 px and covers nothing. Drawn in the corner it
+     overlapped the right end of the title by 1972 px2 at 915x412, and a trophy sitting on the winner's name is a
+     worse trade than 40 px of height. */
+  html.fq-lay .over.res .trophy {
+    font-size: 40px;
+    line-height: 1;
+    height: 40px;
+    margin: 0 auto 2px;
+    animation: none;
+  }
+  /* the rest of the gap comes out of the space between the blocks, not out of any block: the highlight cards, the
+     details row and the footer keep their content and lose their margins. */
+  html.fq-lay .over.res .hl {
+    margin: 0;
+  }
+  html.fq-lay .over.res .detbtn {
+    margin-top: 2px;
+    min-height: 36px;
+  }
+  html.fq-lay .over.res .foot {
+    margin-top: 4px;
+    padding-block: 6px;
+  }
+}
