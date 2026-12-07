@@ -5,6 +5,29 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.60] - 2026-12-07 (build 960)
+
+### Fixed
+
+- Question screen, every size: the action bar is now a row of the question card instead of a bar drawn over it, so
+  nothing can sit under it. At 1920x1080 that closes the last 4 px, and the dead space above the bar is measured at
+  4 px or less at every audited size.
+- Question screen, short stages (320x568, 915x412) and the phone: the picture leaves the row and a chip in the header
+  opens it, so the four choices, the answer row and the lifelines keep their room. A two-picture question leaves the
+  row the same way, and the chip opens every picture of the question.
+- Question screen: the question text never goes below 20 px. When the room runs out the arrangement changes (gaps,
+  then a compact counter, then the picture behind the chip, then the card scrolls with the bar as its last row),
+  never the type size.
+- «سؤال N من M» is back on every size, written «١/٤٢» when the header is tight.
+- The 390x844 phone fits with twelve pixels to spare instead of exactly zero.
+
+### Added
+
+- t559: the geometry of the question card at the seven audited sizes (390x844, 360x640, 320x568, 820x1180,
+  1920x1080, 1056x660, 915x412): drawn picture width, question font, the counter, dead space, scroll and clipping.
+- t561: the picture chip, opened and closed, with the question and the game state unchanged.
+- t548 extended: a picture question keeps every lifeline on screen, big enough to tap and above the bar.
+
 ## [9.59] - 2026-12-06 (build 959)
 
 ### Fixed

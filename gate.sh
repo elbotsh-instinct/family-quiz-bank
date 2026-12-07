@@ -65,6 +65,9 @@ run_group() { # $1 = group number, $2.. = tests
   local ids="$*"
   local f="$OUT/group$g.txt"
   if [ -f "$f" ] && okf "$f"; then echo "G$g     cached  ($ids)"; return 0; fi
+  # 9.60: a browser left behind by the group before is what ran this box out of process slots at group 36.
+  # One cleanup here bounds it, so a gate that starts finishes.
+  pkill -f chrome 2>/dev/null; sleep 1
   GT="$TMO"; case " $ids " in *" t559 "*) GT=220;; esac  # t559 carries a longer limit: it measures seven screen sizes in one process
   FQ_SKIP_PREP=1 FQ_ONLY="$ids" timeout "$GT" bash ./check.sh "$BANK" > "$f" 2>&1
   local rc=$?
