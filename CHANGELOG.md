@@ -5,6 +5,20 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.67] - 2026-12-07 (build 967)
+
+### Changed
+
+- The winner screen is a results sheet. The first screen keeps the title, the trophy, both highlight cards, both team
+  cards with score and rank, and the three buttons as the page's last row; the footer is no longer sticky. The rank
+  badge appears only where the podium is not drawn, below 760 px of height.
+- The six per-player rows, the category chips, the best-category line and the player-name line are folded behind one
+  «تفاصيل اللاعبين» row, closed by default. It opens as a panel over the screen with its own close button and its own
+  scroll.
+- On a screen 480 px tall or shorter the trophy is a 40 px icon above the title and the block padding drops from 26 to 8.
+- The winner block's z-index rises to 60 while the details are open, so the confetti layer cannot paint over the panel.
+
+
 ## [9.66] - 2026-12-07 (build 966)
 
 ### Fixed
@@ -85,6 +99,7 @@ The question bank has its own version, written `vNNN` with its item count beside
 
 - Harness: every browser call has a 45 s deadline, the teardown waits by polling live processes instead of a fixed
   sleep, and a failing test prints its exit code and its first error line.
+
 
 ## [9.62] - 2026-12-07 (build 962)
 
