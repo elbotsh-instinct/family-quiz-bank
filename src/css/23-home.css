@@ -43,6 +43,18 @@
   gap: 16px;
   margin-bottom: 22px;
 }
+/* 9.68: the same rule as the panel above, on the other axis. The brand row is the logo plus the title, and at 195 px
+   of panel (a zoomed browser window) the title's block could not shrink, so the row measured 228 px inside a 194 px
+   panel and the title was cut off at the inline-start edge, where no scroll reaches. The text block may now shrink
+   and the title wraps. */
+.home .hbrand > div {
+  min-width: 0;
+}
+/* and the title itself may break inside a word when the panel is that narrow: at 195 px the longest word measured
+   138 px in a 90 px box and hung 48 px past the panel's edge. Nothing is cut now; the word breaks instead. */
+.home .hbrand h1 {
+  overflow-wrap: anywhere;
+}
 .hlogo {
   width: 76px;
   height: 76px;
@@ -741,7 +753,11 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) #app 
     grid-template-rows: minmax(0, 40%) 1fr;
   }
   .home .hside {
-    justify-content: center;
+    /* 9.68: flex-start, and the auto margins above do the centring. Centring a column whose content is taller than
+       the panel pushed the top of it (the logo and the game title) above the panel's own top edge, where no scroll
+       can reach it: 56.1 px at 320x568, 97.1 at 360x440, 33.1 at 360x640. The panel now starts its content at its
+       top and scrolls; when there is room, the first child's margin-top:auto centres it exactly as before. */
+    justify-content: flex-start;
     padding-top: 6px;
   }
   .home .hbrand {
