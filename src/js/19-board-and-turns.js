@@ -6,14 +6,14 @@ function boardView() {
     ch = S.changing;
   let h = toolbar() + topbar();
   h += ch
-    ? `<div class="turn banner">اختار سؤال بديل من نفس الكاتيجوري (${CATS[S.cur.cat]}) <button onclick="cancelChange()" class="sm">إلغاء</button></div>`
-    : `<div class="turn">الدور على <b class="tn${t}">${bn(t)}</b> — ${E(player(t))} يختار سؤال</div>`;
+    ? `<div class="turn banner">${STR('board.pick_alt', {cat: CATS[S.cur.cat]})} <button onclick="cancelChange()" class="sm">${STR('settings.button.cancel')}</button></div>`
+    : `<div class="turn">${STR('board.turn_on')} <b class="tn${t}">${bn(t)}</b> — ${E(player(t))} ${STR('board.picks')}</div>`;
   h += `<div class="board ${enter ? 'enter' : ''} ${ACT().length > 8 ? 'wide' : ''} ${NR() > 3 ? 'dense' : ''}" style="--nc:${ACT().length};--nr:${NR()}">`;
   ACT().forEach((c) => {
     const cn = CATS[c];
     const dis = ch && c !== S.cur.cat;
     h +=
-      `<div class="col ${dis ? 'dim' : ''}"><div class="cat ${c === WHO ? 'who' : ''}" style="--i:${c};--h:${HUE[c]}"><span class="ic">${ICON[c]}</span><span>${cn}</span><i class="rm${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length ? '' : ' z'}" title="متبقي">${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length}</i></div>` +
+      `<div class="col ${dis ? 'dim' : ''}"><div class="cat ${c === WHO ? 'who' : ''}" style="--i:${c};--h:${HUE[c]}"><span class="ic">${ICON[c]}</span><span>${cn}</span><i class="rm${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length ? '' : ' z'}" title="${STR('board.remaining')}">${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length}</i></div>` +
       Array.from({ length: NR() }, (_, d) => d)
         .map((d) => {
           const u = S.used[S.turn][c][d] || (ch && c === S.cur.cat && d === S.cur.d);
@@ -72,37 +72,43 @@ function qView() {
   const dots = Array.from({ length: NR() }, (_, i) => `<i class="${i <= c.d ? 'on' : ''}"></i>`).join('');
   const whoTxt =
     ch === 2
-      ? `<span class="chb">تحدي</span> يجاوب: <b>${bn(1 - at)}</b>`
+      ? `<span class="chb">${STR('board.challenge_badge')}</span> ${STR('board.answers')} <b>${bn(1 - at)}</b>`
       : ch === 1
-        ? `إجابة <b>${bn(at)}</b> غلط`
-        : `يجاوب: <b>${bn(at)}</b> <span class="pn2">(${E(c.who || player(at))})</span>`;
-  h += `<div class="q q2 t${ch === 2 ? 1 - c.team : c.team}"><div class="qtop"><div class="qm"><span class="cb">${CATS[c.cat]}</span><span class="dd" role="img" aria-label="${dnl(c.d)}">${dots}</span><span class="wh">${whoTxt}</span></div><div class="qside"><div class="pts">${ptl(ch ? c.cp : pts())}${c.halved || c.hint ? `<small>${c.halved ? ' اختيارات' : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? ' تلميح -5' : ''}</small>` : ''}</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="إعادة الوقت" title="إعادة الوقت" onclick="tStart();paintTimer()">${IRST}</button></div></div></div></div><div class="qn2">سؤال ${Math.min(2 * TOT(), S.log.length + 1)} من ${2 * TOT()}</div><div id="tz" class="tz">خلص الوقت!</div>`;
+        ? `${STR('board.answer_of')} <b>${bn(at)}</b> ${STR('board.wrong')}`
+        : `${STR('board.answers')} <b>${bn(at)}</b> <span class="pn2">(${E(c.who || player(at))})</span>`;
+  // 9.61: the chip that opens a picture is a child of the card, not of the who line, so the header grid can give
+  // it a cell of its own. Laid over the header it cost nothing in height but another element owned the point at
+  // its centre, and a tap there never reached it.
+  const chip = q.imgs && q.imgs.length
+    ? `<button type="button" class="pictap" data-pid="${E(q.imgs[0])}" aria-label="${STR('pictures.tap')}" title="${STR('pictures.tap')}"><span class="ptx">${STR('pictures.chip')}</span><span class="pty">${STR('pictures.tap')}</span></button>`
+    : '';
+  h += `<div class="q q2 t${ch === 2 ? 1 - c.team : c.team}"><div class="qtop"><div class="qm"><span class="cb">${CATS[c.cat]}</span><span class="dd" role="img" aria-label="${dnl(c.d)}">${dots}</span><span class="wh">${whoTxt}</span></div><div class="qside"><div class="pts">${ptl(ch ? c.cp : pts())}${c.halved || c.hint ? `<small>${c.halved ? STR('board.choices_suffix') : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? STR('board.hint_suffix') : ''}</small>` : ''}</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="${STR('board.restart_timer')}" title="${STR('board.restart_timer')}" onclick="tStart();paintTimer()">${IRST}</button></div></div></div></div>${chip}<div class="qn2">${STR('flow.progress', {i: Math.min(2 * TOT(), S.log.length + 1), n: 2 * TOT()})}</div><div id="tz" class="tz">${STR('board.time_up')}</div>`;
   if (who) {
-    h += `<div class="text qtext">من أنا؟ ${E(q.q)}</div>`;
+    h += `<div class="text qtext">${STR('board.who_prefix')} ${E(q.q)}</div>`;
     for (let i = 0; i <= c.stage; i++)
-      h += `<div class="clue"><small>معلومة ${i + 1}</small>${E(q.clues[i] || '—')}</div>`;
-    h += `<div style="color:#94a3b8">النقط لو جاوب دلوقتي: ${WP[c.d][c.stage]}</div>`;
+      h += `<div class="clue"><small>${STR('flow.clue_label', {n: i + 1})}</small>${E(q.clues[i] || '—')}</div>`;
+    h += `<div style="color:#94a3b8">${STR('board.points_if_now')} ${WP[c.d][c.stage]}</div>`;
   } else {
     h +=
       (q.ty ? `<div class="tyb">${TYL[q.ty]}</div>` : '') +
-      `<div class="text qtext tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}">${q.q.trim() ? E(q.q) : '(سؤال فاضي)'}</div>` +
+      `<div class="text qtext tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}">${q.q.trim() ? E(q.q) : STR('board.empty_question')}</div>` +
       (typeof qPics === 'function' ? qPics(q) : '') +
       (q.it && q.it.length
         ? `<div class="its">${q.it.map((x, i) => `<span>${q.ty === 'ord' ? '' : ''}${E(x)}</span>`).join('')}</div>`
         : '');
     if (c.halved)
       h += q.ch.length
-        ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${'أبجد'[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div>`
-        : '<div class="box">اقرأ الاختيارات للفريق</div>';
-    if (c.hint) h += `<div class="box">${E(q.hint || 'ادّي تلميح شفهي')}</div>`;
+        ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div>`
+        : '<div class="box">' + STR('board.read_choices') + '</div>';
+    if (c.hint) h += `<div class="box">${E(q.hint || STR('board.give_hint'))}</div>`;
   }
   h += ch
     ? ''
-    : `<div class="btns ansrow">${c.ans ? `<div class="box answer rev" style="margin:0">الإجابة: ${E(q.a || '—')}${q.ex ? `<div class="exn">${E(q.ex)}</div>` : ''}</div>` : `<button class="ans2" onclick="toggleAns()">${ico('lock')} اظهر الإجابة</button>`}</div>`;
+    : `<div class="btns ansrow">${c.ans ? `<div class="box answer rev" style="margin:0">${STR('display.answer_prefix')}${E(q.a || '—')}${q.ex ? `<div class="exn">${E(q.ex)}</div>` : ''}</div>` : `<button class="ans2" onclick="toggleAns()">${ico('lock')} ${STR('board.reveal_answer')}</button>`}</div>`;
   if (ch);
   else {
     const LK = (dis, fn, ic, nm, sub, left, st) =>
-      `<button type="button" class="lfk ${st}" ${dis ? 'disabled' : ''} onclick="${fn}"><i>${ic}</i><b>${nm}</b><small>${sub}</small><em>${st === 'on' ? (left > 1 ? '×' + left : '') : st === 'act' ? 'شغال' : 'اتستخدم'}</em></button>`;
+      `<button type="button" class="lfk ${st}" ${dis ? 'disabled' : ''} onclick="${fn}"><i>${ic}</i><b>${nm}</b><small>${sub}</small><em>${st === 'on' ? (left > 1 ? '×' + left : '') : st === 'act' ? STR('board.lf.running') : STR('board.lf.used')}</em></button>`;
     const I1 =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
       I2 =
@@ -117,8 +123,8 @@ function qView() {
             l.ch < 1 || c.halved,
             'askLf(0)',
             I1,
-            'اختيارات',
-            'النقط تنزل للنص',
+            STR('lf.choice'),
+            STR('board.lf.choices_sub'),
             l.ch,
             c.halved ? 'act' : l.ch < 1 ? 'off' : 'on',
           )) +
@@ -128,8 +134,8 @@ function qView() {
             l.hint < 1 || c.hint,
             'askLf(1)',
             I2,
-            'تلميح',
-            '-5 نقاط',
+            STR('lf.hint'),
+            STR('board.lf.hint_sub'),
             l.hint,
             c.hint ? 'act' : l.hint < 1 ? 'off' : 'on',
           )) +
@@ -137,8 +143,8 @@ function qView() {
         !canChange(),
         'change()',
         I3,
-        'غيّر السؤال',
-        'سؤال بديل',
+        STR('lf.change_question'),
+        STR('board.lf.change_sub'),
         canChange() ? 1 : 0,
         canChange() ? 'on' : 'off',
       ) +
@@ -146,10 +152,10 @@ function qView() {
   }
   h +=
     ch === 1
-      ? `<div class="box" style="margin:0">الفريق التاني ممكن يجاوب نفس السؤال ويكسب نص النقط (${c.cp}). لو غلط مش بيخسر حاجة. الإجابة لسه مخفية.</div><div class="btns act"><button class="ok" onclick="startChal()">تحدي ${bn(1 - at)}</button><button class="no" onclick="skipChal()">من غير تحدي</button></div></div>`
+      ? `<div class="box" style="margin:0">${STR('board.challenge_note', {n: c.cp})}</div><div class="btns act"><button class="ok" onclick="startChal()">${STR('board.challenge_team', {team: bn(1 - at)})}</button><button class="no" onclick="skipChal()">${STR('board.no_challenge')}</button></div></div>`
       : ch === 2
-        ? `<div class="btns act"><button class="ok" onclick="chalRight()">صح +${c.cp}</button><button class="no" onclick="chalWrong()">غلط</button></div></div>`
-        : `<div class="btns act"><button class="ok" onclick="award()">صح +${pts()}</button><button class="no" onclick="wrong()">غلط${who && c.stage < 2 ? ' (معلومة تالية)' : ''}</button></div></div>`;
+        ? `<div class="btns act"><button class="ok" onclick="chalRight()">${STR('board.right_points', {n: c.cp})}</button><button class="no" onclick="chalWrong()">${STR('mini.answer.wrong')}</button></div></div>`
+        : `<div class="btns act"><button class="ok" onclick="award()">${STR('board.right_points', {n: pts()})}</button><button class="no" onclick="wrong()">${STR('mini.answer.wrong')}${who && c.stage < 2 ? STR('board.next_clue') : ''}</button></div></div>`;
   return h;
 }
 function statsHTML() {
@@ -176,7 +182,7 @@ function statsHTML() {
           };
         });
         const top = Math.max(1, ...pl.map((x) => x.p));
-        return `<div class="st t${t}"><h4>${bn(t)}: ${S.score[t]}</h4>${best && best.p > 0 ? `<div class="best">أقوى كاتيجوري: <b>${best.n}</b> (${ptl(best.p)})</div>` : ''}<table>${pl.map((x) => `<tr><td>${E(x.n)}<div class="bar2"><i style="width:${(x.p / top) * 100}%"></i></div></td><td>${x.ok}/${x.tot}</td><td>${x.p}</td></tr>`).join('')}</table><div class="chips">${cat.map((x) => `<span>${x.n} <b>${x.p}</b></span>`).join('')}</div></div>`;
+        return `<div class="st t${t}"><h4>${bn(t)}: ${S.score[t]}</h4>${best && best.p > 0 ? `<div class="best">${STR('board.best_category', {name: best.n, points: ptl(best.p)})}</div>` : ''}<table>${pl.map((x) => `<tr><td>${E(x.n)}<div class="bar2"><i style="width:${(x.p / top) * 100}%"></i></div></td><td>${x.ok}/${x.tot}</td><td>${x.p}</td></tr>`).join('')}</table><div class="chips">${cat.map((x) => `<span>${x.n} <b>${x.p}</b></span>`).join('')}</div></div>`;
       })
       .join('') +
     '</div>'
@@ -193,11 +199,11 @@ function hlHTML() {
     let h = '';
     if (e && e[1] > 0) {
       const [t, nm0] = e[0].split('|');
-      h += `<div><small>أفضل لاعب</small><b>${E(nm0)}</b><em>${bn(+t)} · ${ptl(e[1])}</em></div>`;
+      h += `<div><small>${STR('board.best_player')}</small><b>${E(nm0)}</b><em>${bn(+t)} · ${ptl(e[1])}</em></div>`;
     }
     const f = S.log.filter((x) => x.ok && x.s > 0).sort((a, b) => a.s - b.s)[0];
     if (f)
-      h += `<div><small>أسرع إجابة</small><b>${E(f.p)}</b><em>${Math.round(f.s)} ثانية · ${CATS[f.c]}</em></div>`;
+      h += `<div><small>${STR('board.fastest_answer')}</small><b>${E(f.p)}</b><em>${Math.round(f.s)} ${STR('board.seconds')} · ${CATS[f.c]}</em></div>`;
     return h ? '<div class="hl">' + h + '</div>' : '';
   } catch (e) {
     return '';
@@ -216,16 +222,16 @@ function overView() {
     return (
       toolbar() +
       topbar() +
-      `<div class="over"><div class="trophy">${ico('scale')}</div><div class="big">تعادل!</div><div class="tie">سؤال فاصل: اسأل سؤال واحد للفريقين، وأسرع فريق يجاوب صح يكسب.<br>اضغط على الفريق اللي جاوب صح أولاً:</div><div class="btns"><button class="ok" style="background:linear-gradient(135deg,#0891b2,#164e63)" onclick="tieWin(0)">${bn(0)}</button><button class="ok" style="background:linear-gradient(135deg,#ea580c,#7c2d12)" onclick="tieWin(1)">${bn(1)}</button></div></div>`
+      `<div class="over"><div class="trophy">${ico('scale')}</div><div class="big">${STR('board.tie')}</div><div class="tie">${STR('board.tie_note')}</div><div class="btns"><button class="ok" style="background:linear-gradient(135deg,#0891b2,#164e63)" onclick="tieWin(0)">${bn(0)}</button><button class="ok" style="background:linear-gradient(135deg,#ea580c,#7c2d12)" onclick="tieWin(1)">${bn(1)}</button></div></div>`
     );
   return (
     toolbar() +
     topbar() +
-    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="big">الفايز: ${bn(w)}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<div class="final">${S.tiebreak != null ? '(بعد السؤال الفاصل) ' : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML()}<div class="foot"><button onclick="confetti()" class="sm">${ico('party')} احتفال</button><button onclick="playAgain()" class="sm">${ico('replay')} العب تاني</button><button onclick="toHome()" class="sm">رجوع للتجهيز</button>${CFG.wh ? '<button onclick="wheelOpen()" class="sm">عجلة العقاب</button>' : ''}</div></div>`
+    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="big">${STR('board.winner', {team: bn(w)})}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<div class="final">${S.tiebreak != null ? STR('board.after_tiebreak') : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML()}<div class="foot"><button onclick="confetti()" class="sm">${ico('party')} ${STR('board.confetti')}</button><button onclick="playAgain()" class="sm">${ico('replay')} ${STR('board.play_again')}</button><button onclick="toHome()" class="sm">${STR('board.back_to_setup')}</button>${CFG.wh ? '<button onclick="wheelOpen()" class="sm">' + STR('settings.wheel.title') + '</button>' : ''}</div></div>`
   );
 }
 function playAgain() {
-  ask('تبدأ جولة جديدة بنفس الأسئلة والفرق؟ النتيجة الحالية هتتمسح.', 'ابدأ من جديد', () => {
+  ask(STR('board.new_round_confirm'), STR('board.new_round_yes'), () => {
     tStop();
     for (const k of [
       'used',

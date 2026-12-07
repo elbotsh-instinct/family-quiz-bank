@@ -81,6 +81,9 @@ function picFit(el) {
   try {
     el.classList.toggle('tall', el.naturalHeight > el.naturalWidth * 1.2);
     picFitRetry();
+    // 9.60: a picture that arrives after the card was laid out changes the room the card has, so the card's
+    // decision about that picture is taken again here, not only at render time.
+    if (typeof fitCard === 'function') fitCard();
   } catch (e) { diag('23-pictures.js:65', e); }
 }
 // 9.55: the card scrolls inside itself and stops above the action bar (see 42-question-r4.css), so a picture no longer
@@ -106,7 +109,7 @@ window.addEventListener('resize', () => { setTimeout(picFitView, 150); setTimeou
 function picErr(el) {
   const d = document.createElement('div');
   d.className = 'pic nopic';
-  d.textContent = 'صورة غير متاحة'; // never show the description: it can hold the answer
+  d.textContent = STR('pictures.unavailable'); // never show the description: it can hold the answer
   d.setAttribute('role', 'img');
   // 9.57: remember which picture the box stands for, so a picture that arrives later replaces the box instead of
   // leaving a dead placeholder on the screen for the rest of the question.
@@ -125,7 +128,7 @@ function picNeed(ids) {
           const im = document.createElement('img');
           im.className = 'pic';
           im.dataset.pid = id;
-          im.alt = 'صورة';
+          im.alt = STR('pictures.label');
           im.src = u;
           im.draggable = false;
           im.onload = () => picFit(im);
@@ -145,7 +148,7 @@ function qPics(q) {
   const one = q.imgs.length === 1;
   const parts = q.imgs.map((id, i) => {
     // never the bank's ialt: for flags, places and word pictures it is the answer itself
-    const alt = one ? 'صورة السؤال' : 'صورة ' + (i + 1);
+    const alt = one ? STR('pictures.question_label') : STR('pictures.prefix') + (i + 1);
     const u = PIC.urls[id];
     if (!u) need.push(id);
     const op = i > 0 ? `<span class="pop" aria-hidden="true">${E((q.ops && q.ops[i - 1]) || (q.ops && q.ops.length ? '' : '+'))}</span>` : '';
@@ -157,6 +160,43 @@ function qPics(q) {
   }, 0);
   return `<div class="pics ${one ? 'one' : 'multi'} n${q.imgs.length}">${parts.join('')}</div>`;
 }
+// 9.60: the chip's tap. The picture opens over the page at full size, and a tap anywhere closes it. Nothing in
+// the game state is touched, so the question is exactly as it was underneath.
+function picZoom(btn) {
+  try {
+    const pid = btn && btn.dataset ? btn.dataset.pid : '';
+    const pics = Array.prototype.slice.call(document.querySelectorAll('.q.q2 img.pic'));
+    const srcs = pics.map((i) => i.src).filter(Boolean);
+    if (!srcs.length) return;
+    // 9.60: a question can carry more than one picture, and at a short stage they all leave the card behind one
+    // chip, so the overlay shows every one of them: the tapped picture first, the rest under it, and the overlay
+    // scrolls. With one picture this is exactly what it was.
+    const first = Math.max(0, pics.findIndex((i) => i.dataset && i.dataset.pid === pid));
+    if (first > 0) srcs.unshift(srcs.splice(first, 1)[0]);
+    document.querySelectorAll('.picoz').forEach((e) => e.remove());
+    const oz = document.createElement('div');
+    oz.className = 'picoz';
+    oz.setAttribute('role', 'dialog');
+    oz.setAttribute('aria-label', STR('pictures.question_label'));
+    srcs.forEach((src, k) => {
+      const im = document.createElement('img');
+      im.src = src;
+      im.alt = k === 0 ? (pics[first] && pics[first].alt) || '' : '';
+      oz.appendChild(im);
+    });
+    oz.onclick = () => oz.remove();
+    document.body.appendChild(oz);
+  } catch (e) {}
+}
+// 9.60: the chip is wired once, here, and not with an inline handler on the button: the gate's baseline treats
+// a new inline handler as a new handler. The listener sits on the document, so a re-rendered board needs no
+// rewiring and a tap on the chip opens the picture exactly as the inline call did.
+document.addEventListener('click', (e) => {
+  const b = e.target && e.target.closest ? e.target.closest('.pictap') : null;
+  if (!b) return;
+  e.preventDefault();
+  picZoom(b);
+}, true);
 // 9.55: fetch the pictures of the board that was just dealt, now, while the players are still on the setup
 // screens, instead of when the question opens (a question used to open on a broken-image icon for 3 s).
 // Main questions first, then alternates; four at a time; only when online. Nothing waits for it.

@@ -13,7 +13,7 @@ FQ.modes.define('board', {
   render: () =>
     S.view === 'setup'
       ? DISPLAY
-        ? '<div class="setup"><h1>' + APP_NAME + '</h1><div class="rules">في انتظار البدء...</div></div>'
+        ? '<div class="setup"><h1>' + APP_NAME + '</h1><div class="rules">' + STR('board.waiting') + '</div></div>'
         : setupView()
       : S.view === 'board'
         ? boardView()

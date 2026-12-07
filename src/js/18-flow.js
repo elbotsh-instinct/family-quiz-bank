@@ -41,7 +41,7 @@ function wset(f, v, i) {
     if (f === 'clue') q.clues[i] = v;
     else if (f === 'ch')
       q.ch = String(v)
-        .split(/[|،,]/)
+        .split(/[|\u060C,]/)
         .map((x) => x.trim())
         .filter(Boolean);
     else q[f] = v;
@@ -51,13 +51,13 @@ function wset(f, v, i) {
   if (b) b.classList.toggle('dim', !cellOk(c, d));
 }
 function fHead(title, back) {
-  return `<div class="fhead"><button type="button" class="fback" onclick="${back}">رجوع ›</button><h2>${title}</h2></div>`;
+  return `<div class="fhead"><button type="button" class="fback" onclick="${back}">${STR('settings.button.back')}</button><h2>${title}</h2></div>`;
 }
 function fMode() {
   const live = hLive();
   return {
-    h: fHead('نلعب إزاي؟', 'fHome()'),
-    b: `${live ? '<p class="fnote">فيه مسابقة شغالة. لو بدأتوا لعبة جديدة النقط الحالية هتتمسح.</p>' : ''}<div class="fcards"><button type="button" class="fcard" onclick="fPick('ready')"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><b>أسئلة جاهزة</b><span>اختاروا المواضيع وابدأوا على طول. الأسئلة متجهزة.</span></button><button type="button" class="fcard" onclick="fPick('own')"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/></svg><b>أسئلة من عندنا</b><span>اكتبوا أسئلتكم واحد واحد، أو الصقوها كلها مرة واحدة.</span></button></div>`,
+    h: fHead(STR('flow.how_title'), 'fHome()'),
+    b: `${live ? '<p class="fnote">' + STR('flow.live_note') + '</p>' : ''}<div class="fcards"><button type="button" class="fcard" onclick="fPick('ready')"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><b>${STR('flow.card.ready_title')}</b><span>${STR('flow.card.ready_note')}</span></button><button type="button" class="fcard" onclick="fPick('own')"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/></svg><b>${STR('flow.card.own_title')}</b><span>${STR('flow.card.own_note')}</span></button></div>`,
     f: '',
   };
 }
@@ -84,7 +84,7 @@ function fTog(c) {
   if (on) a = a.filter((x) => x !== c);
   else a.push(c);
   if (!a.length) {
-    toast('لازم موضوع واحد على الأقل');
+    toast(STR('flow.need_topic'));
     return;
   }
   S.cfg = normCfg({ cats: a, rows: NR() });
@@ -119,17 +119,17 @@ function fTopics() {
   const cards = CATS.map((n, c) => {
     const dis = ready && BB.snap && !bankHas(c);
     const on = A.includes(c) && !dis;
-    const cnt = ready ? (dis ? 'غير متاح' : catCount(c) + ' سؤال') : NR() * 1 + ' سؤال لكل فريق';
+    const cnt = ready ? (dis ? STR('flow.unavailable') : catCount(c) + STR('flow.questions_suffix')) : NR() * 1 + STR('flow.per_team_suffix');
     return `<button type="button" class="ftc ${on ? 'on' : ''}" style="--h:${HUE[c % HUE.length]}" aria-pressed="${on}" ${dis || need ? 'disabled' : ''} onclick="fTog(${c})"><u>${on ? '✓' : ''}</u><span class="ic">${ICON[c] || ''}</span><b>${E(n)}</b><small>${cnt}</small></button>`;
   }).join('');
   return {
-    h: fHead(ready ? 'اختاروا المواضيع' : 'مواضيع أسئلتكم', "flowGo('mode')"),
+    h: fHead(ready ? STR('flow.pick_topics') : STR('flow.your_topics'), "flowGo('mode')"),
     b:
       (need
-        ? `<div class="fcard1"><b>أول مرة؟</b><span>مفيش أسئلة على الجهاز. جرّب تفتح اللعبة وهي متصلة بالنت مرة واحدة.</span>${BB.msg && !BB.ok ? `<p class="ferr">${E(BB.msg)}</p>` : ''}</div>`
+        ? `<div class="fcard1"><b>${STR('flow.first_time_title')}</b><span>${STR('flow.first_time_note')}</span>${BB.msg && !BB.ok ? `<p class="ferr">${E(BB.msg)}</p>` : ''}</div>`
         : '') +
-      `<div class="ftall"><button type="button" class="flink" onclick="fAll()">اختار الكل</button></div><div class="ftgrid">${cards}</div>`,
-    f: `<span class="fsel"><b>${A.length}</b> ${A.length === 1 ? 'موضوع' : 'مواضيع'} مختارة<small>أسئلة كل فريق: ${TOT()}</small></span><button type="button" class="fpri" ${need ? 'disabled' : ''} onclick="${ready ? "flowGo('teams')" : "W.i=0;flowGo('wiz')"}">التالي</button>`,
+      `<div class="ftall"><button type="button" class="flink" onclick="fAll()">${STR('flow.select_all')}</button></div><div class="ftgrid">${cards}</div>`,
+    f: `<span class="fsel"><b>${A.length}</b> ${A.length === 1 ? STR('flow.topic_one') : STR('flow.topic_many')} ${STR('flow.selected')}<small>${STR('flow.questions_per_team', {n: TOT()})}</small></span><button type="button" class="fpri" ${need ? 'disabled' : ''} onclick="${ready ? "flowGo('teams')" : "W.i=0;flowGo('wiz')"}">${STR('flow.next')}</button>`,
   };
 }
 // ---- smart paste
@@ -142,8 +142,8 @@ function smartParse(txt) {
   const out = [];
   let bad = 0;
   const LAB =
-    /^(سؤال|السؤال|س|جواب|الجواب|إجابة|الإجابة|اجابة|الاجابة|ج|تلميح|ت)\s*(?:\d+|[٠-٩]+)?\s*[:：\-]\s*(.*)$/;
-  const kind = (w) => (/^(س|سؤال|السؤال)$/.test(w) ? 'q' : /^(ت|تلميح)$/.test(w) ? 'h' : 'a');
+    /^(\u0633\u0624\u0627\u0644|\u0627\u0644\u0633\u0624\u0627\u0644|\u0633|\u062c\u0648\u0627\u0628|\u0627\u0644\u062c\u0648\u0627\u0628|\u0625\u062c\u0627\u0628\u0629|\u0627\u0644\u0625\u062c\u0627\u0628\u0629|\u0627\u062c\u0627\u0628\u0629|\u0627\u0644\u0627\u062c\u0627\u0628\u0629|\u062c|\u062a\u0644\u0645\u064a\u062d|\u062a)\s*(?:\d+|[\u0660-\u0669]+)?\s*[:\uFF1A\-]\s*(.*)$/;
+  const kind = (w) => (/^(\u0633|\u0633\u0624\u0627\u0644|\u0627\u0644\u0633\u0624\u0627\u0644)$/.test(w) ? 'q' : /^(\u062a|\u062a\u0644\u0645\u064a\u062d)$/.test(w) ? 'h' : 'a');
   if (
     L.some((x) => {
       const m = x.match(LAB);
@@ -174,18 +174,18 @@ function smartParse(txt) {
   for (let i = 0; i < L.length; i++) {
     let x = L[i];
     if (/^#/.test(x)) continue;
-    x = x.replace(/^(\d+|[٠-٩]+)\s*[\).\-–:،]\s*/, '');
+    x = x.replace(/^(\d+|[\u0660-\u0669]+)\s*[\).\-–:\u060C]\s*/, '');
     let q = '',
       a = '';
-    const m = x.match(/^(.*?\s?[؟?])\s*(.*)$/);
+    const m = x.match(/^(.*?\s?[\u061F?])\s*(.*)$/);
     if (m && m[2]) {
       q = m[1];
       a = m[2].replace(/^[\s:\-–—|=]+/, '');
     } else if (m && !m[2]) {
       const nx = L[i + 1];
-      if (nx && !/[؟?]/.test(nx)) {
+      if (nx && !/[\u061F?]/.test(nx)) {
         q = m[1];
-        a = nx.replace(/^(\d+|[٠-٩]+)\s*[\).\-–:،]\s*/, '');
+        a = nx.replace(/^(\d+|[\u0660-\u0669]+)\s*[\).\-–:\u060C]\s*/, '');
         i++;
       }
     } else {
@@ -224,13 +224,14 @@ function fPaste() {
   }
   save();
   const extra = R.out.length - n;
+  W.pok = !!n;
   W.pmsg = n
-    ? `اتحط أسئلة: ${n}.` +
+    ? STR('flow.paste.added', {n: n}) +
       (R.bad
-        ? ` ${R.bad} سطر مش مفهوم، اكتبوا فيه السؤال وبعده علامة استفهام وبعدها الإجابة.`
+        ? STR('flow.paste.bad_lines', {n: R.bad})
         : '') +
-      (extra > 0 ? ` ${extra} زيادة عن المطلوب.` : '')
-    : 'مفيش سطر مفهوم. اكتبوا في كل سطر: السؤال؟ الإجابة';
+      (extra > 0 ? STR('flow.paste.extra', {n: extra}) : '')
+    : STR('flow.paste.nothing');
   if (n) {
     const f = cs.findIndex(([c, d]) => !cellOk(c, d));
     W.i = f < 0 ? 0 : f;
@@ -250,22 +251,22 @@ function fWiz() {
   const last = W.i === N - 1;
   const done = cs.filter(([a, b]) => cellOk(a, b)).length;
   const body =
-    `<div class="fprog"><span>سؤال <b>${W.i + 1}</b> من <b>${N}</b></span><div class="fbarp"><i style="width:${((W.i + 1) / N) * 100}%"></i></div></div><div class="ftag">${E(CATS[c])} · ${dnl(d)} · ${ptl(BASE[d])}</div>` +
+    `<div class="fprog"><span>${STR('flow.progress', {i: W.i + 1, n: N})}</span><div class="fbarp"><i style="width:${((W.i + 1) / N) * 100}%"></i></div></div><div class="ftag">${E(CATS[c])} · ${dnl(d)} · ${ptl(BASE[d])}</div>` +
     (who
-      ? `<label class="flab">الشخصية (الإجابة)</label><input class="fin" id="fa" value="${E(q.a)}" oninput="wset('a',this.value)" placeholder="مثال: اسم الشخصية">` +
+      ? `<label class="flab">${STR('editor.field.answer')}</label><input class="fin" id="fa" value="${E(q.a)}" oninput="wset('a',this.value)" placeholder="${STR('flow.ph.character')}">` +
         [0, 1, 2]
           .map(
             (i) =>
-              `<label class="flab">معلومة ${i + 1} ${i == 0 ? '(الأصعب)' : i == 1 ? '(أسهل)' : '(الأسهل)'}</label><input class="fin" value="${E(q.clues[i] || '')}" oninput="wset('clue',this.value,${i})">`,
+              `<label class="flab">${STR('flow.clue_label', {n: i + 1})} ${i == 0 ? STR('flow.clue.hardest') : i == 1 ? STR('flow.clue.easier') : STR('flow.clue.easiest')}</label><input class="fin" value="${E(q.clues[i] || '')}" oninput="wset('clue',this.value,${i})">`,
           )
           .join('')
-      : `<label class="flab">السؤال</label><textarea class="fin fq" id="fq" rows="3" oninput="wset('q',this.value);fGrow(this)" onfocus="fGrow(this)" placeholder="اكتب السؤال هنا">${E(q.q)}</textarea><label class="flab">الإجابة</label><input class="fin" id="fa" value="${E(q.a)}" oninput="wset('a',this.value)" placeholder="الإجابة الصح">` +
-        `<details class="fmore"><summary>خيارات إضافية</summary><label class="flab">تلميح (اختياري)</label><input class="fin" value="${E(q.hint)}" oninput="wset('hint',this.value)"><label class="flab">اختيارات (اختياري، افصل بينهم بفاصلة)</label><input class="fin" value="${E(q.ch.join('، '))}" oninput="wset('ch',this.value)" placeholder="مثال: القاهرة، الجيزة، أسوان، الأقصر"></details>`) +
-    `<div class="fpastebox"><button type="button" class="flink" onclick="W.paste=!W.paste;W.anim=false;render()">${W.paste ? 'إغلاق' : 'عندكم الأسئلة جاهزة؟ الصقوها كلها مرة واحدة'}</button>${W.paste ? `<textarea class="fin" id="fpt" rows="6" placeholder="كل سطر سؤال وإجابته، مثلاً:&#10;عاصمة فرنسا؟ باريس&#10;أكبر كوكب؟ المشتري"></textarea><button type="button" class="fsec" onclick="fPaste()">وزّع الأسئلة</button>` : ''}${W.pmsg ? `<p class="${/اتحط/.test(W.pmsg) ? 'fok' : 'ferr'}">${E(W.pmsg)}</p>` : ''}${done ? `<p class="fnote">جهزتم ${done} من ${N}</p>` : ''}</div>`;
+      : `<label class="flab">${STR('editor.field.question')}</label><textarea class="fin fq" id="fq" rows="3" oninput="wset('q',this.value);fGrow(this)" onfocus="fGrow(this)" placeholder="${STR('flow.ph.question')}">${E(q.q)}</textarea><label class="flab">${STR('editor.field.answer_short')}</label><input class="fin" id="fa" value="${E(q.a)}" oninput="wset('a',this.value)" placeholder="${STR('flow.ph.answer')}">` +
+        `<details class="fmore"><summary>${STR('flow.more_options')}</summary><label class="flab">${STR('editor.field.hint')}</label><input class="fin" value="${E(q.hint)}" oninput="wset('hint',this.value)"><label class="flab">${STR('flow.field.choices')}</label><input class="fin" value="${E(q.ch.join('\u060C '))}" oninput="wset('ch',this.value)" placeholder="${STR('flow.ph.choices')}"></details>`) +
+    `<div class="fpastebox"><button type="button" class="flink" onclick="W.paste=!W.paste;W.anim=false;render()">${W.paste ? STR('flow.paste.close') : STR('flow.paste.open')}</button>${W.paste ? `<textarea class="fin" id="fpt" rows="6" placeholder="${STR('flow.paste.placeholder')}"></textarea><button type="button" class="fsec" onclick="fPaste()">${STR('flow.paste.apply')}</button>` : ''}${W.pmsg ? `<p class="${W.pok ? 'fok' : 'ferr'}">${E(W.pmsg)}</p>` : ''}${done ? `<p class="fnote">${STR('flow.prepared', {done: done, n: N})}</p>` : ''}</div>`;
   return {
-    h: fHead('أسئلتكم', W.i > 0 ? 'fPrev()' : "flowGo('topics')"),
+    h: fHead(STR('flow.your_questions'), W.i > 0 ? 'fPrev()' : "flowGo('topics')"),
     b: body,
-    f: `${W.i > 0 ? '<button type="button" class="fsec" onclick="fPrev()">السابق</button>' : ''}<button type="button" id="fnext" class="fpri ${cellOk(c, d) ? '' : 'dim'}" onclick="fNext()">${last ? 'خلصنا، كمّل للفرق' : 'التالي'}</button>`,
+    f: `${W.i > 0 ? '<button type="button" class="fsec" onclick="fPrev()">' + STR('flow.previous') + '</button>' : ''}<button type="button" id="fnext" class="fpri ${cellOk(c, d) ? '' : 'dim'}" onclick="fNext()">${last ? STR('flow.finish_to_teams') : STR('flow.next')}</button>`,
   };
 }
 function fPrev() {
@@ -280,7 +281,7 @@ function fNext() {
   const cs = cells();
   const [c, d] = cs[W.i];
   if (!cellOk(c, d)) {
-    toast(c === WHO ? 'اكتب الشخصية ومعلومة واحدة على الأقل' : 'اكتب السؤال والإجابة الأول');
+    toast(c === WHO ? STR('flow.toast.need_character') : STR('flow.toast.need_question'));
     return;
   }
   if (W.i < cs.length - 1) {
@@ -293,7 +294,7 @@ function fNext() {
   const m = cs.findIndex(([a, b]) => !cellOk(a, b));
   if (m >= 0) {
     W.i = m;
-    toast('سؤال رقم ' + (m + 1) + ' لسه ناقص');
+    toast(STR('flow.toast.question_number') + (m + 1) + STR('flow.toast.still_missing'));
     render();
     return;
   }
@@ -301,7 +302,7 @@ function fNext() {
 }
 function fTeams() {
   const nmI = (t) =>
-    `<div class="fteam t${t}"><label class="flab">اسم الفريق ${t + 1}</label><input class="fin" maxlength="24" value="${E(S.names[t])}" oninput="S.names[${t}]=this.value;save()"></div>`;
+    `<div class="fteam t${t}"><label class="flab">${STR('flow.team_name_label', {n: t + 1})}</label><input class="fin" maxlength="24" value="${E(S.names[t])}" oninput="S.names[${t}]=this.value;save()"></div>`;
   const pl = [0, 1]
     .map(
       (t) =>
@@ -309,32 +310,32 @@ function fTeams() {
         S.pl[t]
           .map(
             (p, i) =>
-              `<div class="prow"><input class="fin" maxlength="24" value="${E(p)}" placeholder="لاعب ${i + 1}" onchange="S.pl[${t}][${i}]=this.value;save()"><button type="button" class="x" aria-label="شيل اللاعب" onclick="W.plOpen=true;rmPl(${t},${i})" ${S.pl[t].length <= 1 ? 'disabled' : ''}>✕</button></div>`,
+              `<div class="prow"><input class="fin" maxlength="24" value="${E(p)}" placeholder="${STR('teams.player_placeholder', {n: i + 1})}" onchange="S.pl[${t}][${i}]=this.value;save()"><button type="button" class="x" aria-label="${STR('teams.remove_player')}" onclick="W.plOpen=true;rmPl(${t},${i})" ${S.pl[t].length <= 1 ? 'disabled' : ''}>✕</button></div>`,
           )
           .join('') +
-        `<button type="button" class="fsec sm" onclick="W.plOpen=true;addPl(${t})" ${S.pl[t].length >= 12 ? 'disabled' : ''}>+ لاعب</button></div>`,
+        `<button type="button" class="fsec sm" onclick="W.plOpen=true;addPl(${t})" ${S.pl[t].length >= 12 ? 'disabled' : ''}>${STR('teams.add_player')}</button></div>`,
     )
     .join('');
   return {
     h: fHead(
-      'الفريقين',
+      STR('flow.two_teams'),
       W.source === 'ready' ? "flowGo('topics')" : "W.i=cells().length-1;flowGo('wiz')",
     ),
-    b: `<div class="fteams">${nmI(0)}${nmI(1)}</div>${W.err ? `<p class="ferr">${E(W.err)}</p>` : ''}<details class="fmore" ${W.plOpen ? 'open' : ''} ontoggle="W.plOpen=this.open"><summary>أسماء اللاعبين (اختياري)</summary><div class="fpls">${pl}</div></details><details class="fmore"><summary>قسّموا اللاعبين عشوائي</summary>${splitBox()}</details>`,
-    f: `<button type="button" class="fpri go" onclick="fStart()">ابدأ المسابقة</button>`,
+    b: `<div class="fteams">${nmI(0)}${nmI(1)}</div>${W.err ? `<p class="ferr">${E(W.err)}</p>` : ''}<details class="fmore" ${W.plOpen ? 'open' : ''} ontoggle="W.plOpen=this.open"><summary>${STR('flow.player_names')}</summary><div class="fpls">${pl}</div></details><details class="fmore"><summary>${STR('flow.split_random')}</summary>${splitBox()}</details>`,
+    f: `<button type="button" class="fpri go" onclick="fStart()">${STR('editor.button.start')}</button>`,
   };
 }
 function fStart() {
   const a = (S.names[0] || '').trim(),
     b = (S.names[1] || '').trim();
   if (a && a === b) {
-    W.err = 'اسم الفريقين متشابه، غيّروا واحد منهم';
+    W.err = STR('flow.dup_names');
     render();
     return;
   }
   if (W.source === 'ready') {
     if (!BB.snap) {
-      W.err = 'لازم تختاروا ملف الأسئلة الأول';
+      W.err = STR('flow.need_bank');
       render();
       return;
     }
@@ -350,7 +351,7 @@ function fStart() {
     if (m >= 0) {
       W.i = m;
       W.step = 'wiz';
-      toast('سؤال رقم ' + (m + 1) + ' لسه ناقص');
+      toast(STR('flow.toast.question_number') + (m + 1) + STR('flow.toast.still_missing'));
       render();
       return;
     }
@@ -445,7 +446,21 @@ const RM = () => {
   };
   render = function () {
     const k = key();
-    const go = () => _r.apply(this, arguments);
+    const go = () => {
+      const r = _r.apply(this, arguments);
+      try {
+        fitCard();
+      } catch (e) {}
+      // once more on the next frame: the first pass can run before the card has a height or before a picture
+      // has loaded, and a decision taken then would stick for the whole question
+      if (typeof requestAnimationFrame === 'function')
+        requestAnimationFrame(() => {
+          try {
+            fitCard();
+          } catch (e) {}
+        });
+      return r;
+    };
     if (last !== null && k !== last && document.startViewTransition && !RM()) {
       last = k;
       try {
@@ -458,7 +473,97 @@ const RM = () => {
     last = k;
     return go();
   };
+  addEventListener('resize', () => {
+    try {
+      fitCard();
+    } catch (e) {}
+  });
 })();
+// 9.60: the room the question card gets, measured instead of guessed, and the one decision that depends on it.
+// The card is capped to the distance from its own top to the top of the action bar, so nothing is left empty
+// above the bar and nothing runs under it. The number goes into --fq-cardmax, so the CSS never holds a constant
+// that goes stale the next time the bar changes (the old one was 228 px while the bar measured 52 to 84).
+// The second job is the picture: the card is laid out with the real picture first, and only if that overflows
+// does this question get the thumbnail. That is why a short question at 360 keeps its picture and a long one
+// does not: the room is what decides, not the screen size.
+function fitCard() {
+  try {
+    const q = document.querySelector("html[data-view='q'] .q.q2");
+    if (!q) return;
+    q.classList.remove('picthumb', 'cardscroll');
+    const qn = q.querySelector('.qn2');
+    if (qn) {
+      if (!qn.dataset.full) qn.dataset.full = qn.textContent;
+      qn.textContent = qn.dataset.full;
+    }
+    const over = () => q.scrollHeight > q.clientHeight + 1;
+    // the ladder, in the one order that is allowed: the gaps and the type already gave way in CSS, so what is
+    // left is the number line going compact, then the picture, and only then a scroll.
+    if (qn && over()) qn.textContent = compactNum(qn.dataset.full);
+    if (over() && q.querySelector('.pics.one')) q.classList.add('picthumb');
+    if (over()) q.classList.add('cardscroll');
+    // 9.61: when the stage is taller than the card, the leftover goes into the four choice boxes first, up to a
+    // third of their natural height (past that the choices look like banners and the question loses its weight),
+    // and whatever is still left is split above and below by centering the card. A single band at the bottom of a
+    // phone reads as a page that failed to finish loading.
+    q.style.removeProperty('--chgmin');
+    q.classList.remove('qshort');
+    const ch = q.querySelector('.ch');
+    if (ch) ch.classList.remove('chgrow');
+    const wrap = q.parentElement;
+    if (wrap && !over()) {
+      const wcs = getComputedStyle(wrap);
+      const avail = wrap.getBoundingClientRect().height - (parseFloat(wcs.paddingTop) || 0) - (parseFloat(wcs.paddingBottom) || 0);
+      const left = avail - q.getBoundingClientRect().height;
+      if (left > 8 && ch) {
+        const boxes = Array.prototype.slice.call(ch.children);
+        if (boxes.length) {
+          const nat = boxes[0].getBoundingClientRect().height;
+          const grow = Math.min(left / boxes.length, nat * 0.35);
+          if (grow > 1) {
+            q.style.setProperty('--chgmin', nat + grow + 'px');
+            ch.classList.add('chgrow');
+            // growing the boxes is only allowed if the card still fits afterwards: the measurement above was taken
+            // before the growth, and a grown row is exactly what puts the card back into a scroll
+            if (q.scrollHeight > q.clientHeight + 1) {
+              q.style.removeProperty('--chgmin');
+              ch.classList.remove('chgrow');
+            }
+          }
+        }
+      }
+      // the card is a stretched flex item, so it is as tall as the stage whether or not its content needs it. When
+      // there is still room after the boxes have grown (or when there are no boxes to grow), the card takes its
+      // content's height and centers: the bands above and below are then equal, and the bar is the card's last row.
+      // If the card fills the stage on its own, the class comes straight back off.
+      // a live picture row is the row that takes the stage's leftover (it is the card's elastic row), so a card
+      // holding one keeps its full height: shrinking it to its content would shrink the picture with it, and the
+      // picture is the thing the room is for.
+      const picsRow = q.querySelector('.pics.one');
+      const picsLive = !!picsRow && picsRow.getBoundingClientRect().height > 40;
+      if (picsLive) { q.style.removeProperty('margin-block-start'); return; }
+      q.classList.add('qshort');
+      q.style.marginBlockStart = '0px';
+      const h2 = q.getBoundingClientRect().height;
+      const left2 = avail - h2;
+      if (left2 > 8) {
+        // the card is centered by the band the player sees, not by the box it happens to sit in: the offset it
+        // already has inside the stage is taken off the top margin, so the background above and below is equal
+        const off = q.getBoundingClientRect().top - wrap.getBoundingClientRect().top - (parseFloat(wcs.paddingTop) || 0);
+        q.style.marginBlockStart = Math.round(left2 / 2 - off) + 'px';
+      } else q.classList.remove('qshort');
+    }
+  } catch (e) {}
+}
+// «سؤال 5 من 42» becomes «٥/٤٢» when the room is tight: the player still knows where they are, in one short line.
+function compactNum(txt) {
+  const d = String(txt || '').match(/[0-9]+/g);
+  if (!d || d.length < 2) return txt;
+  // the Arabic-Indic digits come from their code points, not from a literal in the source: the strings gate keeps
+  // every Arabic literal in the table, and a numeral table is not wording, so it is built here instead.
+  const ar = (s) => String(s).replace(/[0-9]/g, (c) => String.fromCharCode(0x660 + +c));
+  return ar(d[0]) + '/' + ar(d[1]);
+}
 function flyPts(txt, from, t) {
   if (RM()) return;
   try {

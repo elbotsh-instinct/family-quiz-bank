@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=957;
+const APP_BUILD=961;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
 const AU = {
@@ -20,37 +20,37 @@ function appStatusHTML() {
   let cls = 'off',
     txt,
     btn = '';
-  const v = 'الإصدار ' + E(VER);
+  const v = STR('settings.status.version_label') + E(VER);
   if (AU.st === 'busy') {
     cls = 'wait';
-    txt = 'بيتشيك...';
+    txt = STR('update.checking');
   } else if (AU.st === 'applying') {
     cls = 'wait';
-    txt = 'بيتحمّل الإصدار الجديد...';
+    txt = STR('update.applying');
   } else if (AU.st === 'new') {
     cls = 'wait';
-    txt = 'فيه إصدار جديد (' + E(AU.latest.version) + ') · أنت على ' + E(VER);
-    btn = '<button type="button" class="fref fgo" onclick="appApply()">حدّث اللعبة دلوقتي</button>';
+    txt = STR('update.new_version', {version: E(AU.latest.version), current: E(VER)});
+    btn = '<button type="button" class="fref fgo" onclick="appApply()">' + STR('update.apply_now') + '</button>';
   } else if (AU.st === 'ok') {
     cls = 'ok';
-    txt = v + ' · آخر إصدار';
+    txt = v + STR('update.latest_suffix');
   } else if (AU.st === 'slow') {
-    txt = v + ' · النت بطيء، ما قدرناش نتأكد من التحديث';
+    txt = v + STR('update.slow_suffix');
   } else if (AU.st === 'offline') {
-    txt = v + ' · مفيش نت دلوقتي';
+    txt = v + STR('update.offline_suffix');
   } else {
     txt = v;
   }
   if (!AU.web)
     btn =
-      '<button type="button" class="fref" onclick="window.open(APP_REPO_URL,\'_blank\')">افتح نسخة الإنترنت</button>';
+      '<button type="button" class="fref" onclick="window.open(APP_REPO_URL,\'_blank\')">' + STR('update.open_web') + '</button>';
   else if (AU.st !== 'new')
     btn =
       '<button type="button" class="fref" ' +
       (AU.st === 'busy' || AU.st === 'applying' ? 'disabled' : '') +
-      ' onclick="appCheck(true)">شوف فيه تحديث؟</button>';
+      ' onclick="appCheck(true)">' + STR('update.check_button') + '</button>';
   const last = AU.at ? new Date(AU.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '—';
-  const info = `<small class="fbld" dir="rtl">البيلد <bdi>${APP_BUILD}</bdi> · آخر فحص ${last} · التحديث التلقائي: ${swState()}</small>`;
+  const info = `<small class="fbld" dir="rtl">${STR('update.build_line', {build: APP_BUILD, at: last, sw: swState()})}</small>`;
   return `<div class="fsync" id="fupd"><i class="sdot ${cls}"></i><span>${txt}${info}</span>${btn}</div>`;
 }
 function mustBanner() {
@@ -59,7 +59,7 @@ function mustBanner() {
   d.id = 'fqmust';
   d.className = 'fqmust';
   d.setAttribute('role', 'status');
-  d.innerHTML = '<span>فيه تحديث مهم للعبة</span><button type="button" class="fgo">حدّث دلوقتي</button><button type="button" aria-label="إخفاء">×</button>';
+  d.innerHTML = '<span>' + STR('update.important') + '</span><button type="button" class="fgo">' + STR('update.update_now') + '</button><button type="button" aria-label="' + STR('update.hide') + '">×</button>';
   const b = d.querySelectorAll('button');
   b[0].onclick = () => appApply();
   b[1].onclick = () => d.remove();
@@ -104,7 +104,7 @@ function appCheck(manual) {
         const loop = tried.split(':')[0] === String(j.build) && Date.now() - +tried.split(':')[1] < 600000;
         if (!manual && !loop && first)
           try {
-            toast(AU.must ? 'فيه تحديث مهم للعبة، افتح الإعدادات' : 'فيه إصدار جديد، افتح الإعدادات');
+            toast(AU.must ? STR('update.toast.important') : STR('update.toast.new'));
           } catch (e) { diag('17-app-update.js:110', e); }
         if (AU.must) mustBanner();
         // 9.53: a player on the setup screen with no game in progress gets the update by itself.
@@ -185,10 +185,10 @@ function updBar() {
   }
   const v = E((AU.latest && AU.latest.version) || '');
   let h = '';
-  if (AU.st === 'new') h = '<b>فيه إصدار جديد (' + v + ')</b><button type="button" class="fq-updbar-b">حدّث</button>';
-  else if (AU.st === 'applying') h = '<b>بيتحمّل ' + v + '</b><span class="fq-updbar-p">' + (AU.pct || 0) + '%</span>';
-  else if (AU.st === 'done') h = '<b>اتنزّل ' + v + '</b><span class="fq-updbar-p">100%</span>';
-  else h = '<b>التحديث ماتمش</b><button type="button" class="fq-updbar-b">جرّب تاني</button>';
+  if (AU.st === 'new') h = '<b>' + STR('update.bar.new', {version: v}) + '</b><button type="button" class="fq-updbar-b">' + STR('update.bar.update') + '</button>';
+  else if (AU.st === 'applying') h = '<b>' + STR('update.bar.downloading', {version: v}) + '</b><span class="fq-updbar-p">' + (AU.pct || 0) + '%</span>';
+  else if (AU.st === 'done') h = '<b>' + STR('update.bar.done', {version: v}) + '</b><span class="fq-updbar-p">100%</span>';
+  else h = '<b>' + STR('update.bar.failed') + '</b><button type="button" class="fq-updbar-b">' + STR('update.try_again') + '</button>';
   if (e.innerHTML !== h) e.innerHTML = h;
   const btn = e.querySelector('.fq-updbar-b');
   if (btn && btn.onclick !== appApply) btn.onclick = () => appApply();
@@ -273,7 +273,7 @@ async function appApply() {
     appRender();
     updBar();
     try {
-      toast('التحديث ماتمش، جرّب تاني');
+      toast(STR('update.toast.failed'));
     } catch (x) {}
   }
 }
@@ -302,18 +302,18 @@ function swRetry() {
   }, d * 1000);
 }
 function swState() {
-  if (!('serviceWorker' in navigator) || !AU.web) return 'مش متاحة';
-  return navigator.serviceWorker.controller ? 'شغّالة' : 'لسه بتشتغل';
+  if (!('serviceWorker' in navigator) || !AU.web) return STR('update.sw.unsupported');
+  return navigator.serviceWorker.controller ? STR('update.sw.on') : STR('update.sw.starting');
 }
 if (AU.web && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e) => {
     const d = e.data;
     if (!d || d.type !== 'UPDATE_READY' || !(+d.build > APP_BUILD)) return;
     AU.ready = true;
-    AU.latest = AU.latest && +AU.latest.build >= +d.build ? AU.latest : { version: 'بيلد ' + d.build, build: +d.build, file: 'index.html' };
+    AU.latest = AU.latest && +AU.latest.build >= +d.build ? AU.latest : { version: STR('update.build_prefix') + d.build, build: +d.build, file: 'index.html' };
     AU.st = 'new';
     try {
-      toast('اللعبة نزّلت إصدار جديد. هيشتغل لما تفتحها تاني، أو حدّث من الإعدادات');
+      toast(STR('update.toast.new_installed'));
     } catch (x) {}
     appRender();
   });
@@ -369,32 +369,28 @@ function apkHTML() {
   if (APK.st === 'new') {
     cls = 'wait';
     txt =
-      'تحديث التطبيق متاح (' +
-      E(APK.info.versionName) +
-      ') · أنت على ' +
-      E(cur) +
-      '. أندرويد هيسألك مرة واحدة تدوس تثبيت.';
-    btn = '<button type="button" class="fref fgo" onclick="apkInstall()">نزّل وثبّت</button>';
+      STR('update.apk.available', {version: E(APK.info.versionName), current: E(cur)});
+    btn = '<button type="button" class="fref fgo" onclick="apkInstall()">' + STR('update.apk.install') + '</button>';
   } else if (APK.st === 'dl') {
     cls = 'wait';
-    txt = 'بيتحمّل تحديث التطبيق... ' + APK.p + '%';
+    txt = STR('update.apk.downloading', {pct: APK.p});
   } else if (APK.st === 'ready') {
     cls = 'wait';
-    txt = 'دوس «تثبيت» في الشاشة اللي ظهرت. لو اختفت دوس الزرار تاني.';
-    btn = '<button type="button" class="fref fgo" onclick="apkInstall()">افتح التثبيت</button>';
+    txt = STR('update.apk.ready');
+    btn = '<button type="button" class="fref fgo" onclick="apkInstall()">' + STR('update.apk.open_install') + '</button>';
   } else if (APK.st === 'perm') {
     cls = 'wait';
-    txt = 'فعّل «السماح بالتثبيت» للتطبيق ده من الصفحة اللي فتحت، وارجع دوس تاني.';
-    btn = '<button type="button" class="fref fgo" onclick="apkInstall()">جرّب تاني</button>';
+    txt = STR('update.apk.permission');
+    btn = '<button type="button" class="fref fgo" onclick="apkInstall()">' + STR('update.try_again') + '</button>';
   } else if (APK.st === 'err') {
-    txt = 'تحديث التطبيق ماتمش: ' + E(APK.msg);
-    btn = '<button type="button" class="fref" onclick="apkCheck(true)">شوف فيه تحديث؟</button>';
+    txt = STR('update.apk.failed', {msg: E(APK.msg)});
+    btn = '<button type="button" class="fref" onclick="apkCheck(true)">' + STR('update.check_button') + '</button>';
   } else if (APK.st === 'ok') {
     cls = 'ok';
-    txt = 'التطبيق ' + E(cur) + ' · آخر إصدار';
+    txt = STR('update.apk.ok', {version: E(cur)});
   } else {
-    txt = 'التطبيق ' + E(cur);
-    btn = '<button type="button" class="fref" onclick="apkCheck(true)">شوف فيه تحديث؟</button>';
+    txt = STR('update.apk.current', {version: E(cur)});
+    btn = '<button type="button" class="fref" onclick="apkCheck(true)">' + STR('update.check_button') + '</button>';
   }
   return `<div class="fsync" id="fapk"><i class="sdot ${cls}"></i><span>${txt}</span>${btn}</div>`;
 }
@@ -415,7 +411,7 @@ function apkCheck(manual) {
         APK.info = j;
         if (!manual)
           try {
-            toast('فيه تحديث للتطبيق، افتح الإعدادات');
+            toast(STR('update.toast.apk'));
           } catch (e) { diag('17-app-update.js:284', e); }
       } else APK.st = 'ok';
       apkRender();
@@ -423,7 +419,7 @@ function apkCheck(manual) {
     .catch(() => {
       if (manual) {
         APK.st = 'err';
-        APK.msg = 'مفيش نت دلوقتي';
+        APK.msg = STR('update.offline');
       }
       apkRender();
     });
@@ -442,7 +438,7 @@ function apkInstall() {
     FQApp.install(appBase() + APK.info.file, String(APK.info.sha256), +APK.info.size || 0);
   } catch (e) {
     APK.st = 'err';
-    APK.msg = 'التطبيق مش بيدعم التحديث ده';
+    APK.msg = STR('update.apk.unsupported');
     apkRender();
   }
 }
@@ -454,7 +450,7 @@ window.fqApkEvent = function (e) {
   else if (e.t === 'perm') APK.st = 'perm';
   else if (e.t === 'error') {
     APK.st = 'err';
-    APK.msg = String(e.m || 'غلط');
+    APK.msg = String(e.m || STR('mini.answer.wrong'));
   }
   apkRender();
 };
