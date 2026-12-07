@@ -95,6 +95,25 @@ process.on('uncaughtException',async(e)=>{console.log('FAIL uncaught at '+WHERE+
    const mvp=JSON.parse(await J(`(()=>{const b=document.querySelector('.over.res small + b');if(!b)return JSON.stringify({none:1});const cs=getComputedStyle(b);const r=b.getBoundingClientRect();const lh=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.2;return JSON.stringify({txt:(b.textContent||'').trim(),lines:Math.round(r.height/lh),w:b.scrollWidth,cw:b.clientWidth,fs:cs.fontSize})})()`));
    if(mvp.none)ok(w+'x'+h+' the best player line is on the winner screen',false);
    else ok(w+'x'+h+' the best player name is one line with a 24 character name ('+mvp.lines+' lines, "'+mvp.txt.slice(0,26)+'", '+mvp.w+' in '+mvp.cw+' at '+mvp.fs+')',mvp.lines<=1);
+   // 9.67: the winner screen is a result sheet, not a page. On 9.66 it was 1221 px tall at 320x568 and 1353 at 390x844
+   // and the footer was stuck to the bottom of the screen on top of the bottom team card. Three rules now: the footer
+   // is the page's last row, the page ends at the screen edge, and the per-player detail is folded behind one row,
+   // closed by default. Opening it draws a panel over the screen, so the page must not grow and the panel scrolls
+   // inside itself when its content is taller than it.
+   // What this cannot prove: that the panel's own scrolling feels right on a real phone, and any size not in the list.
+   // Every size in the list asserts that the closed sheet fits. 915x412 (a landscape phone) was 476 against 412 before
+   // the short-height rules in 61-result-foot-phone.css, and is 412 against 412 with them.
+   const sheet=JSON.parse(await J(`(()=>{const o=document.querySelector('.over.res');const f=o.querySelector('.foot');const d=o.querySelector('.detbody');const btn=o.querySelector('.detbtn');
+     const r=e=>e?Math.round(e.getBoundingClientRect().height):0;
+     const covered=f?[].slice.call(o.querySelectorAll('.pd,.st,.hl>div,.big,.wlab,.trophy')).filter(e=>{const x=e.getBoundingClientRect(),y=f.getBoundingClientRect();return x.height>0&&x.bottom>y.top+0.5&&x.top<y.bottom}).length:-1;
+     return JSON.stringify({doc:document.scrollingElement.scrollHeight,ih:innerHeight,fpos:f?getComputedStyle(f).position:null,btn:r(btn),det:r(d),closed:!o.classList.contains('detopen'),covered:covered})})()`));
+   ok(w+'x'+h+' the winner footer is the page\'s last row, not an overlay ('+sheet.fpos+', page '+sheet.doc+' of '+sheet.ih+', '+sheet.covered+' blocks under it)',sheet.fpos==='static'&&sheet.covered===0);
+   ok(w+'x'+h+' the winner screen fits the screen with the details closed (page '+sheet.doc+' of '+sheet.ih+')',sheet.doc<=sheet.ih);
+   ok(w+'x'+h+' the details are folded behind one row by default ('+sheet.btn+' px, body '+sheet.det+')',sheet.btn>=36&&sheet.btn<=60&&sheet.det===0&&sheet.closed);
+   await J("detToggle(true);0");await sl(350);
+   const sheetO=JSON.parse(await J(`(()=>{const o=document.querySelector('.over.res');const d=o.querySelector('.detbody');const r=d.getBoundingClientRect();return JSON.stringify({doc:document.scrollingElement.scrollHeight,ih:innerHeight,h:Math.round(r.height),scroll:d.scrollHeight-d.clientHeight,top:Math.round(r.top),bot:Math.round(r.bottom),vp:innerHeight})})()`));
+   ok(w+'x'+h+' opening the details does not grow the page and the panel stays on the screen ('+JSON.stringify(sheetO)+')',sheetO.doc<=sheetO.ih&&sheetO.top>=0&&sheetO.bot<=sheetO.vp+1&&sheetO.h>120);
+   await J("detToggle(false);0");await sl(200);
   }
  }
  const verdict=fails?'FAILED '+fails:'END SCREENS ALL PASSED';console.log(verdict);
