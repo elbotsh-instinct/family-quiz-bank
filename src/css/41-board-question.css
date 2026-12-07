@@ -239,7 +239,16 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .q {
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: var(--qtext-fs, clamp(28px, min(6.2vw, 7.4vmin, 5.2vh), 84px)) !important;
+  /* 9.68: the 20 px floor, outside the variable, so a block that sets --qtext-fs below 20 cannot reach the screen.
+     42-question-r4.css's max-height 460 block sets --qtext-fs to clamp(15px, 4vw, 20px), and it does reach below 20
+     on a short window: on the 9.67 tree this computed to 15 px at 360x440 and 375x450, 16 px at 400x460 and 412x460,
+     19.2 px at 480x460, and 20 px at 915x412 (where 4vw is 36.6). After this line every one of those reads 20 px.
+     What it costs: nothing with a short question (the card fits at every one of those sizes before and after, no card
+     scroll, no page scroll); with a 151 character question the card scrolls 5 px more at 360x440 and 375x450, and
+     nothing else moved. What it does not do: shrinkText() writes its size as an inline !important, so a question long
+     enough to shrink still lands on its own 16 px floor and this line cannot hold it. Two floors, 20 here and 16
+     there, each with its number in t571. */
+  font-size: max(20px, var(--qtext-fs, clamp(28px, min(6.2vw, 7.4vmin, 5.2vh), 84px))) !important;
   line-height: 1.5;
   margin: 10px 0;
   border-radius: var(--r2);
