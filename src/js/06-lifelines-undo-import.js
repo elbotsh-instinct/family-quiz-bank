@@ -1,7 +1,7 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.66';
+const VER='9.67';
 const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
 // The item the team is looking at right now: the swapped-in alternate question when one was used.
 const curItem = () => {
