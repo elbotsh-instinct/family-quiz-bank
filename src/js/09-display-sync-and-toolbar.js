@@ -72,7 +72,7 @@ function showRev(a) {
   if (!a) return;
   const d = document.createElement('div');
   d.className = 'revb';
-  d.textContent = 'الإجابة: ' + a;
+  d.textContent = STR('display.answer_prefix') + a;
   document.body.appendChild(d);
   setTimeout(() => d.remove(), 5500);
 }
@@ -135,11 +135,11 @@ document.addEventListener('click', (e) => {
 });
 function rulesUI() {
   modal(
-    `<h3>طريقة اللعب</h3><div style="text-align:right;line-height:1.9;font-size:clamp(15px,2.2vw,20px)">• كل فريق بيجاوب أسئلة الفريق التاني.<br>• الكاتيجوريز وعدد المستويات حسب الإعداد، والنقط بتزيد 10 لكل مستوى. كل فريق عليه نفس العدد من الأسئلة.<br>• الوقت 60 ثانية للسؤال.<br>• الإجابة الغلط = صفر ومفيش سرقة.<br>• اختيارات (مرتين للفريق): بتظهر الاختيارات والنقط تتقسم على اتنين.<br>• غيّر السؤال (مرة): سؤال بديل في نفس الخانة.<br>• تلميح (مرة): بينزل 5 نقاط.<br>• من أنا: 3 معلومات، النقط بتقل مع كل معلومة (كاملة / نص / ربع).<br>• لو التعادل: سؤال فاصل.</div><div class="btns"><button class="ok" onclick="closeModal()">تمام</button></div>`,
+    `<h3>${STR('rules.title')}</h3><div style="text-align:right;line-height:1.9;font-size:clamp(15px,2.2vw,20px)">${STR('rules.body').split('\n').join('<br>')}</div><div class="btns"><button class="ok" onclick="closeModal()">${STR('settings.button.ok')}</button></div>`,
   );
 }
 function toolbar() {
-  return `<div class="tb ${TBOPEN ? 'open' : ''}"><div class="tbm"><button onclick="undo()" ${S.hist.length ? '' : 'disabled'}>${ico('undo')} تراجع</button><button class="tbt" onclick="toggleTb(event)"><span class="idot"></span><span id="ist">القائمة</span></button></div><div class="tbp"><button onclick="adjUI()">± تعديل النقط</button><button onclick="miniOpen()">ألعاب سريعة</button><button onclick="closeModal();openHome()">الرئيسية</button><button onclick="soundUI()">${CFG.mute ? SVG.mut : SVG.snd}${CFG.mute ? 'مكتوم' : 'الصوت'}</button><button onclick="fs()">${ico('full')} ملء الشاشة</button><button onclick="keysUI()">${ico('kbd')} اختصارات</button><button onclick="rulesUI()">الشرح</button><div class="ver">${APP_NAME} · الإصدار ${VER}</div><div class="tsz"><button onclick="tsz(-1)">A−</button><span>حجم الخط</span><button onclick="tsz(1)">A+</button></div><button onclick="breakUI()">${ico('pause')} استراحة</button><button onclick="cycleTheme()">الألوان</button><button onclick="openDisplay()">شاشة العرض</button><button onclick="toHome()">${ico('home')} التجهيز</button></div></div>${storageOk ? '' : '<div class="err" style="text-align:center">تنبيه: المتصفح مش بيحفظ التقدم (التخزين مقفول). متقفلش الصفحة.</div>'}`;
+  return `<div class="tb ${TBOPEN ? 'open' : ''}"><div class="tbm"><button onclick="undo()" ${S.hist.length ? '' : 'disabled'}>${ico('undo')} ${STR('toolbar.undo')}</button><button class="tbt" onclick="toggleTb(event)"><span class="idot"></span><span id="ist">${STR('mini.header.menu')}</span></button></div><div class="tbp"><button onclick="adjUI()">${STR('toolbar.score_adjust')}</button><button onclick="miniOpen()">${STR('toolbar.quick_games')}</button><button onclick="closeModal();openHome()">${STR('toolbar.home')}</button><button onclick="soundUI()">${CFG.mute ? SVG.mut : SVG.snd}${CFG.mute ? STR('toolbar.muted') : STR('settings.sound.title')}</button><button onclick="fs()">${ico('full')} ${STR('settings.fullscreen.title')}</button><button onclick="keysUI()">${ico('kbd')} ${STR('toolbar.shortcuts')}</button><button onclick="rulesUI()">${STR('toolbar.rules')}</button><div class="ver">${APP_NAME} · ${STR('settings.status.version_label')}${VER}</div><div class="tsz"><button onclick="tsz(-1)">A−</button><span>${STR('settings.font.title')}</span><button onclick="tsz(1)">A+</button></div><button onclick="breakUI()">${ico('pause')} ${STR('timer.break')}</button><button onclick="cycleTheme()">${STR('toolbar.themes')}</button><button onclick="openDisplay()">${STR('settings.tv.title')}</button><button onclick="toHome()">${ico('home')} ${STR('toolbar.setup')}</button></div></div>${storageOk ? '' : '<div class="err" style="text-align:center">' + STR('toolbar.storage_warning') + '</div>'}`;
 }
 function streak(t) {
   let n = 0;

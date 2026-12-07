@@ -1,19 +1,19 @@
 // STATE AND STORAGE
 // Saved game state, settings, small text helpers
 // The game's name lives here only. Page title and manifest get it from this line at build time (build.py).
-const APP_NAME = 'مسابقة العيلة';
+const APP_NAME = STR('app.name');
 
 const SK = 'fqe' + (PRE && PRE.v ? PRE.v : '');
 const fresh = () => ({
   view: 'setup',
   fmt: 'board',
-  names: PRE && PRE.names ? PRE.names.slice(0, 2).map(String) : ['الفريق 1', 'الفريق 2'],
+  names: PRE && PRE.names ? PRE.names.slice(0, 2).map(String) : [STR('state.team_default', {n: 1}), STR('state.team_default', {n: 2})],
   pl:
     PRE && PRE.pl
       ? PRE.pl.slice(0, 2).map((a) => a.map(String))
       : [
-          ['لاعب 1', 'لاعب 2', 'لاعب 3'],
-          ['لاعب 1', 'لاعب 2', 'لاعب 3'],
+          [STR('state.player_default', {n: 1}), STR('state.player_default', {n: 2}), STR('state.player_default', {n: 3})],
+          [STR('state.player_default', {n: 1}), STR('state.player_default', {n: 2}), STR('state.player_default', {n: 3})],
         ],
   chal: PRE ? PRE.chal !== false : true,
   cfg: normCfg(PRE && PRE.cfg),
@@ -164,12 +164,12 @@ const E = (s) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 const nm = (t) => {
-  let a = (S.names[t] || '').trim() || 'الفريق ' + (t + 1);
-  const o = (S.names[1 - t] || '').trim() || 'الفريق ' + (2 - t);
+  let a = (S.names[t] || '').trim() || STR('state.team_default', {n: t + 1});
+  const o = (S.names[1 - t] || '').trim() || STR('state.team_default', {n: 2 - t});
   return a === o ? a + ' (' + (t + 1) + ')' : a;
 };
 const bn = (t) => '<bdi>' + E(nm(t)) + '</bdi>';
-const pn = (t, i) => (S.pl[t][i] || '').trim() || 'لاعب ' + (i + 1);
+const pn = (t, i) => (S.pl[t][i] || '').trim() || STR('state.player_default', {n: i + 1});
 
 // 9.28: the picture cache state lives here so the room scene can ask for pictures
 // before 23-pictures.js has run (that used to throw "Cannot access 'PIC' before initialization").

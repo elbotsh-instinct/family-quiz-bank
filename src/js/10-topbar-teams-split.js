@@ -6,21 +6,21 @@ const LFI = [
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>',
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.500c.8.800 1 1.500 1 2.500h6c0-1 .2-1.700 1-2.500A6 6 0 0012 3z"/></svg>',
   ],
-  LFN = ['اختيارات', 'غيّر السؤال', 'تلميح'];
+  LFN = [STR('lf.choice'), STR('lf.change_question'), STR('lf.hint')];
 function LFC(k, n, mx) {
   let p = '';
   for (let i = 0; i < mx; i++) p += '<u class="' + (i < n ? 'f' : '') + '"></u>';
-  return `<div class="lfc${n < 1 ? ' used' : ''}"><i>${LFI[k]}</i><b>${LFN[k]}</b><span class="pips">${p}</span>${n < 1 ? '<em>خلصت</em>' : ''}<button type="button" class="lfq" aria-label="شرح ${LFN[k]}" onclick="lfInfo(${k})">!</button></div>`;
+  return `<div class="lfc${n < 1 ? ' used' : ''}"><i>${LFI[k]}</i><b>${LFN[k]}</b><span class="pips">${p}</span>${n < 1 ? '<em>' + STR('lf.used') + '</em>' : ''}<button type="button" class="lfq" aria-label="${STR('lf.explain')} ${LFN[k]}" onclick="lfInfo(${k})">!</button></div>`;
 }
 const LFT = [
   [
-    'اختيارات',
-    'بتظهر 4 اختيارات للسؤال، بس النقط بتتنصّف (النص). كل فريق معاه مرتين. مش شغالة في "من أنا".',
+    STR('lf.choice'),
+    STR('lf.choice_desc'),
   ],
-  ['غيّر السؤال', 'بيتبدل السؤال الحالي بسؤال بديل. كل فريق معاه مرة واحدة.'],
+  [STR('lf.change_question'), STR('lf.change_desc')],
   [
-    'تلميح',
-    'بيظهر تلميح للسؤال وبيتخصم 5 نقاط من نقطته. كل فريق معاه مرة واحدة. مش شغال في "من أنا".',
+    STR('lf.hint'),
+    STR('lf.hint_desc'),
   ],
 ];
 function bigScore() {
@@ -36,13 +36,13 @@ function bigScore() {
           `<div class="bs t${t}"><div class="bn">${bn(t)}</div><div class="bv">${S.score[t]}</div></div>`,
       )
       .join('') +
-    '<div class="bh">دوس في أي مكان للرجوع</div></div>';
+    '<div class="bh">' + STR('board.tap_to_go_back') + '</div></div>';
   m.addEventListener('pointerdown', closeModal);
   document.body.appendChild(m);
 }
 function lfInfo(k) {
   modal(
-    `<h3>${LFT[k][0]}</h3><div style="text-align:right;line-height:1.9;font-size:clamp(16px,2.4vw,22px)">${LFT[k][1]}</div><div class="btns"><button class="ok" onclick="closeModal()">تمام</button></div>`,
+    `<h3>${LFT[k][0]}</h3><div style="text-align:right;line-height:1.9;font-size:clamp(16px,2.4vw,22px)">${LFT[k][1]}</div><div class="btns"><button class="ok" onclick="closeModal()">${STR('settings.button.ok')}</button></div>`,
   );
 }
 function topbarSlim() {
@@ -64,7 +64,7 @@ function topbar() {
       .map((t) => {
         const l = S.lf[t];
         const z = (n) => (n < 1 ? ' z' : '');
-        return `<div class="team t${t} ${S.turn === t && S.view !== 'over' ? 'on' : ''}"><div class="head"><div class="nm">${bn(t)}${S.turn === t && S.view !== 'over' ? '<span class="yt">دورك</span>' : ''}${streak(t) >= 3 ? `<span class="stk">${ico('flame')} على نار! ${streak(t)} ورا بعض</span>` : ''}</div><div class="sc" id="sc${t}" onclick="bigScore()" style="cursor:pointer">${shown[t]}</div></div>${S.view === 'over' ? `<div class="info"><div class="pl">أجاب ${done(t)}/${TOT()}</div></div>` : `<div class="info"><div class="pl">اللاعب الحالي: <b>${E(player(t))}</b> · أجاب ${done(t)}/${TOT()}</div><div class="ll">${LFC(0, l.ch, 2)}${LFC(1, l.chg, 1)}${LFC(2, l.hint, 1)}</div></div>`}<div class="prog"><i style="width:${(done(t) / TOT()) * 100}%"></i></div></div>`;
+        return `<div class="team t${t} ${S.turn === t && S.view !== 'over' ? 'on' : ''}"><div class="head"><div class="nm">${bn(t)}${S.turn === t && S.view !== 'over' ? '<span class="yt">' + STR('teams.your_turn') + '</span>' : ''}${streak(t) >= 3 ? `<span class="stk">${ico('flame')} ${STR('teams.on_fire')} ${streak(t)} ${STR('teams.in_a_row')}</span>` : ''}</div><div class="sc" id="sc${t}" onclick="bigScore()" style="cursor:pointer">${shown[t]}</div></div>${S.view === 'over' ? `<div class="info"><div class="pl">${STR('teams.answered')} ${done(t)}/${TOT()}</div></div>` : `<div class="info"><div class="pl">${STR('teams.current_player')} <b>${E(player(t))}</b> · ${STR('teams.answered')} ${done(t)}/${TOT()}</div><div class="ll">${LFC(0, l.ch, 2)}${LFC(1, l.chg, 1)}${LFC(2, l.hint, 1)}</div></div>`}<div class="prog"><i style="width:${(done(t) / TOT()) * 100}%"></i></div></div>`;
       })
       .join('') +
     '</div>' +
@@ -74,8 +74,8 @@ function topbar() {
 function setupEditorView() {
   const t = S.tab;
   const live = S.used && S.score && rem(0) + rem(1) > 0 && rem(0) + rem(1) < 2 * TOT();
-  let h = `<div class="setup"><h1>${APP_NAME}: التجهيز <small style="font-size:14px;opacity:.7">(نسخة التحرير)</small></h1><div class="rules">كل فريق بيجاوب أسئلة الفريق التاني · 60 ثانية للسؤال · غلط = صفر ومفيش سرقة · مساعدات: اختيارات (نص النقط)، تغيير سؤال، تلميح (-5)</div>${(S.names[0] || '').trim() && (S.names[0] || '').trim() === (S.names[1] || '').trim() ? '<div class="dupw">اسم الفريقين متشابه، غيّر واحد منهم عشان متتلخبطوش</div>' : ''}${live ? `<div class="btns"><button class="ok resume" onclick="resume()">كمّل المسابقة (${S.score[0]} - ${S.score[1]})</button></div>` : ''}${themeRow()}${chalBox()}${cfgBox()}${bbBox()}${splitBox()}${teamCards()}${pasteBox()}
-<div class="card" style="margin-top:14px"><div class="tabs"><button class="${t == 0 ? 'on' : ''}" onclick="S.tab=0;render()">أسئلة هيجاوبها ${bn(0)} (من تجهيز ${bn(1)})</button><button class="${t == 1 ? 'on' : ''}" onclick="S.tab=1;render()">أسئلة هيجاوبها ${bn(1)} (من تجهيز ${bn(0)})</button></div>`;
+  let h = `<div class="setup"><h1>${APP_NAME}${STR('setup.title_suffix')} <small style="font-size:14px;opacity:.7">${STR('setup.editor_copy')}</small></h1><div class="rules">${STR('setup.rules')}</div>${(S.names[0] || '').trim() && (S.names[0] || '').trim() === (S.names[1] || '').trim() ? '<div class="dupw">' + STR('setup.dup_names') + '</div>' : ''}${live ? `<div class="btns"><button class="ok resume" onclick="resume()">${STR('setup.resume', {a: S.score[0], b: S.score[1]})}</button></div>` : ''}${themeRow()}${chalBox()}${cfgBox()}${bbBox()}${splitBox()}${teamCards()}${pasteBox()}
+<div class="card" style="margin-top:14px"><div class="tabs"><button class="${t == 0 ? 'on' : ''}" onclick="S.tab=0;render()">${STR('setup.tab', {team: bn(0), other: bn(1)})}</button><button class="${t == 1 ? 'on' : ''}" onclick="S.tab=1;render()">${STR('setup.tab', {team: bn(1), other: bn(0)})}</button></div>`;
   ACT().forEach((c) => {
     const cn = CATS[c];
     h += `<h3>${cn}</h3>`;
@@ -83,12 +83,12 @@ function setupEditorView() {
       const q = S.bank[t][c][d];
       h += `<div class="qrow"><b>${dnl(d)}<br>${ptl(BASE[d])}</b>`;
       if (c === WHO) {
-        h += `<div><label>الشخصية (الإجابة)</label><input value="${E(q.a)}" onchange="setF(${t},${c},${d},'a',this.value)"><label>نوع/وصف قصير (اختياري)</label><input value="${E(q.q)}" onchange="setF(${t},${c},${d},'q',this.value)"></div><div>${[0, 1, 2].map((i) => `<label>معلومة ${i + 1} ${i == 0 ? '(الأصعب، نقط كاملة)' : i == 1 ? '(نص النقط)' : '(الأسهل، ربع)'}</label><input value="${E(q.clues[i] || '')}" onchange="setF(${t},${c},${d},'clue',this.value,${i})">`).join('')}</div></div>`;
+        h += `<div><label>${STR('editor.field.answer')}</label><input value="${E(q.a)}" onchange="setF(${t},${c},${d},'a',this.value)"><label>${STR('editor.field.note')}</label><input value="${E(q.q)}" onchange="setF(${t},${c},${d},'q',this.value)"></div><div>${[0, 1, 2].map((i) => `<label>${STR('editor.clue', {n: i + 1})} ${i == 0 ? STR('editor.clue.hardest') : i == 1 ? STR('editor.clue.half') : STR('editor.clue.easiest')}</label><input value="${E(q.clues[i] || '')}" onchange="setF(${t},${c},${d},'clue',this.value,${i})">`).join('')}</div></div>`;
       } else
-        h += `<div><label>نوع السؤال</label><select onchange="setF(${t},${c},${d},'ty',this.value);render()"><option value="">عادي</option>${TYS.map((k) => `<option value="${k}" ${q.ty === k ? 'selected' : ''}>${TYL[k]}</option>`).join('')}</select>${q.ty === 'ord' || q.ty === 'odd' ? `<label>العناصر (افصل بـ | )</label><input value="${E((q.it || []).join('|'))}" onchange="setF(${t},${c},${d},'it',this.value)">` : ''}<label>السؤال</label><textarea rows="2" onchange="setF(${t},${c},${d},'q',this.value)">${E(q.q)}</textarea></div><div><label>الإجابة</label><input value="${E(q.a)}" onchange="setF(${t},${c},${d},'a',this.value)"><label>اختيارات (افصل بـ | ) اختياري</label><input value="${E(q.ch.join('|'))}" onchange="setF(${t},${c},${d},'ch',this.value)"><label>تلميح (اختياري)</label><input value="${E(q.hint)}" onchange="setF(${t},${c},${d},'hint',this.value)"></div></div>`;
+        h += `<div><label>${STR('editor.field.type')}</label><select onchange="setF(${t},${c},${d},'ty',this.value);render()"><option value="">${STR('editor.type.normal')}</option>${TYS.map((k) => `<option value="${k}" ${q.ty === k ? 'selected' : ''}>${TYL[k]}</option>`).join('')}</select>${q.ty === 'ord' || q.ty === 'odd' ? `<label>${STR('editor.type.elements')}</label><input value="${E((q.it || []).join('|'))}" onchange="setF(${t},${c},${d},'it',this.value)">` : ''}<label>${STR('editor.field.question')}</label><textarea rows="2" onchange="setF(${t},${c},${d},'q',this.value)">${E(q.q)}</textarea></div><div><label>${STR('editor.field.answer_short')}</label><input value="${E(q.a)}" onchange="setF(${t},${c},${d},'a',this.value)"><label>${STR('editor.field.choices')}</label><input value="${E(q.ch.join('|'))}" onchange="setF(${t},${c},${d},'ch',this.value)"><label>${STR('editor.field.hint')}</label><input value="${E(q.hint)}" onchange="setF(${t},${c},${d},'hint',this.value)"></div></div>`;
     });
   });
-  h += `</div><div class="foot"><button class="lf" onclick="sample()">تحميل أسئلة تجريبية</button><button onclick="exp()">حفظ الأسئلة (ملف)</button><button onclick="document.getElementById('f').click()">فتح ملف أسئلة</button><input type="file" id="f" hidden accept=".json" onchange="imp(this.files[0])"><button onclick="newAll()">مسح الكل</button><button type="button" onclick="exportFinal()">حفظ نسخة نهائية (أسئلة مخفية)</button><button type="button" onclick="miniOpen()">ألعاب سريعة (دويلو)</button><button class="ok" onclick="start()">ابدأ المسابقة</button></div><div id="exr"></div></div>`;
+  h += `</div><div class="foot"><button class="lf" onclick="sample()">${STR('editor.button.sample')}</button><button onclick="exp()">${STR('editor.button.save_questions')}</button><button onclick="document.getElementById('f').click()">${STR('editor.button.open_questions')}</button><input type="file" id="f" hidden accept=".json" onchange="imp(this.files[0])"><button onclick="newAll()">${STR('editor.button.clear_all')}</button><button type="button" onclick="exportFinal()">${STR('editor.button.export_final')}</button><button type="button" onclick="miniOpen()">${STR('editor.button.mini')}</button><button class="ok" onclick="start()">${STR('editor.button.start')}</button></div><div id="exr"></div></div>`;
   return h;
 }
 // ===== EDITOR BUILD: players, team split, paste import, final export
@@ -111,14 +111,14 @@ function teamCards() {
     [0, 1]
       .map(
         (x) =>
-          `<div class="card"><b>الفريق ${x + 1}</b> <small style="opacity:.7">(${S.pl[x].length} لاعبين)</small><input maxlength="24" value="${E(S.names[x])}" onchange="S.names[${x}]=this.value;save();render()">` +
+          `<div class="card"><b>${STR('teams.team', {n: x + 1})}</b> <small style="opacity:.7">${STR('teams.players_count', {n: S.pl[x].length})}</small><input maxlength="24" value="${E(S.names[x])}" onchange="S.names[${x}]=this.value;save();render()">` +
           S.pl[x]
             .map(
               (p, i) =>
-                `<div class="prow"><input maxlength="24" value="${E(p)}" placeholder="لاعب ${i + 1}" onchange="S.pl[${x}][${i}]=this.value;save()"><button type="button" class="x" aria-label="شيل اللاعب" onclick="rmPl(${x},${i})" ${S.pl[x].length <= 1 ? 'disabled' : ''}>✕</button></div>`,
+                `<div class="prow"><input maxlength="24" value="${E(p)}" placeholder="${STR('teams.player_placeholder', {n: i + 1})}" onchange="S.pl[${x}][${i}]=this.value;save()"><button type="button" class="x" aria-label="${STR('teams.remove_player')}" onclick="rmPl(${x},${i})" ${S.pl[x].length <= 1 ? 'disabled' : ''}>✕</button></div>`,
             )
             .join('') +
-          `<button type="button" class="sm addp" onclick="addPl(${x})" ${S.pl[x].length >= 12 ? 'disabled' : ''}>+ لاعب</button></div>`,
+          `<button type="button" class="sm addp" onclick="addPl(${x})" ${S.pl[x].length >= 12 ? 'disabled' : ''}>${STR('teams.add_player')}</button></div>`,
       )
       .join('') +
     '</div>'
@@ -129,7 +129,7 @@ let SPLIT = { txt: '', res: null, lock: {}, anim: null, msg: '', shuf: false };
 const splNames = () => {
   const seen = new Set(),
     o = [];
-  (SPLIT.txt || '').split(/[\n,،;؛]+/).forEach((x) => {
+  (SPLIT.txt || '').split(/[\n,\u060C;\u061B]+/).forEach((x) => {
     x = x.trim();
     if (x && !seen.has(x)) {
       seen.add(x);
@@ -185,7 +185,7 @@ function spRender() {
 function doSplit() {
   const names = splNames();
   if (names.length < 2) {
-    SPLIT.msg = 'اكتب اسمين على الأقل (كل اسم في سطر)';
+    SPLIT.msg = STR('editor.toast.need_two_names');
     SPLIT.res = null;
     spRender();
     return;
@@ -236,7 +236,7 @@ function spMove(k, i) {
 function spApply() {
   const R = SPLIT.res;
   if (!R || !R[0].length || !R[1].length) {
-    SPLIT.msg = 'لازم لاعب واحد على الأقل في كل فريق';
+    SPLIT.msg = STR('editor.toast.need_one_player');
     spRender();
     return;
   }
@@ -259,7 +259,7 @@ function splInner() {
           R[k]
             .map(
               (n, i) =>
-                `<div class="chp ${SPLIT.lock[n] === k ? 'lk' : ''}"><span>${E(n)}</span>${SPLIT.shuf ? '' : `<button type="button" onclick="spLock(${k},${i})" title="ثبّت اللاعب في الفريق">${SPLIT.lock[n] === k ? 'مثبّت' : 'ثبّت'}</button><button type="button" onclick="spMove(${k},${i})" title="انقل للفريق التاني">نقل ${ico('swap')}</button>`}</div>`,
+                `<div class="chp ${SPLIT.lock[n] === k ? 'lk' : ''}"><span>${E(n)}</span>${SPLIT.shuf ? '' : `<button type="button" onclick="spLock(${k},${i})" title="${STR('split.lock_title')}">${SPLIT.lock[n] === k ? STR('split.locked') : STR('split.lock')}</button><button type="button" onclick="spMove(${k},${i})" title="${STR('split.move_title')}">${STR('split.move')} ${ico('swap')}</button>`}</div>`,
             )
             .join('') +
           '</div>',
@@ -267,9 +267,9 @@ function splInner() {
       .join('') +
     '</div>';
   if (!SPLIT.shuf)
-    h += `<div class="btns"><button type="button" class="lf" onclick="doSplit()">قسّم تاني (غير المثبّتين)</button><button type="button" class="ok" onclick="spApply()">اعتمد التقسيم</button></div>`;
+    h += `<div class="btns"><button type="button" class="lf" onclick="doSplit()">${STR('split.again')}</button><button type="button" class="ok" onclick="spApply()">${STR('split.apply')}</button></div>`;
   return h;
 }
 function splitBox() {
-  return `<div class="card" id="splc" style="margin-top:14px"><b>تقسيم اللاعبين على فريقين</b><div class="hintx">اكتب أسماء اللاعبين (اسم في كل سطر أو افصل بفاصلة). أي عدد، والفريقين بيتوزعوا متساوي. تقدر تثبّت لاعب أو تنقله بإيدك.</div><textarea rows="3" placeholder="مثال: أحمد، منى، علي..." oninput="SPLIT.txt=this.value">${E(SPLIT.txt)}</textarea><div class="btns"><button type="button" class="ok" onclick="doSplit()">قسّم عشوائي</button></div><div id="spl">${splInner()}</div></div>`;
+  return `<div class="card" id="splc" style="margin-top:14px"><b>${STR('split.title')}</b><div class="hintx">${STR('split.hint')}</div><textarea rows="3" placeholder="${STR('split.placeholder')}" oninput="SPLIT.txt=this.value">${E(SPLIT.txt)}</textarea><div class="btns"><button type="button" class="ok" onclick="doSplit()">${STR('split.random')}</button></div><div id="spl">${splInner()}</div></div>`;
 }

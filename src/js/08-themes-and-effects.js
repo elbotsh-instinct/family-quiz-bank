@@ -7,13 +7,13 @@ const SVG = {
   mut: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"/></svg>',
 };
 const THEMES = [
-  ['warm', 'دافي'],
-  ['tiles', 'بلاط'],
-  ['lantern', 'فانوس'],
-  ['matte', 'طبيعي'],
-  ['emerald', 'زمرد'],
-  ['majlis', 'عنّابي'],
-  ['neon', 'نيون'],
+  ['warm', STR('theme.warm')],
+  ['tiles', STR('theme.tiles')],
+  ['lantern', STR('theme.lantern')],
+  ['matte', STR('theme.matte')],
+  ['emerald', STR('theme.emerald')],
+  ['majlis', STR('theme.majlis')],
+  ['neon', STR('theme.neon')],
 ];
 const THSW = {
   warm: 'linear-gradient(90deg,#e08a6a 33%,#e3a857 33% 66%,#79b7ab 66%)',
@@ -40,7 +40,7 @@ function applyTheme() {
     }[k];
   document.querySelectorAll('.thb').forEach((b) => b.classList.toggle('on', b.dataset.t === k));
   const f = document.getElementById('thfab');
-  if (f) f.textContent = 'الألوان: ' + THEMES.find((x) => x[0] === k)[1];
+  if (f) f.textContent = STR('theme.current') + THEMES.find((x) => x[0] === k)[1];
 }
 function setTheme(k) {
   CFG.theme = k;
@@ -52,7 +52,7 @@ function cycleTheme() {
   setTheme(THEMES[(i + 1) % THEMES.length][0]);
 }
 function themeRow() {
-  return `<div class="throw"><span>الألوان</span>${DISPLAY ? '' : `<button class="thb" onclick="rulesUI()">طريقة اللعب</button><button class="thb" onclick="openDisplay()">شاشة العرض (للتلفزيون)</button>`}${THEMES.map((x) => `<button class="thb" data-t="${x[0]}" onclick="setTheme('${x[0]}')"><i style="background:${THSW[x[0]]}"></i>${x[1]}</button>`).join('')}</div>`;
+  return `<div class="throw"><span>${STR('toolbar.themes')}</span>${DISPLAY ? '' : `<button class="thb" onclick="rulesUI()">${STR('rules.title')}</button><button class="thb" onclick="openDisplay()">${STR('settings.tv.title')}</button>`}${THEMES.map((x) => `<button class="thb" data-t="${x[0]}" onclick="setTheme('${x[0]}')"><i style="background:${THSW[x[0]]}"></i>${x[1]}</button>`).join('')}</div>`;
 }
 document.addEventListener('DOMContentLoaded', applyTheme);
 applyTheme();
