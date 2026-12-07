@@ -497,3 +497,38 @@ html.fq-lay .over.res small + b {
 html.fq-lay .over:not(.res) .tie .tshort {
   display: none;
 }
+
+/* 9.63: four long ordering choices are a list, so on a card that cannot hold them they are drawn as one. The column
+   scrolls inside itself and nothing else on the card moves: the question, the timer and the bars stay where they are.
+   The last box is left peeking so the count is visible, and the line under the column says how many there are.
+   overscroll-behavior keeps a swipe inside the list from dragging the page behind it. */
+html.fq-lay .q.q2 .ch.chscroll {
+  grid-template-columns: 1fr;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-inline-end: 4px;
+}
+html.fq-lay .q.q2 .chcnt {
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0.85;
+  margin-top: 4px;
+}
+html.fq-lay .q.q2 .chcnt:empty {
+  display: none;
+}
+
+/* 9.63: «الفايز» is a label and the team name is the news. They used to share one line, so on a 320 phone the prefix
+   ate about 60 px of a 274 px line and the name was ellipsised to «الفايز: الفريق فريق الـ…»: a title that cuts the
+   name has failed at the only thing it does. The label now sits on its own quiet line and the name gets the whole
+   width, still shrunk to fit and still ellipsised below its floor, and still never scaled. */
+html.fq-lay .over.res .wlab {
+  font-size: 15px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-align: center;
+  opacity: 0.72;
+  margin: 2px 0 0;
+}

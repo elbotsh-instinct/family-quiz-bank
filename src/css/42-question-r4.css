@@ -208,7 +208,9 @@ html[data-view='q'] .q.q2 .lfk em {
 html[data-view='q'] .q.q2 .btns.act {
   position: fixed;
   inset: auto 0 0 0;
-  z-index: 40;
+  /* 9.63: 40 put the bar under the confetti pieces, which are fixed at z-index 50, so pieces fell across the button
+     labels. The bar is the row the player has to reach, so it sits above them. */
+  z-index: 60;
   display: flex;
   gap: 12px;
   margin: 0;

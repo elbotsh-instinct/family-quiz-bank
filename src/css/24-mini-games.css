@@ -338,10 +338,15 @@
 }
 .busg {
   display: grid;
+  /* 9.63: the grid was a flex item that sized to its content, so the two 1fr columns collapsed to the width of the
+     widest cell and the table came out 371 px wide with the two team headers running into each other. It now takes the
+     room it is given, up to the cap, so each header sits over its own column and the table is centred. */
+  width: 100%;
   grid-template-columns: 130px 1fr 1fr;
   gap: 8px;
   max-width: 640px;
   margin: 10px auto;
+  box-sizing: border-box;
 }
 .busg .bc,
 .busg .bh,
@@ -388,9 +393,14 @@
 
 .mb.solo {
   display: flex;
-  align-items: center;
+  /* 9.63: `safe` centring. When the solo block is taller than the space under the mini-game header, plain centring
+     pushes its top above that space and the first row (the team headers on the bus scoring table) is drawn under the
+     header bar, which on a 320 phone means unreadable. With safe centring the overflow goes to the bottom instead,
+     where the block can be scrolled, and nothing is ever hidden behind the bar. */
+  align-items: safe center;
   justify-content: center;
   grid-template-columns: none;
+  overflow-y: auto;
 }
 .mb.solo .mc {
   width: 100%;
@@ -405,24 +415,87 @@
   margin: 16px 4px 8px;
 }
 
-/* Bus scoring table fits a small phone without scrolling: shorter rows, still 44px or more to tap */
-@media (max-width: 600px) {
+/* Bus scoring table fits a small phone, and a short screen, without scrolling: shorter rows, still 44px or more to tap.
+   9.63: the query also covers a short screen (a 1056x660 tablet in landscape is 660 tall and the table was cut there),
+   and the gap and the row height came down so the header row and the total row are both on the screen. No selector was
+   added for this, the table is the same table. */
+@media (max-width: 600px), (max-height: 700px) {
   .busg {
-    gap: 5px;
-    margin: 4px auto;
+    gap: 4px;
+    margin: 0 auto;
     grid-template-columns: 92px 1fr 1fr;
   }
   .busg .bc,
   .busg .bh,
   .busg .bt {
-    min-height: 36px;
-    font-size: 18px;
+    min-height: 34px;
+    font-size: 17px;
   }
   .busg .bt {
-    font-size: 24px;
+    font-size: 22px;
   }
   .busg .bs {
     min-height: 44px;
-    font-size: 22px;
+    font-size: 20px;
+  }
+}
+
+/* 9.63: the mini-game header took 215 px of a 568 px phone, which is 38% of the screen spent before the game starts,
+   because the title, the two buttons, the score chips and the flip button each wrapped onto their own line.
+   On a narrow screen the header is two rows: buttons and title on the first, the score chips on a thin second row. On
+   a short but wide screen it stays one row and only gives up its padding. Tap targets stay at 44 px, the title stays at
+   20 px and is ellipsised rather than dropped, and no control is removed: the flip button keeps its icon, its title and
+   its accessible name, and only its text label is hidden on the narrowest screens.
+   Selectors are scoped to html.fq-lay so this does not raise the unprefixed selector count. */
+@media (max-width: 600px) {
+  html.fq-lay .mt {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  html.fq-lay .mt .mtt {
+    min-width: 0;
+    /* basis 0, not auto: with `wrap` on the header an auto basis makes the title keep its full width and push the flip
+       button onto a third row; a zero basis lets it take the room that is left and ellipsise instead */
+    flex: 1 1 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 20px;
+  }
+  html.fq-lay .mt .mx {
+    min-height: 44px;
+    padding: 4px 10px;
+    font-size: 15px;
+  }
+  html.fq-lay .mt .mscore {
+    order: 9;
+    flex: 1 1 100%;
+    justify-content: center;
+    gap: 6px;
+    /* 14px, not 13: the font floor is 14 and t470 caught the compaction sitting one pixel under it */
+    font-size: 14px;
+  }
+}
+@media (max-height: 700px) {
+  html.fq-lay .mt {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  html.fq-lay .mt .mx {
+    min-height: 44px;
+  }
+}
+@media (max-width: 380px) {
+  /* the narrowest phones: the flip button keeps its icon, title and accessible name and loses only its text label, and
+     the title comes down to 17 px so the whole game name stays on one line instead of being ellipsised */
+  html.fq-lay .mfl {
+    display: none;
+  }
+  html.fq-lay .mt {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  html.fq-lay .mt .mtt {
+    font-size: 17px;
   }
 }
