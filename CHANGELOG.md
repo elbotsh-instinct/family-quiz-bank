@@ -5,6 +5,29 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.68] - 2026-12-08 (build 968)
+
+### Fixed
+
+- The question text has a 20 px floor. The rule at 41-board-question.css:242 is `max(20px, var(--qtext-fs,
+  clamp(...)))`, so the 15 px type at 360x440 and 375x450 is gone while a question that has to shrink still may.
+- The winner sheet's bottom padding is 10 px, and 6 px under 340 px of width: the 320x568 winner screen is 568 in 568
+  with both tiebreak cards drawn, where it was 572 in 568.
+
+### Changed
+
+- The dead `--fq-cardmax` declarations are deleted, along with the 9.60 comment claiming a measurement the code no
+  longer made and the stale sentence in 18-flow.js. Computed max-height is `none` and the card height is identical to
+  a tenth of a pixel at six sizes before and after.
+
+### Tests
+
+- New t571: geometry assertions with numbers at eight sizes - question text at least 20 px where CSS sets it, a shrunk
+  question never under 16 px, the drawn picture whole with a floor or the chip as the top element, the action bar
+  inside the card, and the winner screen's page no taller than the viewport with both tiebreak cards drawn. Three
+  plants (fs15, picshrink, barout, onecard) each fail it.
+
+
 ## [9.67] - 2026-12-07 (build 967)
 
 ### Changed
