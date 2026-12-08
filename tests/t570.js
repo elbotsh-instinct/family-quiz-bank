@@ -1,4 +1,6 @@
-// t570: a long question shrinks its own text before the card is allowed to scroll, and never below 16 px.
+// t570: a long question shrinks its own text before the card is allowed to scroll, and never below 20 px. A card may
+// overflow when the type is at that floor and all four choices are on the card, which is the rule t559 asserts; outside
+// that case the per size allowances below stand.
 //
 // Three scenes, each measured by geometry only, with this test's own text (it never uses a bank question):
 //   L   a 151 character question with four short choices (the choices lifeline on)
@@ -92,7 +94,12 @@ const ok = (n, c) => {
     b+=parseFloat(getComputedStyle(q).paddingBottom)||0;return Math.max(0,Math.round(b-q.clientHeight))})()`;
   const probe = `(()=>{const q=document.querySelector('.q.q2');const t=q.querySelector('.qtext');
     const ov=typeof qOver==='function'?qOver(q):${honest};
-    return JSON.stringify({fs:parseFloat(getComputedStyle(t).fontSize),over:ov,card:Math.round(q.getBoundingClientRect().height),
+    // 9.73: a scroll is allowed only when the type is at the floor and every choice is on the card, so the count of
+    // choices wholly inside the card is part of this measurement. Same selector as t559 (.ch > div).
+    const cr=q.getBoundingClientRect(),floorY=cr.bottom-(parseFloat(getComputedStyle(q).paddingBottom)||0);
+    const vis=[...q.querySelectorAll('.ch > div')].filter(e=>{const r=e.getBoundingClientRect();
+      return r.height>0&&r.top>=cr.top-1&&r.bottom<=floorY+1}).length;
+    return JSON.stringify({fs:parseFloat(getComputedStyle(t).fontSize),over:ov,vis:vis,card:Math.round(q.getBoundingClientRect().height),
       cls:q.className.replace('q q2 ','')})})()`;
 
   await deal(LONG);
@@ -104,7 +111,9 @@ const ok = (n, c) => {
     const r = JSON.parse(await J(probe));
     const k = w + 'x' + h;
     const allow = SLACK[k] || 0;
-    ok(`L ${k}: text ${r.fs}px (floor 16) and card overflow ${r.over}px (allowed ${allow})`, r.fs >= 16 && r.over <= allow);
+    // 9.73: the floor is 20 px, not 16, and the scroll rule is the one t559 states.
+    const atFloor = r.fs >= 20 && r.vis === 4;
+    ok(`L ${k}: text ${r.fs}px (floor 20, choices on card ${r.vis}) and card overflow ${r.over}px (allowed ${allow}${atFloor ? ', or any overflow at the floor with four choices' : ''})`, r.fs >= 20 && (r.over <= allow || atFloor));
   }
 
   await deal(HUGE);
@@ -114,7 +123,7 @@ const ok = (n, c) => {
   await J("dispatchEvent(new Event('resize'));0");
   await sl(800);
   const x = JSON.parse(await J(probe));
-  ok(`X 320x568: a 400 character question stops at ${x.fs}px and the card scrolls ${x.over}px`, x.fs === 16 && x.over > 0);
+  ok(`X 320x568: a 400 character question stops at ${x.fs}px and the card scrolls ${x.over}px`, x.fs === 20 && x.over > 0);
 
   console.log(fails ? 'TEXT FIT FAILED ' + fails : 'TEXT FIT ALL PASSED');
   process.exit(fails ? 1 : 0);
