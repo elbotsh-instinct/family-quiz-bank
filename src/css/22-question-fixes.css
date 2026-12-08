@@ -18,13 +18,7 @@
   background: linear-gradient(160deg, var(--fq-w08), #ffffff06);
   border: 1px solid var(--fq-w15);
 }
-.lft {
-  font-weight: 800;
-  font-size: 15px;
-  color: var(--gold);
-  margin-bottom: 8px;
-  letter-spacing: 0.3px;
-}
+
 .lfrow {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 340px));
