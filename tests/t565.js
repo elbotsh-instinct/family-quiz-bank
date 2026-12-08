@@ -8,6 +8,19 @@
 // app on its end screen. Then the score is set and the screen is measured.
 // What it cannot prove: a real device, and the confetti or the toast layers.
 const {launch}=require('./cdp.js');
+// 9.75: the page under test comes from argv[2], the way every other test in this suite takes it, and this test proves
+// which page it measured. Before this, the path was a hardcoded absolute path into the author's working tree, so on a box where that
+// file existed the test measured whatever happened to be there, and on a clean box it opened an error page and died with
+// a ReferenceError instead of a verdict. The md5 of the file it was handed is printed with the verdict, and when
+// FQ_PAGE_MD5 is set (check.sh sets it) the run must match it or the test fails before it opens a browser.
+const fs=require('fs'),crypto=require('crypto');
+// 9.75: this is the one test in the six that also takes flags (--size, --full), so the page is the argument that ends
+// in .html rather than strictly argv[2]. check.sh passes it on every call now; before that it passed only --size, which
+// is why this test silently measured the hardcoded path for its whole life.
+const PAGE=(process.argv.slice(2).find(a=>/\.html?$/i.test(a))||'');
+if(!PAGE||!fs.existsSync(PAGE)){console.log('FAIL t565: no page argument ('+(process.argv.slice(2).join(' ')||'none')+')');process.exit(1)}
+const PAGE_MD5=crypto.createHash('md5').update(fs.readFileSync(PAGE)).digest('hex');
+if(process.env.FQ_PAGE_MD5&&process.env.FQ_PAGE_MD5!==PAGE_MD5){console.log('FAIL t565: measured page md5 '+PAGE_MD5+' but the run declared '+process.env.FQ_PAGE_MD5);process.exit(1)}
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 const SIZES0=[[412,915],[412,934],[390,844],[360,640],[320,568],[820,1180],[1920,1080],[1056,660],[915,412]];
@@ -20,7 +33,7 @@ const LONG='الفريق الأحمر الكبير جدا'; // the auditor's nam
 let WHERE='start',CUR=null;
 process.on('uncaughtException',async(e)=>{console.log('FAIL uncaught at '+WHERE+': '+e.message);process.exit(1)});
 (async()=>{
- const b=await launch(412,915,process.env.FQ_PAGE||'/tmp/w/repo/dist/index.html',true);const J=b.ev;CUR=b;await sl(1600);
+ const b=await launch(412,915,PAGE,true);const J=b.ev;CUR=b;await sl(1600);
  await J("document.fonts&&document.fonts.ready?document.fonts.ready.then(()=>1):1");await sl(120);
  await J("window.__skipCount=1;S.names=['"+LONG+"','فريق النجوم'];S.pl=[['"+LONG+"','لاعب 2'],['لاعب 3','لاعب 4']];S.cfg=normCfg({cats:[0,1,2,3,4,5,6],rows:3});bbApply();S.view='setup';start();0");await sl(300);
  // the turn changes after every award, so the next cell is the first unused one for whoever is on turn now
@@ -116,6 +129,6 @@ process.on('uncaughtException',async(e)=>{console.log('FAIL uncaught at '+WHERE+
    await J("detToggle(false);0");await sl(200);
   }
  }
- const verdict=fails?'FAILED '+fails:'END SCREENS ALL PASSED';console.log(verdict);
+ const verdict=fails?'FAILED '+fails:'END SCREENS ALL PASSED (page md5 '+PAGE_MD5+')';console.log(verdict);
  if(_a>0)require('fs').appendFileSync(process.env.FQ_RESULTS||'/tmp/t565.results',process.argv[_a+1]+' '+verdict+'\n');
  process.exit(fails?1:0)})();
