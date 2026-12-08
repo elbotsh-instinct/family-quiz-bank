@@ -1,1 +1,1 @@
-2066  # unprefixed CSS selectors at 9.50, the ceiling. Lowering it is the point; raising it means a new rule landed outside a namespaced file.
+2007  # unprefixed CSS selectors at 9.50, the ceiling. Lowering it is the point; raising it means a new rule landed outside a namespaced file.
