@@ -6,7 +6,7 @@
 import os, sys, zipfile, re, hashlib
 
 out = sys.argv[1]
-SKIP = re.compile(r'(^|/)(dist|node_modules|__pycache__|\.git)(/|$)|\.zip$|\.hex$|fq-bank|final_bank|\.key$|\.DS_Store|(^|/)\.env|\.orig$|\.rej$|\.bak$|~$')
+SKIP = re.compile(r'(^|/)(dist|node_modules|__pycache__|\.git)(/|$)|\.zip$|\.hex$|fq-bank|final_bank|\.key$|\.DS_Store|(^|/)\.env|\.orig$|\.rej$|\.bak$|~$|ARTIFACT-SHA256\.txt$')
 files = []
 for root, dirs, fs in os.walk('.'):
     dirs[:] = [d for d in dirs if d not in ('dist', 'node_modules', '__pycache__', '.git')]
