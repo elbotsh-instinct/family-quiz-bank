@@ -144,6 +144,16 @@ function picNeed(ids) {
   );
 }
 // HTML for the pictures of one question. Fills in the pictures a moment later if they are not ready.
+// 9.69: the chip's thumbnail. The chip is drawn before the picture is loaded, so it starts with no src and is hidden
+// by css until there is one; this copies the url from the picture the row loaded. Nothing else about the chip moves.
+function chipThumb() {
+  try {
+    const t = document.querySelector('.q.q2 .pictap .pthmb');
+    if (!t || t.getAttribute('src')) return;
+    const p = document.querySelector('.q.q2 img.pic');
+    if (p && p.src) t.setAttribute('src', p.src);
+  } catch (e) { diag('23-pictures.js:chipThumb', e); }
+}
 function qPics(q) {
   if (!q || !q.imgs || !q.imgs.length) return '';
   const need = [];
@@ -159,6 +169,7 @@ function qPics(q) {
   setTimeout(() => {
     picNeed(need);
     picFitRetry();
+    chipThumb();
   }, 0);
   return `<div class="pics ${one ? 'one' : 'multi'} n${q.imgs.length}">${parts.join('')}</div>`;
 }
@@ -187,6 +198,20 @@ function picZoom(btn) {
       oz.appendChild(im);
     });
     oz.onclick = () => oz.remove();
+    // 9.69: an explicit close. A tap anywhere closed the overlay already, but the only way to know that is to guess
+    // it: a grandparent holding the tablet sees a picture and no way out. The button is 48x48 with a 44 px minimum,
+    // sits in the overlay's corner, and its tap stops at the button so it closes the same way a backdrop tap does.
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'picozx';
+    x.setAttribute('aria-label', STR('mini.header.close'));
+    x.title = STR('mini.header.close');
+    x.textContent = '✕';
+    x.onclick = (ev) => {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      oz.remove();
+    };
+    oz.appendChild(x);
     document.body.appendChild(oz);
   } catch (e) {}
 }
