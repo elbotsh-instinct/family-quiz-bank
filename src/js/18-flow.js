@@ -554,8 +554,8 @@ function fitCard() {
     // left is the number line going compact, then the text, then the picture, and only then a scroll.
     if (qn && over()) qn.textContent = compactNum(qn.dataset.full);
     // 9.63: the text gives way before the card does. A 151 character question, or four long choices, used to end in
-    // a card that scrolls, so the last choice sat below the fold on a phone. The text shrinks instead, down to 16 px
-    // and no further: a family reads this on a shared tablet and the reader may be a grandparent, so a choice at
+    // a card that scrolls, so the last choice sat below the fold on a phone. The text shrinks instead, down to 20 px
+    // (see the 9.73 note below; it was 16 here and the doc said 20) and no further: a family reads this on a shared tablet and the reader may be a grandparent, so a choice at
     // 12 px is not a choice, it is a squint. Only the text moves. The card, the header, the timer and the bars keep
     // their size, because scaling a block to fit is what drew the winner title at 17 px in 9.62. Whatever still
     // does not fit at 16 px takes the next rung of the ladder.
@@ -577,8 +577,13 @@ function fitCard() {
     // question keep their size and the picture leaves. Taking the text first shrank a picture question's question to
     // 18 px at 360x640 to keep a picture that was about to leave anyway (t559 caught it).
     if (over() && q.querySelector('.pics.one')) q.classList.add('picthumb');
-    if (laid && over()) shrinkText(qtx ? [qtx] : [], overPx, 16);
-    if (laid && over()) shrinkText(chBoxes, overPx, 16);
+    // 9.73: the floor is 20 px, and it is the only floor. 9.63 wrote 16 here and argued for it; the header of
+    // 64-stage-960.css and t559's own assertion both said 20, and the three lived together for days with nothing
+    // forcing them to meet. 20 wins on who reads it: this is played with family, including older people, on phones,
+    // and the text is the one thing on this screen that cannot be traded for fit. A card that scrolls is an
+    // annoyance; 16 px Arabic is a reason to stop playing. The ladder still ends in a scroll, which is the right trade.
+    if (laid && over()) shrinkText(qtx ? [qtx] : [], overPx, 20);
+    if (laid && over()) shrinkText(chBoxes, overPx, 20);
     if (over()) chScroll(chEl, chBoxes, chCnt, overPx);
     if (over()) q.classList.add('cardscroll');
     // 9.61: when the stage is taller than the card, the leftover goes into the four choice boxes first, up to a
