@@ -336,7 +336,11 @@ render();
 // load. The boot now waits for DOMContentLoaded, which is after the last inline script, and a failure prints.
 function bootFirstScreen() {
   try {
-    if (PRE === null && !DISPLAY && !window.__noHome) openHome();
+    // 9.72: the harness flag that used to switch this screen off is gone. It lived in product code: the test
+    // run, so all 65 browser tests started with the first screen closed, and the first screen was broken in every
+    // build since 5 December without a single test seeing it. A test that needs the game started starts it with a
+    // real click on «لعبة جديدة»; nothing may switch this screen off again.
+    if (PRE === null && !DISPLAY) openHome();
     else openSplash();
   } catch (e) {
     diag('19-board-and-turns.js:boot', e);
