@@ -80,7 +80,7 @@ function qView() {
   // it a cell of its own. Laid over the header it cost nothing in height but another element owned the point at
   // its centre, and a tap there never reached it.
   const chip = q.imgs && q.imgs.length
-    ? `<button type="button" class="pictap" data-pid="${E(q.imgs[0])}" aria-label="${STR('pictures.tap')}" title="${STR('pictures.tap')}"><span class="ptx">${STR('pictures.chip')}</span><span class="pty">${STR('pictures.tap')}</span></button>`
+    ? `<button type="button" class="pictap" data-pid="${E(q.imgs[0])}" aria-label="${STR('pictures.tap')}" title="${STR('pictures.tap')}"><img class="pthmb" alt="" aria-hidden="true"><span class="ptx">${STR('pictures.chip')}</span><span class="pty">${STR('pictures.tap')}</span></button>`
     : '';
   h += `<div class="q q2 t${ch === 2 ? 1 - c.team : c.team}"><div class="qtop"><div class="qm"><span class="cb">${CATS[c.cat]}</span><span class="dd" role="img" aria-label="${dnl(c.d)}">${dots}</span><span class="wh">${whoTxt}</span></div><div class="qside"><div class="pts">${ptl(ch ? c.cp : pts())}${c.halved || c.hint ? `<small>${c.halved ? STR('board.choices_suffix') : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? STR('board.hint_suffix') : ''}</small>` : ''}</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="${STR('board.restart_timer')}" title="${STR('board.restart_timer')}" onclick="tStart();paintTimer()">${IRST}</button></div></div></div></div>${chip}<div class="qn2">${STR('flow.progress', {i: Math.min(2 * TOT(), S.log.length + 1), n: 2 * TOT()})}</div><div id="tz" class="tz">${STR('board.time_up')}</div>`;
   if (who) {
@@ -91,7 +91,7 @@ function qView() {
   } else {
     h +=
       (q.ty ? `<div class="tyb">${TYL[q.ty]}</div>` : '') +
-      `<div class="text qtext tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}">${q.q.trim() ? E(q.q) : STR('board.empty_question')}</div>` +
+      `<div class="text qtext tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}">${q.q.trim() ? E(q.q) : ''}</div>` +
       (typeof qPics === 'function' ? qPics(q) : '') +
       (q.it && q.it.length
         ? `<div class="its">${q.it.map((x, i) => `<span>${q.ty === 'ord' ? '' : ''}${E(x)}</span>`).join('')}</div>`
