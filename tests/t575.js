@@ -7,14 +7,22 @@
 // and never clipped by the name's own box. The long name is cut at phone widths and only just fits at 820, so the
 // "it really is too long" check runs where the box is narrow and a final line proves a cut happened somewhere. The badge is hidden below 600 px by a rule that predates this work, so its position is
 // asserted only where it is drawn (820).
+// 9.73: the name gets two lines and a hard clamp at two. The longest name the input allows (24 characters) is measured
+// whole at every supported width: whole means two line boxes or fewer AND no horizontal overflow, because a single
+// nowrap line would otherwise pass a line count of 1 while the text ran off the box. A 60 character name at 320 proves
+// the clamp: the text needs 6 or 7 line boxes and the box shows two.
 // What it cannot prove: that the name reads well to a native reader at every length, and that no other theme draws
 // the card differently. It measures the boxes, not the beauty.
 const {launch}=require('./cdp.js');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0,sawCut=false;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 const LONG='فريق نجوم الصعيد الأحمر الكبير';
+// 9.73: the input cap is 24 characters, and two lines hold that at every supported width, so this name is the one
+// that must never be clipped. The longer LONG above is the clamp case: it may stop at two lines and ellipsise.
+const N24='الفريق الأول الأسطوري';
 const SHORT='فريق الصقور';
-const SIZES=[[320,568],[360,640],[390,844],[412,915],[820,1180]];
+const {sizes}=require('./sizes.js'); // the shared list, see tests/sizes.js
+const SIZES=sizes(process.argv);
 const MEASURE=`(()=>{const out=[];
   const R=e=>e?e.getBoundingClientRect():null;
   document.querySelectorAll('.team').forEach((tm,i)=>{
@@ -27,6 +35,11 @@ const MEASURE=`(()=>{const out=[];
       bdi:b?[b.left,b.right]:null,sc:s?[s.left,s.right]:null,yt:y?[y.left,y.right]:null,
       ytShown:!!(yt&&ycs.display!=='none'&&y.width>0&&y.height>0),
       sw:bdi?bdi.scrollWidth:0,cw:bdi?bdi.clientWidth:0,ov:cs?cs.textOverflow:'',
+      sh:bdi?bdi.scrollHeight:0,chh:bdi?bdi.clientHeight:0,
+      // 9.73: the line boxes the text needs, counted whether or not the clamp hides them. scrollHeight cannot answer
+      // this: the glyph box of this Arabic face is taller than its line height (2.9 px over on each side at 15 px), so a
+      // two line name reports 49 px of scroll height in a 47 px box with nothing clipped. The line count is the rule.
+      ln:(()=>{if(!bdi)return 0;const rg=document.createRange();rg.selectNodeContents(bdi);return rg.getClientRects().length})(),
       nmHasYt:!!(nm&&yt&&nm.contains(yt))});
   });
   return JSON.stringify({vw:innerWidth,vh:innerHeight,cards:out})})()`;
@@ -53,7 +66,6 @@ const MEASURE=`(()=>{const out=[];
     ok(at+': the name never covers the score (name '+Math.round(c.bdi[0])+'..'+Math.round(c.bdi[1])+', score '+Math.round(c.sc[0])+'..'+Math.round(c.sc[1])+')',c.bdi[1]<=c.sc[0]+0.5||c.bdi[0]>=c.sc[1]-0.5);
     const cut=c.sw>c.cw+1;
     ok(at+': a name that does not fit is cut with an ellipsis ('+(cut?'cut, text-overflow '+c.ov:'whole, '+c.sw+' in '+c.cw)+')',!cut||c.ov==='ellipsis');
-    if(!c.i&&W<=412)ok(at+': the long name really is too long for its box at this size',cut);
     if(!c.i&&cut)sawCut=true;
     else ok(at+': the short name is shown whole',!cut);
     if(c.ytShown){
@@ -64,9 +76,26 @@ const MEASURE=`(()=>{const out=[];
     }
    });
    if(M.cards.length===2)ok(tag+': the two cards do not overlap',M.cards[0].team[1]<=M.cards[1].team[0]+0.5||M.cards[1].team[1]<=M.cards[0].team[0]+0.5);
+   // 9.73: a 24 character name is the longest the input allows, and two lines hold it at every supported width, so it
+   // is never clipped. This is the assertion that the two-line rule exists for: before it, two teams whose names shared
+   // their opening words were indistinguishable on the label that says whose turn it is.
+   await J("S.names=["+JSON.stringify(N24)+","+JSON.stringify(SHORT)+"];S.turn=0;render();0");await sl(400);
+   const M24=JSON.parse(await J(MEASURE)),c24=M24.cards[0];
+   const whole24=!!c24&&c24.ln<=2&&c24.sw<=c24.cw+1;
+   ok(tag+': a 24 character team name is shown whole ('+(whole24?'whole':'not whole')+', '+c24.ln+' line(s), '+c24.sw+' wide in '+c24.cw+')',whole24);
+   // 9.73: and the clamp is what stops a name that cannot fit in two lines from pushing the card around. A 60 character
+   // name is rendered at the narrowest supported width only: it must stop at two lines and ellipsise there.
+   if(W<=320){
+     const VN='الفريق الأول الأسطوري الكبير جدا والصغير كمان واللي ماحدش يعرفه';
+     await J("S.names=["+JSON.stringify(VN)+","+JSON.stringify(SHORT)+"];S.turn=0;render();0");await sl(400);
+     const MV=JSON.parse(await J(MEASURE)),cv=MV.cards[0];
+     const lh=JSON.parse(await J("(()=>{const b=document.querySelector('.team .nm bdi');const cs=getComputedStyle(b);return JSON.stringify({lh:parseFloat(cs.lineHeight)||0,h:b.getBoundingClientRect().height})})()"));
+     ok(tag+': a 60 character name stops at two lines and ellipsises ('+(cv.ln>2&&cv.sh>cv.chh+1?'clamped':'not clamped')+', '+cv.ln+' lines in a box '+(lh.h?Math.round(lh.h):0)+' px, line '+(lh.lh?Math.round(lh.lh):0)+' px)',cv.ln>2&&cv.sh>cv.chh+1&&lh.lh>0&&lh.h<=lh.lh*2.3);
+   }
    if(W<=412)ok(tag+': the badge is hidden on a phone as the older rule says',!M.cards.some((c)=>c.ytShown));
   }
   b.close();
  }
- ok('a team name long enough for its box was cut with an ellipsis at some size',sawCut);
+ // 9.73: the old final assertion here required some size to cut the long name with an ellipsis. Two lines hold that
+ // name everywhere now, which is the point of the change, so the clamp is exercised directly above instead.
  console.log(fails?'TEAM CARD FAILED '+fails:'TEAM CARD ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL t575 crashed: '+((e&&e.message)||e));process.exit(1)});
