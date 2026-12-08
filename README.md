@@ -2,6 +2,18 @@
 
 Offline Arabic (RTL) quiz game for one shared tablet, two teams. The game is **one HTML file** (`index.html`) on purpose: the service worker, the in-game update button, offline use and the Android app's bundled copy all depend on that.
 
+## Supported screens
+
+The game is built for the shared tablet it is played on, and it claims a range rather than every screen there is:
+
+**320 to 1200 px wide, 440 to 1180 px tall.** Everything inside that range must pass every screen test, and the tests
+measure both corners of it (320x440 and 1200x1180) plus the phones and the tablet the family actually plays on. Nothing
+outside the range is claimed. Below 320 px wide the question card is not supported and will not be fixed: that is a
+decision, not an oversight, and it is written here so a future reader knows it was made.
+
+The tested sizes live in `tests/sizes.js`, in one place, and every test that renders a screen takes its list from there,
+so a screen cannot quietly opt out of a size by keeping a private list.
+
 ## What it does
 
 - Two teams, one shared screen. The tablet is passed around, so the game never assumes one person is holding it.
