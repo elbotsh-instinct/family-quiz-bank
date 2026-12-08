@@ -15,7 +15,7 @@
 // Why this test exists at all: t571 asked about a picture question at these sizes and was green while the picture was
 // 0x0 on 320x568, because at 320 the app takes the chip path and t571 measured the chip, not a drawn image. The test
 // was asking a different question than the one we believed it asked, the same way every test in the tree ran with
-// window.__noHome=1 and never saw the home screen. A green line only means what the test actually measured.
+// a flag that switched the first screen off, and never saw the home screen. A green line only means what the test actually measured.
 //
 // What it cannot prove: a real bank picture's file size or ratio (this one is 400x300), how a real phone's font changes
 // the room above the card, whether the overlay is readable to a person, or any size not listed.
@@ -26,7 +26,7 @@
 //   FQ_PLANT=noopen     stops the chip's tap from opening the overlay                -> SHORT fails
 //
 //   node t573.js <dist/index.html>
-process.env.HOME_ON = '1';
+// 9.72: no switch needed, see the note in t572.
 const { launch: launch0 } = require('./cdp.js');
 const launch = async (...a) => {
   for (let i = 0; i < 4; i++) {
