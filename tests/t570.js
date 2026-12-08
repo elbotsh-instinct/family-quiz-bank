@@ -1,6 +1,10 @@
 // t570: a long question shrinks its own text before the card is allowed to scroll, and never below 20 px. A card may
-// overflow when the type is at that floor and all four choices are on the card, which is the rule t559 asserts; outside
-// that case the per size allowances below stand.
+// overflow when the type is at that floor and all four choices are on the card, which is the rule t559 asserts, but
+// only up to the per size ceiling in ATFLOOR below. Those ceilings are measured, not guessed: 31 px at 320x568 and
+// 16 px at 915x412 on the 9.74 tree, plus 4 px of headroom for a different font's line breaking, and 0 at every other
+// size, where the card does not overflow at all. The escape used to allow ANY overflow at the floor with four choices,
+// which is no bound at all: with the 66fbe46 measure planted, all nine L checks passed under the old line and all nine
+// fail under this one.
 //
 // Three scenes, each measured by geometry only, with this test's own text (it never uses a bank question):
 //   L   a 151 character question with four short choices (the choices lifeline on)
@@ -23,9 +27,10 @@
 // cannot prove: how a real phone's font lays Arabic out, or any size not in the list.
 //
 // The two accepted leftovers, so the next round does not reopen them (ruled on 2026-12-07): 915x412 may overflow up
-// to 8 px with the longest question at the floor, and a four-choice ordering question may still scroll the card at
-// 320x568 where the choices column cannot become a list. Both scroll, both are single-question edge cases at sizes
-// this game is not played at.
+// to 8 px with the longest question at the floor (and up to 20 px while the type is at the floor with four choices on
+// the card), and a four-choice ordering question may still scroll the card at 320x568 where the choices column cannot
+// become a list (up to 35 px in the same state). Both scroll, both are single-question edge cases at sizes this game
+// is not played at, and both are ceilings now rather than open doors.
 //
 //   node t570.js <dist/index.html>
 const {launch: launch0} = require('./cdp.js');
@@ -64,6 +69,10 @@ const SIZES = [
 ];
 // the accepted residual at 915x412 (short landscape, longest question, at the floor)
 const SLACK = { '915x412': 8 };
+// 9.74: the ceiling for the at-the-floor-with-four-choices escape, per size. Measured on dbd5722: 31 px at 320x568,
+// 16 px at 915x412, 0 at the other seven. The 4 px is headroom, not slack for a new defect: the plant below fails
+// every L check by 8 px or more against these numbers.
+const ATFLOOR = { '320x568': 35, '915x412': 20 };
 let fails = 0;
 const ok = (n, c) => {
   console.log((c ? 'PASS ' : 'FAIL ') + n);
@@ -112,8 +121,11 @@ const ok = (n, c) => {
     const k = w + 'x' + h;
     const allow = SLACK[k] || 0;
     // 9.73: the floor is 20 px, not 16, and the scroll rule is the one t559 states.
+    // 9.74: and that rule has a ceiling now. At the floor with four choices the card may pass `allow` only up to
+    // ATFLOOR[k]; everywhere else ATFLOOR has no entry and the plain allowance stands.
     const atFloor = r.fs >= 20 && r.vis === 4;
-    ok(`L ${k}: text ${r.fs}px (floor 20, choices on card ${r.vis}) and card overflow ${r.over}px (allowed ${allow}${atFloor ? ', or any overflow at the floor with four choices' : ''})`, r.fs >= 20 && (r.over <= allow || atFloor));
+    const cap = Math.max(allow, atFloor ? (ATFLOOR[k] || 0) : 0);
+    ok(`L ${k}: text ${r.fs}px (floor 20, choices on card ${r.vis}) and card overflow ${r.over}px (allowed ${cap}${atFloor && cap > allow ? ', the at-the-floor ceiling with four choices' : ''})`, r.fs >= 20 && r.over <= cap);
   }
 
   await deal(HUGE);
