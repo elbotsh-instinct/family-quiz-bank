@@ -12,11 +12,16 @@
 // What this proves: the geometry at the sizes listed, with this test's own text and pictures. What it cannot
 // prove: how a real phone's font lays the text out, and any size not in the list. It never uses a bank question.
 //
-// This test carries a longer limit than the others (200 s in check.sh, 220 s in gate.sh instead of 110): it opens a browser
-// for each of seven screen sizes, twice, and the sizes cannot run at the same time on a one-CPU machine (tried; they starve).
+// One browser, N pages, one size at a time. The default here is a single browser for the whole run, and for each size a
+// fresh browser context and a fresh page inside it, never the same page reloaded: if saved game state or the DOM carried
+// from 320 to 360 the test would be measuring a sequence of sizes rather than a size, and the numbers would be worthless.
+// The reason for sharing the browser is the machine: this box has 2 GB of RAM and one CPU, and the fourteen launches this
+// test used to do ended with a browser whose debugging port stopped answering (the harness heartbeat reported it three
+// times in the gate while the same test passed standalone). The launch count was never the coverage; the fresh context
+// per size is. This test still carries a longer limit than the others (200 s in check.sh, 220 s in gate.sh instead of 110).
 //
 //   node t559.js <dist/index.html> [sizes-json]        FQ_SHOTS=1 also writes a screenshot per size
-const {launch:launch0}=require('./cdp.js');
+const {launch:launch0,launchBrowser}=require('./cdp.js');
 // a browser that is slow to start must not look like a layout failure: retry the launch, never the measurement
 const launch=async(...a)=>{for(let i=0;i<4;i++){try{return await launch0(...a)}catch(e){await new Promise(r=>setTimeout(r,1500))}}return launch0(...a)};const SD=require('os').tmpdir()+'/fqshots';const {execSync,spawn}=require('child_process');
 const fs=require('fs');const net=require('net');
@@ -131,6 +136,10 @@ const M=async(J)=>{for(let i=0;i<50;i++){if(await J(ANIM)===0)break;await sl(100
  return r};
 const mk=(pic,plain,short)=>`(()=>{
   window.__skipCount=1;window.__e='';window.onerror=(m)=>{window.__e+=m+';'};
+  // 9.72: the harness no longer hides the first screen, so the game is started the way a person starts it: one real
+  // click on «لعبة جديدة» in the home menu, which closes the home screen and puts the app on setup. Without it the
+  // home screen stays in the page and the question card is measured inside a taller page.
+  (()=>{const b=[...document.querySelectorAll("#home button")].find(x=>/لعبة جديدة/.test(x.textContent||""));if(b)b.click();})();
   sample();S.names=['فريق الصقور','فريق النمور'];start();
   const q=S.bank[S.turn][0][0];
   q.q=${JSON.stringify(short?'سؤال قصير':'سؤال تجريبي للقياس فيه كلام طويل شوية عشان نشوف السؤال بياخد كام سطر على الموبايل')};
@@ -146,7 +155,7 @@ const mk=(pic,plain,short)=>`(()=>{
   const up=async()=>{for(let i=0;i<50;i++){try{const r=await fetch('http://127.0.0.1:'+PORT+'/index.html');if(r.ok)return true}catch(e){}await sl(200)}return false};
   if(!await up()){console.log('FAIL t559 local server did not start on port '+PORT);process.exit(1)}
   const runSize=async([W,H])=>{
-    const b=await launch(W,H,'http://127.0.0.1:'+PORT+'/index.html',W<1000);
+    const b=await BR.page(W,H,'http://127.0.0.1:'+PORT+'/index.html',W<1000);
     const J=b.ev;await sl(600);
     await J(mk(false));await sl(900);await J(CLEAR);await sl(120);
     const qm=await M(J);
@@ -214,7 +223,8 @@ const mk=(pic,plain,short)=>`(()=>{
     b.close();
   };
   const runHome=async([W,H])=>{
-    const hb=await launch(W,H,'http://127.0.0.1:'+PORT+'/index.html',W<1000);
+    process.env.KEEP_HOME='1'; // this part measures the first screen itself, so the harness must not click it away
+    const hb=await BR.page(W,H,'http://127.0.0.1:'+PORT+'/index.html',W<1000);
     await sl(1200);await hb.ev('openHome();0');await sl(1200);
     const hm=JSON.parse(await hb.ev(`(()=>{
       const side=document.querySelector('.hside');
@@ -229,10 +239,13 @@ const mk=(pic,plain,short)=>`(()=>{
     ok(W+'x'+H+': home side column has no sideways scroll',hm.hx===0&&hm.docX===0);
     ok(W+'x'+H+': no home label wraps past two lines',hm.wrap===0);
     hb.close();
+    delete process.env.KEEP_HOME;
   };
   // Sequential on purpose. Running the sizes at the same time was tried: this machine has one CPU, the browsers
   // starve each other, and sizes never finished. Each size is a main run and then a home run; the home launches
   // need the HOME_ON switch, set around them only.
-  for(const sz of SIZES){await runSize(sz);process.env.HOME_ON='1';try{await runHome(sz)}finally{delete process.env.HOME_ON}}
+  const BR=await launchBrowser();
+  for(const sz of SIZES){await runSize(sz);await runHome(sz)}
+  await BR.close();
   srv.kill();console.log(fails?'FAILED '+fails:'ALL PASSED');process.exit(fails?1:0)
 })().catch(e=>{console.log('FAIL t559 crashed: '+((e&&e.message)||e));process.exit(1)});
