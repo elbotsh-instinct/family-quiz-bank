@@ -1,7 +1,11 @@
 // Two questions with the same answer must not sit on one board (9.52), without ever emptying a cell.
-// bbApply fills each pool from a shuffled list; the list is now ordered so that distinct answers come
-// first, and the skipped same-answer items are only used when the pool cannot avoid it. This test proves
-// the normalisation, the greedy order, and the starvation case, with my own test text only.
+// bbApply fills each pool from a shuffled list; the list is ordered so that distinct answers come first, and
+// a same-answer item is only used when the pool cannot avoid it. This test proves the normalisation, the
+// greedy order, and the starvation case, with my own test text only.
+// 9.70: the spread now plans every pool before it places anything and backfills a short cell from another
+// level or category, so a fixture that fills only one level no longer describes a roomy board: the other
+// levels borrow from it and force repeats. Every fixture here therefore fills all three levels, and what it
+// proves is stated at the assertion. A board that cannot fill at all is t574's case, not this file's.
 const {launch}=require('./cdp.js');
 (async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
  const b=await launch(1280,800,process.argv[2],true);const J=b.ev;await sl(1500);
@@ -31,12 +35,12 @@ const {launch}=require('./cdp.js');
 
  // a small bank of my own: two pairs share an answer, four answers are distinct
  const mk=(q,a)=>({q:q,ch:['خيار ألف','خيار باء','خيار جيم','خيار دال'],a:a,hint:'',ty:'',it:[],clues:['','',''],ex:'',imgs:[]});
- const run=async(items,rows)=>JSON.parse(await J(`(()=>{
+ const run=async(tiers,rows)=>JSON.parse(await J(`(()=>{
    const mk=(q,a)=>({q:q,ch:['خيار ألف','خيار باء','خيار جيم','خيار دال'],a:a,hint:'',ty:'',it:[],clues:['','',''],ex:'',imgs:[]});
-   const items=${JSON.stringify(items)}.map(x=>mk(x[0],x[1]));
+   const T=${JSON.stringify(tiers)};const tiers={};for(const k in T)tiers[k]=T[k].map(x=>mk(x[0],x[1]));
    S.bank=[0,1].map(()=>CATS.map(()=>Array(NRMAX).fill(null)));
    setRows(${rows});
-   BB.snap={version:'test',cats:[{name:CATS[ACT()[0]],easy:items,medium:[],hard:[]}]};
+   BB.snap={version:'test',cats:[{name:CATS[ACT()[0]],easy:tiers.easy,medium:tiers.medium,hard:tiers.hard}]};
    BB.msg='';bbApply();
    const c=ACT()[0];const cells=[];const seen=[];
    [0,1].forEach(t=>{for(let d=0;d<NR();d++){const q=S.bank[t][c][d];
@@ -47,25 +51,30 @@ const {launch}=require('./cdp.js');
    return JSON.stringify({cells:cells.length,alts:seen.length,dup:dup,msg:BB.msg})
  })()`));
 
+
+ // one list per level; answers carry the level's name so two levels never share an answer by accident
+ const tiered=(answers,per)=>{const o={};['easy','medium','hard'].forEach(k=>{o[k]=[];for(let i=0;i<per;i++)o[k].push(['سؤال '+k+' '+(i+1),answers[i%answers.length]+' '+k])});return o};
  // B: a roomy pool places distinct answers first, mains and alternates together
- const roomy=await run([['سؤال أول','جواب ألف'],['سؤال تاني','جواب ألف '],['سؤال تالت','جواب باء'],['سؤال رابع','جواب باء'],['سؤال خامس','جواب جيم'],['سؤال سادس','جواب دال'],['سؤال سابع','جواب هاء'],['سؤال تامن','جواب واو']],3);
- ok('a roomy pool fills every cell',roomy.cells>0);
+ const roomy=await run(tiered(['جواب ألف','جواب باء','جواب جيم','جواب دال','جواب هاء','جواب واو'],6),3);
+ ok('a roomy pool fills every cell',roomy.cells===6&&roomy.alts===6);
  ok('a roomy pool places no two items with the same answer on one board',roomy.dup===0);
 
  // C: a starved pool (two distinct answers, like a verdict topic) still fills every cell
- const starved=await run([['سؤال أول','جواب صح'],['سؤال تاني','جواب غلط'],['سؤال تالت','جواب صح'],['سؤال رابع','جواب غلط'],['سؤال خامس','جواب صح'],['سؤال سادس','جواب غلط'],['سؤال سابع','جواب صح'],['سؤال تامن','جواب غلط']],7);
- ok('a starved pool fills every cell of its tier',starved.cells===6);
+ const starved=await run(tiered(['جواب صح','جواب غلط'],6),3);
+ ok('a starved pool fills every cell of its tier',starved.cells===6&&starved.alts===6);
  ok('a starved pool is allowed to repeat answers',starved.dup>0);
 
  // D2: a pair that crosses two topics is still kept apart
  const cross=JSON.parse(await J(`(()=>{
    const mk=(q,a)=>({q:q,ch:['خيار ألف','خيار باء','خيار جيم','خيار دال'],a:a,hint:'',ty:'',it:[],clues:['','',''],ex:'',imgs:[]});
    const c1=ACT()[0],c2=ACT()[1];
-   const a1=['جواب مشترك','جواب ألف','جواب باء','جواب جيم','جواب دال','جواب هاء'].map((a,i)=>mk('سؤال أول '+i,a));
-   const a2=['جواب مشترك','جواب واو','جواب زاي','جواب حاء','جواب طاء','جواب ياء'].map((a,i)=>mk('سؤال تاني '+i,a));
+   const lv=(tag,shared)=>{const o={};['easy','medium','hard'].forEach((k,li)=>{
+     const arr=['جواب مشترك','جواب ألف','جواب باء','جواب جيم','جواب دال','جواب هاء'].map((a,ii)=>mk('سؤال '+tag+' '+k+' '+(ii+1),(ii===0?shared:a)+' '+tag+' '+k));
+     o[k]=arr});return o};
+   const A=lv('أول','جواب مشترك'),B=lv('تاني','جواب مشترك');
    S.bank=[0,1].map(()=>CATS.map(()=>Array(NRMAX).fill(null)));
    setRows(3);
-   BB.snap={version:'test',cats:[{name:CATS[c1],easy:a1,medium:[],hard:[]},{name:CATS[c2],easy:a2,medium:[],hard:[]}]};
+   BB.snap={version:'test',cats:[{name:CATS[c1],easy:A.easy,medium:A.medium,hard:A.hard},{name:CATS[c2],easy:B.easy,medium:B.medium,hard:B.hard}]};
    BB.msg='';bbApply();
    const all=[];
    [0,1].forEach(t=>[c1,c2].forEach(c=>{for(let d=0;d<NR();d++){const q=S.bank[t][c][d];
@@ -84,8 +93,8 @@ const {launch}=require('./cdp.js');
  ok('no answer repeats anywhere on a board with room',cross.dup===0&&cross.placed>=8);
 
  // D: the same pool with enough distinct answers does not repeat
- const mixed=await run([['سؤال أول','جواب صح'],['سؤال تاني','جواب غلط'],['سؤال تالت','جواب جيم'],['سؤال رابع','جواب دال'],['سؤال خامس','جواب هاء'],['سؤال سادس','جواب واو'],['سؤال سابع','جواب زاي'],['سؤال تامن','جواب حاء']],7);
- ok('with enough distinct answers a board never repeats one',mixed.dup===0&&mixed.cells>0);
+ const mixed=await run(tiered(['جواب صح','جواب غلط','جواب جيم','جواب دال','جواب هاء','جواب واو','جواب زاي','جواب حاء'],8),3);
+ ok('with enough distinct answers a board never repeats one',mixed.dup===0&&mixed.cells===6);
 
  ok('no page errors',await J("(window.__e||'')===''"));
  b.close();console.log(fails?'FAILED '+fails:'ANSWER DEDUPE ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL t534 crashed: '+((e&&e.message)||e));const st=String((e&&e.stack)||'').split('\n').slice(0,8).join('\n');if(st)console.log(st);process.exit(1)});
