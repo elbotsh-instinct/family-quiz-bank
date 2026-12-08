@@ -98,10 +98,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   cursor: pointer;
   transition: transform 0.12s;
 }
-.fpri:active,
-.fsec:active,
-.fcard:active,
-.fchip:active {
+.fpri:active,.fsec:active,.fcard:active{
   transform: scale(0.98);
 }
 .fpri.dim {
@@ -188,37 +185,13 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   color: var(--mut);
 }
 
-.fchip {
-  min-height: 56px;
-  padding: 0 18px 0 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  border: 2px solid var(--line);
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--txt);
-  font-size: clamp(17px, 2.6vw, 21px);
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    transform 0.12s,
-    background-color 0.2s;
-}
 
-.fchip.on {
-  border-color: var(--gold);
-  background: #e3a8571f;
-}
 
-.fchip:disabled {
-  opacity: 0.35;
-}
 
-.fcount b {
-  color: var(--gold);
-  font-size: 22px;
-}
+
+
+
+
 .flink {
   align-self: flex-start;
   background: none;
@@ -467,12 +440,8 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
     transform: translate(-8px, -170px);
   }
 }
-.hscene .stars circle {
-  animation: htw 4s ease-in-out infinite;
-}
-.hscene .stars circle:nth-child(2n) {
-  animation-delay: -2s;
-}
+
+
 @keyframes htw {
   50% {
     opacity: 0.25;
@@ -526,22 +495,9 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   font-size: 15px;
   font-weight: 400;
 }
-.hnum {
-  min-width: 28px;
-  text-align: center;
-  font-size: 22px;
-}
-.hdet {
-  display: block;
-  padding: 6px 18px;
-}
-.hdet summary {
-  min-height: 56px;
-  display: flex;
-  align-items: center;
-  font-weight: 700;
-  cursor: pointer;
-}
+
+
+
 .hbtns2 {
   display: flex;
   flex-wrap: wrap;
@@ -607,8 +563,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   .hlr {
     font-size: 28px;
   }
-  .hdoc,
-  .hset {
+  .hdoc{
     font-size: 22px;
   }
 }
@@ -708,10 +663,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
 .fref:disabled {
   opacity: 0.5;
 }
-.hset.col2 {
-  flex-direction: column;
-  align-items: flex-start;
-}
+
 @media (max-width: 600px) {
   body:has(.q) .top {
     grid-template-columns: 1fr 1fr;
