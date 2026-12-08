@@ -132,6 +132,30 @@ html.fq-lay .picoz {
   padding: 18px;
   background: rgba(0, 0, 0, 0.85);
 }
+/* 9.69: the overlay's close button. Fixed to the overlay's corner so a scrolling overlay keeps it in reach, 48x48
+   (44 px minimum) so it is a real tap target on the smallest phone, and painted on the dark backdrop in the paper
+   colour rather than a hex literal, because a new hex in this file fails hexcheck. */
+html.fq-lay .picoz .picozx {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  inset-inline-start: 10px;
+  width: 48px;
+  height: 48px;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 2px solid var(--fq-paper);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--fq-paper);
+  font-size: 22px;
+  line-height: 1;
+  z-index: 2;
+  cursor: pointer;
+}
 html.fq-lay .picoz img {
   max-width: 100%;
   max-height: 100%;
@@ -240,7 +264,9 @@ html.fq-lay[data-view='q'] .q.q2 {
     height: 44px;
     padding: 0 4px;
     gap: 4px;
-    font-size: 11px;
+    /* 9.69: 12 px, the smallest size the app uses for a word a person has to read. It was 11, under the app's own
+       12 px minimum, and the word «صورة» was the one thing on a 320 px phone that was smaller than that. */
+    font-size: 12px;
     justify-content: center;
   }
   /* the chip keeps its word on a phone: a picture glyph alone reads as decoration, and the point of the chip is
@@ -390,6 +416,43 @@ html.fq-lay[data-view='q'] .q.q2 {
   }
   html.fq-lay[data-view='q'] .q.q2 .pictap[class] .pty {
     display: none;
+  }
+  /* 9.69: the chip shows the picture itself. A word «صورة» tells a player there is a button; a thumbnail tells them
+     there is a picture behind it, which is the whole point of the chip on a short stage. The thumbnail is hidden
+     until it has a url (the picture loads after the chip is drawn), and when it does, the word and the glyph step
+     aside and the thumbnail takes the face of the 64x44 chip. The button keeps its 64x44 tap area and its label. */
+  html.fq-lay[data-view='q'] .q.q2 .pictap[class] .pthmb {
+    display: none;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .pictap[class] .pthmb[src] {
+    display: block;
+    width: 56px;
+    height: 36px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .pictap[class]:has(.pthmb[src]) .ptx,
+  html.fq-lay[data-view='q'] .q.q2 .pictap[class]:has(.pthmb[src])::before {
+    display: none;
+  }
+  /* 9.69: the magnifier. With the word gone the chip is a coloured rectangle, and a flat or pale picture reads as
+     decoration rather than as something that opens. A 10x10 lens in the chip's corner, drawn white with a dark
+     shadow so it survives any picture underneath, says "this opens". It sits inside the 56x36 thumbnail's corner
+     and takes no room from it; nothing is hidden by overflow because the chip does not clip. */
+  html.fq-lay[data-view='q'] .q.q2 .pictap[class]:has(.pthmb[src]) {
+    position: relative;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .pictap[class]:has(.pthmb[src])::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    inset-inline-end: 6px;
+    width: 10px;
+    height: 10px;
+    background: no-repeat center / 10px 10px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='4' cy='4' r='3' fill='none' stroke='white' stroke-width='1.4'/%3E%3Cpath d='M6.4 6.4L9 9' stroke='white' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.85));
+    pointer-events: none;
   }
 }
 
