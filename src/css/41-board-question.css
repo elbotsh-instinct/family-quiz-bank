@@ -40,8 +40,17 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .team
   gap: 8px;
 }
 .team .nm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: clamp(15px, 2.2vmin, 24px);
   font-weight: 800;
+  min-width: 0;
+  overflow: visible;
+}
+/* 9.72: the name text is the only thing that clips, and it clips inside the card. The badge and the streak chip are
+   siblings in the same row, so a long name can never take them with it. */
+.team .nm bdi {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -213,12 +222,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .q {
   display: flex;
   flex-direction: column;
 }
-.q .qhead {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: nowrap;
-}
+
 .q .meta {
   font-size: clamp(14px, 2vmin, 20px);
   white-space: nowrap;
@@ -274,9 +278,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .q {
 .lfp {
   margin: 6px 0;
 }
-.lfp .lft {
-  display: none;
-}
+
 .lfrow {
   display: flex;
   gap: 10px;
@@ -393,19 +395,12 @@ html[data-light] .q .box.answer.rev {
 }
 
 @media (max-width: 600px) {
-  .q .qhead {
-    flex-wrap: wrap;
-  }
-  .q .qmid {
-    order: 3;
-    flex: 1 1 100%;
-  }
+  
+  
   .q .tw2 {
     order: 1;
   }
-  .q .qsp {
-    display: none;
-  }
+  
   .q .meta {
     white-space: normal;
     font-size: 14px;
@@ -478,9 +473,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .q {
   .q .text {
     min-height: clamp(150px, 27vh, 60vh);
   }
-  .q .qhead {
-    margin-bottom: 0;
-  }
+  
   .tw2 {
     display: flex;
     align-items: center;
@@ -733,3 +726,4 @@ html[data-light] #app .over.res .final {
    42-question-r4.css sets --qtext-fs inside its max-height 760 block. 9.59 also caps the size by 5.2vh: at
    1920x1080 the old clamp gave 80 px and the question alone took 504 px of the card, which is what pushed the
    fourth choice off the screen there.
+*/
