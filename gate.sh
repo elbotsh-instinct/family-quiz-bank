@@ -34,7 +34,30 @@ SZ=${FQ_GROUP_SIZE:-1}  # one test per check.sh call by default: see the note be
 # A group timeout shorter than a test's own timeout turns a passing test into a TIMEOUT: t548 takes about 130 s
 # and t561 about 120 s, so the group cap is 200 s. The 110 s default is what made both look like tests that could
 # not run.
-TMO=${FQ_GROUP_TIMEOUT:-200}
+TMO=${FQ_GROUP_TIMEOUT:-280}  # 9.72: above t559's own 260 s cap, see the note in check.sh
+# 9.72: a box that is already poisoned produces a mysterious timeout forty groups in, and the whole run's numbers
+# become worthless (the heartbeat in cdp.js now names that case when it happens). This refuses to start instead.
+# The zombie line is a warning, not a refusal, unless it approaches the kernel's own pid ceiling: zombies hold a pid
+# slot each and nothing else, and pid_max on this box is 262144, so a few thousand of them are noise while a hundred
+# thousand would stop every fork. Memory and /tmp are refusals: those two break a build or a capture silently.
+preflight(){
+  local z free_mb tmp_mb disk_free pidmax bad=0
+  z=$(ps -eo stat= 2>/dev/null | grep -c '^Z')
+  free_mb=$(free -m 2>/dev/null | awk '/^Mem:/{print $7}')
+  # 9.72: /tmp lives on the root filesystem here, so 'df /tmp' reports the whole disk's usage and not /tmp's. The
+  # guard measures /tmp's own size with du and the filesystem's free space separately, because the two failures are
+  # different: a full disk corrupts a build, a bloated /tmp is the harness leaving things behind.
+  tmp_mb=$(du -sm /tmp 2>/dev/null | awk '{print $1}')
+  disk_free=$(df -m /tmp 2>/dev/null | awk 'NR==2{print $4}')
+  pidmax=$(cat /proc/sys/kernel/pid_max 2>/dev/null || echo 32768)
+  [ "${z:-0}" -gt $((pidmax / 4)) ] && { echo "PREFLIGHT FAIL: ${z} zombie processes, a quarter of pid_max ($pidmax)"; bad=1; }
+  [ "${free_mb:-0}" -lt 300 ] && { echo "PREFLIGHT FAIL: ${free_mb} MB of memory available (floor 300)"; bad=1; }
+  [ "${tmp_mb:-0}" -gt 6000 ] && { echo "PREFLIGHT FAIL: /tmp holds ${tmp_mb} MB of leftovers (ceiling 6000)"; bad=1; }
+  [ "${disk_free:-0}" -lt 2000 ] && { echo "PREFLIGHT FAIL: ${disk_free} MB free on the filesystem holding /tmp (floor 2000)"; bad=1; }
+  echo "PREFLIGHT: zombies=$z free=${free_mb}MB tmp=${tmp_mb}MB disk_free=${disk_free}MB pid_max=$pidmax"
+  return $bad
+}
+preflight || { echo "PREFLIGHT: this box is not fit to measure anything; fix it before running the gate"; exit 3; }
 mkdir -p "$OUT"
 
 # The stamp is the source tree, not dist: the prepare step rebuilds dist every time, so a dist timestamp would
