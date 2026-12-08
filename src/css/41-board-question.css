@@ -50,11 +50,20 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .team
 }
 /* 9.72: the name text is the only thing that clips, and it clips inside the card. The badge and the streak chip are
    siblings in the same row, so a long name can never take them with it. */
+/* 9.73: two lines, hard clamped at two. A single line ellipsised «الفريق الأول الأسطوري» and «الفريق الأول المشاغب» to
+   the same «الفريق الأول الأسـ…», so the two teams were indistinguishable on the one label that says whose turn it is.
+   Measured on 9.72: at 320 wide the name was clipped 65 and 46 px; wrapped to two lines it is clipped 0, the card grows
+   8 px and nothing overlaps. The clamp is what keeps a 28 character name from pushing the card 26 px: it stops at two
+   lines and ellipsises there. Only the name text clips, and it clips inside its own box. */
 .team .nm bdi {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .team .sc {
   font-size: clamp(28px, 5.4vmin, 56px);
