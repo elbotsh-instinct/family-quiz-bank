@@ -57,9 +57,8 @@ const ok = (n, c, extra) => {
   console.log((c ? 'PASS ' : 'FAIL ') + n + (extra ? ' :: ' + extra : ''));
   if (!c) fails++;
 };
-const SIZES = process.argv[3]
-  ? JSON.parse(process.argv[3])
-  : [[195, 844], [320, 568], [360, 440], [360, 640], [390, 844], [820, 1180], [1920, 1080]];
+const { sizes } = require('./sizes.js'); // the shared list, see tests/sizes.js
+const SIZES = sizes(process.argv);
 const PLANT = process.env.FQ_PLANT || '';
 const page = process.argv[2];
 if (!page) {
