@@ -103,6 +103,31 @@ const MEASURE=`(()=>{
     const ov=Math.round(r.bottom-bottom);
     if(ov>clipDeep){clipDeep=ov;clipWho=String(e.className||e.tagName).slice(0,22)}
   }
+  // 9.74: the head row's own children. The category chip, the name, the difficulty dots and the points capsule share
+  // one row, and nothing measured them against each other: at 320x440 and 360x440 the capsule was laid out 26 and 29 px
+  // left of its own parent, under the chip, which paints over it. Overlap, spill out of its parent, and a clipped
+  // capsule are the three ways that shows up, so all three are measured here.
+  const headRow=(()=>{const t=q.querySelector('.qtop');if(!t)return {n:0};
+    const g=s=>{const e=q.querySelector(s);return e?e.getBoundingClientRect():null};
+    const cb=g('.qtop .qm .cb'),ptsEl=q.querySelector('.qtop .qside .pts'),wh=g('.qtop .qm .wh'),dd=g('.qtop .qm .dd'),side=g('.qtop .qside');
+    // 9.74: the row's own children were the whole set in the first version of this check, and the capsule was drawn
+    // under two things that are not in the row: the «سؤال N من M» line and the question text. A row that keeps a fixed
+    // height while the group inside it wraps puts the capsule outside the row, and the next thing in normal flow paints
+    // over it. So the set is everything that can share that band, and the row is measured against its own group.
+    const qn2=g('.qn2'),qtext=g('.text.qtext'),rowH=t.getBoundingClientRect();
+    if(!ptsEl||!side)return {n:0};
+    const pts=ptsEl.getBoundingClientRect();
+    // a real 2D intersection: two boxes on different lines of a wrapped row are not overlapping just because their
+    // columns cross
+    const ix=(a,b)=>{if(!a||!b)return 0;
+      const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+      return w>0&&h>0?Math.round(Math.min(w,h)):0};
+    return {n:1,worst:Math.max(ix(pts,cb),ix(pts,wh),ix(pts,dd),ix(pts,qn2),ix(pts,qtext)),spill:Math.round(side.left-pts.left),
+      rowH:Math.round(rowH.height),sideH:Math.round(side.height),rowShort:Math.round(side.height-rowH.height),
+      who:['chip','name','dots','progress','text'].filter((n,k)=>[ix(pts,cb),ix(pts,wh),ix(pts,dd),ix(pts,qn2),ix(pts,qtext)][k]>0),
+      clipped:ptsEl.scrollWidth>ptsEl.clientWidth+1,
+      pts:[Math.round(pts.left),Math.round(pts.right)],cb:cb?[Math.round(cb.left),Math.round(cb.right)]:null,
+      side:[Math.round(side.left),Math.round(side.right)]}})();
   const tapEl=q.querySelector('.pictap,.picopen');
   // 9.73: "a working chip" means a tap reaches it, not that it has visible words. The chip takes the picture's own
   // thumbnail as its face once it has one (9.69), and that face hides the word «صورة» by design, so requiring visible
@@ -115,7 +140,7 @@ const MEASURE=`(()=>{
       tapOK=!!(te&&(te===tapEl||tapEl.contains(te)));}}
   const picW=picBox?picBox.w:0,picH=picBox?picBox.h:0;
   return JSON.stringify({w:innerWidth,h:innerHeight,choices:rows.length,vis:vis,
-    qfs:qfs,qn2ok:qn2ok,qn2txt:qn2txt,barTop:barTop,barH:barH,dead:dead,clipDeep:clipDeep,clipWho:clipWho,tapOK:tapOK,picW:picW,picH:picH,
+    head:headRow,qfs:qfs,qn2ok:qn2ok,qn2txt:qn2txt,barTop:barTop,barH:barH,dead:dead,clipDeep:clipDeep,clipWho:clipWho,tapOK:tapOK,picW:picW,picH:picH,
     // what "the card scrolls" means for a player: how much of a child sits below the card's own edge. Chromium
     // reports 8 px of scrollHeight on this card with every child ending inside it (no element, margin or pseudo
     // reaches the edge), and a card that can move 8 px with nothing behind it is not a card that hides anything.
@@ -143,7 +168,7 @@ const M=async(J)=>{for(let i=0;i<50;i++){if(await J(ANIM)===0)break;await sl(100
   if(!(r.coverWho||[]).some(n=>/fq-lay/.test(n))&&k===prev)return r;
   prev=k;await sl(250)}
  return r};
-const mk=(pic,plain,short)=>`(()=>{
+const mk=(pic,plain,short,hint)=>`(()=>{
   window.__skipCount=1;window.__e='';window.onerror=(m)=>{window.__e+=m+';'};
   // 9.72: the harness no longer hides the first screen, so the game is started the way a person starts it: one real
   // click on «لعبة جديدة» in the home menu, which closes the home screen and puts the app on setup. Without it the
@@ -154,7 +179,7 @@ const mk=(pic,plain,short)=>`(()=>{
   q.q=${JSON.stringify(short?'سؤال قصير':'سؤال تجريبي للقياس فيه كلام طويل شوية عشان نشوف السؤال بياخد كام سطر على الموبايل')};
   q.a='الجواب الصح';q.ex='';q.ch=['الاختيار الأول','الاختيار التاني','الاختيار التالت','الاختيار الرابع'];
   q.imgs=${pic?"['lm/land']":"[]"};q.ialt=${pic?"['صورة']":"[]"};q.cat=0;q.d=1;
-  S.view='board';pick(0,0);${plain?'':'S.cur.halved=true;'}render();
+  S.view='board';pick(0,0);${plain?'':'S.cur.halved=true;'}${hint?'S.cur.hint=true;':''}render();
   // the start splash removes itself after 2.3 s; a measurement taken under it is a measurement of the splash
   document.querySelectorAll('.splash,.beat').forEach(e=>e.remove());return 0})()`;
 
@@ -172,6 +197,13 @@ const mk=(pic,plain,short)=>`(()=>{
     await J(mk(true));await sl(900);await J(CLEAR);await sl(120);
     const pm=await M(J);
     console.log('P    '+W+'x'+H+' '+JSON.stringify(pm));
+    // 9.74: halved plus the hint suffix. This is the widest the points capsule gets (189 px at 320x440 against a 224 px
+    // row), so it is the state where the group inside the head row wraps to two lines. The row has to follow it: a row
+    // that keeps its height while its group grows puts the capsule outside the row, and the progress line and the
+    // question text paint over it.
+    await J(mk(true,false,false,true));await sl(900);await J(CLEAR);await sl(120);
+    const hm=await M(J);
+    console.log('H    '+W+'x'+H+' '+JSON.stringify(hm));
     // T: a tall picture and the help row, no choices lifeline (the shape t460 caught). The help row must end above the action bar.
     // The case that slipped through: the card does NOT scroll internally, yet the help row ends under the action
     // bar. Measured with the same rule t460 uses, plus the card edge.
@@ -206,6 +238,14 @@ const mk=(pic,plain,short)=>`(()=>{
       const wf=W<=330?76:80;
       ok(W+'x'+H+': the who label is whole on a phone picture question ('+JSON.stringify(wh)+', floor '+wf+')',wh.n===0||(wh.cut===false&&wh.w>=wf));
     }
+    // 9.74: no two children of the head row may overlap, and the capsule has to show whole. A one line row is not
+    // worth a capsule drawn under the category chip.
+    [qm,pm,hm,cm].forEach((m,k)=>{if(!m.head||!m.head.n)return;
+      ok(W+'x'+H+': the points capsule overlaps nothing on the card and shows whole ('+'QPHC'[k]+' overlap '+m.head.worst+(m.head.who&&m.head.who.length?' on '+m.head.who.join('/'):'')+', spill '+m.head.spill+', clipped '+m.head.clipped+', row '+m.head.rowH+' against its group '+m.head.sideH+')',m.head.worst<=0&&m.head.spill<=0&&!m.head.clipped)});
+    // 9.74: and the row itself grows to its content. The capsule cannot overlap the progress line unless the row is
+    // shorter than the group inside it, so this is the same defect stated as its cause rather than its symptom.
+    [qm,pm,hm,cm].forEach((m,k)=>{if(!m.head||!m.head.n)return;
+      ok(W+'x'+H+': the head row is as tall as the group inside it ('+'QPHC'[k]+' row '+m.head.rowH+', group '+m.head.sideH+', short by '+m.head.rowShort+')',m.head.rowShort<=0)});
     ok(W+'x'+H+': four choices visible on a plain question',qm.vis===4);
     ok(W+'x'+H+': no bar covers a choice on the challenge screen',cm.cover===0);
     ok(W+'x'+H+': four choices visible on the challenge screen',cm.vis===4);
