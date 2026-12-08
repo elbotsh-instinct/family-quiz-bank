@@ -22,6 +22,8 @@ const RANGE = { minW: 320, maxW: 1200, minH: 440, maxH: 1180 };
 const SIZES = [
   [320, 440],   // the narrowest and shortest supported screen: the corner where everything has to give at once
   [320, 568],   // the smallest phone the family plays on
+  [360, 440],   // 9.74: a real size the family plays at, and the one the one line head row was built for. It was in no
+                // test list, which is how the chip came to overlap the points capsule there and nothing said a word.
   [360, 640],   // a common cheap Android phone
   [390, 844],   // a modern phone, portrait
   [412, 915],   // a large phone, portrait
