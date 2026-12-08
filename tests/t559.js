@@ -257,7 +257,14 @@ const mk=(pic,plain,short,hint)=>`(()=>{
     // 9.60 criteria, each one a number from the live page audit rather than a shape.
     const sz=W+'x'+H+': ';
     ok(sz+'question text is at least 20 px (Q '+qm.qfs+', P '+pm.qfs+', C '+cm.qfs+')',qm.qfs>=20&&pm.qfs>=20&&cm.qfs>=20);
-    ok(sz+'the «سؤال N من M» line is on screen (Q '+qm.qn2ok+' "'+qm.qn2txt+'", P '+pm.qn2ok+')',qm.qn2ok&&pm.qn2ok);
+    // 9.75: at 460 px of height and below the progress line «سؤال 1 من 42» is deliberately not drawn. That is the
+    // parent's decision of 2026-12-08 on the hint state: at 320x440 and 360x440 the card could not hold the hint box,
+    // the four choices, the lifeline row and صح/غلط at once, and the progress line is the one thing it gives up rather
+    // than a control or the hint text. Above 460 it must be there. The old line demanded it at every height, which is
+    // how the hidden line was caught: on the 9.75 build it fails at 320x440 and 360x440, and on the 9.74 build this
+    // line fails at those two sizes because the line is still drawn there.
+    const wantQn2=H>460;
+    ok(sz+'the «سؤال N من M» line is '+(wantQn2?'on screen':'absent on purpose at this height')+' (Q '+qm.qn2ok+' "'+qm.qn2txt+'", P '+pm.qn2ok+')',qm.qn2ok===wantQn2&&pm.qn2ok===wantQn2);
     ok(sz+'no dead space above the action bar while the card scrolls (Q '+qm.dead+', P '+pm.dead+', C '+cm.dead+', bar '+qm.barH+')',[qm,pm,cm].every(m=>m.dead<=1||m.scroll===0));
     // 9.73: the card either fits or it scrolls, and a scroll is only allowed on the terms the family was promised:
     // the question and the choices stay at the 20 px floor and every choice is still visible. That is the trade for
