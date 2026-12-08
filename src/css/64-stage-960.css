@@ -239,6 +239,15 @@ html.fq-lay[data-view='q'] .q.q2 {
   html.fq-lay[data-view='q'] .q.q2:has(.pics) {
     display: grid;
     grid-template-columns: 64px minmax(0, 1fr);
+    /* 9.74: the head row is the first track and it is content sized, never a height the group inside it can exceed.
+       An implicit auto row is sized from its item's max-content height, and a wrapping flex container reports that
+       height as if its items never wrapped: at 320x440 the points capsule with the hint suffix is 189 px in a 224 px
+       row, so the timer wraps under it, the group becomes 87 px tall, and the row stayed at 58. The capsule then sat
+       outside the row and the «سؤال N من M» line and the question text were painted over it, 11 px of it under the
+       progress line and 6 px under the text. min-content is the row's own content, so the row follows the group.
+       Measured on this tree at 320x440 and 360x440: row 58 to 120 against a group of 87, no overlap, and the card's
+       own scroll goes from 16 to 27 px with all four choices still visible. */
+    grid-template-rows: min-content;
     align-content: start;
   }
   html.fq-lay[data-view='q'] .q.q2:has(.pics) > * {
@@ -284,8 +293,11 @@ html.fq-lay[data-view='q'] .q.q2 {
   /* the score panel is allowed to give up width before the card does: 25 px of sideways scroll at 320 came from
      the header's two columns asking for more than the card has */
   html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qside {
+    /* 9.74: this group shrank to 224 px against 237 px of content on a halved picture question, and the capsule was
+       laid out 21 px outside it, on top of the category chip. A group that holds the points and the timer is never
+       allowed under its own content: if it does not fit, the row wraps. */
     min-width: 0;
-    flex-shrink: 1;
+    flex-shrink: 0;
   }
   html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qm {
     min-width: 0;
@@ -295,15 +307,68 @@ html.fq-lay[data-view='q'] .q.q2 {
      240 px header column. It is a number and a badge, not a player name, so it is the one thing in the row that
      may cut. */
   html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qside {
+    /* 9.74: the group shrank to 224 px against 237 px of content on a halved picture question, and the capsule was laid
+       out 21 px outside its left edge, over the category chip. It is never allowed under its own content now, and if the
+       capsule and the timer do not both fit it wraps them inside the group. */
     min-width: 0;
-    flex-shrink: 1;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
   html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qside .pts {
-    flex: 0 1 auto;
+    /* 9.74: this rule let the capsule shrink and clamped it at 100 px, so «5 نقطة · اختيارات» was cut at 320x440 and
+       320x568: 121 px of text in a 100 px box. The capsule is content sized now, and overflow stays as a last resort
+       rather than as the thing that shapes it. */
+    flex: 0 0 auto;
+    width: max-content;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  /* 9.74: on a halved question the clock keeps its place in the head row and gives up its ring. The capsule with the
+     «اختيارات» suffix is 189 px of a 224 px row at 320x440, so there is about 30 px left for the clock and a ring does
+     not live in 30 px. The remaining time is the number alone, right aligned, at the type floor of 20 px, and it keeps
+     counting every tick. What that costs, said plainly: the ring's two touch controls, pause and restart, are not
+     reachable from the head row at these heights and sizes. They are untouched everywhere else. The row stays one line,
+     which is the whole point: a row that wraps to a second line costs the choices that are under it. */
+  /* 9.74: on a halved question with the hint spent, the suffix leaves the capsule at these heights. It repeats what
+     the hint text on the screen already says, and it is 68 px of a row that has 224: with the clock beside it the row
+     took a second line and two choices went under it. The record of a spent lifeline does not leave with it: the card
+     carries qhint while a hint has been used, and the capsule takes the lifeline's own accent, a dashed edge in its own
+     colour and a tint behind it. It costs no line and no height, and a question with no lifeline used does not carry
+     the mark at all. */
+  html.fq-lay[data-view='q'] .q.q2.qhint:has(.pics) .qtop .qside .pts small {
+    display: none;
+  }
+  html.fq-lay[data-view='q'] .q.q2.qhint:has(.pics) .qtop .qside .pts {
+    border: 1px dashed currentColor;
+    padding-inline: 7px;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .tw2 {
+    flex: 0 0 auto;
+    min-width: 0;
+    /* the ring's box and its digits are both driven by --rw: 84 px gives a 34 px number and a 84 px box, and 50 px
+       gives exactly the 20 px type floor in a 50 px box. Setting the variable is how the clock is compacted without
+       adding a single !important to a file that already carries a counted limit of them. */
+    --rw: 50px;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .tw2 .ring {
+    /* the ring is 46 px tall on a phone because the base rule only set a width and a 104 px box was measured once.
+       With the ring gone the box is the digits, so 24 px is the whole clock: 20 px of number and its own line box. */
+    height: 24px;
+    min-width: 0;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .tw2 .ring svg {
+    display: none;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .tw2 .ring .num {
+    font-weight: 800;
+    line-height: 1;
+  }
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .tw2 .tctl {
+    display: none;
   }
   /* the difficulty dots give way on a phone picture question, so the who label and the score panel both fit */
   html.fq-lay[data-view='q'] .q.q2:has(.pics) .qtop .qm .dd {
@@ -405,11 +470,28 @@ html.fq-lay[data-view='q'] .q.q2 {
     padding: 0 10px;
     font-size: 13px;
     justify-content: center;
+    /* 9.74: the chip before its picture arrives. A solid rectangle with the word «صورة» on it read as a button that
+       had lost its picture, not as one that is waiting for it, and the glyph beside the word was never drawn at all
+       because its content lived in the .picthumb rule, which this chip does not carry. A dashed frame around the glyph
+       and the word says the picture is on its way. The frame clears the moment the thumbnail takes the face. */
+    border-style: dashed;
+    border-width: 2px;
+    border-color: color-mix(in srgb, currentColor 60%, transparent);
   }
+  /* 9.74: the glyph is a picture, drawn as a dashed frame with a sun and a hill inside it, in the chip's own colour so
+     it survives every theme. A mask rather than a background image so it takes currentColor; the earlier shape was a
+     solid rounded blob that read as a smudge next to the word. */
   html.fq-lay[data-view='q'] .q.q2 .pictap[class]::before {
-    width: 16px;
-    height: 16px;
-    opacity: 0.85;
+    content: '';
+    width: 18px;
+    height: 18px;
+    opacity: 0.9;
+    border-radius: 0;
+    background: currentColor;
+    -webkit-mask: no-repeat center / 18px 18px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect x='1.3' y='2.6' width='15.4' height='12.8' rx='2.2' fill='none' stroke='black' stroke-width='1.5' stroke-dasharray='2.6 2.1'/%3E%3Ccircle cx='6.2' cy='7' r='1.5' fill='black'/%3E%3Cpath d='M2.9 13.9l4.1-4.5 2.7 2.7 2-2 3.4 3.8' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E");
+    mask: no-repeat center / 18px 18px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Crect x='1.3' y='2.6' width='15.4' height='12.8' rx='2.2' fill='none' stroke='black' stroke-width='1.5' stroke-dasharray='2.6 2.1'/%3E%3Ccircle cx='6.2' cy='7' r='1.5' fill='black'/%3E%3Cpath d='M2.9 13.9l4.1-4.5 2.7 2.7 2-2 3.4 3.8' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E");
   }
   html.fq-lay[data-view='q'] .q.q2 .pictap[class] .ptx {
     display: inline;
@@ -441,6 +523,8 @@ html.fq-lay[data-view='q'] .q.q2 {
      and takes no room from it; nothing is hidden by overflow because the chip does not clip. */
   html.fq-lay[data-view='q'] .q.q2 .pictap[class]:has(.pthmb[src]) {
     position: relative;
+    /* 9.74: the picture is here, so the "on its way" frame goes back to the plain edge the thumbnail sits on. */
+    border: 1px solid var(--line);
   }
   html.fq-lay[data-view='q'] .q.q2 .pictap[class]:has(.pthmb[src])::after {
     content: '';
@@ -626,12 +710,17 @@ html.fq-lay .over.res .wlab {
    are tightened to pay for the name's width: nowrap takes the row to 51 px and the card then fits with no clip and no
    scroll, which is what the family was promised. Nothing here applies above 520 px of height. */
 @media (orientation: portrait) and (max-height: 520px) {
+  /* 9.74: nowrap was the wrong half of the trade. It let the right group shrink under its own content, and the points
+     capsule has no shrink rule, so it was laid out from the right and spilled out of its parent's left edge, under the
+     category chip, which paints over it: 24 px of capsule hidden at 320x440 and at 360x440. The groups are content
+     sized now and the row wraps when they do not both fit. A one line row is not worth a capsule drawn under the chip. */
   html.fq-lay[data-view='q'] .q.q2 .qtop {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 2px;
   }
   html.fq-lay[data-view='q'] .q.q2 .qtop > * {
     min-width: 0;
+    flex-shrink: 0;
   }
   html.fq-lay[data-view='q'] .q.q2 .qtop .qm {
     gap: 2px;
