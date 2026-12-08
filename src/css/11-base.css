@@ -128,6 +128,7 @@ h1 {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 .team .nm {
   font-size: clamp(18px, 2.4vw, 26px);
@@ -144,9 +145,7 @@ h1 {
   text-shadow: 0 0 22px var(--c);
   font-variant-numeric: tabular-nums;
 }
-.team .sc.bump {
-  animation: bump 0.5s;
-}
+
 @keyframes bump {
   40% {
     transform: scale(1.35);
