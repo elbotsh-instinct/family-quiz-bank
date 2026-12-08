@@ -735,3 +735,58 @@ html.fq-lay .over.res .wlab {
     white-space: nowrap;
   }
 }
+
+/* 9.75: the hint state on a short screen. With a hint spent the card carries one more block (the hint box) and at
+   440 px of height the card is a flex child that shrinks to the stage, so its grid rows were handed less than their
+   content: the lifeline row landed on top of صح/غلط (20 px of overlap at 320x440 and 360x440), the second choices row
+   sat 12 px under the hint box, and صح/غلط hung 11 px below the viewport. This buys the room back without losing a
+   control and without touching type: the hint box's own padding and margin, the question row's margin, the choice
+   gap, and the padding of the three button rows, all of them at 520 px of height and below, which is where the card
+   has no room to spare. The progress line «سؤال 1 من 42» is the one thing that goes, and only at 460 and below. */
+@media (max-height: 520px) {
+  html.fq-lay[data-view='q'] .q.q2 .box {
+    padding: 6px 10px;
+    margin-bottom: 4px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .text.qtext {
+    margin-top: 2px;
+    margin-bottom: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .ch {
+    row-gap: 1px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 > .btns.act button {
+    min-height: 40px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .btns.ansrow .ans2 {
+    min-height: 32px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  /* 9.76: the lifeline row's own inside. The button stacks its icon over its word, which makes it 53 px tall, and the
+     word and the icon go on one line here so the button fits in 40 px. Nothing is hidden and the word is not cut: at
+     320 px the longest label takes two lines inside the same 40 px. */
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk {
+    flex-direction: row;
+    gap: 3px;
+    min-height: 40px;
+    padding: 2px 4px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk i {
+    width: 16px;
+    height: 16px;
+    padding: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk em {
+    top: 0;
+    inset-inline-end: 1px;
+    font-size: 10px;
+  }
+}
+@media (max-height: 460px) {
+  html.fq-lay[data-view='q'] .q.q2 .qn2 {
+    display: none;
+  }
+}
