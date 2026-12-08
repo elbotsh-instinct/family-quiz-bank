@@ -81,6 +81,7 @@ function picFit(el) {
   try {
     el.classList.toggle('tall', el.naturalHeight > el.naturalWidth * 1.2);
     picFitRetry();
+    chipHeal(el);
     // 9.60: a picture that arrives after the card was laid out changes the room the card has, so the card's
     // decision about that picture is taken again here, not only at render time.
     if (typeof fitCard === 'function') fitCard();
@@ -149,10 +150,22 @@ function picNeed(ids) {
 function chipThumb() {
   try {
     const t = document.querySelector('.q.q2 .pictap .pthmb');
-    if (!t || t.getAttribute('src')) return;
+    if (!t || t.getAttribute('src')) return false;
     const p = document.querySelector('.q.q2 img.pic');
-    if (p && p.src) t.setAttribute('src', p.src);
+    if (p && p.src) { t.setAttribute('src', p.src); return true; }
   } catch (e) { diag('23-pictures.js:chipThumb', e); }
+  return false;
+}
+// 9.73: a picture that lands after the card was drawn still upgrades the chip. chipThumb used to be called once, in the
+// setTimeout right after the draw, so a slow picture left the chip with no thumbnail for the rest of the question.
+// Two guards, because this runs inside a load event and fitCard can lay the page out again: once per picture, and the
+// re-fit only when the chip actually changed state (chipThumb returns true only when it set a src).
+function chipHeal(el) {
+  try {
+    if (!el || el.dataset.chiphealed) return;
+    el.dataset.chiphealed = '1';
+    if (chipThumb() && typeof fitCard === 'function') fitCard();
+  } catch (e) { diag('23-pictures.js:chipHeal', e); }
 }
 function qPics(q) {
   if (!q || !q.imgs || !q.imgs.length) return '';
