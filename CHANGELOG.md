@@ -8,6 +8,55 @@ The question bank has its own version, written `vNNN` with its item count beside
 9.70 was built on 2026-12-08 and never published, so it has no entry here: nothing from it reached anyone on its
 own. It is listed in the gap between 9.69 and 9.71 only so the missing number reads as a decision and not a mistake.
 
+## [9.74] - 2026-12-08 (build 974)
+
+### Fixed
+
+- The points capsule was drawn under the category chip at the two short portrait sizes. At 360x440 the capsule was laid
+  out 26 px left of its own group and 24 px of it sat under the chip, which paints over it, so «10 نقاط» read «10 نقـ»;
+  at 320x440 the same overlap was 24 px and the spill 102 px. The cause was the one line head row added in 9.73: it set
+  `flex-wrap: nowrap` and `min-width: 0` on the row's two groups, and the points group has no shrink rule of its own, so
+  it was sized under its content and its capsule spilled out of the left edge. The groups are content sized now and the
+  row wraps when they do not both fit. The capsule is content sized in every state too: on a halved picture question it
+  was clamped at 100 px against 121 px of text and lost 21 px of «اختيارات» at 320x440 and 320x568, which is an older
+  defect that 9.73 made worse at the short sizes.
+- 360x440 was in no test list, which is how the size the one line row was built for was never drawn: `tests/sizes.js`
+  now holds it, so every screen test renders it.
+
+### Changed
+
+- The picture chip's waiting state is a drawn thing now, and it is named here as its own change rather than folded into
+  the fixes above, because the archive should not read as a pure bug-fix release. Before it, the chip waiting for its
+  picture was a solid blue rectangle with the word «صورة» on it and no icon at all, because the glyph's content lived in
+  a rule the chip does not carry on a short stage. It is drawn on purpose now: a 2 px dashed frame in the chip's own
+  colour, the word, and an 18 px picture glyph beside it (a dashed frame with a sun and a hill inside it, masked so it
+  takes the chip's colour in every theme). The frame goes back to a plain edge and the word and glyph step aside the
+  moment the thumbnail takes the face, and the chip is 64x44 in both states.
+
+### Tests
+
+- t559 measures the head row's children against each other at every size in the list, on the plain, the picture, the
+  halved-with-hint and the challenge question: the points capsule may not intersect the category chip, the name, the
+  difficulty dots, the «سؤال N من M» line or the question text, may not be laid out outside its own group, and its text
+  may not be clipped. Old assertion, on the who label alone: `wh.cut===false&&wh.w>=wf`. New:
+  `m.head.worst<=0&&m.head.spill<=0&&!m.head.clipped` over that wider set, plus `m.head.rowShort<=0`, which is the same
+  defect stated as its cause: the head row is as tall as the group inside it.
+- t576 measures the waiting state instead of only the absence of a thumbnail: the frame is dashed, the glyph is drawn,
+  the word is shown, and after the picture lands the frame is solid and the glyph is gone. Two plants: take the dashed
+  frame out and the frame line goes red ("border-style none"); take the glyph's content out and the glyph line goes red
+  ("::before none").
+- t570's at-the-floor escape allowed any overflow at all: `r.over <= allow || (r.fs>=20 && r.vis===4)`. With the 66fbe46
+  measure planted (scrollHeight minus clientHeight instead of the lowest child's flow position) all nine L checks
+  passed under that line, 83 px of overflow at 320x568 among them, which is a pass that says nothing about the card.
+  The escape has a measured ceiling now, `ATFLOOR = {'320x568': 35, '915x412': 20}`, 0 at every other size, which is
+  the 31 px and 16 px measured on this build plus 4 px of headroom. Same plant, new line: TEXT FIT FAILED 9, every L
+  check red at 8 px or more over its ceiling. Without the plant the build is TEXT FIT ALL PASSED: 0 px at seven sizes,
+  31 px at 320x568, 16 px at 915x412, and the 400 character X case still scrolls 363 px at the floor.
+- Two labels that named something untrue, text only. check.sh described t576 as drawing 56x36 while this build draws
+  54x36, which the gate never noticed because the assertion is a non-zero box. tests/t576.js still called itself parked
+  and not wired into check.sh while check.sh has run it since 9.73, and its header now also says what it cannot see: it
+  looks once, 1200 ms after the picture lands, so a state that lasts one frame is over before it looks.
+
 ## [9.73] - 2026-12-08 (build 973)
 
 ### Fixed
