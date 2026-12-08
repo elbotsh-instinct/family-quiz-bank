@@ -8,6 +8,17 @@ The question bank has its own version, written `vNNN` with its item count beside
 9.70 was built on 2026-12-08 and never published, so it has no entry here: nothing from it reached anyone on its
 own. It is listed in the gap between 9.69 and 9.71 only so the missing number reads as a decision and not a mistake.
 
+## [9.78] - 2026-12-08 (build 978)
+
+### Fixed
+- The chip that opens a picture is drawn with its thumbnail when the picture is already known. The category splash
+  draws the question card a second time about a second after the first, and that draw made the chip with no src and
+  waited for a timer to copy the url in, so a frame could paint the chip back in its waiting state («صورة», thumbnail
+  hidden) with the picture already loaded. The playtester saw it in 6 of 20 quiet runs on 9.77. A card drawn before
+  its picture has arrived is unchanged: it still waits, and still upgrades when the picture lands (t576).
+- Not changed in this build: the arrival times. The code that sets the thumbnail is the same as on 9.73; the playtester
+  re-measures its twenty runs on this page to see whether the median comes back.
+
 ## [9.77] - 2026-12-08 (build 977)
 
 ### Fixed
