@@ -58,3 +58,22 @@ Quiet re-check (parent, 3:54 PM, after the playtester withdrew 4 of 10 as a busy
 runs on dbd5722 with nothing else running, 0 hits. So (d) does not persist quietly on this build and it stays an
 observation here, not a 9.74 item. What 9.75 fixes is the other one, the chip painting at 38x26 for one frame before its
 64x44 box applies, and the frame-sampled assertion lands with it.
+
+## H5. The «final» line's block box overlaps the close button while no glyph does (found 2026-12-08, 9.77, a false positive)
+
+The auditor reported the lock ✕ and the «final» label overlapping in the details sheet at 320, 360 and 412. Measured on
+9.77 (page md5 205284d9caddcfba4d30d85d79561901) with the sheet open at 320x568, 360x640, 412x915, 320x440, 360x440 and
+915x412, each at the top, scrolled 80 px and scrolled 200 px: the close button is 38x36 at x 31..69 (21..59 at the wide
+sizes), the drawn text of the «final» line starts at x 72..77 (120 at 915x412), and the intersection with the drawn text
+is 0 px² in all eighteen measurements. The button is `position: sticky; float: inline-end`, so it shortens the first line
+box and the names begin beside it.
+
+What does intersect is the «final» line's BLOCK box: 1216 px² at the phone sizes and 988 px² at 915x412, because a block
+box spans the panel and the button sits inside it. A tool that measures element rectangles reports that as an overlap; a
+player sees the names beside the circle. The parent ruled on 2026-12-08: the rule the suite carries is the drawn text, and
+t581 asserts that (no intersection with the drawn text, the ✕ whole and inside the panel, the line keeps its text). The
+box number is printed in the same line as information and is not asserted.
+
+Shown to fail when the defect is present: with FQ_DEFECT=nofloat the button is put back over the first line, and all three
+C checks fail with 1368 px² of drawn-text intersection at 320x568 and 360x640 and 1178 px² at 915x412. So the green run is
+a real zero and not a check that cannot see the thing.
