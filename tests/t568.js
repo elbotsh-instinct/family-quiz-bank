@@ -16,11 +16,21 @@
 // and a tap size, not a claim that the header looks good; the title check is a guard against a compaction that cuts the
 // game name with an ellipsis, and it passes on the 9.62 tree too (the title had a whole row to itself there).
 const {launch}=require('./cdp.js');
+// 9.75: the page under test comes from argv[2], the way every other test in this suite takes it, and this test proves
+// which page it measured. Before this, the path was a hardcoded absolute path into the author's working tree, so on a box where that
+// file existed the test measured whatever happened to be there, and on a clean box it opened an error page and died with
+// a ReferenceError instead of a verdict. The md5 of the file it was handed is printed with the verdict, and when
+// FQ_PAGE_MD5 is set (check.sh sets it) the run must match it or the test fails before it opens a browser.
+const fs=require('fs'),crypto=require('crypto');
+const PAGE=process.argv[2]||'';
+if(!PAGE||!fs.existsSync(PAGE)){console.log('FAIL t568: no page at argv[2] ('+(PAGE||'missing')+')');process.exit(1)}
+const PAGE_MD5=crypto.createHash('md5').update(fs.readFileSync(PAGE)).digest('hex');
+if(process.env.FQ_PAGE_MD5&&process.env.FQ_PAGE_MD5!==PAGE_MD5){console.log('FAIL t568: measured page md5 '+PAGE_MD5+' but the run declared '+process.env.FQ_PAGE_MD5);process.exit(1)}
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 process.on('uncaughtException',e=>{console.log('FAIL uncaught: '+e.message);process.exit(1)});
 (async()=>{
- const b=await launch(1056,660,process.env.FQ_PAGE||'/tmp/w/repo/dist/index.html',true);const J=b.ev;await sl(1600);
+ const b=await launch(1056,660,PAGE,true);const J=b.ev;await sl(1600);
  await J("document.fonts&&document.fonts.ready?document.fonts.ready.then(()=>1):1");await sl(150);
  await J("window.__skipCount=1;window.__e='';S.names=['فريق النجوم','الصقور'];sample();miniOpen();0");await sl(300);
 
@@ -68,4 +78,4 @@ process.on('uncaughtException',e=>{console.log('FAIL uncaught: '+e.message);proc
  ok('the mini-game title is whole and on one line at 320 ('+hdr.tsw+' <= '+hdr.tw+' at '+hdr.fs+')',hdr.tsw<=hdr.tw+1);
  ok('every header button keeps a 44 px tap height ('+hdr.btnN+' buttons, smallest '+hdr.btnMin+' px)',hdr.btnMin>=44);
  ok('no page errors',await J("(window.__e||'')===''"));
- b.close();console.log(fails?'FAILED '+fails:'MINI GAMES ALL PASSED');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL t568 crashed: '+((e&&e.message)||e));process.exit(1)});
+ b.close();console.log(fails?'FAILED '+fails:'MINI GAMES ALL PASSED (page md5 '+PAGE_MD5+')');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL t568 crashed: '+((e&&e.message)||e));process.exit(1)});
