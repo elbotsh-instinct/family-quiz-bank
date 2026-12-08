@@ -134,7 +134,11 @@ if [ -n "${FQ_SKIP_PREP:-}" ]; then
 else
   prep_block
 fi
-R=$PWD; RC=0; run(){ wait_chrome_gone; r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1); RC=$?;  echo "$r"; }
+R=$PWD; RC=0
+# 9.75: the page every test is handed, and its md5, so a test can prove which page it measured. t564 to t569 used to
+# ignore the path they were given and open a hardcoded one; six tests that measured another file, or nothing.
+export FQ_PAGE_MD5=$(md5sum "$R/dist/index.html" | cut -d' ' -f1)
+run(){ wait_chrome_gone; r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1); RC=$?;  echo "$r"; }
 # A failing test prints its own reason. This used to be `tail -3` (or -6, -8) on the failing branch, and twice today
 # that threw away the only line that named the cause. The first line that looks like an error, then the last twelve
 # lines, then the exit code: a test that dies before printing its verdict is a failure with its exit code, never a
@@ -168,7 +172,7 @@ if want t571; then o=$(run t571 200); echo "$o" | grep -q "GEOMETRY ALL PASSED" 
 if want t490; then o=$(run t490); echo "$o" | grep -q "ALL PASSED" && ok "t490 hidden diagnostics log (record, bound, five taps, close)" || { bad "t490 diagnostics"; showfail "$o"; }; fi
 if want t480; then o=$(run t480); echo "$o" | grep -q "ALL PASSED" && ok "t480 performance mode (auto, light, full)" || { bad "t480 performance mode"; showfail "$o"; }; fi
 if want t470; then o=$(run t470); echo "$o" | grep -q "ALL PASSED" && ok "t470 font floor: no text under 14px (phone, tablet, TV)" || { bad "t470 font floor"; showfail "$o"; }; fi
-if want t500; then o=$(run t500); echo "$o" | grep -q "ALL PASSED" && ok "t500 slow link (11 s answer, slow message, timestamp) + room row updates itself" || { bad "t500 slow link"; showfail "$o"; }; fi
+if want t500; then o=$(run t500 200); echo "$o" | grep -q "ALL PASSED" && ok "t500 slow link (11 s answer, slow message, timestamp) + room row updates itself" || { bad "t500 slow link"; showfail "$o"; }; fi
 if want t501; then o=$(run t501); echo "$o" | grep -q "ALL PASSED" && ok "t501 truncated saved page never sticks (worker refuses it, page recovers, cache repaired)" || { bad "t501 truncated cache"; showfail "$o"; }; fi
 # the five update tests: they were in the tree but not in this file, which is how they stayed silent for three
 # releases. Each one is shown to fail when the thing it guards is broken (FQ_DEFECT=... in the test's header).
@@ -197,10 +201,10 @@ if want t565; then
   # full play-through at 412x915 that proves the seam reaches the same screen; every size must print its verdict
   o=""; allok=1
   for z in 412x915 412x934 390x844 360x640 320x568 820x1180 1920x1080 1056x660 915x412; do
-    r=$(timeout 100 node tests/t565.js --size $z 2>&1); pkill -f /opt/google/chrome/chrome 2>/dev/null
+    r=$(timeout 100 node tests/t565.js "$R/dist/index.html" --size $z 2>&1); pkill -f /opt/google/chrome/chrome 2>/dev/null
     echo "$r" | grep -q "END SCREENS ALL PASSED" || { allok=0; o="$o"$'\n'"$z: $(echo "$r" | grep '^FAIL' | head -3)"; }
   done
-  r=$(timeout 100 node tests/t565.js --size 412x915 --full 2>&1); pkill -f /opt/google/chrome/chrome 2>/dev/null
+  r=$(timeout 100 node tests/t565.js "$R/dist/index.html" --size 412x915 --full 2>&1); pkill -f /opt/google/chrome/chrome 2>/dev/null
   echo "$r" | grep -q "END SCREENS ALL PASSED" || { allok=0; o="$o"$'\n'"full play-through: $(echo "$r" | grep '^FAIL' | head -3)"; }
   [ $allok = 1 ] && ok "t565 end screens at nine sizes (one process each, seam) plus one full play-through: tie buttons on screen at full size, team colours, nothing scaled, winner title and best player name one line with a 24 character name" || { bad "t565 end screens"; echo "$o"; }
 fi
@@ -228,6 +232,8 @@ if want t511; then o=$(python3 js_inventory.py 2>&1); echo "$o" | grep -q "^PASS
 if want t512; then o=$(run t512); echo "$o" | grep -q "ALL PASSED" && ok "t512 points animation: one flying element on the award path and one on the challenge path" || { bad "t512 points animation"; showfail "$o"; }; fi
 if want t577; then o=$(bash "$T/t577-sweep.sh" 2>&1); echo "$o" | grep -q "SWEEP PASSED" && ok "t577 profile sweep: removes abandoned fq-chrome-* older than an hour, keeps a fresh one, and never touches anything not named fq-chrome-*" || { bad "t577 profile sweep"; showfail "$o"; }; fi
 if want t576; then o=$(run t576 120); echo "$o" | grep -q "CHIP THUMB ALL PASSED" && ok "t576 the chip's thumbnail arrives with a picture that lands after the card was drawn (320x568): the thumbnail takes the picture's url, draws a non-zero box (54x36 on this build, 56x36 on 9.73; the assertion is a non-zero box, not that number), the magnifier appears, the word gives way, the chip stays 64x44 and no page error is raised)" || { bad "t576 chip thumbnail on a late picture"; showfail "$o"; }; fi
+if want t579; then o=$(run t579 120); echo "$o" | grep -q "LIFELINE FIT ALL PASSED" && ok "t579 the lifeline button on a short screen (320x440, 360x440, 915x412): the three buttons stay side by side, each keeps a touch height of 40 px or more, the icon sits beside the word rather than above it, and the word's drawn text stays inside the button; the row's room above the pinned act row is t580's rule, not this one" || { bad "t579 lifeline button"; showfail "$o"; }; fi
+if want t580; then o=$(run t580 120); echo "$o" | grep -q "LIFELINE ORDER ALL PASSED" && ok "t580 the card's room on a short screen (320x440, 360x440, 915x412): the act row is pinned to the bottom of the card, so nothing in the card's flow may sit under it; the lifeline panel was 44 px under it on the 9.76 tree and the room is bought from the air above the card, not from the rows" || { bad "t580 card room"; showfail "$o"; }; fi
 if want t578; then o=$(run t578); echo "$o" | grep -q "SHORT HOME PASSED" && ok "t578 short home: at 360x440 the first card is whole inside the panel, and a taller screen still gets the 68 px card" || { bad "t578 short home"; showfail "$o"; }; fi
 pkill -f chrome 2>/dev/null
 # 0c the release build: the tests above ran against the pinned bank, so rebuild from bank.json (what ships) and
