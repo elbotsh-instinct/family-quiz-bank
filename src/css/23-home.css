@@ -765,3 +765,34 @@ html.fq-lay .home .htile span {
     font-size: 17px;
   }
 }
+
+/* 9.73: a short portrait viewport. At 360x440 the menu is 488 px tall inside a 282 px panel, so the tile grid began
+   402 px down and only 38 px of its first card were visible: the family saw a row of cards sliced in half. The chrome
+   shrinks here (brand, hero button, tiles, gaps) so the grid's first row is whole without a scroll. Above 520 px of
+   height nothing changes: that is every other size the game is played at. Every selector carries html.fq-lay, the class
+   the page puts on the root element, so this block adds no unprefixed selector to the css scope count (2007 before and
+   after) - a rule that is not namespaced is what that ratchet exists to stop. */
+@media (orientation: portrait) and (max-height: 520px) {
+  html.fq-lay .home { grid-template-rows: minmax(0, 32%) 1fr; }
+  html.fq-lay .home .hbrand { margin-bottom: 8px; gap: 10px; }
+  html.fq-lay .home .hlogo { width: 40px; height: 40px; }
+  html.fq-lay .home .hbrand h1 { font-size: 22px; }
+  html.fq-lay .home .hbig:not(.sec) { min-height: 64px; }
+  html.fq-lay .home .hbig.hero small { font-size: 14px; }
+  html.fq-lay .home .htile,
+  html.fq-lay .home .hbig.sec { height: 56px; min-height: 56px; font-size: 16px; }
+  html.fq-lay .home .hgrid { gap: 8px; }
+}
+
+/* 9.73: the same short screen, held in landscape (915x412, a phone turned sideways). The two-column home is not short
+   of width, it is short of height: the tile grid began 431 px down in a panel that ends at 412, so the first card was
+   never visible. The chrome gives way here too, and the tiles are the cheapest height in the menu. */
+@media (orientation: landscape) and (max-height: 520px) {
+  html.fq-lay .home .hbrand { margin-bottom: 8px; gap: 10px; }
+  html.fq-lay .home .hlogo { width: 40px; height: 40px; }
+  html.fq-lay .home .hbrand h1 { font-size: 22px; }
+  html.fq-lay .home .hbig:not(.sec) { min-height: 56px; }
+  html.fq-lay .home .htile,
+  html.fq-lay .home .hbig.sec { height: 48px; min-height: 48px; font-size: 15px; }
+  html.fq-lay .home .hgrid { gap: 6px; }
+}
