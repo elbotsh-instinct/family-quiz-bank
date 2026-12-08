@@ -144,6 +144,10 @@ run_group() { # $1 = group number, $2.. = tests
   # 9.60: a browser left behind by the group before is what ran this box out of process slots at group 36.
   # One cleanup here bounds it, so a gate that starts finishes.
   wait_chrome_gone
+  # 9.76: the memory the box has when a group starts. Two browser tests died in the 9.75 passes with the browser's own
+  # debugging endpoint gone, and the log could not say whether the box was short of memory at that moment. This line
+  # answers that for the next one, so the report carries a cause instead of a guess.
+  echo "G$g     mem $(awk '/^MemFree|^MemAvailable/{n=$1;sub(":","",n);printf "%s=%dMB ", n, int($2/1024)}' /proc/meminfo 2>/dev/null)"
   GT="$TMO"; case " $ids " in *" t559 "*) GT=220;; esac  # t559 carries a longer limit: it measures seven screen sizes in one process
   FQ_SKIP_PREP=1 FQ_ONLY="$ids" timeout "$GT" bash ./check.sh "$BANK" > "$f" 2>&1
   local rc=$?
