@@ -635,7 +635,6 @@
     'board.hint_suffix': ' تلميح -5',
     'board.who_prefix': 'من أنا؟',
     'board.points_if_now': 'النقط لو جاوب دلوقتي:',
-    'board.empty_question': '(سؤال فاضي)',
     'board.alphabet': 'أبجد',
     'board.read_choices': 'اقرأ الاختيارات للفريق',
     'board.choices_more': '{n} اختيارات، اسحب لتقرأ الباقي',
@@ -733,6 +732,7 @@
     'backup.pool_line': '{cat} ({level}): المتاح {have} والمطلوب {need}',
     'backup.spread_done': 'اتوزع أسئلة أساسية: {filled}، وبدائل للتغيير: {alts}، من غير تكرار، والفريقين متساويين.',
     'backup.missing': ' ناقص: {list}',
+    'backup.spread_refused': 'مش هنوزع البورد دلوقتي، والبورد القديم زي ما هو. {list}',
     'backup.card_title': 'بنك أسئلة كبير (اختياري)',
     'app.name': 'مسابقة العيلة',
 
