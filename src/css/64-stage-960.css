@@ -620,3 +620,29 @@ html.fq-lay .over.res .wlab {
   opacity: 0.72;
   margin: 2px 0 0;
 }
+/* 9.73: the header row at a short portrait height. At 360x440 it wrapped to two lines and took 83 px of a 315 px card,
+   and at the 20 px type floor that left the card 17 px short, so it scrolled. A scrolling card also costs width: the
+   scrollbar took the player's name from 80 px to 52. One line of chrome is the cheaper row, and the two gaps it uses
+   are tightened to pay for the name's width: nowrap takes the row to 51 px and the card then fits with no clip and no
+   scroll, which is what the family was promised. Nothing here applies above 520 px of height. */
+@media (orientation: portrait) and (max-height: 520px) {
+  html.fq-lay[data-view='q'] .q.q2 .qtop {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .qtop > * {
+    min-width: 0;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .qtop .qm {
+    gap: 2px;
+  }
+  /* the category chip yields before the name does: the category is context, the name is who is playing. Its horizontal
+     padding is 32 px of a row that is 320 px wide on the narrowest supported screen. */
+  html.fq-lay[data-view='q'] .q.q2 .qtop .qm .cb {
+    padding: 4px 8px;
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
