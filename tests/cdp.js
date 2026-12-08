@@ -11,6 +11,8 @@ const CHROME=(()=>{const c=[process.env.CHROME_BIN,'google-chrome','google-chrom
 const net=require('net');
 const freePort=()=>new Promise(res=>{const s=net.createServer();s.unref();s.on('error',()=>res(0));
  s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p))})});
+const PROFILES=[];
+process.on('exit',()=>{for(const q of PROFILES){try{fs.rmSync(q,{recursive:true,force:true})}catch(e){}}});
 exports.launch=async function(w,h,file,mobile){
  let port=await freePort();
  if(!port) port=9300+Math.floor(Math.random()*500);
@@ -18,7 +20,13 @@ exports.launch=async function(w,h,file,mobile){
  // runs could land on the same port and inherit each other's localStorage: that is how one shot set came out
  // with the team names a t66 run had saved, and it made the shot matrix non deterministic.
  const prof=fs.mkdtempSync(path.join(os.tmpdir(),'fq-chrome-'));
- const ch=spawn(CHROME,['--headless=new','--no-sandbox','--disable-gpu','--remote-debugging-port='+port,'--user-data-dir='+prof,'about:blank'],{stdio:'ignore'});
+ // 9.72: every profile this process makes is deleted on exit as well as in close(). close() is async now, and a test
+ // that ends with process.exit() right after calling it would leave its directory behind: that is how 5314 of them
+ // (28 GB) accumulated in one night. This handler is the belt under that brace.
+ PROFILES.push(prof);
+  // 9.72: detached puts the browser in its own process group, so close() can kill the whole tree with one signal and
+ // no chrome child is left behind to become a zombie.
+ const ch=spawn(CHROME,['--headless=new','--no-sandbox','--disable-gpu','--remote-debugging-port='+port,'--user-data-dir='+prof,'about:blank'],{stdio:'ignore',detached:true});
  let j;for(let i=0;i<50;i++){try{j=await (await fetch(`http://127.0.0.1:${port}/json`)).json();if(j.find(x=>x.type==='page'))break}catch(e){}await new Promise(r=>setTimeout(r,200))}
  const ws=new WebSocket(j.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
  let id=0;const pend={};ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id]}};
@@ -28,14 +36,112 @@ exports.launch=async function(w,h,file,mobile){
  // silently. 25 s is far above any single call any test makes; FQ_CDP_TIMEOUT overrides it.
  const TMO=+(process.env.FQ_CDP_TIMEOUT||25000);
  const send=(method,params={})=>new Promise((res,rej)=>{const i=++id;
-   const t=setTimeout(()=>{delete pend[i];rej(new Error('cdp timeout '+TMO+'ms on '+method+(params&&params.expression?': '+String(params.expression).slice(0,120):'')))},TMO);
+ // 9.72: a call that times out says nothing on its own. A page whose main thread is busy and a browser that has
+ // stopped answering look identical from here, and they lead to opposite conclusions: one is a test measuring a page
+ // that is too heavy, the other is a run whose every number is worthless. So the timeout opens a second, blank
+ // target on the same browser and asks it 1+1. If the blank tab answers, the page was busy; if it does not, the
+ // browser or the box is starved. The verdict goes into the error, so the log says which world it was in.
+ const heartbeat=async()=>{try{
+   const r=await fetch(`http://127.0.0.1:${port}/json/new?about:blank`,{method:'PUT'});
+   const tg=await r.json();
+   const w2=new WebSocket(tg.webSocketDebuggerUrl);
+   await new Promise((ok,no)=>{w2.onopen=ok;setTimeout(()=>no(new Error('blank tab did not open')),5000)});
+   const ans=await new Promise((ok)=>{const to=setTimeout(()=>ok('silent'),5000);
+     w2.onmessage=(m)=>{const d=JSON.parse(m.data);if(d.id===1){clearTimeout(to);ok('answered')}};
+     w2.send(JSON.stringify({id:1,method:'Runtime.evaluate',params:{expression:'1+1',returnByValue:true}}))});
+   try{w2.close()}catch(e){}
+   try{await fetch(`http://127.0.0.1:${port}/json/close/${tg.id}`)}catch(e){}
+   return ans==='answered'?'HEARTBEAT: a blank tab answered, so the page was busy':'HEARTBEAT: the blank tab did not answer either, so the browser or the box is starved';
+ }catch(e){return 'HEARTBEAT: could not open a blank tab ('+((e&&e.message)||e)+')'}};
+   const t=setTimeout(async()=>{delete pend[i];
+     const hb=await heartbeat();
+     rej(new Error('cdp timeout '+TMO+'ms on '+method+(params&&params.expression?': '+String(params.expression).slice(0,120):'')+' :: '+hb))},TMO);
    pend[i]=d=>{clearTimeout(t);res(d)};ws.send(JSON.stringify({id:i,method,params}))});
  await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:!!mobile});
- await send('Page.enable');if(!process.env.HOME_ON)await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.__noHome=1'});await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});await new Promise(r=>setTimeout(r,800));
+ await send('Page.enable'); // 9.72: nothing is injected into the page any more. The harness used to set a flag here that switched the first screen off, which is how every test skipped it.
+await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});await new Promise(r=>setTimeout(r,800));
  // Wait for the app itself, not a fixed delay: a cold browser profile can take longer than the old 800 ms,
  // and a test that evaluates too early fails with "X is not defined" and looks like a broken build.
  for(let i=0;i<40;i++){try{const q=await send('Runtime.evaluate',{expression:"typeof S!=='undefined'&&!!document.querySelector('.app,body')",returnByValue:true});if(q.result&&q.result.result&&q.result.result.value)break}catch(e){}await new Promise(r=>setTimeout(r,200))}
+ // 9.72: a person who opens this app starts on the first screen and presses «لعبة جديدة». The harness used to skip
+ // that screen with a flag; now it does what a person does, one real click on the real button, so the screen leaves
+ // the page and a question test measures the page a user actually plays. A test that measures the first screen
+ // itself sets KEEP_HOME=1 and gets it untouched.
+ if(!process.env.KEEP_HOME){try{await send('Runtime.evaluate',{expression:"(()=>{const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));if(b){b.click();return 1}return 0})()",returnByValue:true});await new Promise(r=>setTimeout(r,400))}catch(e){}}
  return {send,ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
   shot:async(p,full)=>{await new Promise(r=>setTimeout(r,900));fs.mkdirSync(path.dirname(p),{recursive:true});let clip;if(full){const m=await send('Page.getLayoutMetrics');const c=m.result.cssContentSize;clip={x:0,y:0,width:c.width,height:Math.min(c.height,4000),scale:1}}const r=await send('Page.captureScreenshot',{format:'png',...(clip?{clip,captureBeyondViewport:true}:{})});fs.writeFileSync(p,Buffer.from(r.result.data,'base64'))},
-  close:()=>{ws.close();ch.kill();try{fs.rmSync(prof,{recursive:true,force:true})}catch(e){}}};
+  close:async()=>{
+   // 9.72: closing has to leave nothing behind, on the happy path and on every other one. The old close closed the
+   // socket and sent one kill to the parent process; every launch leaked its profile directory. After one night the
+   // box carried 5314 of them (28 GB). Now the browser is asked to stop, waited for as a real event, killed as a
+   // group only if it will not go, and its profile is deleted with retries.
+   // It is async on purpose: the first version waited in a busy loop, which blocks Node's own event loop, so the
+   // child's exit was never processed, a zombie still answers kill(pid,0), and every close cost the full four
+   // seconds. That is 56 extra seconds in t559 alone, and a blocked event loop under a live CDP socket is exactly
+   // how a call ends up timing out with a browser that looks gone.
+   try{ws.close()}catch(e){}
+   try{ch.kill('SIGTERM')}catch(e){try{process.kill(-ch.pid,'SIGTERM')}catch(e2){}}
+   await new Promise(r=>{const t=setTimeout(r,1500);ch.once('exit',()=>{clearTimeout(t);r()})});
+   try{process.kill(-ch.pid,'SIGKILL')}catch(e){}
+   try{fs.rmSync(prof,{recursive:true,force:true,maxRetries:5,retryDelay:100})}catch(e){}
+   const k=PROFILES.indexOf(prof);if(k>=0)PROFILES.splice(k,1)
+ }}
 }
+
+
+// 9.72: one browser, many pages, for the tests that open a browser per size.
+// Why this exists: t559 opened fourteen browsers in one run and on a 2 GB one-CPU box that ends with a browser whose
+// debugging port does not answer (measured: the heartbeat in send() reported "could not open a blank tab" three times
+// in the gate while the same test passed standalone). Fourteen launches were never the coverage; a fresh page per
+// size is. This keeps one browser alive and gives every size its own browser CONTEXT, so storage, cookies and saved
+// game state cannot carry from one size to the next, and a fresh page inside it, so nothing carries in the DOM either.
+exports.launchBrowser = async function(){
+  let port=await freePort();
+  if(!port) port=9300+Math.floor(Math.random()*500);
+  const prof=fs.mkdtempSync(path.join(os.tmpdir(),'fq-chrome-'));
+  PROFILES.push(prof);
+  const ch=spawn(CHROME,['--headless=new','--no-sandbox','--disable-gpu','--remote-debugging-port='+port,'--user-data-dir='+prof,'about:blank'],{stdio:'ignore',detached:true});
+  let ver;
+  for(let i=0;i<50;i++){try{ver=await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();if(ver&&ver.webSocketDebuggerUrl)break}catch(e){}await new Promise(r=>setTimeout(r,200))}
+  if(!ver||!ver.webSocketDebuggerUrl) throw new Error('the browser never came up on port '+port);
+  const bws=new WebSocket(ver.webSocketDebuggerUrl);await new Promise(r=>bws.onopen=r);
+  let bid=0;const bpend={};bws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id&&bpend[d.id]){bpend[d.id](d);delete bpend[d.id]}};
+  const bsend=(method,params={})=>new Promise((res,rej)=>{const i=++bid;const t=setTimeout(()=>{delete bpend[i];rej(new Error('browser cdp timeout on '+method))},25000);
+    bpend[i]=d=>{clearTimeout(t);res(d)};bws.send(JSON.stringify({id:i,method,params}))});
+  return {
+    page: async (w,h,file,mobile)=>{
+      const c=await bsend('Target.createBrowserContext',{disposeOnDetach:false});
+      const ctxId=c.result.browserContextId;
+      const t=await bsend('Target.createTarget',{url:'about:blank',browserContextId:ctxId});
+      const tid=t.result.targetId;
+      const j=await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      const info=j.find(x=>x.id===tid)||j.find(x=>x.type==='page');
+      const ws=new WebSocket(info.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
+      let id=0;const pend={};ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id]}};
+      const TMO=+(process.env.FQ_CDP_TIMEOUT||25000);
+      const send=(method,params={})=>new Promise((res,rej)=>{const i=++id;
+        const tt=setTimeout(()=>{delete pend[i];rej(new Error('cdp timeout '+TMO+'ms on '+method))},TMO);
+        pend[i]=d=>{clearTimeout(tt);res(d)};ws.send(JSON.stringify({id:i,method,params}))});
+      await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:!!mobile});
+      await send('Page.enable');
+      await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});
+      await new Promise(r=>setTimeout(r,800));
+      for(let i=0;i<40;i++){try{const q=await send('Runtime.evaluate',{expression:"typeof S!=='undefined'&&!!document.querySelector('.app,body')",returnByValue:true});if(q.result&&q.result.result&&q.result.result.value)break}catch(e){}await new Promise(r=>setTimeout(r,200))}
+      if(!process.env.KEEP_HOME){try{await send('Runtime.evaluate',{expression:"(()=>{const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));if(b){b.click();return 1}return 0})()",returnByValue:true});await new Promise(r=>setTimeout(r,400))}catch(e){}}
+      return {send,
+        ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
+        shot:async(p,full)=>{await new Promise(r=>setTimeout(r,900));fs.mkdirSync(path.dirname(p),{recursive:true});let clip;if(full){const m=await send('Page.getLayoutMetrics');const cc=m.result.cssContentSize;clip={x:0,y:0,width:cc.width,height:Math.min(cc.height,4000),scale:1}}const r=await send('Page.captureScreenshot',{format:'png',...(clip?{clip,captureBeyondViewport:true}:{})});fs.writeFileSync(p,Buffer.from(r.result.data,'base64'))},
+        close:async()=>{try{ws.close()}catch(e){}
+          try{await bsend('Target.closeTarget',{targetId:tid})}catch(e){}
+          try{await bsend('Target.disposeBrowserContext',{browserContextId:ctxId})}catch(e){}}};
+    },
+    close: async ()=>{
+      try{bws.close()}catch(e){}
+      try{ch.kill('SIGTERM')}catch(e){}
+      await new Promise(r=>{const t=setTimeout(r,1500);ch.once('exit',()=>{clearTimeout(t);r()})});
+      try{process.kill(-ch.pid,'SIGKILL')}catch(e){}
+      try{fs.rmSync(prof,{recursive:true,force:true,maxRetries:5,retryDelay:100})}catch(e){}
+      const k=PROFILES.indexOf(prof);if(k>=0)PROFILES.splice(k,1)
+    }
+  };
+};
