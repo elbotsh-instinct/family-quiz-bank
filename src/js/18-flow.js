@@ -592,6 +592,12 @@ function fitCard() {
     // phone reads as a page that failed to finish loading.
     q.style.removeProperty('--chgmin');
     q.classList.remove('qshort');
+    // 9.77: the air above the card is measured from zero on every pass. A pass that leaves the margin from an earlier
+    // one measures a card that has already been shrunk by it, finds an overflow, skips the centering block and keeps
+    // the air that caused the overflow: at 320x440 and 360x440 that was 53 px of empty space above the card with the
+    // lifeline row drawn under صح/غلط. Cleared here, the overflow this pass measures is the card's own, and the
+    // centering below is then allowed to spend only the air that is left over.
+    q.style.removeProperty('margin-block-start');
     const ch = q.querySelector('.ch');
     if (ch) ch.classList.remove('chgrow');
     const wrap = q.parentElement;
@@ -658,7 +664,34 @@ function fitCard() {
         // the card is centered inside the band under the bar, and the margin is never negative: the card's top
         // clamps to the band's top, so it cannot reach the bar even when the arithmetic would put it there
         const desired = topBound + left2 / 2;
-        q.style.marginBlockStart = Math.max(0, Math.round(desired - natTop)) + 'px';
+        // 9.77: the band above the card is air, and air may only be spent when the card's own content fits without it.
+        // Centering put 53 px of empty space above the card at 320x440 and 360x440 while the card's rows were 44 px
+        // taller than the room above the pinned act row: the lifeline row was drawn under صح/غلط, unreadable and
+        // untouchable, and the scroll that reached it had the answer buttons on top of it. Measured with the margin at
+        // 0 first, the air is capped at what is left after the card's own overflow, so a card that fits centers
+        // exactly as before (its overflow is 0 and nothing moves) and a card that does not fit keeps its room instead.
+        // 9.77: the band above the card is air, and air may only be spent while the card's own rows still fit above
+        // the pinned act row. Centering put 53 px of empty space above the card at 320x440 and 360x440 while the
+        // card's rows were 44 px taller than the room above صح/غلط: the lifeline row was drawn under the answer
+        // buttons, unreadable and untouchable. The air is measured, then taken back by exactly as much as it pushed
+        // the rows under the bar, so a card that fits keeps the centering it had (nothing under the bar, nothing
+        // moves) and a card that does not fit keeps its room instead of its air.
+        const underAct = () => {
+          const bar = q.querySelector('.btns.act');
+          if (!bar) return 0;
+          const at = bar.getBoundingClientRect().top;
+          let need = 0;
+          for (const el of q.children) {
+            if (el === bar || !el.offsetHeight) continue;
+            const b = el.getBoundingClientRect().bottom - at;
+            if (b > need) need = b;
+          }
+          return Math.max(0, Math.round(need));
+        };
+        const air = Math.max(0, Math.round(desired - natTop));
+        q.style.marginBlockStart = air + 'px';
+        const pushed = underAct();
+        if (pushed > 0) q.style.marginBlockStart = Math.max(0, air - pushed) + 'px';
         // a rounded margin can leave the card's own box a pixel shorter than the rows inside it, which shows up as a
         // one pixel scroll on the card (t559 caught exactly that at 320x568 halved). The card grows to its content
         // instead: growing the box is not the same as shaving a gap, nothing outside the card moves.
