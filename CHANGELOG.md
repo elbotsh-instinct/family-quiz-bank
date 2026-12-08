@@ -8,6 +8,81 @@ The question bank has its own version, written `vNNN` with its item count beside
 9.70 was built on 2026-12-08 and never published, so it has no entry here: nothing from it reached anyone on its
 own. It is listed in the gap between 9.69 and 9.71 only so the missing number reads as a decision and not a mistake.
 
+## [9.77] - 2026-12-08 (build 977)
+
+### Fixed
+- The air above the question card is measured from zero on every fit pass, and it is only spent while the card's own
+  rows still fit above the pinned act row. On 9.76 the card kept 53 px of empty space above it at 320x440 and 360x440
+  while its rows were 44 px taller than the room above صح/غلط, so the lifeline row was drawn under the answer buttons:
+  unreadable, untouchable, and a scroll away with the buttons on top of it. It now sits 6 px above صح/غلط at both
+  sizes, and 9 px above it at 915x412. Nothing is taken from a row: the room comes from the empty band above the card.
+- A card that fits is centered exactly as before: its overflow is 0, so the air it is given is the same air it had.
+
+### Tests
+- t580 states the card's room rule at 320x440, 360x440 and 915x412 (nothing in the card's flow may sit under the act
+  row). It was red on the 9.76 tree at 320x440 and 360x440 with the panel 44 px under the bar, and it is wired into
+  check.sh now, beside t579 which owns the lifeline button itself.
+
+## [9.76] - 2026-12-08 (build 976)
+
+### Fixed
+- The lifeline buttons on a short screen (520 px of height and below) stacked their icon over their word, which made
+  every button 53 px tall. They now put the icon beside the word with a 16 px icon, so each button is 40 px and still
+  carries its whole word: the longest label takes two lines inside the same 40 px. Measured with a pinned question and
+  a spent lifeline, before then after: 53.2 px tall with the icon 25.6 px above its word at 320x440 and 360x440, and
+  39.2/42.2/42.2 at 915x412; now 40/40/40 at all three sizes, the icon and the word on one band (0.1 px apart).
+- The count badge on a spent lifeline sat on top of the word; it is drawn in the button's corner now.
+
+### Tests
+- t579 states the button's rule at 320x440, 360x440 and 915x412: the three buttons stay side by side, each keeps a
+  touch height of 40 px or more, the icon sits beside the word rather than above it, and the word's drawn text stays
+  inside the button. It is wired into check.sh and it was red on the 9.75 page (6 of its 9 checks).
+- t580 states the card's room rule: nothing in the card's flow may sit under the pinned act row. It is red on this
+  build at 320x440 and 360x440 (44 px, the lifeline panel) and green at 915x412, and it is NOT wired into check.sh
+  yet: buying that room means deciding what the screen gives up, and that decision is not this change.
+
+## [9.75] - 2026-12-08 (build 975)
+
+### Fixed
+
+- The hint state on a short screen. With a hint spent the card carries one more block, and at 440 px of height the card
+  is a flex child that shrinks to the stage, so its grid rows were handed less than their content: the lifeline row
+  landed on top of صح/غلط (20 px of overlap at 320x440 and 360x440), the second choices row sat 12 px under the hint
+  box, and صح/غلط hung 11 px below the viewport. The room is bought back without losing a control and without touching
+  type: the hint box's padding (12 to 6) and bottom margin (10 to 4), the question row's margins (6 to 2), the choice
+  gap (4 to 1) and the padding of the three button rows (صح/غلط 45 to 40, اظهر الإجابة 36 to 32), all of it at 520 px
+  of height and below. Measured on this build at 320x440 and 360x440: the lifeline overlap 20 to 8 px, the choices
+  under the hint box 12 to 3 px, صح/غلط inside the viewport (11 px clipped to 0), the card's own overflow 329 to 315
+  in 312. What is still open: the last 8 px of lifeline overlap, because the lifeline buttons are 53 px tall from
+  their own content (an icon above a word) and padding alone cannot bring them to 40. That is the next lever and it is
+  a change to the button's inside, not to the card.
+
+### Changed
+
+- «سؤال 1 من 42» is not drawn at 460 px of height and below. It is the one thing the card gives up in that state, and it
+  is the progress line rather than a control, the hint text or a choice. What is lost, said plainly: at 320x440,
+  360x440 and 915x412 a player no longer sees which question of the round they are on.
+
+### Tests
+
+- t559's «سؤال N من M» line is height aware now: it demands the line above 460 px of height and its deliberate absence
+  at 460 and below. Old line, `qm.qn2ok&&pm.qn2ok` at every height; new line, `qm.qn2ok===wantQn2&&pm.qn2ok===wantQn2`
+  with `wantQn2=H>460`. Seen red both ways: on this build the old line fails at 320x440 and 360x440, and on the 9.74
+  build the new line fails at those two sizes because the line is still drawn there.
+- t564 to t569 took their page from a hardcoded absolute path into the author's working tree, and t564 had no fallback at
+  all, so on a box where that file existed they measured whatever was there and on a clean box they opened an error page
+  and died with a ReferenceError instead of a verdict. All six read `process.argv[2]` now, the way the rest of the suite
+  does, and each one computes the md5 of the file it was handed, prints it with its verdict and fails before it opens a
+  browser if `FQ_PAGE_MD5` (which check.sh now exports) does not match. t564 also waits for the card to be drawn instead
+  of sampling a fixed 320 ms after the pick: on a slow box the draw landed after that and every metric came back null at
+  320x568 and 360x640, which read as a defect. Run against the 9.74 page: t564, t565, t566, t567, t568 and t569 all
+  report ALL PASSED with page md5 b2c4470137907eef0d40dace0b52de5c.
+- t565 was the one of the six that also takes flags, and check.sh passed it only `--size WxH`, never a page: it took the
+  page from a `.html` argument now and check.sh passes it on every call, so the nine sizes and the full play-through
+  measure the tree the gate is running against. t500's budget is 200 s instead of the 110 s default: it drives the app
+  under a simulated slow link and needs more than 110 s to reach its verdict, which is how it came back as a failure with
+  no failing line.
+
 ## [9.74] - 2026-12-08 (build 974)
 
 ### Fixed
