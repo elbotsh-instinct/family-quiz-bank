@@ -5,6 +5,29 @@ Versions are `9.x`. The build number is the same number with the dot removed (`9
 
 The question bank has its own version, written `vNNN` with its item count beside it. The number quoted in an entry is the bank built into that release's page, because that is the copy the artifact carries and anyone can read it back out of the file. Any entry that changes the bank names the bank version it carried, so the app history and the bank history can be read against each other. The two numbers are independent: the app version moves when the page changes, the bank version moves when questions change, and a bank publish does not create an app entry.
 
+## [9.72] - 2026-12-08 (build 972)
+
+### Fixed
+
+- The home screen is drawn in tests again. Every test since 2026-12-05 injected a flag that hid the home screen, so no
+  test had drawn it in three days, and the two defects that lived there (a browser profile leaked on every launch, and a
+  close that cost four seconds) only became visible once the flag was removed and the harness had to start the game with
+  a real click on «لعبة جديدة».
+- The harness deletes each browser's profile directory when the browser exits, and a preflight check refuses to start the
+  gate on a box whose memory or /tmp is already exhausted, instead of failing forty groups later with an unnamed timeout.
+
+### Changed
+
+- t559 measures its seven sizes in one browser with a fresh context and page per size instead of fourteen launches: 122
+  assertions in 98 s. The launch count was never what the test measured.
+- Version, build, `version.json` and the service worker's build move to 9.72 / 972 together, so the in-app update path has
+  the same number on both sides.
+
+### Tests
+
+- 68 tests in `check.sh`, all passing on this tree, and t559 keeps the same coverage at a tenth of the launches.
+
+
 ## [9.69] - 2026-12-08 (build 969)
 
 ### Fixed
