@@ -41,6 +41,13 @@ wait_chrome_gone(){ pkill -f chrome 2>/dev/null; pkill -f "node .*tests/t" 2>/de
 # tree and sets FQ_SKIP_PREP for every group; until now that variable was exported and unread, so all 63 groups
 # rebuilt twice and re-ran the validators - about 5 s a group on a box where one command gets 120 s.
 want(){ [ -z "$FQ_ONLY" ] || echo " $FQ_ONLY " | grep -q " $1 "; }  # FQ_ONLY="t63 t66" runs only those tests
+# 9.73: the kill path never runs Node's exit handler. check.sh kills node with pkill and a timeout, SIGTERM does not run
+# an exit handler, and cdp.js deletes its profile only on the paths it controls, so the handful of runs that get killed by
+# the signal leave their profile directory behind: 14 directories, 15 MB, measured on 2026-12-08 after a full gate plus
+# two t575 runs. A sweep at startup is self-healing where cleanup cannot be complete, because the kill path will always
+# exist. It only touches directories named fq-chrome-* older than an hour, and t577 holds it to that.
+SW=$(bash "$T/sweep-profiles.sh" "${TMPDIR:-/tmp}" 60 2>&1) || SW="profile sweep failed: $SW"
+echo "note: $SW"
 prep_block(){
 d=$(python3 driftcheck.py 2>&1); if [ $? -eq 0 ]; then ok "page drift: $d"; else bad "page drift: $d"; fi
 # 0a1b the page as it stands before the build, kept so 0a2 compares against what was committed and not
@@ -219,6 +226,9 @@ if want t546; then w=$(grep -rnE 'S\.score\[[^]]*\] *(\+|-)?= ' src/js | grep -v
 if want t545; then o=$(run t545); echo "$o" | grep -q "PLAYTHROUGH ALL PASSED" && ok "t545 real play-through by clicking: two questions, undo, tie-break, wheel, one history row" || { bad "t545 play-through"; showfail "$o"; }; fi
 if want t511; then o=$(python3 js_inventory.py 2>&1); echo "$o" | grep -q "^PASS no top level name" && ok "t511 js inventory: no top level name declared twice" || { bad "t511 js inventory"; echo "$o"|head -12; }; fi
 if want t512; then o=$(run t512); echo "$o" | grep -q "ALL PASSED" && ok "t512 points animation: one flying element on the award path and one on the challenge path" || { bad "t512 points animation"; showfail "$o"; }; fi
+if want t577; then o=$(bash "$T/t577-sweep.sh" 2>&1); echo "$o" | grep -q "SWEEP PASSED" && ok "t577 profile sweep: removes abandoned fq-chrome-* older than an hour, keeps a fresh one, and never touches anything not named fq-chrome-*" || { bad "t577 profile sweep"; showfail "$o"; }; fi
+if want t576; then o=$(run t576 120); echo "$o" | grep -q "CHIP THUMB ALL PASSED" && ok "t576 the chip's thumbnail arrives with a picture that lands after the card was drawn (320x568): the thumbnail takes the picture's url, draws 56x36, the magnifier appears, the word gives way, the chip stays 64x44 and no page error is raised)" || { bad "t576 chip thumbnail on a late picture"; showfail "$o"; }; fi
+if want t578; then o=$(run t578); echo "$o" | grep -q "SHORT HOME PASSED" && ok "t578 short home: at 360x440 the first card is whole inside the panel, and a taller screen still gets the 68 px card" || { bad "t578 short home"; showfail "$o"; }; fi
 pkill -f chrome 2>/dev/null
 # 0c the release build: the tests above ran against the pinned bank, so rebuild from bank.json (what ships) and
 # prove the artifact carries it. dist/ is left holding the release build for the publisher.
