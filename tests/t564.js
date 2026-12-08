@@ -18,6 +18,16 @@
 // Its fail-proof is recorded: on the pre-fix tree (3296036) it fails 8 assertions, including 320x568 four choices
 // with the card top at 97 against a bar bottom of 144.
 const {launch}=require('./cdp.js');
+// 9.75: the page under test comes from argv[2], the way every other test in this suite takes it, and this test proves
+// which page it measured. Before this, the path was a hardcoded absolute path into the author's working tree, so on a box where that
+// file existed the test measured whatever happened to be there, and on a clean box it opened an error page and died with
+// a ReferenceError instead of a verdict. The md5 of the file it was handed is printed with the verdict, and when
+// FQ_PAGE_MD5 is set (check.sh sets it) the run must match it or the test fails before it opens a browser.
+const fs=require('fs'),crypto=require('crypto');
+const PAGE=process.argv[2]||'';
+if(!PAGE||!fs.existsSync(PAGE)){console.log('FAIL t564: no page at argv[2] ('+(PAGE||'missing')+')');process.exit(1)}
+const PAGE_MD5=crypto.createHash('md5').update(fs.readFileSync(PAGE)).digest('hex');
+if(process.env.FQ_PAGE_MD5&&process.env.FQ_PAGE_MD5!==PAGE_MD5){console.log('FAIL t564: measured page md5 '+PAGE_MD5+' but the run declared '+process.env.FQ_PAGE_MD5);process.exit(1)}
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 const SIZES=[[390,844],[360,640],[320,568],[820,1180],[1920,1080],[1056,660],[915,412]];
@@ -42,11 +52,15 @@ process.on('unhandledRejection',async(e)=>{console.log('FAIL unhandled rejection
 (async()=>{
  for(const [w,h] of SIZES){
   WHERE=w+'x'+h;
-  const b=await launch(w,h,'/tmp/w/repo/dist/index.html',true);const J=b.ev;CUR=b;await sl(1700);
+  const b=await launch(w,h,PAGE,true);const J=b.ev;CUR=b;await sl(1700);
   // fonts land after the first paint and a swap changes line counts, which changes every height by a few pixels
   await J("document.fonts&&document.fonts.ready?document.fonts.ready.then(()=>1):1");await sl(150);
   await J("window.__skipCount=1;S.names=['فريق أ','فريق ب'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();S.turn=1;S.view='board';S.cur=null;0");await sl(250);
-  const cell=async(c,d)=>{await J("(()=>{window.scrollTo(0,0);const q=document.querySelector('.q.q2');if(q)q.scrollTop=0;return 0})()");await J("pick("+c+","+d+")")};
+  // 9.75: wait for the card instead of sampling a fixed 320 ms after the pick. On a slow box the draw landed after that
+  // and every metric came back null (card top null, bar bottom undefined), which read as a defect at 320x568 and
+  // 360x640. The test now polls for a drawn card before it measures anything.
+  const cell=async(c,d)=>{await J("(()=>{window.scrollTo(0,0);const q=document.querySelector('.q.q2');if(q)q.scrollTop=0;return 0})()");await J("pick("+c+","+d+")");
+   for(let i=0;i<25;i++){const r=await J("(()=>{const q=document.querySelector('.q.q2');return q&&q.getBoundingClientRect().height>10?'ok':'no'})()");if(r==='ok')break;await sl(100)}};
   const check=(label,m)=>{const good=m.above>=0&&m.hits===0&&m.innerScroll===0;
    ok(w+'x'+h+' '+label+': card top '+m.cardTop+' vs bar bottom '+m.barBot+' (above '+m.above+'), hits '+m.hits+(m.who?' '+m.who:'')+', inner scroll '+m.innerScroll+', clip '+m.clip+(m.clipWho?' '+m.clipWho:'')+(m.ch?' ch='+m.chBoxes:''),good)};
   // plain
@@ -83,4 +97,4 @@ process.on('unhandledRejection',async(e)=>{console.log('FAIL unhandled rejection
   else console.log('INFO '+w+'x'+h+' no picture question for the tallest state in the cells this scan reached');
   b.close();
  }
- console.log(fails?'FAILED '+fails:'HEADER OVERLAP ALL PASSED');process.exit(fails?1:0)})();
+ console.log(fails?'FAILED '+fails:'HEADER OVERLAP ALL PASSED (page md5 '+PAGE_MD5+')');process.exit(fails?1:0)})();
