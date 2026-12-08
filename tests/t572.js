@@ -37,7 +37,9 @@
 //   FQ_PLANT=err      prints one console.error at load                           -> LOUD fails
 //
 //   node t572.js <dist/index.html> [sizes-json]
-process.env.HOME_ON = '1'; // the harness otherwise sets window.__noHome=1, which is exactly how this bug hid
+// 9.72: this test measures the first screen itself, so it asks the harness to leave it alone: KEEP_HOME stops the one
+// real click on «لعبة جديدة» that the harness now makes for every other test, the way a person starts the game.
+process.env.KEEP_HOME = '1';
 const { launch: launch0 } = require('./cdp.js');
 const launch = async (...a) => {
   for (let i = 0; i < 4; i++) {
