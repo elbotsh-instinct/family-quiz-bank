@@ -1,7 +1,7 @@
 // BANK BACKUP AND SEEN
 // Bank backup file, seen-question memory
 
-const BB = { snap: null, msg: '', ok: true, src: '' };
+const BB = { snap: null, msg: '', ok: true, src: '', log: [], count: null };
 function bbFile(f) {
   if (!f) return;
   const r = new FileReader();
@@ -206,37 +206,31 @@ function bbApply() {
   const TN = ['easy', 'medium', 'hard'],
     TA = [STR('level.easy'), STR('level.medium'), STR('level.hard')],
     tierOf = (d) => Math.min(2, Math.floor((d * 3) / NR()));
-  const nb = [0, 1].map((t) => S.bank[t].map((a) => a.slice())),
-    miss = [];
-  let filled = 0,
-    alts = 0;
   const valid = (q, c) =>
     c === WHO
       ? q.clues.filter((x) => x.trim()).length >= 3 && q.a.trim()
       : q.q.trim() && q.a.trim();
-  // 9.52: one answer per board. Pairs that matter cross topics and tiers (two questions answering
-  // Ismailia, two answering Cairo), so a pool-level rule cannot see them. Every placement,
-  // main or alternate, skips an answer already on this board, including the other team's copy. The
-  // preference is greedy and falls back to a repeat only when the board cannot otherwise fill, which is
-  // what keeps a verdict topic (two distinct answers) from emptying a cell.
-  // 9.55: one picture per board, a hard rule. The same flag or landmark photo sits under several questions
-  // (86 flags carry 175 questions), so two questions on one board could show the same picture. A question whose
-  // picture is already on the board (any of its pictures, main or alternate, either team) is never placed; a cell
-  // that cannot be filled without one stays empty and is reported as missing instead.
-  const boardA = {};
-  const boardI = {};
-  const imgFree = (q) => !(q.imgs || []).some((i) => boardI[i]);
-  const imgTake = (q) => (q.imgs || []).forEach((i) => (boardI[i] = 1));
+  // 9.70: the spread is planned before a single question is placed. Every active category and level gets one
+  // pool up front, built from the file the same way it always was (valid, picture ready, one entry per
+  // question text plus pictures, served least recently seen first). A cell is then served from its own pool,
+  // and only when that pool cannot serve it does the search widen: the same level with a repeated answer,
+  // then the same level with a repeated picture, then another level of the same category (nearest first),
+  // then another category at the same level. Each widening writes one line to BB.log, which is diagnostics
+  // only and never reaches the screen. Nothing is written to the board until every cell is known to fill:
+  // if one cell stays empty the old board is left exactly as it is and the message names the category, the
+  // level, what was needed and what was available.
+  const pools = {},
+    cats = [],
+    miss = [];
   ACT().forEach((c) => {
     const sc = idx[c];
     if (!sc) {
       miss.push(STR('backup.category_missing', {cat: CATS[c]}));
       return;
     }
+    cats.push(c);
+    pools[c] = [];
     for (let tr = 0; tr < 3; tr++) {
-      const rows = [];
-      for (let d = 0; d < NR(); d++) if (tierOf(d) === tr) rows.push(d);
-      if (!rows.length) continue;
       const seen = {};
       const pool = shuf(
         (sc[TN[tr]] || [])
@@ -250,45 +244,150 @@ function bbApply() {
             return true;
           }),
       );
-      const need = 2 * rows.length;
-      // 9.54: order the pool instead of clearing it. A starved pool serves the least recently seen items
-      // first rather than wiping the history, which is what the family noticed as repeats.
       seenOrder(c, pool);
-      if (pool.length < need) {
-        miss.push(STR('backup.pool_line', {cat: CATS[c], level: TA[tr], have: pool.length, need: need}));
-        continue;
-      }
-      const cells = [];
-      [0, 1].forEach((t) => rows.forEach((d) => cells.push([t, d])));
-      const take = () => {
-        for (let i = 0; i < pool.length; i++)
-          if (imgFree(pool[i]) && !boardA[bbAnsKey(pool[i].a)]) return pool.splice(i, 1)[0];
-        for (let i = 0; i < pool.length; i++) if (imgFree(pool[i])) return pool.splice(i, 1)[0];
-        return null;
-      };
-      shuf(cells).forEach(([t, d]) => {
-        const q = take();
-        if (!q) return;
-        nb[t][c][d] = Object.assign({}, q, { alt: null });
-        boardA[bbAnsKey(q.a)] = 1;
-        imgTake(q);
-        filled++;
-      });
-      shuf(cells).forEach(([t, d]) => {
-        if (!nb[t][c][d]) return;
-        const q = take();
-        if (!q) return;
-        nb[t][c][d].alt = Object.assign({}, q, { alt: null });
-        boardA[bbAnsKey(q.a)] = 1;
-        imgTake(q);
-        alts++;
-      });
+      pools[c][tr] = pool;
     }
   });
+  const nb = [0, 1].map((t) => S.bank[t].map((a) => a.slice())),
+    boardA = {},
+    boardI = {};
+  const imgFree = (q) => !(q.imgs || []).some((i) => boardI[i]);
+  const imgTake = (q) => (q.imgs || []).forEach((i) => (boardI[i] = 1));
+  const log = [];
+  BB.log = log;
+  BB.count = null;
+  try { window.__bbLog = log; } catch (e) { diag('12-bank-backup-and-seen.js:log', e); }
+  const say = (cell, step, relaxed, used, reason) =>
+    log.push({cell: cell, step: step, relaxed: relaxed, used: used, reason: reason});
+  // serve one item from one pool. relaxAnswer lets an answer already on the board repeat, relaxPicture lets a
+  // picture already on the board repeat. The lighter relaxation is always tried before the heavier one.
+  const serve = (c, tr, relaxAnswer, relaxPicture) => {
+    const p = pools[c] && pools[c][tr];
+    if (!p || !p.length) return null;
+    for (let i = 0; i < p.length; i++) {
+      const q = p[i];
+      if (!relaxAnswer && boardA[bbAnsKey(q.a)]) continue;
+      if (!relaxPicture && !imgFree(q)) continue;
+      return p.splice(i, 1)[0];
+    }
+    return null;
+  };
+  const nearer = (tr) =>
+    [0, 1, 2].filter((x) => x !== tr).sort((a, b) => Math.abs(a - tr) - Math.abs(b - tr) || a - b);
+  const cellName = (c, tr, t, d) => CATS[c] + ' / ' + TA[tr] + ' / ' + (t ? '2' : '1') + ' / ' + (d + 1);
+  // allowPic is true for a main cell and false for an alternate: an alternate is optional, so it is never
+  // served a picture already on the board, and it simply goes without rather than break that rule.
+  const fillCell = (c, tr, t, d, allowPic) => {
+    const cell = cellName(c, tr, t, d);
+    let q = serve(c, tr, false, false);
+    if (q) return q;
+    q = serve(c, tr, true, false);
+    if (q) {
+      say(cell, 'b', 'answer', CATS[c] + ' / ' + TA[tr], 'the answer is already on the board');
+      return q;
+    }
+    if (allowPic) {
+      q = serve(c, tr, false, true);
+      if (q) {
+        say(cell, 'c', 'picture', CATS[c] + ' / ' + TA[tr], 'the picture is already on the board');
+        return q;
+      }
+    }
+    const near = nearer(tr);
+    for (let k = 0; k < near.length; k++) {
+      const tr2 = near[k];
+      q = serve(c, tr2, true, false);
+      if (q) {
+        say(cell, 'd', 'answer', CATS[c] + ' / ' + TA[tr2], 'borrowed from another level, the answer repeats');
+        return q;
+      }
+      if (allowPic) {
+        q = serve(c, tr2, true, true);
+        if (q) {
+          say(cell, 'd', 'answer+picture', CATS[c] + ' / ' + TA[tr2], 'borrowed from another level, the answer and the picture repeat');
+          return q;
+        }
+      }
+    }
+    const others = shuf(cats.filter((x) => x !== c));
+    for (let k = 0; k < others.length; k++) {
+      const c2 = others[k];
+      q = serve(c2, tr, true, false);
+      if (q) {
+        say(cell, 'e', 'answer', CATS[c2] + ' / ' + TA[tr], 'borrowed from another category, the answer repeats');
+        return q;
+      }
+      if (allowPic) {
+        q = serve(c2, tr, true, true);
+        if (q) {
+          say(cell, 'e', 'answer+picture', CATS[c2] + ' / ' + TA[tr], 'borrowed from another category, the answer and the picture repeat');
+          return q;
+        }
+      }
+    }
+    return null;
+  };
+  const cellsOf = (c) => {
+    const out = [];
+    for (let d = 0; d < NR(); d++) for (const t of [0, 1]) out.push([t, d, tierOf(d)]);
+    return out;
+  };
+  // mains first, then the alternates, so an alternate never takes an item a main cell needed
+  let needed = 0,
+    filled = 0,
+    altsNeeded = 0,
+    alts = 0;
+  const short = {},
+    order = {};
+  cats.forEach((c) => {
+    order[c] = shuf(cellsOf(c));
+    needed += order[c].length;
+    order[c].forEach(([t, d, tr]) => {
+      const q = fillCell(c, tr, t, d, true);
+      const k = c + ':' + tr;
+      if (!q) {
+        short[k] = short[k] || {c: c, tr: tr, need: 0};
+        short[k].need++;
+        return;
+      }
+      nb[t][c][d] = Object.assign({}, q, {alt: null});
+      boardA[bbAnsKey(q.a)] = 1;
+      imgTake(q);
+      filled++;
+    });
+  });
+  BB.count = {cellsNeeded: needed, cellsFilled: filled, altNeeded: 0, altFilled: 0, relaxed: log.length};
+  if (Object.keys(short).length) {
+    const lines = miss.slice();
+    Object.keys(short).forEach((k) => {
+      const s = short[k];
+      const left = (pools[s.c] && pools[s.c][s.tr]) || [];
+      lines.push(STR('backup.pool_line', {cat: CATS[s.c], level: TA[s.tr], have: left.length, need: s.need}));
+    });
+    BB.ok = false;
+    BB.msg = STR('backup.spread_refused', {list: lines.join(' | ')});
+    render();
+    return;
+  }
+  cats.forEach((c) => {
+    order[c].forEach(([t, d, tr]) => {
+      if (!nb[t][c][d]) return;
+      altsNeeded++;
+      const q = fillCell(c, tr, t, d, false);
+      if (!q) return;
+      nb[t][c][d].alt = Object.assign({}, q, {alt: null});
+      boardA[bbAnsKey(q.a)] = 1;
+      imgTake(q);
+      alts++;
+    });
+  });
+  BB.count.altNeeded = altsNeeded;
+  BB.count.altFilled = alts;
+  BB.count.relaxed = log.length;
   S.bank = nb;
   save();
   if (typeof picWarmBoard === 'function') picWarmBoard();
-  BB.ok = !miss.length;
+  BB.ok = true;
   BB.msg =
     STR('backup.spread_done', {filled: filled, alts: alts}) +
     (miss.length ? STR('backup.missing', {list: miss.join(' | ')}) : '');
