@@ -24,7 +24,11 @@ VERDICTS=${TMPDIR:-/tmp}/chk_verdicts.$$; : > "$VERDICTS"
 ok(){ echo "PASS  $1"; echo "PASS  $1" >> "$VERDICTS"; }; bad(){ echo "FAIL  $1"; echo "FAIL  $1" >> "$VERDICTS"; F=1; }
 # 9.63: the same wait the gate uses, for a check.sh run made by hand or by CI. See gate.sh for why a fixed sleep
 # was replaced by a poll: a browser still dying while the next one starts is a race no call deadline can fix.
-wait_chrome_gone(){ pkill -f chrome 2>/dev/null; pkill -f "node .*tests/t" 2>/dev/null; local i=0; while [ "$(ps -eo stat=,comm= 2>/dev/null | awk '$1 !~ /^Z/ && $2 ~ /chrome/' | wc -l)" -gt 0 ] && [ $i -lt 8 ]; do sleep 0.5; i=$((i+1)); done; sleep 0.5; }
+# 9.71: a 2 s settle after the kill. The poll above waits for chrome to disappear, but a browser that was just killed
+# can still hold its debugging port for a moment, and the next test then binds the OLD browser page or times out on its
+# first call (a cdp timeout with a Node stack from tests/cdp.js, never an assertion). Measured on 2026-12-08: t460, t411,
+# t74, t330 and t350 each died inside a chunk and each passed standalone in 9 to 18 s. See HARNESS-HOLES.md H2.
+wait_chrome_gone(){ pkill -f chrome 2>/dev/null; pkill -f "node .*tests/t" 2>/dev/null; local i=0; while [ "$(ps -eo stat=,comm= 2>/dev/null | awk '$1 !~ /^Z/ && $2 ~ /chrome/' | wc -l)" -gt 0 ] && [ $i -lt 8 ]; do sleep 0.5; i=$((i+1)); done; sleep 2; }
 # 0a1 page drift: the committed page must be what src builds. This runs BEFORE the build below, because build.py
 # writes the root page as well as dist/; a check placed after it would compare the build with itself. It exists
 # because the repo carried a page at 9.60 and a source at 9.57 for three releases and nothing compared them.
@@ -141,6 +145,8 @@ if want t450; then o=$(run t450); echo "$o" | grep -q "ALL PASSED" && ok "t450 c
 if want t460; then o=$(run t460); echo "$o" | grep -q "ALL PASSED" && ok "t460 pictures not listed are never dealt; portrait gets taller box" || { bad "t460 pictures"; showfail "$o"; }; fi
 if want t559; then o=$(run t559 200); echo "$o" | grep -q "ALL PASSED" && ok "t559 question and challenge geometry at the seven audited sizes (four choices visible, picture whole, no bar over a choice)" || { bad "t559 layout"; showfail "$o"; }; fi
 if want t561; then o=$(run t561 120); echo "$o" | grep -q "ALL PASSED" && ok "t561 the picture chip (it appears only when the picture cannot be readable, a tap opens it bigger than the chip, a tap closes it, the question and the game state are untouched, and a screen with room keeps a real picture and no chip)" || { bad "t561 picture chip"; showfail "$o"; }; fi
+if want t573; then o=$(run t573 200); echo "$o" | grep -q "PICTURE CHIP ALL PASSED" && ok "t573 a picture question on a short phone (320x568, 360x440): the chip is on screen, at least 44x44, carries a thumbnail of the picture with a url, its tap opens the overlay, the opened picture is drawn with a non-zero box, the overlay's close button closes it again; on a tall phone the picture is inline and no chip is shown)" || { bad "t573 picture chip"; showfail "$o"; }; fi
+if want t574; then o=$(run t574 120); echo "$o" | grep -q "SPREAD REFUSAL ALL PASSED" && ok "t574 the spread fills a short cell by widening the search (a repeated picture, a borrowed level), logs every relaxation to the diagnostics log and never to the screen, and refuses the whole board instead of writing one with a hole, leaving the old board untouched with the numbers in the message" || { bad "t574 spread refusal"; showfail "$o"; }; fi
 if want t572; then o=$(run t572 200); echo "$o" | grep -q "HOME SCREEN ALL PASSED" && ok "t572 the first screen on a clean load (no parameters, no saved game): #home is built and drawn with the game name inside its panel, nothing is swallowed at boot, and the panel's top is never scrolled out of reach at six sizes)" || { bad "t572 first screen"; showfail "$o"; }; fi
 if want t571; then o=$(run t571 200); echo "$o" | grep -q "GEOMETRY ALL PASSED" && ok "t571 question geometry numbers at eight sizes (the question text is never under 20 px, a drawn picture is whole and at least 120 px on its smaller side where the CSS promises one and at least 48 px elsewhere, the chip is the top element when the picture cannot be drawn, and the action bar sits inside the card)" || { bad "t571 geometry numbers"; showfail "$o"; }; fi
 if want t490; then o=$(run t490); echo "$o" | grep -q "ALL PASSED" && ok "t490 hidden diagnostics log (record, bound, five taps, close)" || { bad "t490 diagnostics"; showfail "$o"; }; fi
@@ -221,13 +227,22 @@ if [ -n "$FQ_ZIP" ]; then python3 zipcheck.py "$FQ_ZIP" || F=1; else echo "NOT R
 if [ "${FQ_ONLY:-}" = "__none__" ]; then
   echo "NOT RUN  verdict count: prepare-only run (FQ_ONLY=__none__), no tests wanted by design"
 else
+  # 9.71 (H6 again): the expected count is DERIVED from this file, never pinned to a number. Pinning it to 63 is what
+  # broke the gate on 9.70 after the suite grew to 67: the pin was true on the day it was written and a lie a week
+  # later, and it made a green run red for a reason that had nothing to do with the game. What replaces it is a
+  # self-check: the list of names the counter walks must match the number of `if want t...` blocks in this file, so a
+  # broken extraction is caught without anybody having to remember how many tests there are.
+  NAMES=$(grep -oE "want t[0-9]+" "$0" | sed 's/want //' | awk '!seen[$0]++')
+  LIST=$(printf '%s\n' "$NAMES" | grep -c .)
+  BLOCKS=$(grep -cE "^if want t[0-9]+" "$0")
   WANTED=0
-  for t in $(grep -oE "want t[0-9]+" "$0" | sed 's/want //' | awk '!seen[$0]++'); do want "$t" && WANTED=$((WANTED+1)); done
+  for t in $NAMES; do want "$t" && WANTED=$((WANTED+1)); done
   REPORTED=$(grep -cE "^(PASS|FAIL)  t[0-9]+ " "$VERDICTS" 2>/dev/null || true); REPORTED=${REPORTED:-0}
-  echo "VERDICTS  $REPORTED reported of $WANTED wanted"
+  echo "VERDICTS  $REPORTED reported of $WANTED wanted ($LIST names in check.sh, $BLOCKS want blocks)"
   [ "$WANTED" -eq 0 ] && bad "verdict count: no tests were wanted, and a run with nothing to check is not a pass"
   [ "$REPORTED" -ne "$WANTED" ] && bad "verdict count: $WANTED tests wanted, $REPORTED reported a verdict"
-  if [ -z "${FQ_ONLY:-}" ] && [ "$WANTED" -ne 63 ]; then bad "verdict count: this is a full run but wanted $WANTED tests, and check.sh knows 63"; fi
+  [ "$LIST" -eq "$BLOCKS" ] || bad "verdict count: check.sh has $BLOCKS want blocks but the counter found $LIST names, so the list is not being read"
+  if [ -z "${FQ_ONLY:-}" ] && [ "$WANTED" -ne "$LIST" ]; then bad "verdict count: a full run wanted $WANTED of the $LIST tests check.sh lists"; fi
 fi
 rm -f "$VERDICTS"
 [ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F
