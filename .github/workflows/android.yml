@@ -64,6 +64,15 @@ jobs:
       - name: generate the android project
         run: npx cap add android
 
+      # Before the signing config, so the log line it prints tells the truth about
+      # the APK this run will produce.
+      - name: restore the release key
+        if: ${{ env.FQ_KEYSTORE_BASE64 != '' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          echo "$FQ_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/keys/release.jks"
+          echo "FQ_KEYSTORE=$RUNNER_TEMP/keys/release.jks" >> "$GITHUB_ENV"
+
       - name: version and signing config
         run: node scripts/android-signing.mjs
 
@@ -79,13 +88,6 @@ jobs:
           echo "using build-tools: $BT"
           echo "$BT" >> "$GITHUB_PATH"
           test -x "${BT}apksigner"
-
-      - name: restore the release key
-        if: ${{ env.FQ_KEYSTORE_BASE64 != '' }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/keys"
-          echo "$FQ_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/keys/release.jks"
-          echo "FQ_KEYSTORE=$RUNNER_TEMP/keys/release.jks" >> "$GITHUB_ENV"
 
       - name: build the release apk
         env:
