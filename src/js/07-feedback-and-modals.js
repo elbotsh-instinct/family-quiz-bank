@@ -20,7 +20,13 @@ function islandMsg(m) {
   }, 1800);
 }
 function toast(m) {
-  islandMsg(m);
+  // 9.81: one message, one place. The island in the toolbar sits above the card and is the copy a player reads; the
+  // big .fx copy under it painted over the team names and the score (30 px of the 38 px name line at 360x640), so it
+  // is now the fallback for screens that have no island, not a second copy of every message.
+  if (document.getElementById('ist')) {
+    islandMsg(m);
+    return;
+  }
   const d = document.createElement('div');
   d.className = 'fx';
   d.setAttribute('role', 'status');
