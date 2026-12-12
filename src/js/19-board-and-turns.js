@@ -104,7 +104,7 @@ function qView() {
       h += q.ch.length
         ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div><div class="chcnt"></div>`
         : '<div class="box">' + STR('board.read_choices') + '</div>';
-    if (c.hint) h += `<div class="box">${E(q.hint || STR('board.give_hint'))}</div>`;
+    if (c.hint) h += `<div class="box hintbox" tabindex="0">${E(q.hint || STR('board.give_hint'))}</div>`;
   }
   h += ch
     ? ''
@@ -120,7 +120,12 @@ function qView() {
       I3 =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>';
     h +=
-      '<div class="lfp"><div class="lfrow">' +
+      // 9.83: a spacer between the scrolling content and the footer. The footer's drawn band is 132 px but the card
+      // gave the content only 126 px of scroll, so the last choice kept 6 px of itself under the answer row at
+      // 320x568 at full scroll. A margin on a sticky row does not move the scroll extent (Chrome reports a sticky
+      // child at its painted place), so the room has to be a real element in the flow. Zero height unless the card
+      // scrolls; see 64-stage-960.css.
+      '<div class="qspacer"></div><div class="lfp"><div class="lfrow">' +
       (who
         ? ''
         : LK(
