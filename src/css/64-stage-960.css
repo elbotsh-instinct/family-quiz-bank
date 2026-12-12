@@ -65,6 +65,50 @@ html.fq-lay[data-view='q'] .q.q2.cardscroll > .btns.act {
   bottom: 0;
   background: var(--bg);
 }
+/* 9.82: the lifeline row scrolled with the card, so with a hint long enough to make the card scroll it slid under
+   the sticky act row: «غيّر السؤال» and the two «شغال» buttons showed only their top pixels (t591 on 74eb19d9: row
+   614.7-654.7, act top 634, gap -64.7). Pinned above the bar, the row stays whole at rest and at any scroll, and the
+   card's content scrolls under it. --lfpin is the drawn bar's height plus 8 px of air, written by fitCard() from the
+   card itself, so the pin follows the bar at every size instead of guessing 44 px. */
+html.fq-lay[data-view='q'] .q.q2.cardscroll > .lfp {
+  position: sticky;
+  bottom: var(--lfpin, 52px);
+  z-index: 3;
+  background: var(--card);
+  /* the shadow fills the 8 px of air between the row and the bar, so the card's own content does not show as a
+     stripe through the gap while it scrolls under the row. It paints; it costs the layout nothing. */
+  box-shadow: 0 8px 0 var(--card);
+  margin-block-end: 2px;
+}
+/* 9.83: the spacer is the scroll room the footer covers. Zero on a card that fits, 8 px on a card that scrolls:
+   the band is 132 px (answer 32 + air 8 + lifeline 40 + air 8 + action 44) and the card was giving the content
+   126, which left the last 6 px of the last choice under the answer row at 320x568 no matter how far it scrolled. */
+html.fq-lay[data-view='q'] .q.q2 > .qspacer {
+  flex: 0 0 auto;
+  height: 0;
+}
+html.fq-lay[data-view='q'] .q.q2.cardscroll > .qspacer {
+  height: 8px;
+}
+/* 9.83: the answer row joins the footer. 9.82 pinned the lifeline row above the sticky act row and the row then
+   covered «أظهر الإجابة» on 99 real questions at 320x568 (the auditor's sweep on 52aa0cab, worst 138.3 px on
+   c09-0200): the content needs 588 px at the 20 px floor and the whole card is 450, so no arrangement that leaves
+   the reveal in the scrolling content can keep it on screen. The reveal is a control, so it moves into the footer
+   with the two rows under it: answer row, then lifeline row, then the action row, in that order. --anspin is the
+   drawn act row plus 8 px of air plus the drawn lifeline row plus 8 px, so the three stack without ever touching,
+   and --footpad reserves the same band at the bottom of the scrolling content so the last choice can be scrolled
+   clear of the footer instead of ending underneath it. Both are written by fitCard() from the drawn boxes. */
+html.fq-lay[data-view='q'] .q.q2.cardscroll > .btns.ansrow {
+  position: sticky;
+  bottom: var(--anspin, 104px);
+  z-index: 4;
+  background: var(--card);
+  box-shadow: 0 8px 0 var(--card);
+}
+/* the three footer rows are sticky, so they keep their own place in the flow: scrolled to the end, the last
+   choice ends above them with no reserved band needed. A padding reserve here was tried and it lifted the whole
+   footer off the card's bottom edge by its own height, because a sticky box is held inside its container's content
+   box. The reserve is the rows' own flow height, so nothing is added. */
 /* when this question cannot hold a readable picture, the picture becomes a chip that says so and opens on a
    tap. A 64 px wide flag is a guess, not a picture. */
 html.fq-lay[data-view='q'] .q.q2.picthumb > .pics[class][class][class] {
@@ -248,6 +292,11 @@ html.fq-lay[data-view='q'] .q.q2 {
        Measured on this tree at 320x440 and 360x440: row 58 to 120 against a group of 87, no overlap, and the card's
        own scroll goes from 16 to 27 px with all four choices still visible. */
     grid-template-rows: min-content;
+    /* 9.80: every other row is its content's height too. The rows after the first were plain auto rows with items
+       that may shrink to 0, so a card shorter than its content squeezed them: at 320x440 the question text got 37 px
+       for 64 px of text and drew 26 px of it over the first choice row. Rows that are never shorter than what they hold
+       make the card overflow instead, and the card scrolls. */
+    grid-auto-rows: min-content;
     align-content: start;
   }
   html.fq-lay[data-view='q'] .q.q2:has(.pics) > * {
@@ -770,9 +819,12 @@ html.fq-lay .over.res .wlab {
      320 px the longest label takes two lines inside the same 40 px. */
   html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk {
     flex-direction: row;
-    gap: 3px;
+    gap: 2px;
     min-height: 40px;
-    padding: 2px 4px;
+    padding: 2px 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk b {
+    white-space: nowrap;
   }
   html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk i {
     width: 16px;
@@ -782,11 +834,181 @@ html.fq-lay .over.res .wlab {
   html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk em {
     top: 0;
     inset-inline-end: 1px;
-    font-size: 10px;
+  }
+}
+/* 9.82: the corner badge on a wide short screen. Both insets were set (start 6 px from 42-question-r4, end 1 px from
+   the block above), so the badge box stretched across the whole button and drew its word over the button's own: at
+   915x412 it was 139 of 150 px, 93% of the button (t591 E). In the row layout it becomes a trailing tag that takes
+   its own space, so it is as wide as its word and cannot draw over the label. Narrow short screens keep the 430 px
+   rule below, which puts the badge on its own line inside the same 40 px. */
+@media (max-height: 520px) and (min-width: 431px) {
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk em {
+    position: static;
+    order: 1;
+    inset: auto;
+    margin-inline-start: 3px;
+    line-height: 1;
   }
 }
 @media (max-height: 460px) {
   html.fq-lay[data-view='q'] .q.q2 .qn2 {
     display: none;
   }
+}
+/* 9.80: the compact card is driven by need, not by a screen height. fitCard() adds .qc when the card's rows do not fit
+   above the pinned act row, so no height is special: a card that fits keeps its air at 640, at 641 and at 731, and a
+   card that does not fit takes the compact form at whatever height it is. At 520 px and below the media block above
+   still applies on its own; this is the same block for the heights above that. */
+@media (min-height: 521px) {
+  html.fq-lay[data-view='q'] .q.q2.qc .box {
+    padding: 6px 10px;
+    margin-bottom: 4px;
+  }
+  html.fq-lay[data-view='q'] .q.q2.qc .text.qtext {
+    margin-top: 2px;
+    margin-bottom: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2.qc .ch {
+    row-gap: 1px;
+  }
+  html.fq-lay[data-view='q'] .q.q2.qc > .btns.act button {
+    min-height: 40px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2.qc .btns.ansrow .ans2 {
+    min-height: 32px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  /* 9.76: the lifeline row's own inside. The button stacks its icon over its word, which makes it 53 px tall, and the
+     word and the icon go on one line here so the button fits in 40 px. Nothing is hidden and the word is not cut: at
+     320 px the longest label takes two lines inside the same 40 px. */
+  html.fq-lay[data-view='q'] .q.q2.qc .lfrow .lfk {
+    flex-direction: row;
+    gap: 3px;
+    min-height: 40px;
+    padding: 2px 4px;
+  }
+  html.fq-lay[data-view='q'] .q.q2.qc .lfrow .lfk i {
+    width: 16px;
+    height: 16px;
+    padding: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2.qc .lfrow .lfk em {
+    top: 0;
+    inset-inline-end: 1px;
+  }
+}
+@media (min-height: 521px) {
+  html.fq-lay[data-view='q'] .q.q2.qc .box {
+    margin-top: 4px;
+  }
+  html.fq-lay[data-view='q'] .q.q2.qc .btns.ansrow {
+    margin-top: 2px;
+    margin-bottom: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2.qc .lfp {
+    margin-top: 2px;
+  }
+}
+/* 9.80: the hint box holds at most 4 lines (3 below 640 px of height) and scrolls inside itself past that, so the
+   card's height no longer depends on how long the hint is. content-box so the cap counts lines only, whatever the
+   padding is. Without the lh unit the box is as it was. overscroll-behavior keeps the swipe inside the box, and the
+   card's own scroll does not take it. The fade on the last line (class hmore, set by fitCard) says there is more. */
+@supports (height: 1lh) {
+  html.fq-lay[data-view='q'] .q.q2 .box.hintbox {
+    box-sizing: content-box;
+    max-height: 4lh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .box.hintbox.hmore {
+    -webkit-mask-image: linear-gradient(black calc(100% - 1lh), transparent);
+    mask-image: linear-gradient(black calc(100% - 1lh), transparent);
+  }
+}
+@supports (height: 1lh) {
+  @media (max-height: 639px) {
+    html.fq-lay[data-view='q'] .q.q2 .box.hintbox {
+      max-height: 3lh;
+    }
+  }
+}
+/* 9.80: the lifeline row is 40 px tall at every phone width, in every label state and at every screen height: the icon
+   sits beside the word, the word never wraps, and nothing about the card's own room changes it. It used to be 55 px
+   above 640 px of height and 40 px below, so a taller screen could be worse than a shorter one by 15 px. */
+@media (max-width: 430px) {
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk {
+    flex-direction: row;
+    gap: 2px;
+    min-height: 40px;
+    height: 40px;
+    padding: 2px 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk i {
+    width: 16px;
+    height: 16px;
+    padding: 2px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk b {
+    white-space: nowrap;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk small {
+    display: none;
+  }
+  /* 9.80: the corner badge («شغال», «×2») keeps the app's 12 px floor. It was 10 px, under the floor the font test
+     enforces, and at 12 px in a 40 px row it ran over the button's own word, so the word gives it a 14 px margin. */
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk em {
+    top: 0;
+    inset-inline-end: 2px;
+    inset-inline-start: auto;
+    width: auto;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  /* a button that carries the corner badge keeps its word on a second line inside the same 40 px, so the badge and
+     the word never draw over each other and the row is still one height in every label state */
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk:has(em:not(:empty)) {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .lfrow .lfk:has(em:not(:empty)) em {
+    position: static;
+    order: -1;
+    flex: 1 0 100%;
+    text-align: center;
+  }
+}
+/* 9.80: the question text and the choice container are never shorter than what they hold. Both are drawn with visible
+   overflow, so a box squeezed under its own text lets the text spill into the next row (the auditor measured .qtext
+   at 36 px holding 52 px, and .ch at 34 px holding 47). When the card has no room it scrolls instead. */
+html.fq-lay[data-view='q'] .q.q2 > .text.qtext,
+html.fq-lay[data-view='q'] .q.q2 > .ch {
+  flex-shrink: 0;
+  min-height: min-content;
+}
+
+/* 9.81: one accent for the four answer bars. Four colours read as four verdicts in an app where red is غلط and green
+   is صح, and one of the four was a red (the warm theme's #bd564e, matte's var(--fq-bad-2)). The accent is a slate that
+   means nothing else in the palette and cannot be read as an answer. Same specificity as the theme rules and later in
+   the cascade, so every theme gets it without editing a theme. */
+html.fq-lay[data-view='q'] .q.q2 .ch > div:nth-child(n) {
+  border-inline-start-color: var(--fq-bar);
+}
+
+/* 9.85: on a card whose question is a picture, the stem is the question and the picture is the clue. The owner's
+   table read a flag and answered the country, while 33 of the 175 flag questions ask for the capital, because the
+   stem sat small above a picture five times its height. On a picture card the stem gets a bigger size and its own
+   band so the eye lands on it before the picture. It is the same --qtext-fs the card already uses, raised here for
+   this one case, so the fit ladder still shrinks it to the same 20 px floor when the card needs the room. */
+html.fq-lay[data-view='q'] .q.q2:has(.pics) .text.qtext {
+  --qtext-fs: clamp(30px, 4.4vh, 46px);
+  font-size: var(--qtext-fs);
+  background: rgba(227, 168, 87, 0.1);
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: inset 0 0 0 1px rgba(227, 168, 87, 0.22);
 }
