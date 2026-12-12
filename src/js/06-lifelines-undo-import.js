@@ -1,7 +1,7 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.78';
+const VER='9.85';
 const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
 // The item the team is looking at right now: the swapped-in alternate question when one was used.
 const curItem = () => {
@@ -91,6 +91,7 @@ function useHint() {
     save();
     render();
     toast(STR('life.toast.hint'));
+    if (typeof revealHint === 'function') revealHint();
   }
 }
 const hasAlt = () => {
@@ -140,6 +141,25 @@ function cancelChange() {
   render();
 }
 function toggleAns() {
+  // 9.85: a tap on «اظهر الإجابة» while the 3-2-1 is still counting was discarded without a word: inQ() is false
+  // while the splash runs, so the press did nothing and the player had no way to know the answer was never going to
+  // appear. The owner hit this on the second team's question and had to press غلط to get past it. The tap is
+  // remembered and runs the moment the count clears, which is what the player asked for by pressing it.
+  if (typeof SPL !== 'undefined' && SPL > 0) {
+    window.__fqAnsQueued = 1;
+    const runQueued = () => {
+      if (typeof SPL !== 'undefined' && SPL > 0) {
+        setTimeout(runQueued, 120);
+        return;
+      }
+      if (window.__fqAnsQueued) {
+        window.__fqAnsQueued = 0;
+        toggleAns();
+      }
+    };
+    setTimeout(runQueued, 120);
+    return;
+  }
   if (!inQ() || S.cur.chal) return;
   if (S.cur.ans) {
     S.cur.ans = false;
