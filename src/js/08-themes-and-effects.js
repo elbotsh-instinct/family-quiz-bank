@@ -65,6 +65,22 @@ function postRender() {
     const a = document.getElementById('app');
     if (!a) return;
     a.classList.toggle('inq', S.view === 'q');
+    // 9.85: the press pulse. A pointerdown listener on the act row's own buttons, attached once per button when the
+    // card is drawn, so the pulse is caused by the same tap the player makes rather than by a synthetic event or by
+    // the :active state, which these buttons never enter in a headless browser. Transform only, removed when the
+    // animation ends, so the button's box at rest is untouched.
+    try {
+      document.querySelectorAll('.q.q2 .btns.act button').forEach((bt) => {
+        if (bt.__fqPulseBound) return;
+        bt.__fqPulseBound = 1;
+        bt.addEventListener('pointerdown', () => {
+          bt.classList.remove('btnpop');
+          void bt.offsetWidth;
+          bt.classList.add('btnpop');
+          setTimeout(() => bt.classList.remove('btnpop'), 220);
+        });
+      });
+    } catch (e) {}
     if (S.view === 'q' && S.cur) {
       const k = [S.cur.team, S.cur.cat, S.cur.d, S.cur.alt ? 1 : 0].join('.');
       const same = k === __qk;
