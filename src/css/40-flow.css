@@ -738,6 +738,14 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) {
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) body {
   background: transparent;
 }
+/* 9.85: on a cold load the ambience layer below is a fixed box sized against the window (655 px tall in the
+   playtester's harness) while the layout viewport is 640, so it stuck 15 px below and 8 px outside and the document
+   grew past the viewport: scrollWidth 368 against clientWidth 360, scrollX -8 in RTL. The question view needs no
+   document scroll of its own (the card scrolls inside itself), so it is clipped here and the overflow is gone. The
+   home screen and every other view keep their scrolling: this only matches the question view. */
+html[data-view='q'] {
+  overflow: hidden;
+}
 #amb {
   position: fixed;
   inset: 0;
