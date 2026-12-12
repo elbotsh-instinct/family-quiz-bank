@@ -23,7 +23,7 @@
   --fq-ma-mut:#bfc4cb;--fq-ma-red-2:#e57e77;--fq-ma-blue-2:#83b5e5;
   --fq-mj-mut:#d9c0ca;--fq-mj-teal-2:#5fe2d1;--fq-mj-orange-2:#ff9971;
   /* state */
-  --fq-ok:#5fa36f;--fq-ok-2:#3fd68a;--fq-bad:#ef4444;--fq-bad-2:#e0675f;--fq-warn:#fbbf24;
+  --fq-ok:#5fa36f;--fq-ok-2:#3fd68a;--fq-bad:#ef4444;--fq-bad-2:#e0675f;--fq-warn:#fbbf24;--fq-bar:#8ea0b3;
   /* white and black overlays (alpha) */
   --fq-w05:#ffffff0d;--fq-w08:#ffffff14;--fq-w12:#ffffff1f;--fq-w15:#ffffff26;--fq-w23:#ffffff3a;
   --fq-k40:#0006;--fq-k55:#0008;--fq-k65:#000a;
