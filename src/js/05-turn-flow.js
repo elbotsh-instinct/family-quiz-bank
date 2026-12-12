@@ -32,6 +32,19 @@ function scoreAdd(t, n, why) {
   S.score[t] = Math.max(0, S.score[t] + n);
   AWARDS.push({ t: t, n: n, why: String(why || ''), at: Date.now() });
   if (AWARDS.length > 20) AWARDS.shift();
+  // 9.85: the score number pulses when it grows. The class is added on the frame after the render the caller does,
+  // and removed when the animation ends, so the number's box at rest is exactly what it was. Transform and opacity
+  // only; with prefers-reduced-motion set the stylesheet does not apply the animation at all.
+  try {
+    requestAnimationFrame(() => {
+      const el = document.getElementById('sc' + t);
+      if (!el) return;
+      el.classList.remove('scpop');
+      void el.offsetWidth;
+      el.classList.add('scpop');
+      setTimeout(() => el.classList.remove('scpop'), 260);
+    });
+  } catch (e) {}
   return true;
 }
 const inQ = () => S.view === 'q' && S.cur && !S.changing && !SPL;
@@ -229,6 +242,10 @@ function finish(ok, p, x) {
   render();
 }
 function award() {
+  // 9.85: the pressed button pulses. The flag is read in postRender(), because award() and wrong() draw the
+  // screen again and the button the player pressed is replaced by the new one.
+  try { window.__fqPulse = 'ok'; } catch (e) {}
+
   if (countLocked() || !inQ() || S.cur.chal) return;
   const t = S.cur.team,
     p = pts();
@@ -240,6 +257,10 @@ function award() {
   buzz(40);
 }
 function wrong() {
+  // 9.85: the pressed button pulses. The flag is read in postRender(), because award() and wrong() draw the
+  // screen again and the button the player pressed is replaced by the new one.
+  try { window.__fqPulse = 'no'; } catch (e) {}
+
   if (countLocked() || !inQ() || S.cur.chal) return;
   const c = S.cur;
   snap();
