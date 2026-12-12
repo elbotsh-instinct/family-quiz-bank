@@ -328,7 +328,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .q {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(env(safe-area-inset-bottom) + 96px);
+  bottom: var(--ansb, calc(env(safe-area-inset-bottom) + 96px));
   margin: 0 auto !important;
   width: min(92vw, 760px);
   z-index: 30;
