@@ -1921,7 +1921,10 @@ html.urgent body::after {
 #app.noanim .q,
 #app.noanim .q .text,
 #app.noanim .ch div,
-#app.noanim .box.answer,
+/* 9.85: the answer sheet is deliberately left out of this list. postRender() puts noanim on whenever the same
+   question is drawn again, which is exactly what revealing the answer does, so the sheet's fade could never run:
+   every re-render of the same question switched it off as important. The other four stay, because their whole
+   purpose is that a re-draw must not replay the card's entrance. */
 #app.noanim .clue {
   animation: none !important;
 }
@@ -3041,7 +3044,12 @@ html[data-theme='matte'] .cfm {
   background: #17191dfa;
   color: #eeeae0;
   animation: cspi 0.25s ease both;
-}
+
+  /* 9.85: the category splash covers the whole card for a second, and it used to swallow taps aimed at the
+     card under it: a press on «اظهر الإجابة» during the splash did nothing at all, with no feedback, and the owner
+     read that as the answer never appearing. It is decoration, not a control, so taps pass through it and
+     toggleAns() queues the reveal until the splash clears. */
+  pointer-events: none;}
 .csp.out {
   opacity: 0;
   transition: opacity 0.2s;
