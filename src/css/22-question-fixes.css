@@ -89,9 +89,17 @@
 .lfk.off em {
   color: #b9ab9a;
 }
-.lfk.act {
+/* 9.81: the lifeline's used state and the action bar share the class name .act, and the bar's rules were landing on
+   this button: .act in 11-base and 20-screens-details (sticky, padding, margin), the theme .act gradients, and
+   .q .act's "margin: 3px 0 0" under (min-width:901px) and (max-height:760px). The button took the bar's dark bottom
+   gradient instead of the green tint at every size, and the 3 px top margin made the row 3 px taller than the two
+   buttons beside it, so at 915x412 the three lifelines measured 43/40/43. The selector is raised to beat the theme
+   rules and the bar's properties are cleared here, for the lifeline only. */
+html .q .lfk.act {
   border-color: #86bb8b;
   background: #86bb8b22;
+  background-image: none;
+  margin: 0;
   cursor: default;
 }
 .lfk.act i {
