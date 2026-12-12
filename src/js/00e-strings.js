@@ -527,7 +527,9 @@
     'check.preset_default': 'الأساسي (7 × 3)',
 
     // ---- the first-run flow: how to play, topics, the question wizard, teams ----
-    'flow.how_title': 'نلعب إزاي؟',
+    // 9.81: the source picker is not the rules page. Its own title, because «نلعب إزاي؟» answered a question the
+    // screen does not ask.
+    'flow.pick_title': 'الأسئلة منين؟',
     'flow.live_note': 'فيه مسابقة شغالة. لو بدأتوا لعبة جديدة النقط الحالية هتتمسح.',
     'flow.need_topic': 'لازم موضوع واحد على الأقل',
     'flow.unavailable': 'غير متاح',
