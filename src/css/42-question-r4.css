@@ -561,6 +561,13 @@ html.fq-lay[data-view='q'] .q.q2.qmore::after {
   background: linear-gradient(to bottom, transparent, var(--card) 85%);
   pointer-events: none;
 }
+/* 9.82: with the card scrolling, bottom:0 is the sticky act row's band, so the cue was painted under the buttons and
+   the player saw no sign that anything was below (t591 C: cue bottom 0px inside a 44 px row). On a scrolling card the
+   cue sits on the pinned lifeline row's top edge instead: --cueb is that edge, written by fitCard() from the drawn
+   bar and row, so the arrow and its fade land above the row at every size. */
+html.fq-lay[data-view='q'] .q.q2.cardscroll.qmore::after {
+  bottom: var(--cueb, 100px);
+}
 
 /* Landscape phone (short and wider than 600px): the header and the action bar took 197px of a 412px screen.
    They get smaller here only, so the question and the picture get the room. Tablets are not touched (taller than 520). */
