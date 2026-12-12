@@ -1,0 +1,68 @@
+/* 9.85: four requested animations, and nothing else.
+   The rule for all four: transform and opacity only, so no element's box at rest moves, and every animation ends
+   at identity (transform none, opacity 1) so the geometry the gate asserts is the geometry that is left behind.
+   With prefers-reduced-motion set there is no animation at all: the block below is simply not applied.
+   1 the revealed answer sheet fades in with a small upward movement
+   2 the صح and غلط buttons give a press pulse when tapped
+   3 the score number pulses when it increases
+   4 the card fades in on each new question */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fqcard {
+    from {
+      opacity: 0.001;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fqans {
+    from {
+      opacity: 0.001;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fqpress {
+    0% {
+      transform: none;
+    }
+    40% {
+      transform: scale(0.96);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes fqpop {
+    0% {
+      transform: none;
+    }
+    45% {
+      transform: scale(1.18);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  html[data-view='q'] .q.q2 {
+    animation: fqcard 0.18s ease-out both;
+  }
+  /* the sheet keeps one animation: this replaces the old scale-in, and it ends at identity */
+  html[data-view='q'] .q.q2 .btns.ansrow .box.answer.rev,
+  .q .box.answer.rev {
+    animation: fqans 0.18s ease-out both;
+  }
+  /* the press pulse is a class the app sets when the button is pressed, not :active: a synthetic or real pointer
+     press on these buttons never enters :active in the harness, and a class is what the app can prove. */
+  .scpop {
+    animation: fqpop 0.22s ease-out;
+  }
+  .btnpop {
+    animation: fqpress 0.16s ease-out;
+  }
+}
