@@ -56,7 +56,7 @@ function fHead(title, back) {
 function fMode() {
   const live = hLive();
   return {
-    h: fHead(STR('flow.how_title'), 'fHome()'),
+    h: fHead(STR('flow.pick_title'), 'fHome()'),
     b: `${live ? '<p class="fnote">' + STR('flow.live_note') + '</p>' : ''}<div class="fcards"><button type="button" class="fcard" onclick="fPick('ready')"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><b>${STR('flow.card.ready_title')}</b><span>${STR('flow.card.ready_note')}</span></button><button type="button" class="fcard" onclick="fPick('own')"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/></svg><b>${STR('flow.card.own_title')}</b><span>${STR('flow.card.own_note')}</span></button></div>`,
     f: '',
   };
@@ -538,11 +538,51 @@ function fitEnd() {
     // scroll because it is a report you read. t565 fails if either end screen is scaled again.
   } catch (e) {}
 }
+// 9.80: the hint box is capped at 4 lines (3 below 640 px of height) and scrolls inside itself when the hint is longer,
+// so the card's height does not depend on how long the hint is. A box that has more to read says so: its last line
+// fades while there is more below it, and the fade goes when the reader reaches the end.
+function hintMore(e) {
+  try {
+    if (e) e.classList.toggle('hmore', e.scrollHeight > e.clientHeight + 2 && e.scrollTop + e.clientHeight < e.scrollHeight - 2);
+  } catch (x) {}
+}
+document.addEventListener('scroll', (e) => { if (e.target && e.target.classList && e.target.classList.contains('hintbox')) hintMore(e.target); }, true);
+function revealHint() {
+  // 9.81: the tap on تلميح has to have a visible result. On this card structure the card itself is the scroller
+  // (cardscroll), so the box that moves is the card: the smallest scroll that brings the hint box inside it, and
+  // nothing at all when the card has no overflow. The fit pass runs again on the frame after a render and clamps a
+  // scroll written before it, so the same measurement is taken again on the next two frames and the second answer
+  // is the one the player sees (measured on the withdrawn tree: the first attempt reached 69 of the 98 px needed).
+  const go = () => {
+    try {
+      const q = document.querySelector("html[data-view='q'] .q.q2");
+      const hb = q && q.querySelector('.hintbox');
+      if (!q || !hb || q.scrollHeight <= q.clientHeight + 1) return;
+      const b = q.getBoundingClientRect(),
+        h = hb.getBoundingClientRect();
+      if (h.bottom > b.bottom + 0.5) q.scrollTop += h.bottom - b.bottom + 6;
+      else if (h.top < b.top - 0.5) q.scrollTop -= b.top - h.top + 6;
+    } catch (e) {}
+  };
+  go();
+  try {
+    requestAnimationFrame(() => {
+      go();
+      requestAnimationFrame(go);
+    });
+  } catch (e) {}
+}
 function fitCard() {
   try {
     const q = document.querySelector("html[data-view='q'] .q.q2");
     if (!q) return;
     q.classList.remove('picthumb', 'cardscroll');
+    // 9.80: the card's own height is measured from nothing on every pass. The 1 px growth set at the end of a pass
+    // (see the end of this function) stayed on the card when the viewport changed and no draw followed: a card
+    // drawn at 390x844 kept its 716 px of min-height at 360x640, with the act row 63 px under the screen.
+    q.style.minHeight = '';
+    q.classList.remove('qc');
+    hintMore(q.querySelector('.hintbox'));
     const qn = q.querySelector('.qn2');
     if (qn) {
       if (!qn.dataset.full) qn.dataset.full = qn.textContent;
@@ -552,6 +592,9 @@ function fitCard() {
     const over = () => overPx() > 1;
     // the ladder, in the one order that is allowed: the gaps and the type already gave way in CSS, so what is
     // left is the number line going compact, then the text, then the picture, and only then a scroll.
+    // 9.80: the compact form (see 64-stage-960.css) comes from need: first thing, before the number line and the text
+    // give way, because it only spends padding and gaps and the lifeline row's inside.
+    if (over()) q.classList.add('qc');
     if (qn && over()) qn.textContent = compactNum(qn.dataset.full);
     // 9.63: the text gives way before the card does. A 151 character question, or four long choices, used to end in
     // a card that scrolls, so the last choice sat below the fold on a phone. The text shrinks instead, down to 20 px
@@ -586,6 +629,76 @@ function fitCard() {
     if (laid && over()) shrinkText(chBoxes, overPx, 20);
     if (over()) chScroll(chEl, chBoxes, chCnt, overPx);
     if (over()) q.classList.add('cardscroll');
+    // 9.82: a scrolling card pins the lifeline row above the act row and moves the overflow cue to the row's top
+    // edge (see 64-stage-960.css and 42-question-r4.css). Both offsets are read from the drawn boxes, not guessed:
+    // --lfpin is the bar's height plus 8 px of air, --cueb is that plus the row's own height. The card's padding
+    // below the bar is in the measurement, so the pin holds at every size and in the row layout.
+    {
+      const actEl = q.querySelector('.btns.act'),
+        lfpEl = q.querySelector('.lfp'),
+        ansEl = q.querySelector('.btns.ansrow');
+      if (actEl) {
+        // 9.83: the footer is three rows, so every offset comes from the rows' own drawn heights. 9.82 measured
+        // the bar's offset from the card's bottom edge, and that number stops being the bar's height the moment
+        // the bar is already pinned from the previous pass: on the second question of a sweep it read 184 px for a
+        // 44 px bar. Heights do not depend on where the row is drawn, so they are what gets measured here.
+        const actH = Math.round(actEl.getBoundingClientRect().height);
+        const lfpH = lfpEl ? Math.round(lfpEl.getBoundingClientRect().height) : 0;
+        const ansH = ansEl ? Math.round(ansEl.getBoundingClientRect().height) : 0;
+        // 9.85: the band's air is a variable now, because one rung of the ladder needs it. The gaps are 8 px
+        // everywhere and always, except in the single case where a card with a hint open has overflowed every other
+        // rung: there the band tightens to 0 and the 16 px it gives back is what lets the hint clear the footer
+        // without cutting it below two lines. Closing the hint or fitting the card recomputes this on the next pass,
+        // so the air comes straight back.
+        const setBand = (gap) => {
+          const band = actH + gap;
+          q.style.setProperty('--lfpin', band + 'px');
+          q.style.setProperty('--anspin', band + lfpH + gap + 'px');
+          q.style.setProperty('--cueb', band + lfpH + gap + ansH + 'px');
+        };
+        setBand(8);
+        q.style.removeProperty('--footpad');
+        // 9.84: the revealed answer is a fixed bottom sheet with a fixed 96 px reserve, but the act row it has to clear
+        // rides at the bottom of the card and moves with the card's height. On a picture question at 393x867 the sheet
+        // was drawn 96 to 161 px above the screen bottom while the act row sat at 143 to 212, so صح and غلط were
+        // painted over the answer and only a sliver of it showed between them. The offset now comes from the act row's
+        // own drawn top, so the sheet sits above it at every size. The lifeline row is above the act row, so the offset
+        // is taken from whichever of the two is highest: the sheet must clear the whole footer band, not just صح/غلط.
+        const shEl = q.querySelector('.box.answer.rev');
+        const bandTopEl = lfpEl || actEl;
+        if (shEl)
+          q.style.setProperty('--ansb', Math.round(window.innerHeight - bandTopEl.getBoundingClientRect().top + 8) + 'px');
+        else q.style.removeProperty('--ansb');
+        // 9.85: a long hint at rest was drawn under the footer. The hint box is capped at four lines and scrolls
+        // inside itself, but on a card that still overflows the cap is too tall for the room above the band, so its
+        // last lines sat behind «اظهر الإجابة»: 31.1 px at 320x568 and 32.0 at 915x412, measured at rest, and the
+        // card's own scroll brought it only just clear. The cap now gives back exactly the card's overflow, so the
+        // box stays above the band at rest and every line is still reachable by the box's own scroll.
+        const hb = q.querySelector('.hintbox');
+        if (hb) {
+          hb.style.removeProperty('max-height');
+          // the card's overflow is measured, then given back out of the hint's cap, and measured again: shrinking
+          // the box changes the overflow it was measured from, so one pass is not enough. Three passes, and the
+          // loop stops the moment the card no longer overflows.
+          const lh = parseFloat(getComputedStyle(hb).lineHeight) || 20;
+          // two full lines plus the box's own padding: below this the hint stops being useful. In landscape there is
+          // not the room for two, and a phone held sideways has the width to read a scrolling line, so the floor is
+          // one line there. Portrait keeps two, which is the case the player actually reads the hint on.
+          const portrait = window.innerHeight >= window.innerWidth;
+          const floor = Math.round(lh * (portrait ? 2 : 1) + (portrait ? 7 : 0));
+          for (let pass = 0; pass < 3; pass++) {
+            const over = q.scrollHeight - q.clientHeight;
+            if (over <= 1) break;
+            const hh = Math.round(hb.getBoundingClientRect().height);
+            const cap = Math.max(floor, hh - over - 16);
+            if (cap >= hh) break;
+            hb.style.maxHeight = cap + 'px';
+          }
+          // the last rung: the band's air, and only when the card still overflows with the hint at its floor
+          if (q.scrollHeight - q.clientHeight > 1) setBand(0);
+        }
+      }
+    }
     // 9.61: when the stage is taller than the card, the leftover goes into the four choice boxes first, up to a
     // third of their natural height (past that the choices look like banners and the question loses its weight),
     // and whatever is still left is split above and below by centering the card. A single band at the bottom of a
@@ -718,9 +831,15 @@ function qOver(q) {
     if (x > b) b = x;
   }
   b += parseFloat(getComputedStyle(q).paddingBottom) || 0;
+  // 9.82: on a card that scrolls, the lifeline row is pinned above the act row, and this Chrome reports a sticky
+  // child's offsetTop at its painted place (measured: the act row 442 rather than its flow 510 on a card that
+  // scrolls 72 px), so the sum above read 0 px of overflow on a card with 72 px still hidden under the pinned row
+  // and the "more below" cue never lit. On a scrolling card the scrollable distance is the honest number, and the
+  // same distance is what the player can still bring into view. It is only used here: before the cardscroll class
+  // goes on, which is when the fit ladder measures, the sum above is unchanged.
+  if (q.classList.contains('cardscroll')) b = Math.max(b, q.scrollHeight);
   return Math.max(0, Math.round(b - q.clientHeight));
-}
-// 9.63 (cause 2): four ~100 character ordering choices are a list, and no text size makes a list of four fit a phone
+}// 9.63 (cause 2): four ~100 character ordering choices are a list, and no text size makes a list of four fit a phone
 // card. The choices column becomes its own scroll area instead of the card scrolling: the question, the timer and the
 // bars stay exactly where they are, the last box is left peeking so the count is visible, and a line under the column
 // says how many there are. Only a column with more than two boxes takes this rung, and only when at least two taps
