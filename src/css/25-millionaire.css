@@ -1,6 +1,8 @@
 /* @owner fq-ml
    Colors sampled from the Arabic MBC episode frames. Plate faces are solid; all light lives behind them. */
-.fq-ml-stage {
+/* The board and its front door share one palette: the picker is the same room, not a form in front of it. */
+.fq-ml-stage,
+.fq-ml-picker {
   --fq-ml-black: rgb(0 0 1);
   --fq-ml-navy: rgb(1 6 56);
   --fq-ml-blue: rgb(42 69 109);
@@ -17,6 +19,10 @@
   --fq-ml-rung: rgb(185 118 66);
   --fq-ml-ring: rgb(42 105 157);
   --fq-ml-badge: rgb(4 10 20);
+  /* One light for the whole mode. The warm key is the interface's own gold, not a near-orange: the
+     chrome paints with this token and the room is lit by the same number. The cool fill is the ice side. */
+  --fq-ml-key-warm: var(--fq-gold);
+  --fq-ml-key-cool: rgb(99 147 182);
   position: fixed;
   inset: 0;
   isolation: isolate;
@@ -50,7 +56,13 @@
     repeating-radial-gradient(ellipse at center, transparent 0 15%, rgb(138 181 227 / 0.12) 15.4% 15.7%, transparent 16% 17%),
     repeating-conic-gradient(at center, rgb(138 181 227 / 0.07) 0 1deg, transparent 1.5deg 22.5deg),
     radial-gradient(ellipse at center, rgb(42 69 109 / 0.65), rgb(1 6 56 / 0.47) 60%, transparent 77%);
-  box-shadow: 0 0 44px rgb(42 105 157 / 0.27), inset 0 0 18px rgb(138 181 227 / 0.13);
+  /* The floor's light pools toward the camera instead of stopping at its own edge. Without the downward
+     shadow the lit floor ended at the board's glow and the strip between them read as a dark band across the
+     stage at the figures' feet, which is the seam the board's own top edge makes. */
+  box-shadow:
+    0 26px 70px rgb(42 105 157 / 0.26),
+    0 0 44px rgb(42 105 157 / 0.22),
+    inset 0 0 18px rgb(138 181 227 / 0.13);
 }
 .fq-ml-layout {
   display: grid;
@@ -102,6 +114,77 @@
   stroke-width: 1.6;
   fill: none;
 }
+.fq-ml-board { position: relative; }
+/* The doorway frame: measured from the plates at entry, drawn once, softened so it reads as the edge of
+   the world rather than a fourth border stacked on the gold ones. */
+.fq-ml-door {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--fq-ml-key-warm) 62%, transparent);
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px rgb(0 0 1 / 0.55),
+    0 0 26px color-mix(in srgb, var(--fq-ml-key-warm) 22%, transparent),
+    inset 0 0 18px color-mix(in srgb, var(--fq-ml-key-warm) 12%, transparent);
+}
+/* The host speaks over the studio, anchored to the top edge of the board so no screen size needs its own number. */
+.fq-ml-host {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  inset-inline: 0;
+  margin: 0 auto;
+  max-width: min(44ch, 90%);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: center;
+  font-size: clamp(12px, 2.1vw, 17px);
+  line-height: 1.35;
+  color: var(--fq-ml-ice);
+  text-shadow: 0 0 10px rgb(0 0 1 / 0.95), 0 0 20px rgb(0 0 1 / 0.85);
+  pointer-events: none;
+}
+/* At the doorway the set, the two figures and the board coming up are the whole frame. While the door is on the
+   stage the host has not spoken yet, so nothing sits under the two figures reading as a caption; the line fades
+   in as the door leaves. Keyed to the door rather than to the first render, because a re-render in the same
+   moment would otherwise bring the line back. Hiding is instant and only the reveal fades: a fade out would put
+   the line on screen at frame zero, which is the thing this is here to stop. */
+/* The beat between two questions: the rung has landed, the host says so, and the plates are already on their way
+   out, so the next question arrives on a cleared stage rather than replacing the last one in place. */
+.fq-ml-stage[data-phase='between'] .fq-ml-answers,
+.fq-ml-stage[data-phase='between'] .fq-ml-question { opacity: 0; transition: opacity 160ms ease-out; }
+.fq-ml-stage[data-phase='between'] .fq-ml-status { visibility: hidden; }
+.fq-ml-stage[data-phase='between'] .fq-ml-strip bdi { animation: fq-ml-land 520ms ease-out; }
+@keyframes fq-ml-land {
+  from { color: var(--fq-ml-pick); text-shadow: 0 0 14px rgb(246 132 10 / 0.55); }
+  to { color: inherit; text-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fq-ml-stage[data-phase='between'] .fq-ml-answers,
+  .fq-ml-stage[data-phase='between'] .fq-ml-question { transition: none; }
+  .fq-ml-stage[data-phase='between'] .fq-ml-strip bdi { animation: none; }
+}
+.fq-ml-host { transition: opacity 240ms ease-out; }
+.fq-ml-stage:has(.fq-ml-door) .fq-ml-host { opacity: 0; transition: none; }
+.fq-ml-mute {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: max(6px, env(safe-area-inset-top));
+  inset-inline-start: max(6px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fq-ml-light);
+}
+.fq-ml-mute svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.fq-ml-mute[aria-pressed='true'] { color: rgb(120 138 156); }
 .fq-ml-board {
   grid-area: board;
   min-width: 0;
@@ -123,7 +206,7 @@
   color: var(--fq-ml-white);
   background: transparent;
   line-height: 1.42;
-  filter: drop-shadow(0 0 3px var(--fq-ml-glow));
+  filter: drop-shadow(0 0 3px var(--fq-ml-glow)) drop-shadow(5px 4px 7px rgb(0 0 1 / 0.7));
 }
 .fq-ml-plate::before,
 .fq-ml-plate::after {
@@ -133,7 +216,7 @@
   pointer-events: none;
   clip-path: var(--fq-ml-polygon);
 }
-.fq-ml-plate::before { inset: 0; background: var(--fq-ml-ice); }
+.fq-ml-plate::before { inset: 0; background: linear-gradient(100deg, var(--fq-ml-key-warm) 0%, var(--fq-ml-ice) 34%, var(--fq-ml-ice) 74%, color-mix(in srgb, var(--fq-ml-key-cool) 78%, var(--fq-ml-ice)) 100%); }
 .fq-ml-plate::after { inset: 1px; background: var(--fq-ml-face); }
 .fq-ml-plate:active:not(:disabled) { transform: none; }
 .fq-ml-plate:hover:not(:disabled) { filter: drop-shadow(0 0 6px var(--fq-ml-glow)); }
@@ -167,14 +250,62 @@
 .fq-ml-answer:nth-child(even) .fq-ml-answer-text { grid-column: 1; grid-row: 1; }
 .fq-ml-answer[aria-disabled='true'] { cursor: default; }
 .fq-ml-answer-text { min-width: 0; text-align: center; }
-.fq-ml-number { display: flex; align-items: center; gap: 3px; color: var(--fq-ml-number); font-size: 0.88em; }
-.fq-ml-number svg { width: 8px; height: 8px; fill: currentColor; stroke: currentColor; stroke-width: 1.35; }
+/* The diamond is a marker, not a digit. At 8px with a 1.35 stroke it rendered as a fat amber blob the same weight as
+   the number beside it, 3px away, and on plate ١ - a single vertical stroke - the pair read as ١٠. Smaller, and
+   further off, so it can only be read as a marker. */
+.fq-ml-number { display: flex; align-items: center; gap: 6px; color: var(--fq-ml-number); font-size: 0.88em; }
+.fq-ml-number svg { width: 6px; height: 6px; fill: currentColor; stroke: currentColor; stroke-width: 1.1; }
 .fq-ml-answer[data-look='chosen'] { --fq-ml-face: var(--fq-ml-pick); color: var(--fq-ml-field); }
 .fq-ml-answer[data-look='correct'] { --fq-ml-face: var(--fq-ml-right); color: var(--fq-ml-field); }
-.fq-ml-answer:is([data-look='chosen'], [data-look='correct'], [data-look='wrong']) .fq-ml-number { color: currentColor; }
+.fq-ml-answer:is([data-look='chosen'], [data-look='correct'], [data-look='wrong'], [data-look='out']) .fq-ml-number { color: currentColor; }
 .fq-ml-answer:is([data-look='correct'], [data-look='wrong']) svg { fill: none; }
-.fq-ml-answer[data-look='wrong'] { color: rgb(181 195 206); }
+/* The plate the player picked, on a wrong reveal. It used to look exactly like the two they never touched: the same
+   drained field and only a 6px cross at the far end to tell them apart, so a player who got it wrong could not see
+   what they had picked - at the moment the mode is most emotional. It keeps its amber edge, the one it wore while
+   they were choosing, and its field drains less far than the plates that were never in play, so "this was mine" and
+   "this was never mine" are two different pictures without inventing a colour for wrong. */
+.fq-ml-answer[data-look='wrong'] { --fq-ml-face: color-mix(in srgb, var(--fq-ml-field) 88%, transparent); color: var(--fq-ml-white); }
+.fq-ml-answer[data-look='wrong']::before { background: var(--fq-ml-pick); }
+.fq-ml-stage[data-reveal] .fq-ml-answer::before { transition: background-color 180ms ease var(--fq-ml-d, 0ms), opacity 180ms ease var(--fq-ml-d, 0ms); }
+/* An eliminated plate dims, but it stays readable: the family reads the three answers they did not pick after the
+   reveal, which is the whole point of a reveal. The old 52% face let the bright ice gradient behind it show through
+   and the plate turned a mid grey (measured rgb(100 117 118) at 320x568) with grey text on it - 1.8:1, unreadable.
+   Now the field stays dark and the ring is what fades, so "eliminated" reads without the text going with it. */
+.fq-ml-answer[data-look='out'] { --fq-ml-face: color-mix(in srgb, var(--fq-ml-field) 82%, transparent); color: rgb(178 193 206); }
+.fq-ml-answer[data-look='out']::before { opacity: 0.45; }
+.fq-ml-answer[data-look='out'] .fq-ml-number { color: rgb(178 193 206); }
+/* The mark belongs to the plate's own delay. A tick that appeared the moment the reveal started would give the
+   answer away before its turn, which is the one thing the staging exists to prevent. */
+.fq-ml-mark-check, .fq-ml-mark-cross { opacity: 0; }
+.fq-ml-answer:is([data-look='correct'], [data-look='wrong']) .fq-ml-mark-diamond { opacity: 0; }
+.fq-ml-answer[data-look='correct'] .fq-ml-mark-check { opacity: 1; }
+.fq-ml-answer[data-look='wrong'] .fq-ml-mark-cross { opacity: 1; }
+.fq-ml-stage[data-reveal] .fq-ml-answer svg path { transition: opacity 180ms ease var(--fq-ml-d, 0ms); }
+/* The staged reveal: each plate lands on its own delay, which the reveal plan writes inline as --fq-ml-d. The
+   order is the browser's job, so a slow device cannot reorder the plates or drop one. */
+.fq-ml-stage[data-reveal] .fq-ml-answer { transition: color 320ms ease var(--fq-ml-d, 0ms); }
+.fq-ml-stage[data-reveal] .fq-ml-answer::after { transition: background-color 320ms ease var(--fq-ml-d, 0ms); }
+@media (prefers-reduced-motion: reduce) {
+  .fq-ml-stage[data-reveal] .fq-ml-answer,
+  .fq-ml-stage[data-reveal] .fq-ml-answer::after,
+  .fq-ml-stage[data-reveal] .fq-ml-answer svg path { transition: none; }
+}
+[data-rm='1'] .fq-ml-stage[data-reveal] .fq-ml-answer,
+[data-rm='1'] .fq-ml-stage[data-reveal] .fq-ml-answer::after,
+[data-rm='1'] .fq-ml-stage[data-reveal] .fq-ml-answer svg path { transition: none; }
 .fq-ml-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 10px; }
+.fq-ml-actions { display: flex; align-items: center; gap: 8px; }
+/* The cheque, when it is on offer: the board's own amber, because it is the money and the money is that colour. */
+.fq-ml-walk {
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1px solid var(--fq-ml-pick);
+  border-radius: 8px;
+  background: var(--fq-ml-pick);
+  color: var(--fq-ml-field);
+  font-size: clamp(13px, 1.7vw, 18px);
+  font-weight: 700;
+}
 .fq-ml-status { margin: 0; color: var(--fq-ml-light); font-size: clamp(12px, 1.6vw, 18px); font-weight: 650; }
 .fq-ml-advance, .fq-ml-close {
   min-height: 44px;
@@ -272,6 +403,128 @@
   .fq-ml-question { min-height: 64px; font-size: clamp(15px, 3vw, 20px); }
   .fq-ml-answer { min-height: 48px; line-height: 1.3; }
 }
+/* Character picker: the mode's front door. It stands on the same navy ground as the board and in the same plate
+   treatment, so stepping into the game changes the content and not the app. Paper stays for the result screen. */
+.fq-ml-picker {
+  padding: max(16px, env(safe-area-inset-top)) 0 max(24px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse 62% 44% at 50% 20%, rgb(42 69 109 / 0.44), rgb(1 6 56 / 0.24) 56%, transparent 88%),
+    var(--fq-ml-black);
+  display: grid;
+  justify-items: center;
+  /* Centred when it fits, top-aligned when it does not: plain centre would push the top of the card out of
+     reach on a short screen, because a centred grid row overflows both ways. */
+  align-content: safe center;
+}
+/* The picker covers the app while it is up, so it carries its own way out: same 44px target as the board's mute
+   button, at the inline start of the title row rather than floating over the card's border. */
+.fq-ml-picker-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; margin: 0 0 4px; }
+.fq-ml-picker-exit {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--fq-ml-light);
+}
+.fq-ml-picker-exit svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.fq-ml-picker-card {
+  width: min(560px, calc(100% - 20px));
+  padding: clamp(14px, 4vw, 26px);
+  padding-bottom: calc(clamp(14px, 4vw, 26px) + 6px);
+  background: rgb(1 5 2 / 0.74);
+  border: 1px solid rgb(210 243 252 / 0.2);
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgb(99 147 182 / 0.32), 0 0 30px rgb(99 147 182 / 0.2), inset 0 0 24px rgb(42 69 109 / 0.32);
+  color: var(--fq-ml-white);
+  text-align: center;
+}
+.fq-ml-picker h2 { margin: 0; font-size: clamp(20px, 5vw, 30px); color: var(--fq-ml-white); }
+/* A heading focused by script is a reading position, not a control: the browser's ring draws a hard box round
+   the title that reads as a broken border, and nothing here is reachable by Tab (tabindex="-1"). */
+.fq-ml-picker h2:focus, .fq-ml-result h2:focus, .fq-ml-question:focus { outline: none; }
+.fq-ml-picker-hint { margin: 0 0 12px; color: var(--fq-ml-light); font-size: clamp(13px, 2.6vw, 16px); }
+.fq-ml-roster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fq-ml-castcard {
+  display: grid;
+  gap: 5px;
+  min-height: 44px;
+  padding: 6px 4px 7px;
+  border: 1px solid rgb(99 147 182 / 0.42);
+  border-radius: 10px;
+  background: rgb(4 10 20 / 0.9);
+  color: var(--fq-ml-white);
+  font-size: clamp(11px, 2.7vw, 14px);
+  font-weight: 700;
+  line-height: 1.25;
+}
+/* The chosen character takes the board's own chosen-answer amber, so a pick here and a pick there are one colour. */
+.fq-ml-castcard[aria-pressed='true'] { border-color: var(--fq-ml-pick); background: rgb(246 132 10 / 0.14); box-shadow: 0 0 0 2px rgb(246 132 10 / 0.4), 0 0 18px rgb(246 132 10 / 0.28); }
+.fq-ml-castcard-art {
+  display: block;
+  /* The crop is computed in a left-to-right box so an atlas cell lands where the maths says it does,
+     whatever direction the card is laid out in. The floor under the feet is the studio's dark floor, and the
+     atlas cells are transparent, so a character stands on that floor rather than on paper. */
+  direction: ltr;
+  aspect-ratio: 4 / 5;
+  border-radius: 8px;
+  background-color: rgb(5 12 40);
+  background-image: var(--fq-ml-art, radial-gradient(ellipse 62% 34% at 50% 97%, rgb(42 105 157 / 0.55), transparent 74%), radial-gradient(circle at 50% 30%, rgb(138 181 227 / 0.16) 0 11%, transparent 12%));
+  background-repeat: no-repeat;
+  background-position: var(--fq-ml-art-pos, 50% 100%);
+  background-size: var(--fq-ml-art-size, contain);
+}
+/* The atlas cell is placed with a transform from the element's own top-left corner, so the crop lands the
+   same way whatever the writing direction is. Cell 0 is neutral, and the numbers frame its head and shoulders. */
+.fq-ml-castcard-art { position: relative; overflow: hidden; }
+.fq-ml-castcard-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 300%;
+  max-width: none;
+  height: auto;
+  transform-origin: 0 0;
+  transform: scale(1.8) translate(-7.4%, -1.6%);
+}
+.fq-ml-castcard-own .fq-ml-castcard-art { display: grid; place-items: center; border: 1px dashed rgb(99 147 182 / 0.6); background-image: none; }
+.fq-ml-castcard-own b { font-size: 24px; font-weight: 500; color: var(--fq-ml-light); }
+.fq-ml-name { display: grid; gap: 6px; margin-top: 14px; min-width: 0; }
+.fq-ml-name-label { font-size: clamp(12px, 2.6vw, 15px); font-weight: 700; color: var(--fq-ml-ice); }
+.fq-ml-name-input {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid rgb(99 147 182 / 0.55);
+  border-radius: 8px;
+  width: 100%;
+  min-width: 0;
+  background: rgb(1 5 2 / 0.9);
+  color: var(--fq-ml-white);
+  font-size: clamp(15px, 3.4vw, 18px);
+}
+.fq-ml-name-input::placeholder { color: rgb(138 181 227 / 0.55); }
+.fq-ml-name-hint { margin: 0; font-size: 12px; line-height: 1.4; color: rgb(138 181 227 / 0.8); }
+/* A wide, short screen has no room for two rows of tiles: one row across keeps the whole picker on one screen,
+   which is the shape of the board's own landscape layout. Nine cards, so nine columns, or the second row falls
+   off the bottom of the frame. */
+@media (min-width: 650px) and (max-height: 560px) {
+  .fq-ml-picker-card {
+    width: min(860px, calc(100% - 20px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 170px;
+    grid-template-areas: 'top top' 'hint name' 'roster name';
+    column-gap: 14px;
+    align-items: start;
+  }
+  .fq-ml-picker-top { grid-area: top; }
+  .fq-ml-picker-hint { grid-area: hint; margin-bottom: 6px; }
+  .fq-ml-roster { grid-area: roster; grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .fq-ml-name { grid-area: name; margin-top: 0; align-self: end; }
+}
+.fq-ml-name-start { min-height: 44px; margin-top: 2px; border: 0; border-radius: 8px; background: var(--fq-ml-pick); color: rgb(0 0 1); font-size: clamp(14px, 3vw, 17px); }
 .fq-ml-result {
   background: rgb(255 251 244);
   color: rgb(29 35 42);
@@ -317,43 +570,252 @@
   background: transparent;
   font-size: 13px;
 }
-/* Optional engineering layer. Painted art is not included; assets use matching full-frame artboards. */
-.fq-ml-camera {
-  --fq-ml-shift: 0%;
-  --fq-ml-zoom: 1;
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  overflow: hidden;
-  width: min(94vw, 700px);
-  height: 32vh;
-  left: 50%;
-  top: 27%;
-  transform: translateX(-50%);
-}
-.fq-ml-camera[data-shot='host'] { --fq-ml-shift: 2.8%; --fq-ml-zoom: 1.07; }
-.fq-ml-camera[data-shot='contestant'] { --fq-ml-shift: -2.8%; --fq-ml-zoom: 1.08; }
-.fq-ml-camera-layer {
-  position: absolute;
-  width: 100%;
-  height: 100%;
+/* Studio structure. The room, the camera and the two character slots live in one place below; the moving
+   light is another lane's layer and mounts at .fq-ml-light. No art is bundled: the backdrop is a still
+   image placeholder and each slot takes one 3D character render. */
+.fq-ml-light { position: absolute; inset: 0; }
+/* Studio layer: room structure and moving light over a still placeholder backdrop.
+   No art is bundled. The room is drawn with gradients and takes one still backdrop image; the two
+   characters are separate slots that each take a 3D render. Light is CSS only: no video, no canvas. */
+.fq-ml-studio {
+  --fq-ml-shot-x: 0%;
+  --fq-ml-shot-z: 1;
+  --fq-ml-truss: max(104px, 14vh);
+  position: fixed;
   inset: 0;
-  object-fit: contain;
-  transform: translateX(var(--fq-ml-shift)) scale(var(--fq-ml-zoom));
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
 }
-.fq-ml-camera-layer[data-part='audience'] {
-  transform: translateX(calc(var(--fq-ml-shift) / -3)) scale(1.035);
+/* Three camera positions, and the frame travels between them on the phase change: the host shot drifts toward
+   the host and pushes in, the contestant shot drifts the other way and pushes in further, the wide shot is the
+   room as it stands. The travel is what reads as a camera rather than a cut. */
+/* The camera moves across the room but does not change the size of the two figures: the shot pans to whoever the
+   moment belongs to, and the scale stays at one. A camera that also zoomed made the contestant about seven per cent
+   smaller on the reveal than on the pick, and a character who shrinks at the moment she wins reads as a bug. */
+.fq-ml-studio[data-shot='host'] { --fq-ml-shot-x: 2.2%; --fq-ml-shot-z: 1; }
+.fq-ml-studio[data-shot='contestant'] { --fq-ml-shot-x: -2.2%; --fq-ml-shot-z: 1; }
+.fq-ml-studio[data-shot='wide'] { --fq-ml-shot-x: 0%; --fq-ml-shot-z: 1; }
+.fq-ml-set, .fq-ml-rig, .fq-ml-cast {
+  position: absolute;
+  inset: 0;
+  transform: translateX(var(--fq-ml-shot-x)) scale(var(--fq-ml-shot-z));
+  transition: transform 520ms cubic-bezier(.18,.62,.22,1);
+}
+.fq-ml-set {
+  inset: -9% -7%;
+  background:
+    radial-gradient(ellipse 46% 46% at 8% 38%, color-mix(in srgb, var(--fq-ml-key-warm) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 44% 44% at 96% 34%, rgb(99 147 182 / 0.3), transparent 70%),
+    radial-gradient(ellipse 54% 32% at 50% 33%, rgb(42 69 109 / 0.52), transparent 72%),
+    repeating-linear-gradient(90deg, rgb(138 181 227 / 0.055) 0 1px, transparent 1px 12.5%),
+    /* The horizon, faded at its ends. This was a plain linear-gradient, which is full width by construction, so the
+       hairline reached the dark side walls at x=4 and x=W and read as a seam across the whole room on a phone. An
+       ellipse 1px tall does the same job and falls off before the edges: 120% keeps the ends lit, 62% only halves
+       them, 46% is where the lift at x=0 and x=W drops under 3 over the local mean. The middle stays as bright as
+       the old flat line, and nothing else in the stack changed. The lane's 9.90 file was built before this swap and
+       carried the flat line back in; it is re-applied here, not re-invented. */
+    radial-gradient(ellipse 46% 1px at 50% 45.3%, rgb(138 181 227 / 0.2), transparent 100%),
+    linear-gradient(180deg, rgb(0 0 1 / 0.92), rgb(1 6 56 / 0.2) 16%, transparent 38%),
+    linear-gradient(0deg, rgb(0 0 1 / 0.86), transparent 32%),
+    radial-gradient(ellipse 74% 44% at 50% 45%, transparent 52%, rgb(0 0 1 / 0.6) 100%);
+}
+.fq-ml-key {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 31% 35% at 50% 35%, rgb(216 238 255 / 0.17), rgb(99 147 182 / 0.09) 46%, transparent 74%);
+  animation: fq-ml-sway 19s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+.fq-ml-rig { overflow: hidden; }
+.fq-ml-rig::before {
+  content: '';
+  position: absolute;
+  inset: var(--fq-ml-truss) 3% auto;
+  height: 9px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, rgb(138 181 227 / 0.46) 0 2px, transparent 2px 27px),
+    linear-gradient(180deg, rgb(138 181 227 / 0.2), rgb(138 181 227 / 0.05));
+  opacity: 0.85;
+}
+.fq-ml-lamp {
+  position: absolute;
+  top: var(--fq-ml-truss);
+  left: var(--fq-ml-x);
+  width: 11px;
+  height: 11px;
+  margin: -6px 0 0 -5.5px;
+  border-radius: 2px 2px 50% 50%;
+  background: linear-gradient(180deg, rgb(138 181 227 / 0.5), rgb(226 244 255 / 0.95));
+  box-shadow: 0 0 13px rgb(180 220 255 / 0.55);
+  animation: fq-ml-lamp-pulse var(--fq-ml-dur) ease-in-out infinite alternate;
+  animation-delay: var(--fq-ml-delay);
+}
+.fq-ml-beam {
+  position: absolute;
+  top: calc(var(--fq-ml-truss) + 4px);
+  left: var(--fq-ml-x);
+  width: clamp(150px, 30vw, 470px);
+  height: calc(100vh - var(--fq-ml-truss));
+  transform-origin: 50% 0;
+  clip-path: polygon(48.5% 0, 51.5% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgb(206 236 255 / 0.26), rgb(138 181 227 / 0.075) 46%, transparent 78%);
+  animation: fq-ml-sweep var(--fq-ml-dur) cubic-bezier(.45,.05,.55,.95) infinite alternate;
+  animation-delay: var(--fq-ml-delay);
+  will-change: transform;
+}
+.fq-ml-lamp[data-lamp='1'], .fq-ml-beam[data-beam='1'] { --fq-ml-x: 15%; --fq-ml-a1: -11deg; --fq-ml-a2: 5deg; --fq-ml-dur: 13s; --fq-ml-delay: -3.4s; }
+.fq-ml-lamp[data-lamp='2'], .fq-ml-beam[data-beam='2'] { --fq-ml-x: 37%; --fq-ml-a1: 7deg; --fq-ml-a2: -9deg; --fq-ml-dur: 17s; --fq-ml-delay: -8s; }
+.fq-ml-lamp[data-lamp='3'], .fq-ml-beam[data-beam='3'] { --fq-ml-x: 63%; --fq-ml-a1: -6deg; --fq-ml-a2: 10deg; --fq-ml-dur: 11s; --fq-ml-delay: -1.2s; }
+.fq-ml-lamp[data-lamp='4'], .fq-ml-beam[data-beam='4'] { --fq-ml-x: 85%; --fq-ml-a1: 9deg; --fq-ml-a2: -5deg; --fq-ml-dur: 21s; --fq-ml-delay: -12s; }
+.fq-ml-beam[data-beam='2'] { background: linear-gradient(180deg, rgb(206 236 255 / 0.2), rgb(138 181 227 / 0.06) 48%, transparent 80%); }
+.fq-ml-beam[data-beam='4'] { background: linear-gradient(180deg, rgb(206 236 255 / 0.17), rgb(138 181 227 / 0.05) 44%, transparent 78%); }
+.fq-ml-reflect { position: absolute; inset: 0; }
+.fq-ml-reflect i {
+  position: absolute;
+  left: 50%;
+  top: calc(45% + 3vh);
+  width: clamp(220px, 62vw, 820px);
+  height: clamp(34px, 12vh, 140px);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 45%, rgb(206 236 255 / 0.19), rgb(99 147 182 / 0.07) 52%, transparent 74%);
+  animation: fq-ml-mirror var(--fq-ml-dur) ease-in-out infinite alternate;
+  animation-delay: var(--fq-ml-delay);
+  will-change: transform, opacity;
+}
+.fq-ml-reflect i:first-child { --fq-ml-dur: 13s; --fq-ml-delay: -3.4s; }
+.fq-ml-reflect i:last-child { --fq-ml-dur: 21s; --fq-ml-delay: -12s; width: clamp(160px, 38vw, 540px); opacity: 0.75; }
+/* The feet line is the one number the whole scene hangs from: both figures stand on it, so they share a floor
+   and the glass reads as the ground they are standing on. 44% of the stage height puts it just above the board. */
+.fq-ml-cast { --fq-ml-floor: 44%; }
+.fq-ml-actor {
+  position: absolute;
+  bottom: var(--fq-ml-floor);
+  width: var(--fq-ml-w, 26vw);
+  height: var(--fq-ml-h, clamp(150px, 31vh, 330px));
+  background: var(--fq-ml-cast-img, none) no-repeat 50% 100% / contain;
+}
+/* One cell of a 3x2 atlas exactly fills the slot, so the figure keeps its proportions instead of stretching. */
+.fq-ml-actor[data-atlas='1'] {
+  width: auto;
+  aspect-ratio: 1 / 2;
+  background-size: 300% 200%;
+  background-repeat: no-repeat;
+  /* The cell is placed with a percentage of what is left to scroll, and in an RTL box that percentage is measured
+     from the other edge, so cell 2 would land where cell 0 belongs. The crop is computed left to right, so the
+     slot is laid out left to right: the position of the slot itself is physical and does not change. */
+  direction: ltr;
+}
+/* A whole figure on a short window is a doll at the edge of the frame. Under about 120px of drawn height the
+   slot shows a bust instead: same slot height, cropped to head and shoulders, so the head is several times
+   the size it was. The offset that brings the right cell into the crop is set by the script.
+   The pool of light is the ground under a pair of feet, so it goes with them. */
+.fq-ml-studio[data-crop='bust'] .fq-ml-actor[data-atlas='1'] {
+  aspect-ratio: 1 / 0.62;
+  background-size: 300% auto;
+  /* The bottom of a bust is a hard horizontal cut in mid-air: the lapels stop on a straight line with stage behind
+     them, which reads as a crop rather than as framing. The last quarter goes to transparent so the figure comes
+     out of the room's own dark instead of being sliced. The mask is written as a gradient of alpha, not a colour. */
+  -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0) 0 var(--fq-ml-fade, 74%), transparent 100%);
+  mask-image: linear-gradient(180deg, rgb(0 0 0) 0 var(--fq-ml-fade, 74%), transparent 100%);
+}
+.fq-ml-studio[data-crop='bust'] .fq-ml-actor::before { display: none; }
+/* A wide, short window has room for the pair to stand as a two-shot above the board, clear of the rail: the bust
+   is taller there than the slot it replaces, and the contestant moves in from the ladder side. */
+@media (min-width: 650px) {
+  .fq-ml-studio[data-crop='bust'] .fq-ml-actor[data-atlas='1'] { height: calc(var(--fq-ml-h) * 1.3); }
+  .fq-ml-studio[data-crop='bust'] .fq-ml-actor[data-slot='host'] { left: 13%; }
+  .fq-ml-studio[data-crop='bust'] .fq-ml-actor[data-slot='contestant'] { right: 31%; }
+}
+/* The host is lit by the room's warm key, from the same gold the chrome uses, so he belongs to the set rather
+   than sitting on it. The shadow follows his alpha, so it is an edge of light, not a rectangle. */
+.fq-ml-actor[data-slot='host'][data-filled='1'] {
+  filter: drop-shadow(-5px 0 9px color-mix(in srgb, var(--fq-ml-key-warm) 42%, transparent));
+}
+/* Both stand inboard of the edges, on the lit floor rather than off it in the dark. */
+.fq-ml-actor[data-slot='host'] { left: 11%; }
+.fq-ml-actor[data-slot='contestant'] { right: 11%; }
+/* A still render standing perfectly still reads as a cut-out. Breathing is 0.8% of height over seven seconds:
+   enough that the figure looks held, not frozen, and far too little to notice as movement. --fq-ml-flip is
+   the mirror, so the flip and the breath share one transform instead of overwriting each other. */
+.fq-ml-actor {
+  transform: scaleX(var(--fq-ml-flip, 1));
+}
+.fq-ml-actor[data-filled='1'] {
+  transform-origin: 50% 100%;
+  animation: fq-ml-breathe 7.5s ease-in-out infinite alternate;
+}
+@keyframes fq-ml-breathe {
+  from { transform: scaleX(var(--fq-ml-flip, 1)) scale(1); }
+  to { transform: scaleX(var(--fq-ml-flip, 1)) scale(1.008); }
+}
+/* The host's only gesture cell raises his outer hand, away from the contestant. Mirrored on that beat the same
+   gesture offers the player instead, which is what the host is doing when it plays. */
+.fq-ml-actor[data-slot='host'][data-cell='3'] { --fq-ml-flip: -1; }
+.fq-ml-actor::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 116%;
+  height: 13%;
+  border-radius: 50%;
+  transform: translate(-50%, 42%);
+  background: radial-gradient(ellipse at center, rgb(150 200 240 / 0.24), transparent 70%);
+  animation: fq-ml-pool 19s ease-in-out infinite alternate;
+}
+.fq-ml-actor[data-filled='0']::after {
+  content: '';
+  position: absolute;
+  inset: 7% 29% 3%;
+  border-radius: 48% 48% 26% 26% / 34% 34% 20% 20%;
+  background: linear-gradient(180deg, rgb(138 181 227 / 0.11), rgb(138 181 227 / 0.035) 62%, transparent);
+  box-shadow: inset 0 0 22px rgb(138 181 227 / 0.1), 0 0 26px rgb(138 181 227 / 0.07);
+}
+@keyframes fq-ml-sweep {
+  from { transform: translateX(-50%) rotate(var(--fq-ml-a1, -8deg)); }
+  to { transform: translateX(-50%) rotate(var(--fq-ml-a2, 8deg)); }
+}
+@keyframes fq-ml-sway {
+  from { transform: translate3d(-2.2%, 0, 0) scale(0.96); opacity: 0.68; }
+  to { transform: translate3d(2.2%, 0.6%, 0) scale(1.05); opacity: 1; }
+}
+@keyframes fq-ml-mirror {
+  from { transform: translateX(-58%) scaleX(0.92) skewX(4deg); opacity: 0.5; }
+  to { transform: translateX(-42%) scaleX(1.06) skewX(-4deg); opacity: 0.95; }
+}
+@keyframes fq-ml-lamp-pulse {
+  from { opacity: 0.72; box-shadow: 0 0 10px rgb(180 220 255 / 0.42); }
+  to { opacity: 1; box-shadow: 0 0 18px rgb(200 232 255 / 0.7); }
+}
+@keyframes fq-ml-pool {
+  from { transform: translate(-52%, 42%) scaleX(0.94); opacity: 0.62; }
+  to { transform: translate(-48%, 42%) scaleX(1.06); opacity: 1; }
 }
 @media (min-width: 650px) {
-  .fq-ml-camera { left: 40%; top: 19%; width: min(75vw, 700px); height: 31vh; }
+  .fq-ml-studio { --fq-ml-truss: max(62px, 9vh); }
+  .fq-ml-actor[data-slot='contestant'] { right: calc(clamp(133px, 19vw, 250px) + 2.5%); }
 }
-@media (min-width: 650px) and (max-height: 500px) {
-  .fq-ml-camera { top: 14%; height: 38vh; }
+@media (max-width: 649px) {
+  .fq-ml-cast { --fq-ml-w: 28vw; --fq-ml-h: clamp(140px, 31vh, 260px); }
+  .fq-ml-actor[data-slot='host'] { left: 8%; }
+  .fq-ml-actor[data-slot='contestant'] { right: 8%; }
+}
+@media (max-height: 500px) {
+  .fq-ml-studio { --fq-ml-truss: max(54px, 13vh); }
+  /* A short window leaves about 115px of studio between the header and the board, so the figures shrink to
+     fit it and stand behind the board's top edge rather than across it. */
+  .fq-ml-cast { --fq-ml-h: clamp(84px, 23vh, 130px); --fq-ml-floor: 56%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fq-ml-camera-layer, .fq-ml-camera-layer[data-part='audience'] { transform: none; transition: none; }
+  .fq-ml-beam, .fq-ml-key, .fq-ml-lamp, .fq-ml-reflect i, .fq-ml-actor::before, .fq-ml-actor { animation: none; }
+  .fq-ml-set, .fq-ml-rig, .fq-ml-cast { transform: none; transition: none; }
+  .fq-ml-key { opacity: 0.88; }
+  .fq-ml-actor::before { transform: translate(-50%, 42%); }
 }
-[data-rm='1'] .fq-ml-camera-layer, [data-rm='1'] .fq-ml-camera-layer[data-part='audience'] { transform: none; transition: none; }
+[data-rm='1'] .fq-ml-beam, [data-rm='1'] .fq-ml-key, [data-rm='1'] .fq-ml-lamp, [data-rm='1'] .fq-ml-reflect i, [data-rm='1'] .fq-ml-actor::before, [data-rm='1'] .fq-ml-actor { animation: none; }
+[data-rm='1'] .fq-ml-set, [data-rm='1'] .fq-ml-rig, [data-rm='1'] .fq-ml-cast { transform: none; transition: none; }
 
 .fq-ml-rail { position: relative; }
 .fq-ml-rung-travel { position: absolute; pointer-events: none; border: 1px solid var(--fq-ml-current); border-radius: 2px; }
