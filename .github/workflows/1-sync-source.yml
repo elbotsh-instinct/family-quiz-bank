@@ -110,14 +110,36 @@ jobs:
         run: |
           set -euo pipefail
           cb="${GITHUB_RUN_ID:-0}"
-          bad=0
           for f in version.json sw.js; do
             curl -s -o "/tmp/live-$f" "$SITE/$f?cb=$cb"
-            built=$(md5sum "/tmp/dist-check/$f" | cut -d' ' -f1)
-            live=$(md5sum "/tmp/live-$f" | cut -d' ' -f1)
-            echo "$f built $built, live $live"
-            [ "$built" = "$live" ] || { echo "REFUSING TO COMMIT: $f differs from what the site serves"; bad=1; }
           done
+          bad=0
+          # Compare what the two files mean, not their bytes. A trailing newline or a
+          # reformatted JSON is not drift; minversion.txt and the service worker's cache
+          # key are, and the page md5 cannot see either of them.
+          if ! jq -e . /tmp/dist-check/version.json >/dev/null 2>&1; then
+            echo "REFUSING TO COMMIT: the built version.json is not JSON"; bad=1
+          fi
+          if ! jq -e . /tmp/live-version.json >/dev/null 2>&1; then
+            echo "REFUSING TO COMMIT: the live version.json is not JSON"; bad=1
+          fi
+          if [ "$bad" = 0 ]; then
+            echo "version.json built $(jq -c . /tmp/dist-check/version.json)"
+            echo "version.json live  $(jq -c . /tmp/live-version.json)"
+            for k in version build minVersion; do
+              b=$(jq -r ".$k" /tmp/dist-check/version.json)
+              l=$(jq -r ".$k" /tmp/live-version.json)
+              echo "version.json $k: built $b, live $l"
+              [ "$b" = "$l" ] || { echo "REFUSING TO COMMIT: version.json $k differs from what the site serves"; bad=1; }
+            done
+            for k in BUILD BANKV; do
+              case "$k" in BUILD) p='BUILD=[0-9]+' ;; BANKV) p="BANKV='[^']*'" ;; esac
+              b=$(grep -oE "$p" /tmp/dist-check/sw.js | head -1 || true)
+              l=$(grep -oE "$p" /tmp/live-sw.js | head -1 || true)
+              echo "sw.js $k: built $b, live $l"
+              [ -n "$b" ] && [ "$b" = "$l" ] || { echo "REFUSING TO COMMIT: sw.js $k differs from what the site serves"; bad=1; }
+            done
+          fi
           exit $bad
 
       - name: commit
