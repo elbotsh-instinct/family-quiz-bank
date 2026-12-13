@@ -1,0 +1,459 @@
+// ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
+const APP_BUILD=988;
+const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
+const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
+const AU = {
+  st: 'idle',
+  latest: null,
+  at: 0,
+  web: /^https?:/.test(location.protocol),
+  sw: false,
+  msg: '',
+};
+function appBase() {
+  return AU.web ? location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') : APP_REPO_URL;
+}
+try {
+  AU.at = +localStorage.getItem('fqeupdchk') || 0;
+} catch (e) { diag('17-app-update.js:17', e); }
+function appStatusHTML() {
+  let cls = 'off',
+    txt,
+    btn = '';
+  const v = STR('settings.status.version_label') + E(VER);
+  if (AU.st === 'busy') {
+    cls = 'wait';
+    txt = STR('update.checking');
+  } else if (AU.st === 'applying') {
+    cls = 'wait';
+    txt = STR('update.applying');
+  } else if (AU.st === 'new') {
+    cls = 'wait';
+    txt = STR('update.new_version', {version: E(AU.latest.version), current: E(VER)});
+    btn = '<button type="button" class="fref fgo" onclick="appApply()">' + STR('update.apply_now') + '</button>';
+  } else if (AU.st === 'ok') {
+    cls = 'ok';
+    txt = v + STR('update.latest_suffix');
+  } else if (AU.st === 'slow') {
+    txt = v + STR('update.slow_suffix');
+  } else if (AU.st === 'offline') {
+    txt = v + STR('update.offline_suffix');
+  } else {
+    txt = v;
+  }
+  if (!AU.web)
+    btn =
+      '<button type="button" class="fref" onclick="window.open(APP_REPO_URL,\'_blank\')">' + STR('update.open_web') + '</button>';
+  else if (AU.st !== 'new')
+    btn =
+      '<button type="button" class="fref" ' +
+      (AU.st === 'busy' || AU.st === 'applying' ? 'disabled' : '') +
+      ' onclick="appCheck(true)">' + STR('update.check_button') + '</button>';
+  const last = AU.at ? new Date(AU.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '—';
+  const info = `<small class="fbld" dir="rtl">${STR('update.build_line', {build: APP_BUILD, at: last, sw: swState()})}</small>`;
+  return `<div class="fsync" id="fupd"><i class="sdot ${cls}"></i><span>${txt}${info}</span>${btn}</div>`;
+}
+function mustBanner() {
+  if (document.getElementById('fqmust')) return;
+  const d = document.createElement('div');
+  d.id = 'fqmust';
+  d.className = 'fqmust';
+  d.setAttribute('role', 'status');
+  d.innerHTML = '<span>' + STR('update.important') + '</span><button type="button" class="fgo">' + STR('update.update_now') + '</button><button type="button" aria-label="' + STR('update.hide') + '">×</button>';
+  const b = d.querySelectorAll('button');
+  b[0].onclick = () => appApply();
+  b[1].onclick = () => d.remove();
+  document.body.appendChild(d);
+}
+function appRender() {
+  if (typeof updBar === 'function') updBar();
+  const e = document.getElementById('fupd');
+  const old = document.getElementById('fapk');
+  if (old) old.remove();
+  if (e) e.outerHTML = appStatusHTML() + apkHTML();
+}
+function appCheck(manual) {
+  if (!AU.web) {
+    AU.st = 'idle';
+    appRender();
+    return Promise.resolve();
+  }
+  if (AU.st === 'busy' || AU.st === 'applying') return Promise.resolve();
+  AU.st = 'busy';
+  appRender();
+  // A slow link is not an offline app. The cap has to survive Egyptian mobile data (a real round trip
+  // measured 7.96s), so it is 25s and a timeout gets one more try before we say anything at all.
+  const attempt = (n) =>
+    chkFetch().catch((e) => {
+      if (n === 0 && e && e.slow) return attempt(1);
+      throw e;
+    });
+  return attempt(0)
+    .then((j) => {
+      chkStamp();
+      if (j && +j.build > APP_BUILD) {
+        const first = !AU.latest || +AU.latest.build !== +j.build;
+        AU.st = 'new';
+        AU.latest = j;
+        if (first) AU.rt = 0;
+        AU.must = +j.minVersion > APP_BUILD;
+        let tried = '';
+        try {
+          tried = localStorage.getItem('fqeupdtry') || '';
+        } catch (e) { diag('17-app-update.js:105', e); }
+        const loop = tried.split(':')[0] === String(j.build) && Date.now() - +tried.split(':')[1] < 600000;
+        if (!manual && !loop && first)
+          try {
+            toast(AU.must ? STR('update.toast.important') : STR('update.toast.new'));
+          } catch (e) { diag('17-app-update.js:110', e); }
+        if (AU.must) mustBanner();
+        // 9.53: a player on the setup screen with no game in progress gets the update by itself.
+        // Anywhere else the bar appears and the game is never interrupted.
+        if (!AU.must && !AU.ready && updIdle()) appApply();
+        else updBar();
+        swKick(first);
+        swRetry();
+      } else AU.st = 'ok';
+      appRender();
+    })
+    .catch((e) => {
+      // the attempt finished, so the time is known even when the answer is not
+      chkStamp();
+      AU.st = e && e.slow ? 'slow' : 'offline';
+      appRender();
+    });
+}
+// One request with the cap. slow=true means the cap fired, which is a slow link, not a dead one.
+function chkFetch() {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tm = ctl ? setTimeout(() => ctl.abort(), CHK_TIMEOUT) : 0;
+  return fetch(appBase() + 'version.json?t=' + Date.now(), {
+    cache: 'no-store',
+    signal: ctl ? ctl.signal : undefined,
+  })
+    .then((r) => {
+      if (!r.ok) throw 0;
+      return r.json();
+    })
+    .then((j) => {
+      clearTimeout(tm);
+      return j;
+    })
+    .catch((e) => {
+      clearTimeout(tm);
+      const err = e || {};
+      if (ctl && ctl.signal && ctl.signal.aborted) err.slow = true;
+      throw err;
+    });
+}
+function chkStamp() {
+  AU.at = Date.now();
+  try {
+    localStorage.setItem('fqeupdchk', AU.at);
+  } catch (e) { diag('17-app-update.js:94', e); }
+}
+// 9.53: the update bar. It takes its own height at the top of the page (body.fq-updbar-on), so the board,
+// the score and the question are never underneath it. It has no dismiss button on purpose: the bar is the
+// only place that says a new build exists, and the tap is what starts the swap.
+const updIdle = () => {
+  try {
+    return !S || !S.view || S.view === 'home' || FQ.modes.idle();
+  } catch (e) {
+    return false;
+  }
+};
+function updBar() {
+  const show =
+    AU.web &&
+    !!AU.latest &&
+    +AU.latest.build > APP_BUILD &&
+    (AU.st === 'new' || AU.st === 'applying' || AU.st === 'done' || AU.st === 'offline');
+  let e = document.getElementById('fqupdb');
+  if (!show) {
+    if (e) e.remove();
+    try {
+      document.body.classList.remove('fq-updbar-on');
+    } catch (x) {}
+    return;
+  }
+  if (!e) {
+    e = document.createElement('div');
+    e.id = 'fqupdb';
+    e.className = 'fq-updbar';
+    e.setAttribute('role', 'status');
+    document.body.appendChild(e);
+  }
+  const v = E((AU.latest && AU.latest.version) || '');
+  let h = '';
+  if (AU.st === 'new') h = '<b>' + STR('update.bar.new', {version: v}) + '</b><button type="button" class="fq-updbar-b">' + STR('update.bar.update') + '</button>';
+  else if (AU.st === 'applying') h = '<b>' + STR('update.bar.downloading', {version: v}) + '</b><span class="fq-updbar-p">' + (AU.pct || 0) + '%</span>';
+  else if (AU.st === 'done') h = '<b>' + STR('update.bar.done', {version: v}) + '</b><span class="fq-updbar-p">100%</span>';
+  else h = '<b>' + STR('update.bar.failed') + '</b><button type="button" class="fq-updbar-b">' + STR('update.try_again') + '</button>';
+  if (e.innerHTML !== h) e.innerHTML = h;
+  const btn = e.querySelector('.fq-updbar-b');
+  if (btn && btn.onclick !== appApply) btn.onclick = () => appApply();
+  try {
+    const hh = e.offsetHeight;
+    if (hh) document.documentElement.style.setProperty('--fqupdb-h', hh + 'px');
+    document.body.classList.add('fq-updbar-on');
+  } catch (x) {}
+}
+// Download the announced build with real progress, prove the file is whole and carries that build, then let
+// the worker do the swap: it downloads and verifies the same file again, installs it under its own build
+// cache, and only then takes over. Nothing that did not verify can ever be activated.
+async function appApply() {
+  if (AU.st !== 'new' && AU.st !== 'offline') return;
+  AU.st = 'applying';
+  AU.pct = 0;
+  appRender();
+  updBar();
+  try {
+    const u = appBase() + (AU.latest.file || 'index.html');
+    const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw 0;
+    const total = +r.headers.get('content-length') || 0;
+    let t = '';
+    if (r.body && r.body.getReader && total) {
+      const rd = r.body.getReader(),
+        dec = new TextDecoder();
+      let got = 0;
+      for (;;) {
+        const st = await rd.read();
+        if (st.done) break;
+        got += st.value.length;
+        t += dec.decode(st.value, { stream: true });
+        const p = Math.min(99, Math.floor((got * 100) / total));
+        if (p !== AU.pct) {
+          AU.pct = p;
+          updBar();
+        }
+      }
+      t += dec.decode();
+    } else {
+      t = await r.text();
+    }
+    const bm = /const APP_BUILD=(\d+)/.exec(t);
+    if (t.length < 200000 || !bm || +bm[1] !== +AU.latest.build || t.lastIndexOf('</html>') < t.length - 40) throw 0;
+    AU.pct = 100;
+    updBar();
+    if (AU.reg) {
+      const took = new Promise((res) => {
+        const tm = setTimeout(() => res(false), 12000);
+        try {
+          navigator.serviceWorker.addEventListener(
+            'controllerchange',
+            () => {
+              clearTimeout(tm);
+              res(true);
+            },
+            { once: true },
+          );
+        } catch (e) {
+          clearTimeout(tm);
+          res(false);
+        }
+      });
+      try {
+        await AU.reg.update();
+      } catch (e) {}
+      await took;
+    }
+    AU.st = 'done';
+    try {
+      localStorage.setItem('fqeupdtry', AU.latest.build + ':' + Date.now());
+    } catch (e) { diag('17-app-update.js:applytry', e); }
+    appRender();
+    updBar();
+    setTimeout(() => {
+      location.reload();
+    }, 1400);
+  } catch (e) {
+    AU.st = 'offline';
+    AU.pct = 0;
+    appRender();
+    updBar();
+    try {
+      toast(STR('update.toast.failed'));
+    } catch (x) {}
+  }
+}
+// The service worker is the main updater (its bytes change every build). The page only nudges it and shows a notice.
+// Kick = ask the browser to look for a new sw.js. At most once a minute. Retry steps while a newer build is announced
+// but not delivered yet: 15 s, 45 s, 120 s, 300 s, then only on return to the page or when the network comes back.
+const SW_RETRY = [15, 45, 120, 300];
+function swKick(force) {
+  if (!AU.reg || !AU.web) return;
+  if (!force && Date.now() - (AU.kickAt || 0) < 60000) return;
+  AU.kickAt = Date.now();
+  try {
+    AU.reg.update().catch(() => {});
+  } catch (e) { diag('17-app-update.js:167', e); }
+}
+function swRetry() {
+  if (AU.ready || AU.st !== 'new') return;
+  const d = SW_RETRY[AU.rt || 0];
+  if (d === undefined) return;
+  AU.rt = (AU.rt || 0) + 1;
+  setTimeout(() => {
+    if (AU.ready || AU.st !== 'new') return;
+    swKick(true);
+    appCheck(false);
+    swRetry();
+  }, d * 1000);
+}
+function swState() {
+  if (!('serviceWorker' in navigator) || !AU.web) return STR('update.sw.unsupported');
+  return navigator.serviceWorker.controller ? STR('update.sw.on') : STR('update.sw.starting');
+}
+if (AU.web && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    const d = e.data;
+    if (!d || d.type !== 'UPDATE_READY' || !(+d.build > APP_BUILD)) return;
+    AU.ready = true;
+    AU.latest = AU.latest && +AU.latest.build >= +d.build ? AU.latest : { version: STR('update.build_prefix') + d.build, build: +d.build, file: 'index.html' };
+    AU.st = 'new';
+    try {
+      toast(STR('update.toast.new_installed'));
+    } catch (x) {}
+    appRender();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      swKick(true);
+      appCheck(false);
+    }
+  });
+  window.addEventListener('online', () => {
+    swKick(true);
+    appCheck(false);
+  });
+}
+if (AU.web && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        AU.sw = true;
+        AU.reg = reg;
+      })
+      .catch(() => {});
+    try {
+      navigator.storage && navigator.storage.persist && navigator.storage.persist();
+    } catch (e) { diag('17-app-update.js:213', e); }
+  });
+}
+// 9.53: every load, every return to the page, and every 15 minutes while the page is visible.
+setTimeout(() => {
+  if (AU.web && navigator.onLine !== false) appCheck(false);
+}, 2500);
+setInterval(() => {
+  try {
+    if (document.visibilityState === 'visible' && navigator.onLine !== false) appCheck(false);
+  } catch (e) { diag('17-app-update.js:interval', e); }
+}, 900000);
+
+// ===== APK UPDATE: only when the game runs inside the Android app (window.FQApp is added by the app)
+// The app shell cannot update itself, so a newer app file is downloaded from the site and
+// handed to Android's installer. Android asks once to tap Install. Same signing key is required.
+const APK = { st: 'idle', info: null, p: 0, msg: '' };
+const hasApk = () => typeof window.FQApp !== 'undefined' && !!window.FQApp;
+function apkHTML() {
+  if (!hasApk()) return '';
+  let cls = 'off',
+    txt = '',
+    btn = '';
+  let cur = '';
+  try {
+    cur = FQApp.versionName();
+  } catch (e) { diag('17-app-update.js:233', e); }
+  if (APK.st === 'new') {
+    cls = 'wait';
+    txt =
+      STR('update.apk.available', {version: E(APK.info.versionName), current: E(cur)});
+    btn = '<button type="button" class="fref fgo" onclick="apkInstall()">' + STR('update.apk.install') + '</button>';
+  } else if (APK.st === 'dl') {
+    cls = 'wait';
+    txt = STR('update.apk.downloading', {pct: APK.p});
+  } else if (APK.st === 'ready') {
+    cls = 'wait';
+    txt = STR('update.apk.ready');
+    btn = '<button type="button" class="fref fgo" onclick="apkInstall()">' + STR('update.apk.open_install') + '</button>';
+  } else if (APK.st === 'perm') {
+    cls = 'wait';
+    txt = STR('update.apk.permission');
+    btn = '<button type="button" class="fref fgo" onclick="apkInstall()">' + STR('update.try_again') + '</button>';
+  } else if (APK.st === 'err') {
+    txt = STR('update.apk.failed', {msg: E(APK.msg)});
+    btn = '<button type="button" class="fref" onclick="apkCheck(true)">' + STR('update.check_button') + '</button>';
+  } else if (APK.st === 'ok') {
+    cls = 'ok';
+    txt = STR('update.apk.ok', {version: E(cur)});
+  } else {
+    txt = STR('update.apk.current', {version: E(cur)});
+    btn = '<button type="button" class="fref" onclick="apkCheck(true)">' + STR('update.check_button') + '</button>';
+  }
+  return `<div class="fsync" id="fapk"><i class="sdot ${cls}"></i><span>${txt}</span>${btn}</div>`;
+}
+function apkRender() {
+  const e = document.getElementById('fapk');
+  if (e) e.outerHTML = apkHTML();
+}
+function apkCheck(manual) {
+  if (!hasApk() || APK.st === 'dl') return Promise.resolve();
+  return fetch(appBase() + 'apk.json?t=' + Date.now(), { cache: 'no-store' })
+    .then((r) => {
+      if (!r.ok) throw 0;
+      return r.json();
+    })
+    .then((j) => {
+      if (j && +j.versionCode > +FQApp.versionCode() && j.file && j.sha256) {
+        APK.st = 'new';
+        APK.info = j;
+        if (!manual)
+          try {
+            toast(STR('update.toast.apk'));
+          } catch (e) { diag('17-app-update.js:284', e); }
+      } else APK.st = 'ok';
+      apkRender();
+    })
+    .catch(() => {
+      if (manual) {
+        APK.st = 'err';
+        APK.msg = STR('update.offline');
+      }
+      apkRender();
+    });
+}
+function apkInstall() {
+  if (!hasApk() || !APK.info || APK.st === 'dl') return;
+  if (APK.st === 'ready') {
+    try {
+      if (FQApp.reopen()) return;
+    } catch (e) { diag('17-app-update.js:301', e); }
+  }
+  APK.st = 'dl';
+  APK.p = 0;
+  apkRender();
+  try {
+    FQApp.install(appBase() + APK.info.file, String(APK.info.sha256), +APK.info.size || 0);
+  } catch (e) {
+    APK.st = 'err';
+    APK.msg = STR('update.apk.unsupported');
+    apkRender();
+  }
+}
+// called by the app: {t:'progress',p:0-100} | {t:'ready'} | {t:'perm'} | {t:'error',m:'...'}
+window.fqApkEvent = function (e) {
+  if (!e) return;
+  if (e.t === 'progress') APK.p = e.p | 0;
+  else if (e.t === 'ready') APK.st = 'ready';
+  else if (e.t === 'perm') APK.st = 'perm';
+  else if (e.t === 'error') {
+    APK.st = 'err';
+    APK.msg = String(e.m || STR('mini.answer.wrong'));
+  }
+  apkRender();
+};
+setTimeout(() => {
+  if (hasApk() && navigator.onLine !== false) apkCheck(false);
+}, 4000);
