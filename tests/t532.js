@@ -28,9 +28,13 @@ const {launch}=require('./cdp.js');
  const before=JSON.parse(await J("JSON.stringify({pts:pts(),hint:!!S.cur.hint,lf:S.lf[S.cur.team].hint,md:!!document.getElementById('md')})"));
  ok('the question is open with no hint text',await J(`String(S.bank[0][${F.c}][${F.noH}].hint||'')===''&&S.view==='q'`));
  await J("askLf(1);0");await sl(500);
- const afterEmpty=JSON.parse(await J("JSON.stringify({pts:pts(),hint:!!S.cur.hint,lf:S.lf[S.cur.team].hint,md:!!document.getElementById('md'),msg:document.body.innerText.indexOf('مفيش تلميح على السؤال ده')>=0})"));
+ // 9.92: this assertion pinned a toast the page removed on purpose (19-board-and-turns.js:148: it spent a tap to say
+ // nothing on 72.9% of the bank). The page is right and the test was stale, so the expectation moves to what the code
+ // does now: the hint chip reads as off, and pressing it opens no dialog, moves no points and spends no charge.
+ const afterEmpty=JSON.parse(await J("JSON.stringify({pts:pts(),hint:!!S.cur.hint,lf:S.lf[S.cur.team].hint,md:!!document.getElementById('md'),msg:document.body.innerText.indexOf('مفيش تلميح على السؤال ده')>=0,chipOff:(()=>{const b=[...document.querySelectorAll('.lfk')].find(x=>/askLf\\(1\\)/.test(x.getAttribute('onclick')||''));return !!b&&/\\boff\\b/.test(b.className)})()})"));
  ok('no confirm dialog is opened for a question with no hint',afterEmpty.md===false);
- ok('the team is told there is no hint on this question',afterEmpty.msg===true);
+ ok('the hint chip reads off on a question with no hint',afterEmpty.chipOff===true);
+ ok('the removed toast stays removed',afterEmpty.msg===false);
  ok('the points do not move',afterEmpty.pts===before.pts&&afterEmpty.hint===false);
  ok('the lifeline charge is not spent',afterEmpty.lf===before.lf);
 
