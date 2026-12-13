@@ -1,0 +1,525 @@
+function setupView() {
+  return PRE === null ? flowView() : hiddenSetup();
+}
+function boardView() {
+  const t = S.turn,
+    ch = S.changing;
+  let h = toolbar() + topbar();
+  h += ch
+    ? `<div class="turn banner">${STR('board.pick_alt', {cat: CATS[S.cur.cat]})} <button onclick="cancelChange()" class="sm">${STR('settings.button.cancel')}</button></div>`
+    : `<div class="turn">${STR('board.turn_on')} <b class="tn${t}">${bn(t)}</b> — ${E(player(t))} ${STR('board.picks')}</div>`;
+  h += `<div class="board fq-board ${enter ? 'enter' : ''} ${ACT().length > 8 ? 'wide' : ''} ${NR() > 3 ? 'dense' : ''}" style="--nc:${ACT().length};--nr:${NR()}">`;
+  ACT().forEach((c) => {
+    const cn = CATS[c];
+    const dis = ch && c !== S.cur.cat;
+    h +=
+      `<div class="col ${dis ? 'dim' : ''}"><div class="cat ${c === WHO ? 'who' : ''}" style="--i:${c};--h:${hueOf(c)}"><span class="ic">${iconOf(c)}</span><span>${cn}</span><i class="rm${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length ? '' : ' z'}" title="${STR('board.remaining')}">${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length}</i></div>` +
+      Array.from({ length: NR() }, (_, d) => d)
+        .map((d) => {
+          const u = S.used[S.turn][c][d] || (ch && c === S.cur.cat && d === S.cur.d);
+          const lg = u && S.log.find((x) => x.t === S.turn && x.c === c && x.d === d);
+          const mk = lg
+            ? lg.ok
+              ? '<span class="mk okm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.500l5 5L20 6.500"/></svg></span>'
+              : '<span class="mk nom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>'
+            : '';
+          return `<button class="tile d${d} ${u ? 'used' : ''}${lg ? (lg.ok ? ' won' : ' lost') : ''}" style="--i:${ACT().indexOf(c) + d * 3 + 2}" ${u || dis ? 'disabled' : ''} onclick="pick(${c},${d})">${u ? mk + (lg && lg.p != null ? '<small class="pn">' + E(String(lg.p)) + '</small>' : '') : BASE[d]}</button>`;
+        })
+        .join('') +
+      '</div>';
+  });
+  enter = false;
+  return h + '</div>';
+}
+const IPAU =
+    '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>',
+  IPLY =
+    '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>',
+  IRST =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg>';
+// THE OPTION ORDER (9.52). The bank is skewed: of the 1793 items that carry four options with the answer
+// among them, 598 put the correct answer in the first slot, and the 24 newest items are all in the first
+// slot. A fixed order therefore shows the right answer first about a third of the time whenever the choices
+// lifeline is used. So the four options are drawn in a fresh order for every question, once, and kept on the
+// question itself: a re-render, the timer, the answer reveal or an undo must never move them under the
+// players' eyes. The correct answer is still matched by its text, never by its position.
+function optPerm(n) {
+  const a = [];
+  for (let i = 0; i < n; i++) a.push(i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const x = a[i];
+    a[i] = a[j];
+    a[j] = x;
+  }
+  return a;
+}
+function optOrder(c, q) {
+  const ch = (q && q.ch) || [];
+  const k = ch.length + '|' + ch.join('\u0001');
+  if (!c.ord || c.ord.k !== k) c.ord = { k: k, v: optPerm(ch.length) };
+  return c.ord.v;
+}
+function qView() {
+  const c = S.cur,
+    q0 = S.bank[c.team][c.cat][c.d],
+    q = c.alt && q0.alt ? q0.alt : q0,
+    at = c.team,
+    who = c.cat === WHO,
+    l = S.lf[c.team];
+  const ch = c.chal;
+  let h = toolbar() + topbarSlim();
+  const dots = Array.from({ length: NR() }, (_, i) => `<i class="${i <= c.d ? 'on' : ''}"></i>`).join('');
+  const whoTxt =
+    ch === 2
+      ? `<span class="chb">${STR('board.challenge_badge')}</span> ${STR('board.answers')} <b>${bn(1 - at)}</b>`
+      : ch === 1
+        ? `${STR('board.answer_of')} <b>${bn(at)}</b> ${STR('board.wrong')}`
+        : `${STR('board.answers')} <b>${bn(at)}</b> <span class="pn2">(${E(c.who || player(at))})</span>`;
+  // 9.61: the chip that opens a picture is a child of the card, not of the who line, so the header grid can give
+  // it a cell of its own. Laid over the header it cost nothing in height but another element owned the point at
+  // its centre, and a tap there never reached it.
+  // 9.78: a card drawn a second time (the category splash draws it again about a second after the first) used to
+  // put the chip back with no src and wait for a timer to copy it in, so one frame showed the waiting state with
+  // the thumbnail already known. When the picture's url is already there the thumbnail is drawn with it.
+  const chipSrc = q.imgs && q.imgs.length && typeof PIC !== 'undefined' && PIC.urls && PIC.urls[q.imgs[0]] ? ` src="${PIC.urls[q.imgs[0]]}"` : '';
+  const chip = q.imgs && q.imgs.length
+    ? `<button type="button" class="pictap" data-pid="${E(q.imgs[0])}" aria-label="${STR('pictures.tap')}" title="${STR('pictures.tap')}"><img class="pthmb" alt="" aria-hidden="true"${chipSrc}><span class="ptx">${STR('pictures.chip')}</span><span class="pty">${STR('pictures.tap')}</span></button>`
+    : '';
+  h += `<div class="q q2${c.hint ? ' qhint' : ''} t${ch === 2 ? 1 - c.team : c.team}"><div class="qtop"><div class="qm"><span class="cb">${CATS[c.cat]}</span><span class="dd" role="img" aria-label="${dnl(c.d)}">${dots}</span><span class="wh">${whoTxt}</span></div><div class="qside"><div class="pts">${ptl(ch ? c.cp : pts())}${c.halved || c.hint ? `<small>${c.halved ? STR('board.choices_suffix') : ''}${c.halved && c.hint ? ' +' : ''}${c.hint ? STR('board.hint_suffix') : ''}</small>` : ''}</div><div class="tw2"><div class="ring" id="tw"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="bar" class="fg" cx="60" cy="60" r="54"/></svg><div id="tm" class="num"></div></div><div class="tctl"><button id="tg" type="button" class="ib" onclick="tToggle()"></button><button type="button" class="ib" aria-label="${STR('board.restart_timer')}" title="${STR('board.restart_timer')}" onclick="tStart();paintTimer()">${IRST}</button></div></div></div></div>${chip}<div class="qn2">${STR('flow.progress', {i: Math.min(2 * TOT(), S.log.length + 1), n: 2 * TOT()})}</div><div id="tz" class="tz">${STR('board.time_up')}</div>`;
+  if (who) {
+    h += `<div class="text qtext">${STR('board.who_prefix')} ${E(q.q)}</div>`;
+    for (let i = 0; i <= c.stage; i++)
+      h += `<div class="clue"><small>${STR('flow.clue_label', {n: i + 1})}</small>${E(q.clues[i] || '—')}</div>`;
+    h += `<div style="color:#94a3b8">${STR('board.points_if_now')} ${WP[c.d][c.stage]}</div>`;
+  } else {
+    h +=
+      (q.ty ? `<div class="tyb">${TYL[q.ty]}</div>` : '') +
+      `<div class="text qtext tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}">${q.q.trim() ? E(q.q) : ''}</div>` +
+      (typeof qPics === 'function' ? qPics(q) : '') +
+      (q.it && q.it.length
+        ? `<div class="its">${q.it.map((x, i) => `<span>${q.ty === 'ord' ? '' : ''}${E(x)}</span>`).join('')}</div>`
+        : '');
+    if (c.halved)
+      h += q.ch.length
+        ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div><div class="chcnt"></div>`
+        : '<div class="box">' + STR('board.read_choices') + '</div>';
+    if (c.hint && !c.hintShut)
+      h += `<div class="box hintbox" tabindex="0">${E(q.hint || STR('board.give_hint'))}<i class="hintfade" aria-hidden="true"></i></div>`;
+  }
+  h += ch
+    ? ''
+    : `<div class="btns ansrow">${c.ans ? `<div class="box answer rev" style="margin:0">${STR('display.answer_prefix')}${E(q.a || '—')}${q.ex ? `<div class="exn">${E(q.ex)}</div>` : ''}</div>` : `<button class="ans2" onclick="toggleAns()">${ico('lock')} ${STR('board.reveal_answer')}</button>`}</div>`;
+  if (ch);
+  else {
+    const LK = (dis, fn, ic, nm, sub, left, st) =>
+      `<button type="button" class="lfk ${st}" ${dis ? 'disabled' : ''} onclick="${fn}"><i>${ic}</i><b>${nm}</b><small>${sub}</small><em>${st === 'on' ? (left > 1 ? '×' + left : '') : st === 'act' ? STR('board.lf.running') : STR('board.lf.used')}</em></button>`;
+    const I1 =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
+      I2 =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>',
+      I3 =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>';
+    h +=
+      // 9.83: a spacer between the scrolling content and the footer. The footer's drawn band is 132 px but the card
+      // gave the content only 126 px of scroll, so the last choice kept 6 px of itself under the answer row at
+      // 320x568 at full scroll. A margin on a sticky row does not move the scroll extent (Chrome reports a sticky
+      // child at its painted place), so the room has to be a real element in the flow. Zero height unless the card
+      // scrolls; see 64-stage-960.css.
+      '<div class="qspacer"></div><div class="lfp"><div class="lfrow">' +
+      (who
+        ? ''
+        : LK(
+            l.ch < 1 || c.halved,
+            'askLf(0)',
+            I1,
+            STR('lf.choice'),
+            STR('board.lf.choices_sub'),
+            l.ch,
+            c.halved ? 'act' : l.ch < 1 ? 'off' : 'on',
+          )) +
+      (who || !!q.ty
+        ? ''
+        : LK(
+            // 9.87: once the hint is bought the button stops being a lifeline and becomes a toggle for text the player
+            // has already paid for. The points stay deducted and the counter stays at 0; only the panel's visibility
+            // changes, so the player can look at the four options and the hint in turn.
+            c.hint ? false : l.hint < 1,
+            c.hint ? 'hintToggle()' : 'askLf(1)',
+            I2,
+            STR('lf.hint'),
+            STR('board.lf.hint_sub'),
+            l.hint,
+            c.hint ? (c.hintShut ? 'on' : 'act') : l.hint < 1 ? 'off' : 'on',
+          )) +
+      LK(
+        !canChange(),
+        'change()',
+        I3,
+        STR('lf.change_question'),
+        STR('board.lf.change_sub'),
+        canChange() ? 1 : 0,
+        canChange() ? 'on' : 'off',
+      ) +
+      '</div></div>';
+  }
+  h +=
+    ch === 1
+      ? `<div class="box" style="margin:0">${STR('board.challenge_note', {n: c.cp})}</div><div class="btns act"><button class="ok" onclick="startChal()">${STR('board.challenge_team', {team: bn(1 - at)})}</button><button class="no" onclick="skipChal()">${STR('board.no_challenge')}</button></div></div>`
+      : ch === 2
+        ? `<div class="btns act"><button class="ok" onclick="chalRight()">${STR('board.right_points', {n: c.cp})}</button><button class="no" onclick="chalWrong()">${STR('mini.answer.wrong')}</button></div></div>`
+        : `<div class="btns act"><button class="ok" onclick="award()">${STR('board.right_points', {n: pts()})}</button><button class="no" onclick="wrong()">${STR('mini.answer.wrong')}${who && c.stage < 2 ? STR('board.next_clue') : ''}</button></div></div>`;
+  return h;
+}
+function statsHTML(w) {
+  return (
+    '<div class="stats">' +
+    [0, 1]
+      .map((t) => {
+        const L = S.log.filter((x) => x.t === t),
+          cat = ACT().map((c) => ({
+            n: CATS[c],
+            c,
+            p: L.filter((x) => x.c === c).reduce((a, x) => a + x.pts, 0),
+            ok: L.filter((x) => x.c === c && x.ok).length,
+          }));
+        const best = cat.slice().sort((a, b) => b.p - a.p || b.ok - a.ok)[0],
+          mx = Math.max(1, ...cat.map((x) => x.p));
+        const pl = S.pl[t].map((_, i) => {
+          const P = L.filter((x) => x.p === pn(t, i));
+          return {
+            n: pn(t, i),
+            p: P.reduce((a, x) => a + x.pts, 0),
+            ok: P.filter((x) => x.ok).length,
+            tot: P.length,
+          };
+        });
+        const top = Math.max(1, ...pl.map((x) => x.p));
+        return `<div class="st t${t}"><h4><b class="rk" aria-hidden="true">${t === w ? 1 : 2}</b> <bdi>${bn(t)}</bdi>: ${S.score[t]}</h4><div class="stb">${best && best.p > 0 ? `<div class="best">${STR('board.best_category', {name: best.n, points: ptl(best.p)})}</div>` : ''}<table>${pl.map((x) => `<tr><td>${E(x.n)}<div class="bar2"><i style="width:${(x.p / top) * 100}%"></i></div></td><td>${x.ok}/${x.tot}</td><td>${x.p}</td></tr>`).join('')}</table><div class="chips">${cat.map((x) => `<span>${x.n} <b>${x.p}</b></span>`).join('')}</div></div></div>`;
+      })
+      .join('') +
+    '</div>'
+  );
+}
+function hlHTML() {
+  try {
+    const m = {};
+    S.log.forEach((x) => {
+      const k = x.t + '|' + x.p;
+      m[k] = (m[k] || 0) + x.pts;
+    });
+    const e = Object.entries(m).sort((a, b) => b[1] - a[1])[0];
+    let h = '';
+    if (e && e[1] > 0) {
+      const [t, nm0] = e[0].split('|');
+      h += `<div><small>${STR('board.best_player')}</small><b>${E(nm0)}</b><em>${bn(+t)} · ${ptl(e[1])}</em></div>`;
+    }
+    const f = S.log.filter((x) => x.ok && x.s > 0).sort((a, b) => a.s - b.s)[0];
+    if (f)
+      h += `<div><small>${STR('board.fastest_answer')}</small><b>${E(f.p)}</b><em>${Math.round(f.s)} ${STR('board.seconds')} · ${CATS[f.c]}</em></div>`;
+    return h ? '<div class="hl">' + h + '</div>' : '';
+  } catch (e) {
+    return '';
+  }
+}
+// Winner screen art: drawn trophy with soft light rays, and a small crown
+function trophySVG() {
+  return `<svg class="trsvg" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="tgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#f2b73a"/><stop offset="1" stop-color="#b9780f"/></linearGradient><linearGradient id="tgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4a2b"/><stop offset="1" stop-color="#3c2814"/></linearGradient><radialGradient id="tgR" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd35e" stop-opacity=".55"/><stop offset="1" stop-color="#ffd35e" stop-opacity="0"/></radialGradient></defs><circle cx="60" cy="58" r="58" fill="url(#tgR)"/><g class="rays" fill="#ffd35e" opacity=".16"><path d="M60 58L52 0h16zM60 58L104 12l8 10zM60 58L120 52v14zM60 58L104 104l-8 10zM60 58L68 120H52zM60 58L16 104l-8-10zM60 58L0 66V52zM60 58L16 12l8-10z"/></g><path d="M28 24c-14 0-18 14-12 24s16 12 22 12M92 24c14 0 18 14 12 24s-16 12-22 12" fill="none" stroke="url(#tgG)" stroke-width="7" stroke-linecap="round"/><path d="M30 18h60c0 30-4 50-18 58-4 2-6 4-6 8H54c0-4-2-6-6-8C34 68 30 48 30 18z" fill="url(#tgG)"/><path d="M40 24c0 22 4 36 12 44" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/><path d="M60 32l5 10 11 1.6-8 7.8 1.9 11L60 57l-9.900 5.200 1.900-11-8-7.800 11-1.600z" fill="#fff6cf" opacity=".9"/><rect x="54" y="84" width="12" height="12" fill="url(#tgG)"/><rect x="38" y="96" width="44" height="12" rx="4" fill="url(#tgB)"/><rect x="38" y="96" width="44" height="3" rx="1.500" fill="#fff" opacity=".2"/><rect x="46" y="100" width="28" height="4" rx="2" fill="#ffd35e" opacity=".8"/><g fill="#fff"><circle class="trsp" cx="22" cy="20" r="2.600" style="--d:0s"/><circle class="trsp" cx="100" cy="30" r="2.200" style="--d:-1.100s"/><circle class="trsp" cx="14" cy="70" r="1.800" style="--d:-2.200s"/><circle class="trsp" cx="108" cy="78" r="2.400" style="--d:-.6s"/><circle class="trsp" cx="76" cy="8" r="1.800" style="--d:-1.700s"/></g></svg>`;
+}
+const crownSVG = () =>
+  `<svg class="crsvg" viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true"><path d="M3 18l-1-11 5.500 4L12 4l4.500 7L22 7l-1 11z" fill="#ffd35e" stroke="#7a5200" stroke-width="1.200" stroke-linejoin="round"/><rect x="3" y="19" width="18" height="2.400" rx="1" fill="#b8860b"/></svg>`;
+function overView() {
+  const s = S.score;
+  let w = s[0] === s[1] ? null : s[0] > s[1] ? 0 : 1;
+  if (w === null)
+    return (
+      toolbar() +
+      topbar() +
+      `<div class="over"><div class="trophy">${ico('scale')}</div><div class="big">${STR('board.tie')}</div><div class="tie"><span class="tfull">${STR('board.tie_note')}</span><span class="tshort">${STR('board.tie_short')}</span></div><div class="btns"><button class="ok tieb t0" onclick="tieWin(0)">${bn(0)}</button><button class="ok tieb t1" onclick="tieWin(1)">${bn(1)}</button></div></div>`
+    );
+  return (
+    toolbar() +
+    topbar() +
+    `<div class="over res"><div class="trophy">${trophySVG()}</div><div class="wlab">${STR('board.winner')}</div><div class="big">${bn(w)}</div><div class="podium"><div class="pd p2"><span>${bn(1 - w)}</span><b data-n="${s[1 - w]}">${s[1 - w]}</b><em>2</em></div><div class="pd p1"><span>${crownSVG()} ${bn(w)}</span><b data-n="${s[w]}">${s[w]}</b><em>1</em></div></div>${hlHTML()}<button type="button" class="detbtn" aria-expanded="false" aria-controls="detbody" >${STR('board.details')}</button><div class="detbody" id="detbody"><button type="button" class="detclose" aria-label="${STR('board.details_close')}" title="${STR('board.details_close')}" >✕</button><div class="final">${S.tiebreak != null ? STR('board.after_tiebreak') : ''}${S.pl[w].map((_, i) => E(pn(w, i))).join(' · ')}</div>${statsHTML(w)}</div><div class="foot"><button onclick="confetti()" class="sm">${ico('party')} ${STR('board.confetti')}</button><button onclick="playAgain()" class="sm">${ico('replay')} ${STR('board.play_again')}</button><button onclick="toHome()" class="sm">${STR('board.back_to_setup')}</button>${CFG.wh ? '<button onclick="wheelOpen()" class="sm">' + STR('settings.wheel.title') + '</button>' : ''}</div></div>`
+  );
+}
+// 9.67: the winner screen's detail (the per-player rows, the category chips and the best category) is folded behind
+// one row, closed by default. The screen is a result sheet the family reads for a few seconds, and at phone sizes the
+// detail alone was taller than the screen: at 320x568 the page was 1221 px for a 568 px screen, and the sticky footer
+// sat on top of the bottom team card. The panel is drawn over the screen instead of pushing it, so opening the detail
+// never grows the page and never hides a row behind the buttons; the detail scrolls inside the panel, and the panel
+// closes with its own button.
+function detToggle(force) {
+  try {
+    const o = document.querySelector('.over.res');
+    if (!o) return;
+    const on = typeof force === 'boolean' ? force : !o.classList.contains('detopen');
+    o.classList.toggle('detopen', on);
+    // 9.67: the app root is .wrap with position relative and z-index 1, so nothing inside it can paint over the
+    // confetti layer, which is fixed at z-index 50 as a sibling of .wrap. Raising the panel's own z-index was a no-op
+    // for exactly that reason. While the details are open the root goes to 60 and the squares fall behind the sheet.
+    document.body.classList.toggle('detopen', on);
+    const btn = o.querySelector('.detbtn');
+    if (btn) btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    const body = o.querySelector('.detbody');
+    if (body && on) body.scrollTop = 0;
+  } catch (e) { diag('19-board-and-turns.js:detToggle', e); }
+}
+// 9.67: the sheet's two controls are wired by one delegated listener, not by inline handlers. The winner template is a
+// string that re-renders on every render(), so binding the two elements would either double-bind or need re-binding;
+// a listener on the document cannot do either, and it adds nothing to the inline handler list (t520). detToggle stays
+// the one function that owns the sheet.
+document.addEventListener('click', (e) => {
+  try {
+    const el = e.target && e.target.closest ? e.target.closest('.over.res .detbtn, .over.res .detclose') : null;
+    if (!el) return;
+    detToggle(el.classList.contains('detclose') ? false : undefined);
+  } catch (err) { diag('19-board-and-turns.js:detClick', err); }
+});
+function playAgain() {  ask(STR('board.new_round_confirm'), STR('board.new_round_yes'), () => {
+    tStop();
+    for (const k of [
+      'used',
+      'score',
+      'lf',
+      'turn',
+      'cur',
+      'log',
+      'hist',
+      'tiebreak',
+      'w3',
+      'changing',
+      'nxt',
+    ])
+      delete S[k];
+    S.log = [];
+    S.hist = [];
+    S.view = 'setup';
+    save();
+    start();
+  });
+}
+// The question card scrolls inside itself when it is taller than the room between the header and the action bar.
+// When something is below the fold the card says so (a fade and an arrow), so a hidden button is never a surprise.
+function qScrollCue() {
+  const q = document.querySelector('html[data-view="q"] .q.q2');
+  if (!q) return;
+  // 9.63: measured with qOver, the honest overflow. scrollHeight - clientHeight reports 8 px on a card that fits,
+  // because the sticky action row inflates scrollHeight, and this cue is what tells a player to scroll: an arrow
+  // with nothing below it is a wrong instruction.
+  const upd = () => q.classList.toggle('qmore', qOver(q) - q.scrollTop > 0);
+  if (!q.__cue) {
+    q.__cue = 1;
+    q.addEventListener('scroll', upd, { passive: true });
+  }
+  upd();
+  requestAnimationFrame(upd);
+  setTimeout(upd, 600);
+}
+// 9.87: THE BOTTOM STACK OF THE CARD IS ORDERED. fitCard() measures the card, and two things can still end up
+// under the three pinned footer rows after it has finished:
+//   1. the revealed answer sheet. 9.86 reserves its height with --ansreserve, and the shared css applies that to the
+//      picture row, which sits ABOVE the hint: the reserve pushes the hint down into the footer and leaves nothing
+//      reserved under the hint, so the sheet then lands on the hint itself (45 px of it at 320x568). The zone is
+//      placed here at the END of the content instead, which is where the sheet actually paints.
+//   2. the hint box. Its cap is written in px by the ladder in 18-flow.js, but .hintbox is content-box on purpose,
+//      so the cap counts the content and the box still draws its 14 px of padding below it: at 320x568 the box
+//      ended 9 px under the reveal button, at 360 and 390 it ended 27 px under it. This pass shrinks the box until
+//      its bottom edge is above the footer band, never below one line.
+// 9.87: the open hint is a fixed panel above the footer band (41-board-question.css), the same kind of object as the
+// answer sheet. All this pass does is measure the band the panel has to clear and hand it to CSS as --hintb; the
+// panel is out of the card's flow, so nothing about the card's overflow can carry it out of the band.
+// 9.87: the hint panel stays for the whole question - the lifeline is one shot and the button disables - and while it
+// is open it covers the option plates at every size (at 320x568 the panel runs 310-417 over a plate at 373-427, and
+// elementFromPoint at the plate's centre returns the panel, so the plate cannot be tapped). A hint you cannot dismiss
+// would leave the player unable to answer, which is worse than a hint they cannot see. The panel therefore carries a
+// close button; closing it keeps c.hint (the points are already spent and the suffix already shows) and only stops
+// the panel being drawn, and the next question starts with a fresh cur, so it comes back when the hint is bought again.
+function hintShut() {
+  if (!S.cur) return;
+  S.cur.hintShut = 1;
+  render();
+}
+function hintToggle() {
+  if (!S.cur || !S.cur.hint) return;
+  if (S.cur.hintShut) delete S.cur.hintShut;
+  else S.cur.hintShut = 1;
+  render();
+}
+function hintDock() {
+  const q = document.querySelector('html[data-view="q"] .q.q2');
+  if (!q) return;
+  const hb = q.querySelector('.box.hintbox');
+  if (!hb || !hb.offsetHeight) {
+    q.style.removeProperty('--hinttop');
+    return;
+  }
+  // LAYOUT SPACE, NOT DRAWN GEOMETRY. getBoundingClientRect reports the drawn box, so an in-flight transform moves it:
+  // the rows ride the card's rise animation and sat 29 px low at fit time, which put the panel 29 px low with them and
+  // cut the tops off «اظهر الإجابة» while every clearance number said it cleared. offsetTop and offsetHeight are layout
+  // values and a transform never changes either, and the panel is now an absolutely positioned child of the same card,
+  // so the panel and the rows are in one coordinate system and the card's rise carries both together. A separation is
+  // then not something to fix; it cannot happen.
+  // The band is read with getBoundingClientRect, and the only thing that makes that safe is WHEN this runs: the fit
+  // calls it early, the card's own animationend and transitionend call it again once nothing is moving, and the late
+  // timers cover a band that settles without an event. Each route alone has one flaw - the rect is only valid at
+  // settle, an offsetTop sum is only valid if the containing-block assumption holds - and together the event supplies
+  // the moment and the rect supplies the coordinate.
+  let top = Infinity;
+  ['button.ans2', '.btns.ansrow', '.lfp', '.btns.act', '.lfk'].forEach(function (sel) {
+    Array.prototype.forEach.call(q.querySelectorAll(sel), function (el) {
+      if (!el.offsetHeight) return;
+      const t = el.getBoundingClientRect().top;
+      if (t < top) top = t;
+    });
+  });
+  const sh = q.querySelector('.box.answer.rev');
+  if (sh && sh.offsetHeight) {
+    const ansb = parseFloat(getComputedStyle(q).getPropertyValue('--ansb')) || 0;
+    top = Math.min(top, window.innerHeight - ansb - sh.offsetHeight);
+  }
+  if (top === Infinity) {
+    q.style.removeProperty('--hinttop');
+    return;
+  }
+  q.style.setProperty('--hinttop', Math.round(top - hb.offsetHeight - 12) + 'px');
+  hb.style.padding = '12px 16px';
+  hb.style.paddingInlineEnd = '40px';
+  hb.style.maxWidth = 'calc(min(92vw, 760px) - 56px)';
+  // THE RESERVE, and it is the panel's own height, not a constant: the panel is out of the card's flow, so the ladder
+  // fits a card that is shorter than what the player sees, and on the re-open it decides no rung is needed where the
+  // first open had decided qc. Reserving the panel's real height at the end of the content - the same mechanism the
+  // answer sheet uses with --ansreserve - puts the same content in front of the ladder in both opens, so it takes the
+  // same decision and the two settle into one layout. The reserve is written on the last content child, which is where
+  // the panel actually paints, and restored to nothing when the panel is closed.
+  const rows = '.btns.ansrow,.lfp,.btns.act';
+  const kids = Array.prototype.slice.call(q.children).filter(function (e) {
+    return e.offsetHeight && !e.matches(rows) && e !== hb;
+  });
+  const tail = kids[kids.length - 1];
+  if (q.__fqTail && q.__fqTail !== tail) {
+    q.__fqTail.style.marginBottom = q.__fqTailPrev || '';
+    q.__fqTail = null;
+  }
+  if (tail) {
+    if (q.__fqTail !== tail) {
+      q.__fqTail = tail;
+      q.__fqTailPrev = tail.style.marginBottom || '';
+    }
+    tail.style.marginBottom = Math.round(hb.offsetHeight) + 'px';
+  }
+}
+(function () {
+  if (typeof fitCard !== 'function' || fitCard.__fqCueWrapped) return;
+  const fit = fitCard;
+  window.__fqFit0 = fit;
+  fitCard = function () {
+    const r = fit.apply(this, arguments);
+    try {
+      hintDock();
+      // THE TWO OPENS MUST SETTLE INTO THE SAME LAYOUT, and they did not: the first open's card carried the ladder's
+      // rung classes qc, picthumb and cardscroll, and every render after it carried none of them - the choices row is
+      // in the DOM in both (four plates), so the missing thing was the ladder's own classes, not the row. With qc the
+      // reveal button is 35.4 px tall and the band is 101; without it the button is 52 and the band is 124, which is
+      // the whole 135 px gap between the first open and the re-open at 390x844. A rung class is added when the card
+      // needs it and never taken off, so a later render inherits the first render's decision. The settle below starts
+      // from a clean slate - the three rung classes cleared, the ladder asked again - so both opens are fitted from
+      // the same state and can only agree.
+      const qS = document.querySelector('html[data-view="q"] .q.q2');
+      const hbS = qS && qS.querySelector('.box.hintbox');
+      if (qS && hbS && !hbS.__fqSettle) {
+        hbS.__fqSettle = 1;
+        const settle = function () {
+          try {
+            qS.classList.remove('qc', 'picthumb', 'cardscroll');
+            if (typeof window.__fqFit0 === 'function') window.__fqFit0();
+          } catch (e) { diag('19-board-and-turns.js:refit', e); }
+          try { hintDock(); } catch (e) {}
+        };
+        requestAnimationFrame(function () { requestAnimationFrame(settle); });
+        setTimeout(settle, 120);
+        setTimeout(settle, 600);
+      }
+      // The fit converges after this pass: the ladder's band air is written again on a later frame, and at 320x568 the
+      // reveal button moved 24 px between the number the dock measured and the pixels 900 ms later. A dock computed
+      // once per fit is therefore computed against a layout that no longer exists by the time the player sees it, which
+      // is how the panel ended up over the top of «اظهر الإجابة» while its own numbers said it cleared it. The cue in
+      // this same file already re-checks itself on a timer for the same reason.
+      requestAnimationFrame(hintDock);
+      setTimeout(hintDock, 250);
+      setTimeout(hintDock, 800);
+      setTimeout(hintDock, 1500);
+      // At 320x568 the band is still moving at 1.5 s: the reveal row sat at 428.9 until between 1.5 and 2.2 s and then
+      // moved to 399.9, which is a late re-fit, not the card's entrance animation. The event handlers cover the
+      // animation; these two cover the late pass.
+      setTimeout(hintDock, 2500);
+      setTimeout(hintDock, 4000);
+      // The card itself rises into place (0.5 s, 0.12 s delay, fill both), so its drawn top at fit time is not where it
+      // settles: at 320x568 the reveal row's settled top is 399.9 against 428.9 while the rise runs, and a panel placed
+      // from the earlier position ended 20 px inside the row. The end of that animation is an event, not a guess, so the
+      // dock runs when it ends and again when any transition on the card ends.
+      const q2 = document.querySelector('html[data-view="q"] .q.q2');
+      if (q2 && !q2.__fqDockEv) {
+        q2.__fqDockEv = 1;
+        q2.addEventListener('animationend', function () { try { hintDock(); } catch (e) {} });
+        q2.addEventListener('transitionend', function () { try { hintDock(); } catch (e) {} });
+      }
+    } catch (e) { diag('19-board-and-turns.js:hintDock', e); }
+    try {
+      qScrollCue();
+    } catch (e) { diag('19-board-and-turns.js:fitCue', e); }
+  };
+  fitCard.__fqCueWrapped = 1;
+})();
+let flowKeep = null;
+function render() {
+  const a = document.getElementById('app');
+  const fk = S.view === 'setup' && !DISPLAY && typeof W !== 'undefined' ? W.step + ':' + (W.nav || 0) : '';
+  const fw0 = fk ? a.querySelector('.flow .fwrap') : null;
+  const keepTop = fw0 && flowKeep === fk ? fw0.scrollTop : 0;
+  a.innerHTML = FQ.modes.render();
+  flowKeep = fk;
+  if (keepTop) {
+    const fw1 = a.querySelector('.flow .fwrap');
+    if (fw1) fw1.scrollTop = keepTop;
+  }
+  paintTimer();
+  document.documentElement.setAttribute('data-view', S.view);
+  document.documentElement.setAttribute('data-turn', S.view === 'q' && S.cur ? S.cur.team : S.turn);
+  postRender();
+  qScrollCue();
+  if (!DISPLAY) pubState();
+  FQ.modes.afterRender();
+}
+if (S.view === 'q' && S.cur) {
+  tmr.left = S.cur.left ?? TIME;
+  tStop();
+}
+if (S.score) shown = [S.score[0], S.score[1]];
+render();
+// 9.68: the first screen opens after the whole page is parsed. This used to run while this file was still being
+// parsed, before 21-room-scene.js had assigned FQ.hScene, so openHome() threw on every load; the catch below filed
+// the throw in DIAG (nothing reads DIAG in a normal run) and the app stayed on the setup screen with no #home at
+// all. It was never a first-open-only path: PRE is the build-time constant in this build, so it is null on every
+// load. The boot now waits for DOMContentLoaded, which is after the last inline script, and a failure prints.
+function bootFirstScreen() {
+  try {
+    // 9.72: the harness flag that used to switch this screen off is gone. It lived in product code: the test
+    // run, so all 65 browser tests started with the first screen closed, and the first screen was broken in every
+    // build since 5 December without a single test seeing it. A test that needs the game started starts it with a
+    // real click on «لعبة جديدة»; nothing may switch this screen off again.
+    if (PRE === null && !DISPLAY) openHome();
+    else openSplash();
+  } catch (e) {
+    diag('19-board-and-turns.js:boot', e);
+    if (window.console && console.error) console.error('[boot] the first screen did not open:', (e && e.message) || e);
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootFirstScreen, { once: true });
+else bootFirstScreen();
+window.addEventListener('beforeunload', (e) => {
+  if (FQ.modes.busy()) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
