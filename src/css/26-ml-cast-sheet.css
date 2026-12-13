@@ -1,0 +1,37 @@
+/* THE CAST SHEET: one request, ten faces.
+   The picker needs a face on every card and the studio needs the full atlas of two characters. Asking for ten
+   atlases to fill a picker costs about 950 KB; one sheet costs 37 KB and answers the same question. The sheet is
+   a 1280x128 webp of ten 128 px head crops, in the order the picker lays its cards out, cropped from the same
+   atlases the studio uses (row 0, the neutral beat, head start from the lane's cast table). The atlas is never
+   used in the picker and the sheet is never used in the studio: one image, one job.
+   The cells are addressed by the card's own cast id, so a card that moves in the roster moves its face with it. */
+.fq-ml-picker .fq-ml-castcard-art {
+  background-image: var(--fq-ml-sheet);
+  background-repeat: no-repeat;
+  /* A cell is one CARD WIDE, not 128 px. The sheet is ten cells, so the image is drawn at 1000% of the card's own
+     width and one cell therefore measures exactly one card at every screen size. The old fixed 128 px cell inside a
+     fluid box was the defect: the same cell covered 96% of a 77 px card at 320 and 70% of a 90 px card at 390, which
+     is why the crop read as full figure at 390, head to waist at 360 and head and shoulders at 320.
+     The per-card offset is a share of the leftover image (image width minus one card = nine cards), so card i
+     counted from zero sits at i * 100/9 % - POSITIVE, because for an image wider than its box a position of p%
+     puts the image's p% point at the box's p% point, which moves the image left as p grows. The first draft had the
+     signs negative and eight of the nine cards showed an empty slice. */
+  /* Height auto, not 100%: the box is 4:5, so stretching the image to the box height drew the source at 10:1.25
+     instead of 10:1 - a 25% vertical stretch that made every face a quarter longer and every figure a quarter thinner.
+     With auto the image is ten card-widths wide and exactly one card-width tall, so each cell stays SQUARE like the
+     source cell (128 px of 1280 x 128), and the bottom fifth of the card is the dark floor. */
+  background-size: 1000% auto;
+}
+/* The atlas is the studio's; in the picker the sheet is the only face, so a character whose atlas happens to be
+   loaded does not appear twice or at a different size from its neighbours. */
+.fq-ml-picker .fq-ml-castcard-img { display: none; }
+.fq-ml-castcard[data-cast='girl'] .fq-ml-castcard-art { background-position: 0% 0; }
+.fq-ml-castcard[data-cast='young_man'] .fq-ml-castcard-art { background-position: 11.111% 0; }
+.fq-ml-castcard[data-cast='woman'] .fq-ml-castcard-art { background-position: 22.222% 0; }
+.fq-ml-castcard[data-cast='man'] .fq-ml-castcard-art { background-position: 33.333% 0; }
+.fq-ml-castcard[data-cast='hijab'] .fq-ml-castcard-art { background-position: 44.444% 0; }
+.fq-ml-castcard[data-cast='glasses'] .fq-ml-castcard-art { background-position: 55.556% 0; }
+.fq-ml-castcard[data-cast='player_ivory'] .fq-ml-castcard-art { background-position: 66.667% 0; }
+.fq-ml-castcard[data-cast='player_rust'] .fq-ml-castcard-art { background-position: 77.778% 0; }
+.fq-ml-castcard[data-cast='player_slate'] .fq-ml-castcard-art { background-position: 88.889% 0; }
+.fq-ml-castcard[data-cast='host'] .fq-ml-castcard-art { background-position: 100.0% 0; }
