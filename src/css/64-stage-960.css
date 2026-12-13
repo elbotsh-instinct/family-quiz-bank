@@ -1042,3 +1042,59 @@ html.fq-lay[data-view='q'] .q.q2:has(.pics) .text.qtext {
     padding: 6px 10px;
   }
 }
+
+/* 9.91: LANDSCAPE SHORT, THE CARD MARKED picthumb - THE PICTURE LEAVES AND THE CHIP TAKES ITS PLACE.
+   Until now the chip had a box only on a narrow phone (the grid above, 64x44 in the leading column). At
+   915x412 the card is marked picthumb, .pictap measures 0x0, and the picture row still draws 72 px, so the
+   card overflows 45 px and all four plates sit behind the footer band. The box here is the same chip the
+   phone gets: an in-flow 40 px row with the picture glyph and the word, and a picture row of 0 with its
+   overflow hidden, so nothing is ever painted across the question text. */
+@media (max-height: 480px) {
+  html.fq-lay[data-view='q'] .q.q2.picthumb > .pics.one[class][class][class][class] {
+    display: flex;
+    flex: 0 0 0;
+    flex-basis: 0;
+    height: 0;
+    min-height: 0;
+    max-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  /* the picture inside the row is absolutely positioned by 51-pictures, so a row of height 0 does not clip it:
+     it escapes and lands on the question text. It is not drawn at all here; the chip is the way in. */
+  html.fq-lay[data-view='q'] .q.q2.picthumb > .pics.one[class][class][class][class] .pic {
+    display: none;
+  }
+  html.fq-lay[data-view='q'] .q.q2.picthumb > .pictap[class][class][class][class] {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-self: center;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    padding: 0 10px;
+    overflow: hidden;
+    font-size: 13px;
+  }
+  /* the chip carries the picture itself as img.pthmb, and with no size rule it painted at its natural
+     400x300 over the header and the first choice. It is a 28 px thumbnail inside the chip here. */
+  html.fq-lay[data-view='q'] .q.q2.picthumb > .pictap[class] .pthmb {
+    display: block;
+    width: 28px;
+    height: 28px;
+    max-width: 28px;
+    max-height: 28px;
+    flex: 0 0 auto;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+  html.fq-lay[data-view='q'] .q.q2.picthumb > .pictap[class]:has(.pthmb)::before { display: none; }
+  html.fq-lay[data-view='q'] .q.q2.picthumb > .pictap[class] .ptx { display: inline; }
+  html.fq-lay[data-view='q'] .q.q2.picthumb > .pictap[class] .pty { display: none; }
+}
