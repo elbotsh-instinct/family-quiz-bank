@@ -97,7 +97,7 @@ jobs:
             echo "no override given, expecting the live page: $live"
           fi
           rm -rf /tmp/dist-check
-          python3 build.py --bank bank.json --out /tmp/dist-check --no-root
+          python3 -P build.py --bank bank.json --out /tmp/dist-check --no-root
           got=$(md5sum /tmp/dist-check/index.html | cut -d' ' -f1)
           echo "built index.html md5 $got"
           if [ "$got" != "$expect" ]; then
