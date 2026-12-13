@@ -386,6 +386,16 @@ function hintDock() {
   hb.style.padding = '12px 16px';
   hb.style.paddingInlineEnd = '40px';
   hb.style.maxWidth = 'calc(min(92vw, 760px) - 56px)';
+  // A WHOLE NUMBER OF LINES. The cap is 3lh or 4lh in 64-stage-960.css, but the visible height then depends on the
+  // padding and on where a line box happens to land, and a scrolled hint ended with half a line of glyphs at the
+  // panel's edge, which reads as broken. The cap is snapped to the nearest whole line below it, so the cut always
+  // falls in the gap between two lines; a hint that still overflows keeps the fade cue at the bottom edge.
+  const lhPx = parseFloat(getComputedStyle(hb).lineHeight) || 20;
+  const capPx = parseFloat(getComputedStyle(hb).maxHeight);
+  if (isFinite(capPx) && capPx > 0 && lhPx > 0) {
+    const lines = Math.max(1, Math.floor(capPx / lhPx));
+    hb.style.maxHeight = Math.round(lines * lhPx) + 'px';
+  }
   // THE RESERVE, and it is the panel's own height, not a constant: the panel is out of the card's flow, so the ladder
   // fits a card that is shorter than what the player sees, and on the re-open it decides no rung is needed where the
   // first open had decided qc. Reserving the panel's real height at the end of the content - the same mechanism the
@@ -425,6 +435,16 @@ function hintDock() {
       // needs it and never taken off, so a later render inherits the first render's decision. The settle below starts
       // from a clean slate - the three rung classes cleared, the ladder asked again - so both opens are fitted from
       // the same state and can only agree.
+      const hbSnap = document.querySelector('html[data-view="q"] .q.q2 .box.hintbox');
+      if (hbSnap && !hbSnap.__fqSnap) {
+        // the box scrolls in whole lines, so a stop never leaves half a line of glyphs against either edge
+        hbSnap.__fqSnap = 1;
+        hbSnap.addEventListener('scroll', function () {
+          const lh = parseFloat(getComputedStyle(hbSnap).lineHeight) || 20;
+          const s2 = Math.round(hbSnap.scrollTop / lh) * lh;
+          if (Math.abs(s2 - hbSnap.scrollTop) > 0.5) hbSnap.scrollTop = s2;
+        }, { passive: true });
+      }
       const qS = document.querySelector('html[data-view="q"] .q.q2');
       const hbS = qS && qS.querySelector('.box.hintbox');
       if (qS && hbS && !hbS.__fqSettle) {
