@@ -876,3 +876,52 @@ html.fq-lay[data-view='q'] .q.q2 .box.hintbox.hscroll .hintfade.htop {
 html.fq-lay[data-light] .q.q2 .box.hintbox .hintfade.htop {
   background: linear-gradient(to top, rgba(226, 242, 232, 0), var(--fq-hint-ink) 85%);
 }
+
+/* 9.91: THE BOARD FITS A SHORT VIEWPORT AND SCROLLS INSIDE ITSELF.
+   At 915x412 the board view measured 563.5 px of content in a 412 px viewport: the page scrolled 152 px and
+   the whole board moved under the finger, tiles and all, because .wrap sizes to its content and nothing
+   below it owns the overflow. Scoped by HEIGHT, not width - landscape is a height problem wearing a width's
+   clothes, which is what the old phone-only patch got wrong. The header rows keep their own heights and the
+   board takes what is left and scrolls in its own box, so the page scroll is 0 and the last row is reachable
+   by scrolling the board rather than by moving the page. */
+@media (max-height: 520px) {
+  html.fq-lay .wrap {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  html.fq-lay .wrap > .fq-board {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* CANDIDATE B (9.91): landscape short -> team bar on a single row.
+   The card's own scroll defect is fixed by the block above; this one only
+   gives the board its height back by laying each team card out horizontally.
+   Scope: max-height only, same as the block above, so 820x1180 and 1056x660
+   are untouched. */
+@media (max-height: 520px) {
+  html.fq-lay .wrap > .top .team { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 4px 8px; }
+  /* a long team name must not squeeze the chips: the name truncates, the chips keep
+     their width */
+  html.fq-lay .wrap > .top .team .head.head { margin: 0; flex: 0 1 auto; min-width: 0; }
+  html.fq-lay .wrap > .top .team .head .nm { min-width: 0; overflow: hidden; }
+  html.fq-lay .wrap > .top .team .head .nm bdi { display: block; max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html.fq-lay .wrap > .top .team .info { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0; flex: 1 1 auto; min-width: 0; }
+  /* the player line repeats the turn banner under the bar, so on one row it goes and
+     the lifeline chips keep their labels and pips. The per-team answered count is
+     the one thing this size no longer shows. */
+  html.fq-lay .wrap > .top .team .info .pl { display: none; }
+  html.fq-lay .wrap > .top .team .info .ll { display: flex; flex-direction: row; gap: 4px; margin: 0; flex: 0 0 auto; min-width: max-content; }
+  html.fq-lay .wrap > .top .team .info .ll .lfc { flex: 0 0 auto; flex-direction: row; align-items: center; gap: 3px; padding: 1px 4px; min-height: 0; font-size: 9.5px; line-height: 1.1; }
+  html.fq-lay .wrap > .top .team .info .ll .lfc svg { width: 10px; height: 10px; flex: 0 0 auto; }
+  /* the label carries its own 18px rule; at one row it must come down or the
+     chip's absolutely positioned pips land on top of it */
+  html.fq-lay .wrap > .top .team .info .ll .lfc b { font-size: 11px; line-height: 1.1; }
+  html.fq-lay .wrap > .top .team .info .ll .lfc > i { width: 20px; height: 20px; padding: 4px; }
+  html.fq-lay .wrap > .top .team .prog { margin: 0; flex: 0 0 auto; align-self: stretch; }
+}
