@@ -572,15 +572,75 @@ function revealHint() {
     });
   } catch (e) {}
 }
+// 9.89: THE LADDER RUNS TO A FIXED POINT. A pass writes three things that change what the next pass measures - the
+// air above the card, the card's min-height, and the hint box's cap - and they used to be cleared at three different
+// points inside the pass, so a second fit measured a box the first one had built and took a different rung. At
+// 412x915 the same card settled 774.8 px tall with qc on one open and 760.2 without it on the other, with the same
+// --anspin read from two different row heights, and the whole footer and the hint panel followed the card. Each pass
+// now starts from the card's own box (fitCardPass clears the air before its first measurement) and the ladder is
+// asked again until the class set and the band both stop changing, three passes at most. A card that still hides
+// content behind its own edge is not settled however its classes read, and the last resort is the scroll rung the
+// ladder already owns.
 function fitCard() {
+  const q = document.querySelector("html[data-view='q'] .q.q2");
+  if (!q) return;
+  const sig = () =>
+    q.className +
+    '|' + q.style.getPropertyValue('--lfpin') +
+    '|' + q.style.getPropertyValue('--anspin') +
+    '|' + q.style.getPropertyValue('--cueb');
+  // condition: a card with content past its own edge and no scroll rung is not a settled card, whatever its classes
+  // say. It is reachable by one path - a pass that measures no overflow before the footer block and a real one after
+  // it - and the player it hurts is the one who cannot reach the last answer.
+  const hides = () => {
+    try {
+      return qOver(q) > 1 && !q.classList.contains('cardscroll');
+    } catch (e) {
+      return false;
+    }
+  };
+  let prev = sig();
+  for (let pass = 0; pass < 3; pass++) {
+    fitCardPass(q);
+    const next = sig();
+    if (next === prev && !hides()) return;
+    prev = next;
+  }
+  // three passes and the card is still moving: one line, so a size that never settles is visible instead of being
+  // decided by whichever timer happened to fire last.
+  if (hides()) q.classList.add('cardscroll');
+  diag('18-flow.js:fitCard', 'no fixed point in 3 passes at ' + innerWidth + 'x' + innerHeight + ': ' + sig());
+}
+function fitCardPass(q) {
   try {
-    const q = document.querySelector("html[data-view='q'] .q.q2");
-    if (!q) return;
     q.classList.remove('picthumb', 'cardscroll');
     // 9.80: the card's own height is measured from nothing on every pass. The 1 px growth set at the end of a pass
     // (see the end of this function) stayed on the card when the viewport changed and no draw followed: a card
     // drawn at 390x844 kept its 716 px of min-height at 360x640, with the act row 63 px under the screen.
     q.style.minHeight = '';
+    // 9.89: the air the centering block leaves above the card is cleared here, before the first measurement, not only
+    // in the block that writes it. It was cleared there and nowhere else, so every pass measured a card that was
+    // already shrunk by the previous pass's air, took a rung the content did not ask for, and left a different box for
+    // the pass after it: at 412x915 the same card settled 15 px apart between two opens and the ladder never came to
+    // rest. A pass now starts from the card's own box, so asking the ladder twice about the same content answers the
+    // same thing twice. The line that cleared it late is gone with this one.
+    q.style.removeProperty('margin-block-start');
+    // 9.89: and the choices row's growth, for the same reason. --chgmin and chgrow were cleared only in the centering
+    // block, which runs after every rung decision, so a pass measured a row the previous pass had grown. That is what
+    // made the question text shrink on one open and not on the other: the same content, measured against a grown row
+    // on one pass and its own row on the next, is over on one and fits on the other, so shrinkText stops at 37 px on
+    // the first open and never shrinks at all on the re-open. The type is the one thing on this card a player reads;
+    // it may not depend on which pass ran last.
+    q.style.removeProperty('--chgmin');
+    {
+      const chTop = q.querySelector('.ch');
+      if (chTop) chTop.classList.remove('chgrow');
+    }
+    // 9.89: and qshort, which is the same fault a third time. qshort makes the card take its content's height, so a
+    // pass that inherited it measured a card that cannot overflow, took no rung, and then cleared the class in the
+    // centering block - leaving the next pass to measure the stretched card and shrink the type. Cleared here, every
+    // rung decision in a pass is taken against the same box: the card as the stage lays it out.
+    q.classList.remove('qshort');
     q.classList.remove('qc');
     hintMore(q.querySelector('.hintbox'));
     const qn = q.querySelector('.qn2');
@@ -716,12 +776,11 @@ function fitCard() {
     // phone reads as a page that failed to finish loading.
     q.style.removeProperty('--chgmin');
     q.classList.remove('qshort');
-    // 9.77: the air above the card is measured from zero on every pass. A pass that leaves the margin from an earlier
+    // 9.77: the air above the card is measured from zero on every pass (9.89: cleared at the top of the pass now). A pass that leaves the margin from an earlier
     // one measures a card that has already been shrunk by it, finds an overflow, skips the centering block and keeps
     // the air that caused the overflow: at 320x440 and 360x440 that was 53 px of empty space above the card with the
     // lifeline row drawn under صح/غلط. Cleared here, the overflow this pass measures is the card's own, and the
     // centering below is then allowed to spend only the air that is left over.
-    q.style.removeProperty('margin-block-start');
     const ch = q.querySelector('.ch');
     if (ch) ch.classList.remove('chgrow');
     const wrap = q.parentElement;
