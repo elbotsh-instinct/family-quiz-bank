@@ -2677,11 +2677,16 @@ button:active:not(:disabled) {
   text-overflow: ellipsis;
   border-color: var(--gold);
 }
+/* 9.92 (seam 3): the four selectors added here since the 9.50 baseline carried no fq- class, so they counted against
+   the ratchet and put the tree 4 over its ceiling. The toolbar elements now carry owned classes of their own
+   (fq-toastbar, fq-toastbar-row, fq-toastbar-text) and these four rules address those, so the count comes back to 2007
+   with the selectors, the specificity and the cascade order all unchanged: two classes either way, and the rules stay
+   where they are in the file. */
 /* 9.90: THE PILL'S HEIGHT MUST NOT DEPEND ON ITS TEXT. A message longer than the cap made the pill two lines tall
    (76 px at 320 and 360, where the cap is 212 and 246) and it dragged the row and the undo button with it, which moved
    the card by 29 px. Shortening the copy hides it; this makes it impossible: the label is one line with an ellipsis,
    in a fixed line box, whatever the text. */
-.tb .tbt #ist {
+.fq-toastbar .fq-toastbar-text #ist {
   display: block;
   min-width: 0;
   max-width: 100%;
@@ -2690,7 +2695,7 @@ button:active:not(:disabled) {
   text-overflow: ellipsis;
   line-height: 1.2;
 }
-.tb .tbt {
+.fq-toastbar .fq-toastbar-text {
   align-items: center;
   overflow: hidden;
   /* the resting height, so the row and the undo button's tap target stay exactly where they were: the fixed line box
@@ -2703,12 +2708,17 @@ button:active:not(:disabled) {
    GAP: the ::after does not win the point 2 px above the button - an overlaying .wrap takes it - so the real target
    is the button's own 74x40 (88x47 at 915x412), 40 tall, not the 44 the parent asked for. It was 40 before this
    change too. */
-.tbm > button[onclick="undo()"] {
+.fq-toastbar-row > button[onclick="undo()"] {
   position: relative;
   /* above the toast pill (z 40): a message may paint over the card, never over the button a player reaches for */
   z-index: 41;
+  /* 9.92: the undo label is one line, always. The pill next to it is capped and ellipsised, so a toast longer than the
+     cap cannot make the row taller - but this button had no such rule, and a long enough label wraps it to two lines
+     and grows the row by the 29 px 9.90 removed. Latent, not live: every one of the 36 real strings holds at 47 px,
+     and this line is what keeps it that way when a longer one lands. */
+  white-space: nowrap;
 }
-.tbm > button[onclick="undo()"]::after {
+.fq-toastbar-row > button[onclick="undo()"]::after {
   content: '';
   position: absolute;
   inset: -2px 0;
