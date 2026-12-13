@@ -23,6 +23,8 @@ const HIC = {
   news: 'M12 3l2.5 5.5 6 .7-4.4 4 1.2 6L12 16.5 6.7 19.2l1.2-6-4.4-4 6-.7z',
   quick: 'M13 3L5 14h6l-1 7 8-11h-6z',
   cont: 'M5 12h14M13 6l6 6-6 6',
+  // the studio: a light cone over a floor line, for the Millionaire tile
+  studio: 'M12 3l6 14H6zM4 20h16M9.5 12h5',
 };
 const hIc = (k) =>
   `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${HIC[k]}"/></svg>`;
@@ -39,7 +41,7 @@ function hHome() {
     ['about', STR('home.menu.about_game'), 'about'],
     ['news', STR('home.menu.whats_new'), 'news'],
     ['quick', STR('home.menu.quick_games'), 'quick'],
-  ];
+  ].concat(FQ.modes.has('ml') ? [['ml', FQ.modeName('ml'), 'studio']] : []);
   return `<div class="hmenu"><div class="hbrand">${HLOGO}<div><h1>${APP_NAME}</h1><p>${STR('home.tagline')}</p></div></div>
  ${typeof APK !== 'undefined' && APK.st === 'new' ? `<button type="button" class="hbig sec" onclick="hGo('set')">${hIc('quick')}<span>${STR('home.button.app_update_ready')} <small>${E(APK.info.versionName)}</small></span></button>` : ''}
  ${l ? `<button type="button" class="hbig hero" onclick="hGo('cont')">${hIc('cont')}<span>${STR('home.button.continue_game')} <small>${E(hShort(S.names[0]))} <b>${S.score[0]}</b> - <b>${S.score[1]}</b> ${E(hShort(S.names[1]))}</small></span></button><button type="button" class="hbig sec" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>` : `<button type="button" class="hbig" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>`}
@@ -224,6 +226,17 @@ function hGo(a) {
   } else if (a === 'quick') {
     closeHome();
     miniOpen();
+  } else if (a === 'ml') {
+    // The studio mode is a mode, not a home sub-screen: the shell paints whatever S.fmt points at, so the
+    // door sets the mode and starts it. Its own start() shows the picker, or the waiting paper when the bank
+    // has never arrived on this device.
+    const m = FQ.modes.get('ml');
+    if (!m) return;
+    closeHome();
+    S.fmt = 'ml';
+    m.start();
+    save();
+    render();
   } else {
     if (a === 'set') SXC = null;
     hShow(a);
