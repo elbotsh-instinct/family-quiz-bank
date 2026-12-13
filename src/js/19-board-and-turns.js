@@ -423,6 +423,16 @@ function hintDock() {
   const fit = fitCard;
   window.__fqFit0 = fit;
   fitCard = function () {
+    // 9.89: THE RESERVE IS WRITTEN BEFORE THE FIT. hintDock() puts the panel's real height at the end of the card's
+    // content, and it ran only after the fit - so the first fit of every open measured a card with no panel in it and
+    // every later fit measured one with 150 px of it. Same content, same viewport, a different question, and the
+    // ladder answered it differently: at 412x915 the first open settled in one layout and the re-open in another.
+    // Docking first is safe in this direction because the reserve is the panel's own offsetHeight and the whole-line
+    // cap it is derived from does not depend on the rows the fit moves; --hinttop does, and it is re-docked after the
+    // fit and again on five timers below. This is the only line in this file that 9.89 changes.
+    try {
+      hintDock();
+    } catch (e) {}
     const r = fit.apply(this, arguments);
     try {
       hintDock();
