@@ -819,6 +819,24 @@ function fitCardPass(q) {
       // a live picture row is the row that takes the stage's leftover (it is the card's elastic row), so a card
       // holding one keeps its full height: shrinking it to its content would shrink the picture with it, and the
       // picture is the thing the room is for.
+      // 9.92: the box must reach its content's real bottom edge, and that edge is fractional. qOver() answers in
+      // whole pixels (offsetTop and offsetHeight are integers), so a card whose last row ended 1.25 px under its own
+      // box kept a box 1.25 px short and clipped the row: the playtester's 320x568 card with the choices open read
+      // box 119.39-562.00, action row 513.25-563.25, min-height 0, and the same card reproduces here at 562.00 and
+      // 563.25. Growing the box is allowed only into room the stage already has below the card; where there is none
+      // the cardscroll cue is the answer and the row stays where the stage puts it.
+      const growToContent = () => {
+        const cb = q.getBoundingClientRect().bottom;
+        let low = 0;
+        for (const el of q.children) {
+          if (!el.offsetHeight) continue;
+          const b = el.getBoundingClientRect().bottom;
+          if (b > low) low = b;
+        }
+        const frac = low - cb;
+        if (frac <= 0.02 || botBound - cb < frac) return;
+        q.style.minHeight = Math.ceil(q.getBoundingClientRect().height + frac) + 'px';
+      };
       const picsRow = q.querySelector('.pics.one');
       const picsLive = !!picsRow && picsRow.getBoundingClientRect().height > 40;
       if (picsLive) {
@@ -836,6 +854,7 @@ function fitCardPass(q) {
           const slack = Math.round(q.getBoundingClientRect().bottom - barEl.getBoundingClientRect().bottom);
           if (slack > 1) picsRow.style.maxHeight = Math.ceil(cap + slack) + 'px';
         }
+        growToContent();
         return;
       }
       q.classList.add('qshort');
@@ -882,6 +901,7 @@ function fitCardPass(q) {
         const over = qOver(q);
         if (over > 0) q.style.minHeight = Math.ceil(q.getBoundingClientRect().height + over) + 'px';
       } else q.classList.remove('qshort');
+      growToContent();
     }
   } catch (e) {}
 }
@@ -942,7 +962,15 @@ function shrinkText(els, overPx, floor) {
   // the floor is tried first: if the text cannot fit even at 16 px the caller takes the next rung, and nothing else is
   // measured. If it does fit, a bounded search finds the largest size that does.
   set(floor);
-  if (overPx() > 1) return;
+  // 9.92: and the floor is given back when it did not fix the card. It used to stay applied: a card that still
+  // overflowed at the floor went on to the scroll rung with its type already at 20 px, so the player got the small
+  // type and the scroll. The playtester's 820x1180 hint panel is that card (type 46 shut, 20 open, 20 re-opened, the
+  // picture already a chip and the card already scrolling). A card that scrolls is an annoyance; 20 px Arabic is a
+  // reason to stop playing, and the room the floor bought is worthless if the card scrolls anyway.
+  if (overPx() > 1) {
+    list.forEach((el) => el.style.removeProperty('font-size'));
+    return;
+  }
   // 9.63: at most four steps, because every step is a layout. The first version walked one pixel at a time in both
   // directions, up to eighty reflows per call on a card that is re-fitted on every render, and t559 started timing out
   // inside the gate on a loaded machine: a fit that costs eighty layouts is not a fit, it is a stall.
