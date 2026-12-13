@@ -157,8 +157,9 @@ function mHead() {
     chain: STR('mini.name.chain'),
     who: STR('mini.name.who'),
     bus: STR('mini.name.bus'),
+    road: STR('mini.name.road'),
   }[M.g];
-  return `<div class="mt"><button type="button" class="mx" aria-label="${STR('mini.header.close')}" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">' + STR('mini.header.menu') + '</button>' : ''}<b class="mtt">${T}</b>${teamGame ? '' : `<span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span>`}<button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="${STR('mini.header.flip_title')}">⟲ <span class="mfl">${STR('mini.header.flip')}</span></button></div>`;
+  return `<div class="mt"><button type="button" class="mx" aria-label="${STR('mini.header.close')}" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">' + STR('mini.header.menu') + '</button>' : ''}<b class="mtt">${T}</b>${teamGame ? '' : `<span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span>`}${M.g === 'road' ? '' : `<button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="${STR('mini.header.flip_title')}">⟲ <span class="mfl">${STR('mini.header.flip')}</span></button>`}</div>`;
 }
 function mSide(p, inner, act) {
   return `<div class="ms s${p} ${p === 1 && M.flip ? 'flip' : ''} ${act ? 'act' : ''}"><div class="mn2">${E(mnm(p))}</div>${inner}</div>`;
@@ -212,6 +213,7 @@ function mRender() {
         ['chain', STR('mini.name.chain'), STR('mini.desc.chain')],
         ['who', STR('mini.name.who'), STR('mini.desc.who')],
         ['bus', STR('mini.name.bus'), STR('mini.desc.bus')],
+        ['road', STR('mini.name.road'), STR('mini.desc.road')],
       ],
     )}</div>`;
   } else if (M.g === 'bid') h += mBidView();
@@ -220,7 +222,10 @@ function mRender() {
   else if (M.g === 'tf') h += mTfView();
   else if (M.g === 'who') h += mWhoView();
   else if (M.g === 'bus') h += mBusView();
+  // the road builds its own screen inside the panel, so it is handed a host and left to run
+  else if (M.g === 'road') h += mRoadView();
   d.innerHTML = h;
+  if (M.g === 'road') mRoadMount();
 }
 const MF = {
   rwy: (w) => {
