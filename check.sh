@@ -148,7 +148,20 @@ run(){ wait_chrome_gone; r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/inde
 # that threw away the only line that named the cause. The first line that looks like an error, then the last twelve
 # lines, then the exit code: a test that dies before printing its verdict is a failure with its exit code, never a
 # pass and never a skip.
-showfail(){ local o="$1" rc="${2:-$RC}"; echo "  exit $rc"; echo "$o" | grep -i -m1 "error\|timeout\|unhandled\|exception" || true; echo "$o" | tail -12; }
+# 9.92: a fixed tail of twelve lines printed PASS lines and hid the reason: t532 failed with twelve PASS lines above
+# its one FAIL. A check that cannot say what it found is a check people learn to ignore, so the failing assertions
+# are printed by name, then the context around the first one. The tail is still the fallback when a test dies without
+# printing a FAIL at all.
+showfail(){ local o="$1" rc="${2:-$RC}"; echo "  exit $rc"; echo "$o" | grep -i -m1 "error\|timeout\|unhandled\|exception" || true;
+  if echo "$o" | grep -q '^FAIL '; then
+    echo "  failing assertions: $(echo "$o" | grep -c '^FAIL ')"
+    echo "$o" | grep '^FAIL ' | head -20 | sed 's/^/    /'
+    echo "  around the first one:"
+    echo "$o" | grep -B2 -A6 -m1 '^FAIL ' | sed 's/^/    /'
+  else
+    echo "  no FAIL line, last 12 lines:"
+    echo "$o" | tail -12
+  fi; }
 if want t63; then o=$(run t63); echo "$o" | tail -1 | grep -q '"v":"over"' && echo "$o" | tail -1 | grep -q '"e":""' && ok "t63 full game to the end" || { bad "t63 full game"; showfail "$o"; }; fi
 if want t66; then o=$(run t66); if echo "$o" | grep -q 'SKIP t66'; then if [ -n "$FQ_FINAL_BANK" ] || [ -n "$CI" ]; then bad "t66 final export: skipped, and a skip is not allowed here (FQ_FINAL_BANK=${FQ_FINAL_BANK:-unset} CI=${CI:-unset})"; else ok "t66 final export skipped: no bank file found (set FQ_FINAL_BANK)"; fi; elif { echo "$o" | grep -q 'played 42 over' && echo "$o" | grep -q 'e= done' && echo "$o" | grep -q 'edTab=false' && echo "$o" | grep -q 'txt=true' && echo "$o" | grep -qE 'slice=[0-9]{1,2}$' && echo "$o" | grep -q 'exporttwice identical apart from the state stamp' && echo "$o" | grep -q 'roundtrip refused by design true'; } ; then ok "t66 final export + play: exported copy opens, no editor tab, sample list emptied, 42 cells played, two exports identical, re-export refused with a reason"; else bad "t66 final export"; showfail "$o"; fi; fi
 if want t74; then o=$(run t74); echo "$o" | grep -q 'tf end' && ! echo "$o" | grep -q '"e":"[^"]' && ok "t74 mini games (buzz, tf)" || { bad "t74 mini games"; showfail "$o"; }; fi
