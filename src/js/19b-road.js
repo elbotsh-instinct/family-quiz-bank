@@ -88,7 +88,10 @@
     const steps = (opts && opts.steps) || 12;
     const ids = (opts && opts.players) || ['c1', 'c2', 'c3'];
 
-    root.classList.add('fq-road');
+    // 9.91b: the root carries two classes. `fq-road` is the road's identity and is what other files target;
+    // `fq-road-root` is the name this lane's own css file is allowed to select, because seam 3 (css_scope.py)
+    // requires every selector in an owned file to carry a class from its owner prefix (fq-road-*).
+    root.classList.add('fq-road', 'fq-road-root');
     root.dataset.players = String(ids.length);
     root.style.setProperty('--fq-road-steps', String(steps));
     root.textContent = '';
@@ -397,7 +400,7 @@ function roadPlayers() {
 }
 
 function mRoadView() {
-  return '<div id="roadhost" class="mroad"></div>';
+  return '<div id="roadhost" class="fq-road-panel"></div>';
 }
 
 // The winner is offered the same +10 every other quick game offers, through the same toggle and the same entry
