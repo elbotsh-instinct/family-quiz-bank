@@ -31,7 +31,8 @@
    "name": "2c millionaire",
    "why": "the Millionaire mode's own styles, after the mini games and before the theme layer so a theme can still override it",
    "files": [
-    "25-millionaire.css"
+    "25-millionaire.css",
+    "26-ml-cast-sheet.css"
    ]
   },
   {
