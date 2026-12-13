@@ -2652,13 +2652,66 @@ button:active:not(:disabled) {
   box-shadow:
     0 8px 22px #000b,
     inset 0 1px 0 #ffffff22;
+  /* 9.89: the pill's label is one line, always. When the toast ends the pill's min-width animates back from 300 px and
+     the restored label wrapped onto a second line on the way, which grew the toolbar row for another 700 ms after the
+     toast was gone - the same 29 px, twice. */
+  white-space: nowrap;
   transition:
     min-width 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15),
     transform 0.12s;
 }
 .tb .tbt.flash {
-  min-width: min(86vw, 300px);
+  /* 9.89: THE TOAST MUST NOT CHANGE THE TOOLBAR ROW'S HEIGHT. The pill widens for a toast, its text wraps onto a
+     second line, and the row grew from 47 px to 76 px - which moved the question card down 29 px for as long as the
+     toast was up (1800 ms). Every fit inside that window measured a card the player never sees.
+     9.90, MEASURED on the published page (md5 b630814c) at 320x568, 360x640, 390x844, 412x915, 915x412 and
+     1056x660: the row is 40/40/40/40/40/47 in both states, the card's top does not move, and the pill and «تراجع»
+     never touch. The pill stays IN FLOW and is capped instead of being taken out of the flow: out of the flow the row
+     falls to its next tallest control, and the overlay patch (island-toast-height-7645d361.patch) measured here as
+     row 40 -> 36 and the card's top moving up 4 px at all four phone sizes, plus a 482 px pill starting at x -81 over
+     the button at 320, and a 2 px dip at 1056x660 (47 -> 45) where the pill is taller than the button. In flow with
+     nowrap and a cap the row never changes, because widening the pill does not change its height. */
+  min-width: 0;
+  max-width: calc(100% - 92px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-color: var(--gold);
+}
+/* 9.90: THE PILL'S HEIGHT MUST NOT DEPEND ON ITS TEXT. A message longer than the cap made the pill two lines tall
+   (76 px at 320 and 360, where the cap is 212 and 246) and it dragged the row and the undo button with it, which moved
+   the card by 29 px. Shortening the copy hides it; this makes it impossible: the label is one line with an ellipsis,
+   in a fixed line box, whatever the text. */
+.tb .tbt #ist {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+.tb .tbt {
+  align-items: center;
+  overflow: hidden;
+  /* the resting height, so the row and the undo button's tap target stay exactly where they were: the fixed line box
+     above had made the pill 36 tall and the button 74x36, and giving the card 4 px back out of a thumb target is a bad
+     trade. A floor, not a height: a taller font at TV sizes still grows it. */
+  min-height: 40px;
+}
+/* The undo button's tap target is meant to grow to 44 px tall without the row growing: the row is 40 px and must
+   stay 40 px, so the extra height is a pseudo-element that belongs to the button and takes no layout space. KNOWN
+   GAP: the ::after does not win the point 2 px above the button - an overlaying .wrap takes it - so the real target
+   is the button's own 74x40 (88x47 at 915x412), 40 tall, not the 44 the parent asked for. It was 40 before this
+   change too. */
+.tbm > button[onclick="undo()"] {
+  position: relative;
+  /* above the toast pill (z 40): a message may paint over the card, never over the button a player reaches for */
+  z-index: 41;
+}
+.tbm > button[onclick="undo()"]::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
 }
 .idot {
   width: 8px;
