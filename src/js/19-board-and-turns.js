@@ -144,13 +144,16 @@ function qView() {
             // 9.87: once the hint is bought the button stops being a lifeline and becomes a toggle for text the player
             // has already paid for. The points stay deducted and the counter stays at 0; only the panel's visibility
             // changes, so the player can look at the four options and the hint in turn.
-            c.hint ? false : l.hint < 1,
+            // 9.90: a question with no hint text cannot sell one. The chip used to stay live and answer the tap with a
+            // toast («مفيش تلميح على السؤال ده»), which spent a tap to say nothing on 72.9% of the bank. It now reads
+            // as off, the way a spent lifeline already reads, and askLf(1) keeps its own guard for the keyboard path.
+            c.hint ? false : l.hint < 1 || !hasHint() || noHintCat(c),
             c.hint ? 'hintToggle()' : 'askLf(1)',
             I2,
             STR('lf.hint'),
             STR('board.lf.hint_sub'),
             l.hint,
-            c.hint ? (c.hintShut ? 'on' : 'act') : l.hint < 1 ? 'off' : 'on',
+            c.hint ? (c.hintShut ? 'on' : 'act') : l.hint < 1 || !hasHint() || noHintCat(c) ? 'off' : 'on',
           )) +
       LK(
         !canChange(),
