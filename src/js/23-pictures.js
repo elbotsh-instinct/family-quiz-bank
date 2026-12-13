@@ -198,7 +198,10 @@ function qPics(q) {
 function picZoom(btn) {
   try {
     const pid = btn && btn.dataset ? btn.dataset.pid : '';
-    const pics = Array.prototype.slice.call(document.querySelectorAll('.q.q2 img.pic'));
+    // 9.91: every picture the page painted, not only the ones on the main question card. The road paints its pictures
+    // through qPics() into .fq-road-pics, so the markup is the same img.pic but it is not inside .q.q2, and this
+    // selector found nothing there: the tap was received and the overlay never opened. Widened, nothing else changes.
+    const pics = Array.prototype.slice.call(document.querySelectorAll('.q.q2 img.pic, .fq-road img.pic'));
     const srcs = pics.map((i) => i.src).filter(Boolean);
     if (!srcs.length) return;
     // 9.60: a question can carry more than one picture, and at a short stage they all leave the card behind one
@@ -239,7 +242,7 @@ function picZoom(btn) {
 // a new inline handler as a new handler. The listener sits on the document, so a re-rendered board needs no
 // rewiring and a tap on the chip opens the picture exactly as the inline call did.
 document.addEventListener('click', (e) => {
-  const b = e.target && e.target.closest ? e.target.closest('.pictap') || e.target.closest('.q.q2 .pics.one img.pic') : null;
+  const b = e.target && e.target.closest ? e.target.closest('.pictap') || e.target.closest('.q.q2 .pics.one img.pic, .fq-road .pics img.pic') : null;
   if (!b) return;
   e.preventDefault();
   picZoom(b);
