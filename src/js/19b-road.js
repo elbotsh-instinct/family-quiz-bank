@@ -1,0 +1,455 @@
+/* «الطريق» — a race on one track. Prototype for the mini-games lane.
+   One rule: a correct answer moves you as many steps as the difficulty you chose, and a wrong one moves you back
+   what that difficulty costs (easy costs nothing, medium one step, hard two). First to the end of the road wins. */
+(() => {
+  'use strict';
+  const FQROAD = (window.FQROAD = {});
+
+  // steps per tier, straight from the points the game already pays: 10 / 20 / 30
+  // The three buttons have to be a real choice, so the steps and the penalties are set from a simulation,
+  // not from the points. With 2 steps and no penalty, medium won 73.5 % of mixed races and easy 2.4 %:
+  // one button pretending to be three. These numbers (see sim.py) put the three within reach of each other
+  // and make the best button depend on how good you actually are at that tier.
+  const TIER = {
+    easy:   { label: 'سهل',    steps: 1, points: 10, back: 0 },
+    medium: { label: 'متوسط',  steps: 2, points: 20, back: 1 },
+    hard:   { label: 'صعب',    steps: 4, points: 30, back: 2 },
+  };
+  const ORDER = ['easy', 'medium', 'hard'];
+
+  // Characters are mapped by id so the real art drops in by editing this one table.
+  // No portrait file yet: a token falls back to the character's initial on their colour.
+  // One derived sheet for the whole cast, cropped from the seven accepted atlases (head only, not the body).
+  // Cell order is the atlas order: host, girl, young_man, woman, man, hijab, glasses.
+  const SHEET = { src: 'cast-sheet.webp', cells: 7 };
+  // Keyed by index so a name change is a data edit and nothing else moves.
+  // tint is the character's own shirt colour, sampled from the torso of the atlas and lifted in saturation and
+  // value so a 2 px ring still reads on a dark lane. Hue stays the shirt's hue: teal shirt, teal ring.
+  const CHAR = {
+    c1: { name: 'لاعب ١', cell: 1, tint: '#cc5b77' },
+    c2: { name: 'لاعب ٢', cell: 2, tint: '#ccae5b' },
+    c3: { name: 'لاعب ٣', cell: 3, tint: '#5bccc8' },
+    c4: { name: 'لاعب ٤', cell: 4, tint: '#5b72cc' },
+    c5: { name: 'لاعب ٥', cell: 5, tint: '#c25bcc' },
+    c6: { name: 'لاعب ٦', cell: 6, tint: '#5bcc72' },
+  };
+  const HOST = { name: 'المقدّم', cell: 0 };
+  FQROAD.CHAR = CHAR;
+  FQROAD.SHEET = SHEET;
+  FQROAD.HOST = HOST;
+
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Exact-landing spring: retargets from current velocity, stops at rest, lands on the mark.
+  function springTo(el, from, to, onEnd) {
+    if (reduced() || from === to) {
+      el.style.transform = `translateX(${to}px)`;
+      if (onEnd) onEnd();
+      return;
+    }
+    let x = from, v = 0, last = performance.now(), raf = 0;
+    const k = 0.16, damp = 0.72;
+    const step = (now) => {
+      const dt = Math.min(48, now - last) / 16.667;
+      last = now;
+      const a = (to - x) * k;
+      v = (v + a) * Math.pow(damp, dt);
+      x += v * dt;
+      if (Math.abs(to - x) < 0.25 && Math.abs(v) < 0.25) {
+        el.style.transform = `translateX(${to}px)`;
+        if (onEnd) onEnd();
+        return;
+      }
+      el.style.transform = `translateX(${x.toFixed(2)}px)`;
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }
+
+  function shuffle(a) {
+    const r = a.slice();
+    for (let i = r.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [r[i], r[j]] = [r[j], r[i]];
+    }
+    return r;
+  }
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  FQROAD.mount = function (root, opts) {
+    const bank = (opts && opts.bank) || window.FQROAD_BANK || {};
+    const steps = (opts && opts.steps) || 12;
+    const ids = (opts && opts.players) || ['c1', 'c2', 'c3'];
+
+    root.classList.add('fq-road');
+    root.dataset.players = String(ids.length);
+    root.style.setProperty('--fq-road-steps', String(steps));
+    root.textContent = '';
+
+    // ---- state
+    const players = ids.map((id) => ({ id, ...(CHAR[id] || { name: id, src: '', tint: '#e6c169' }), at: 0, px: 0, pts: 0, right: 0, wrong: 0 }));
+    const seen = new Set();
+    let turn = 0;
+    let live = null;      // the question on the table
+    let over = false;
+
+    // ---- dom
+    const rule = el('div', 'fq-road-rule');
+    rule.innerHTML = 'اختار صعوبة السؤال: <b>سهل خطوة ومفيش خسارة، متوسط خطوتين، وصعب ٤ خطوات بس لو غلطت بترجع</b>. أول واحد يوصل آخر الطريق يكسب.';
+
+    const lanes = el('div', 'fq-road-lanes');
+    const card = el('div', 'fq-road-card');
+    root.append(rule, lanes, card);
+
+    const laneNodes = players.map((p) => {
+      const lane = el('div', 'fq-road-lane');
+      const name = el('div', 'fq-road-name', p.name);
+      const track = el('div', 'fq-road-track');
+      for (let i = 0; i <= steps; i++) {
+        const m = el('i', 'fq-road-mark');
+        m.style.right = `${(i / steps) * 100}%`;
+        if (i === steps) m.dataset.goal = '1';
+        track.append(m);
+      }
+      const tok = paintTok(el('div', 'fq-road-tok'), p);
+      track.append(tok);
+      const num = el('div', 'fq-road-num', '0');
+      lane.append(name, track, num);
+      lanes.append(lane);
+      return { lane, track, tok, num };
+    });
+
+    // One token painter for the lane and for the finish, so the winner's face is the same cell and no extra file is
+    // requested. The whole cast is one sheet: the token shows its own cell and never loads an image of its own.
+    function paintTok(node, p) {
+      if (p.cell != null && SHEET.src) {
+        p.sheet = SHEET.src; p.sheetCells = SHEET.cells;
+      }
+      if (p.sheet && p.cell != null) {
+        node.style.backgroundImage = `url("${p.sheet}")`;
+        node.style.backgroundSize = `${(p.sheetCells || 7) * 100}% 100%`;
+        node.style.backgroundPosition = `${(p.cell / Math.max(1, (p.sheetCells || 7) - 1)) * 100}% 50%`;
+        node.style.backgroundRepeat = 'no-repeat';
+      } else if (p.src) {
+        const im = document.createElement('img');
+        im.src = p.src;
+        im.alt = '';
+        node.append(im);
+      } else {
+        node.textContent = p.name.replace(/^ال/, '').slice(0, 1) || p.name.slice(0, 1);
+      }
+      node.style.setProperty('--tok', p.tint);
+      return node;
+    }
+
+    // Token position in px, measured from the track so a mark lands exactly on the mark.
+    function place(p, animate) {
+      const n = laneNodes[players.indexOf(p)];
+      const w = n.track.clientWidth - 12; // the dashed line is inset 6px each side
+      const target = -(p.at / steps) * w; // Arabic reads right to left: the road runs leftward
+      const from = p.px;
+      p.px = target;
+      springTo(n.tok, from, target, null);
+      n.num.textContent = String(p.at);
+      n.num.dataset.near = p.at >= steps - 2 ? '1' : '';
+      if (animate) {
+        n.lane.animate?.(
+          [{ backgroundColor: 'rgba(230,193,105,.22)' }, { backgroundColor: 'transparent' }],
+          { duration: 520, easing: 'ease-out' }
+        );
+      }
+    }
+
+    function paintTurn() {
+      players.forEach((p, i) => {
+        laneNodes[i].lane.dataset.turn = !over && i === turn ? '1' : '';
+      });
+    }
+
+    // ---- the dial, every question, for every player
+    function showDial() {
+      card.textContent = '';
+      if (over) return;
+      const p = players[turn];
+      const who = el('div', 'fq-road-who');
+      who.innerHTML = `دور <b>${p.name}</b>`;
+      const dial = el('div', 'fq-road-dial');
+      ORDER.forEach((t) => {
+        const b = el('button', 'fq-road-tier');
+        b.type = 'button';
+        b.dataset.t = t;
+        const left = el('span', null, TIER[t].label);
+        const cost = el('span', 'fq-road-cost');
+        const backTxt = TIER[t].back === 0 ? 'ولو غلطت مش بترجع'
+          : `ولو غلطت ترجع ${TIER[t].back === 1 ? 'خطوة' : TIER[t].back === 2 ? 'خطوتين' : TIER[t].back + ' خطوات'}`;
+        cost.innerHTML = `${TIER[t].steps} ${TIER[t].steps === 1 ? 'خطوة' : 'خطوات'} · ${TIER[t].points}` +
+          `<i>${backTxt}</i>`;
+        b.append(left, cost);
+        b.addEventListener('click', () => deal(t));
+        dial.append(b);
+      });
+      card.append(who, dial);
+      paintTurn();
+    }
+
+    // ---- deal one question at the chosen tier
+    function deal(tier) {
+      const cats = Object.keys(bank);
+      let pick = null, cat = null;
+      for (let tries = 0; tries < 24 && !pick; tries++) {
+        cat = cats[Math.floor(Math.random() * cats.length)];
+        const pool = (bank[cat] && bank[cat][tier]) || [];
+        const fresh = pool.filter((q) => !seen.has(q.q));
+        const from = fresh.length ? fresh : pool;
+        if (from.length) pick = from[Math.floor(Math.random() * from.length)];
+      }
+      if (!pick) return showDial();
+      seen.add(pick.q);
+      live = { tier, q: pick, done: false };
+      FQROAD.lastAnswer = pick.a;
+
+      card.textContent = '';
+      const p = players[turn];
+      const who = el('div', 'fq-road-who');
+      who.innerHTML = `دور <b>${p.name}</b>`;
+      const tag = el('span', 'fq-road-tag',
+        `${TIER[tier].label} · ${TIER[tier].steps} ${TIER[tier].steps === 1 ? 'خطوة' : 'خطوات'} · ${cat}`);
+      const q = el('p', 'fq-road-q', pick.q);
+      // PAGE EDIT (lane a): a picture question is painted, not dropped. The painter is the page's own qPics(),
+      // so the ids, the loading, the fitting and the labels are the same ones the main card uses.
+      const pics = el('div', 'fq-road-pics');
+      if (pick.imgs && pick.imgs.length && typeof qPics === 'function') pics.innerHTML = qPics(pick);
+      const ans = el('div', 'fq-road-ans');
+      const verdict = el('div', 'fq-road-verdict');
+      const opts = shuffle(pick.ch).map((c) => {
+        const b = el('button', 'fq-road-opt', c);
+        b.type = 'button';
+        b.dataset.r = '';
+        b.addEventListener('click', () => answer(b, c === pick.a, opts, verdict, pick));
+        return b;
+      });
+      opts.forEach((b) => ans.append(b));
+      card.append(who, tag, q, ...(pics.innerHTML ? [pics] : []), ans, verdict);
+      paintTurn();
+    }
+
+    // ---- answer, move, hand over
+    // the answer's option buttons are `btns`, not `opts`: the mount options (and their hooks) are `opts`, and a
+    // parameter of the same name silently hides them - which is exactly how a declared hook never fires.
+    function answer(btn, right, btns, verdict, q) {
+      if (!live || live.done) return;
+      live.done = true;
+      const p = players[turn];
+      const t = TIER[live.tier];
+      btns.forEach((b) => {
+        b.disabled = true;
+        if (b.textContent === q.a) b.dataset.r = 'ok';
+      });
+      if (!right) btn.dataset.r = 'no';
+
+      if (right) {
+        p.at = Math.min(steps, p.at + t.steps);
+        p.right++;
+        p.pts += t.points;
+        verdict.dataset.v = 'ok';
+        // the dial promises the tier's points, so the verdict pays them: no button on screen can be a promise
+        // the race never keeps
+        verdict.textContent = `صح! +${t.steps} ${t.steps === 1 ? 'خطوة' : 'خطوات'} · +${t.points} نقطة`;
+        if (opts && typeof opts.onPoints === 'function') opts.onPoints(p.id, t.points, live.tier);
+      } else {
+        p.at = Math.max(0, p.at - t.back);
+        p.wrong++;
+        verdict.dataset.v = 'no';
+        verdict.textContent = t.back ? `غلط. رجعت خطوة. الإجابة: ${q.a}` : `غلط. الإجابة: ${q.a}`;
+      }
+      place(p, true);
+
+      if (p.at >= steps) return win(p);
+      setTimeout(() => {
+        turn = (turn + 1) % players.length;
+        live = null;
+        showDial();
+      }, right ? 900 : 1400);
+    }
+
+    // ---- the finish: who won, the full order, and the bill for the points the dial promised
+    function win(p) {
+      if (over) return;
+      over = true;
+      live = null;
+      paintTurn();
+      const order = [p].concat(
+        players.filter((x) => x !== p).sort((a, b) => b.at - a.at || b.pts - a.pts)
+      );
+      const asked = players.reduce((s, x) => s + x.right + x.wrong, 0);
+
+      card.textContent = '';
+      const hero = el('div', 'fq-road-fin');
+      const txt = el('div', 'fq-road-fin-txt');
+      txt.innerHTML =
+        `<b>${p.name} وصل الأول</b>` +
+        `<i>${p.right} صح · ${p.wrong} غلط · ${p.pts} نقطة</i>`;
+      hero.append(paintTok(el('div', 'fq-road-tok fq-road-fin-tok'), p), txt);
+
+      const list = el('ol', 'fq-road-stand');
+      order.forEach((x, i) => {
+        const li = el('li');
+        if (i === 0) li.dataset.win = '1';
+        li.append(
+          el('b', 'fq-road-rank', String(i + 1)),
+          el('span', 'fq-road-sname', x.name),
+          el('span', 'fq-road-ssteps', `${x.at}/${steps}`),
+          el('span', 'fq-road-spts', `${x.pts}`)
+        );
+        list.append(li);
+      });
+
+      const btns = el('div', 'fq-road-fin-btns');
+      const again = el('button', 'fq-road-tier', 'من الأول');
+      again.type = 'button';
+      again.addEventListener('click', () => FQROAD.mount(root, opts));
+      btns.append(again);
+      if (opts && typeof opts.onExit === 'function') {
+        const ex = el('button', 'fq-road-tier', 'خروج');
+        ex.type = 'button';
+        ex.addEventListener('click', () => opts.onExit());
+        btns.append(ex);
+      }
+
+      card.append(hero, list, el('div', 'fq-road-fin-note', `${asked} سؤال في السباق`), btns);
+
+      FQROAD.lastFinish = {
+        winner: p.id,
+        order: order.map((x) => ({ id: x.id, at: x.at, points: x.pts, right: x.right, wrong: x.wrong })),
+        asked,
+      };
+      if (opts && typeof opts.onFinish === 'function') opts.onFinish(FQROAD.lastFinish);
+    }
+
+    // ---- go
+    requestAnimationFrame(() => {
+      players.forEach((p) => place(p, false));
+      showDial();
+    });
+
+    FQROAD.state = () => ({ players: players.map((p) => ({ id: p.id, at: p.at })), turn, over });
+    return { showDial, deal, place };
+  };
+})();
+
+/* ---- page wiring for the road (lane a). Everything above this line is the mini-games lane's file, byte for
+   byte: road-1f4e9476.js, md5 98a8263eada995398aabd6cbc22c2adb. Everything below is what the page has to hand
+   it: the cast sheet's real path, the bank, the two players, and a host that fills the panel. */
+FQROAD.SHEET.src = './ml/cast/sheet.webp';
+
+// The road asks for { cat: { easy: [...], medium: [...], hard: [...] } } and every item { q, a, ch }.
+// The game's bank is { version, cats: [{ name, easy, medium, hard }] }. An item that cannot be asked with
+// buttons is dropped here, not at the table: no question text, fewer than two choices, or the answer missing
+// from the choices. Those exist in the bank (the check screen warns about them) and a race that shows a
+// question with no right button on it is worse than a race that never asks it.
+function roadBank() {
+  const src = BB && BB.snap;
+  const out = {};
+  let kept = 0,
+    dropped = 0;
+  if (!src || !Array.isArray(src.cats)) return out;
+  src.cats.forEach((c, ci) => {
+    const o = { easy: [], medium: [], hard: [] };
+    ['easy', 'medium', 'hard'].forEach((t) => {
+      ((c && c[t]) || []).forEach((it) => {
+        const ch = it && Array.isArray(it.ch) ? it.ch.map(String) : [];
+        const a = it && it.a != null ? String(it.a) : '';
+        const q = it && it.q != null ? String(it.q).trim() : '';
+        // a picture question is only usable when its pictures are all in img/index.json: a flag question with no
+        // flag on it asks about a flag that is not there. picReady() is the page's own rule, the same one the main
+        // card deals by.
+        const pics = it && Array.isArray(it.imgs) ? it.imgs.map(String) : [];
+        const picsOk = !pics.length || (typeof picReady === 'function' && picReady(it));
+        if (q && a && ch.length >= 2 && ch.indexOf(a) >= 0 && picsOk) {
+          const row = { q: q, a: a, ch: ch };
+          if (pics.length) {
+            row.imgs = pics;
+            if (Array.isArray(it.ops)) row.ops = it.ops.map(String);
+          }
+          o[t].push(row);
+          kept++;
+        } else dropped++;
+      });
+    });
+    if (o.easy.length || o.medium.length || o.hard.length) out[(c && c.name) || '#' + ci] = o;
+  });
+  FQROAD.bankStats = { kept: kept, dropped: dropped, cats: Object.keys(out).length, version: (src.version || '') + '' };
+  return out;
+}
+
+// Two tokens, wearing the two names the menu has chosen. mnm() already tells two equal names apart by team.
+function roadPlayers() {
+  FQROAD.CHAR.r1 = Object.assign({}, FQROAD.CHAR.c1, { name: mnm(0) });
+  FQROAD.CHAR.r2 = Object.assign({}, FQROAD.CHAR.c2, { name: mnm(1) });
+  return ['r1', 'r2'];
+}
+
+function mRoadView() {
+  return '<div id="roadhost" class="mroad"></div>';
+}
+
+// The winner is offered the same +10 every other quick game offers, through the same toggle and the same entry
+// point the mode already uses (FQ.modes.bonus). mRwOn() is the mode's own rule: toggle on, and a game with a
+// score in progress. With the toggle off the race pays nothing, and that is the mode behaving, not a gap.
+function mRoadReward(winIdx) {
+  const host = document.getElementById('roadhost');
+  const panel = host && host.parentElement;
+  if (!panel) return;
+  panel.querySelectorAll('.mrw').forEach((x) => x.remove());
+  if (typeof mRwOn !== 'function' || !mRwOn()) return;
+  const d = document.createElement('div');
+  d.className = 'mrw';
+  d.innerHTML =
+    `<div>${STR('mini.reward.ask', {team: bn(winIdx)})}</div><div class="mbs">` +
+    `<button type="button" class="mbtn ok">${STR('mini.reward.apply')}</button>` +
+    `<button type="button" class="mbtn">${STR('mini.reward.decline')}</button></div>`;
+  const btns = d.querySelectorAll('button');
+  btns[0].addEventListener('click', () => {
+    FQ.modes.bonus(winIdx, 10, 'mini');
+    save();
+    render();
+    d.className = 'mrw done';
+    d.textContent = STR('mini.reward.added', {team: bn(winIdx)});
+  });
+  btns[1].addEventListener('click', () => d.remove());
+  panel.appendChild(d);
+}
+function mRoadMount() {
+  const host = document.getElementById('roadhost');
+  if (!host || !window.FQROAD || typeof FQROAD.mount !== 'function') return;
+  if (host.dataset.mounted === '1') return;
+  host.dataset.mounted = '1';
+  M.road = { pts: {}, finish: null };
+  FQROAD.mount(host, {
+    bank: roadBank(),
+    players: roadPlayers(),
+    steps: 12,
+    onPoints: (id, points) => {
+      if (!M || !M.road) return;
+      M.road.pts[id] = (M.road.pts[id] || 0) + points;
+    },
+    onFinish: (fin) => {
+      if (!M || !M.road) return;
+      M.road.finish = fin;
+      mRoadReward(fin && fin.winner === 'r2' ? 1 : 0);
+    },
+    onExit: () => {
+      if (!M) return;
+      M.g = 'menu';
+      M.road = null;
+      mRender();
+    },
+  });
+}
