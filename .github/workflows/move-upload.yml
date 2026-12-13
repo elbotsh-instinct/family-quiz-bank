@@ -1,0 +1,61 @@
+name: move-upload
+
+# Moves a file that was uploaded through the web upload page to an exact path.
+# The upload page renames every file to "<n>-<name>", so a page that must keep its
+# name (index.html) is uploaded as 1-index.html and moved into place here.
+#
+# from/to take one path per line; equal line counts move several files in one commit.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: path of the uploaded file, one line per file (e.g. 1-index.html)
+        required: true
+      to:
+        description: exact destination path, one line per file (e.g. index.html)
+        required: true
+      message:
+        description: commit message
+        required: false
+        default: put the uploaded files in place
+
+permissions:
+  contents: write
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: move the uploaded files into place
+        env:
+          FROM: ${{ inputs.from }}
+          TO: ${{ inputs.to }}
+          MSG: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          git config user.name "elbotsh-instinct"
+          git config user.email "elbotshsinstinct@gmail.com"
+          mapfile -t FROMS <<< "$FROM"
+          mapfile -t TOS <<< "$TO"
+          if [ "${#FROMS[@]}" -ne "${#TOS[@]}" ]; then
+            echo "from has ${#FROMS[@]} lines, to has ${#TOS[@]}: they must match"
+            exit 1
+          fi
+          for i in "${!FROMS[@]}"; do
+            f="${FROMS[$i]}"; t="${TOS[$i]}"
+            [ -n "$f" ] || continue
+            if [ ! -f "$f" ]; then echo "missing in the tree: $f"; exit 1; fi
+            mkdir -p "$(dirname "$t")"
+            git mv -f "$f" "$t"
+            echo "moved $f -> $t ($(wc -c < "$t") bytes)"
+          done
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "$MSG"
+          git push
+          echo "HEAD now $(git rev-parse HEAD)"
