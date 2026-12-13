@@ -1,0 +1,464 @@
+/* «الطريق» — a race on one track. Prototype for the mini-games lane.
+   @owner fq-road. Colours come from the game's tokens with prototype fallbacks only. */
+
+.fq-road {
+  max-width: 620px;
+  margin-inline: auto;
+  justify-content: safe center;
+  /* colour comes from the theme the way the rest of the mini games do it: theme var first, design token
+     second, nothing of its own. The prototype's own fallback colours are gone on purpose. */
+  --fq-road-gold: var(--gold, var(--fq-sand));
+  --fq-road-ink: var(--txt, var(--fq-cream));
+  --fq-road-dim: var(--mut, var(--fq-ink-600));
+  --fq-road-line: var(--line, var(--fq-w12));
+  --fq-road-panel: var(--card, var(--fq-ink-800));
+  --fq-road-steps: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  direction: rtl;
+  font-family: inherit;
+  color: var(--fq-road-ink);
+  background: var(--bg, var(--fq-ink-900));
+  padding: 10px;
+  box-sizing: border-box;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+
+/* the rule, one line, always on screen */
+.fq-road-rule {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fq-road-dim);
+  text-align: center;
+}
+.fq-road-rule b { color: var(--fq-road-gold); font-weight: 700; }
+
+/* ---------- the track ---------- */
+.fq-road-lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--fq-road-panel);
+  border: 1px solid var(--fq-road-line);
+  border-radius: 12px;
+  padding: 8px;
+}
+.fq-road-lane {
+  display: grid;
+  grid-template-columns: 52px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  border-radius: 8px;
+  transition: background-color .18s ease;
+}
+.fq-road-lane[data-turn="1"] { background: var(--fq-w08); }
+
+.fq-road-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.fq-road-num {
+  font-size: 12px;
+  color: var(--fq-road-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.fq-road-num[data-near="1"] { color: var(--fq-road-gold); }
+
+/* the road itself: a dashed line with marks, the token rides on top */
+.fq-road-track {
+  position: relative;
+  height: 34px;
+}
+.fq-road-track::before {
+  content: "";
+  position: absolute;
+  inset-inline: 6px;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: repeating-linear-gradient(to left, var(--fq-road-line) 0 6px, transparent 6px 12px);
+}
+.fq-road-mark {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 6px;
+  margin-top: -3px;
+  background: var(--fq-road-line);
+}
+.fq-road-mark[data-goal="1"] { height: 14px; margin-top: -7px; background: var(--fq-road-gold); opacity: .55; }
+
+.fq-road-tok {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  margin-right: -14px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--fq-ink-950);
+  background: var(--tok, var(--fq-road-gold));
+  /* the ring sits outside the image circle, never over the face: the spread draws beyond the border box */
+  box-shadow: 0 0 0 2px var(--tok, var(--fq-road-gold)), 0 2px 6px var(--fq-k40);
+  overflow: hidden;
+  will-change: transform;
+}
+.fq-road-tok img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fq-road-lane[data-turn="1"] .fq-road-tok {
+  /* the turn marker is a second ring outside the colour ring, so the colour is never replaced by the marker */
+  box-shadow: 0 0 0 2px var(--tok, var(--fq-road-gold)), 0 0 0 4px var(--fq-road-gold), 0 3px 8px var(--fq-k55);
+}
+
+/* ---------- the card ---------- */
+.fq-road-card {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  background: var(--fq-road-panel);
+  border: 1px solid var(--fq-road-line);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 210px;
+}
+.fq-road-who {
+  font-size: 13px;
+  color: var(--fq-road-dim);
+  text-align: center;
+}
+.fq-road-who b { color: var(--fq-road-ink); font-size: 15px; }
+
+/* the dial: the risk choice, three deliberate buttons, every single question */
+.fq-road-dial { display: flex; flex-direction: column; gap: 8px; }
+.fq-road-tier {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--fq-road-line);
+  background: linear-gradient(to left, var(--fq-w05), transparent);
+  color: var(--fq-road-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: right;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .12s ease, border-color .12s ease, background-color .12s ease;
+}
+.fq-road-tier:active { transform: scale(.98); }
+.fq-road-tier[data-t="hard"] { border-color: color-mix(in srgb, var(--fq-road-gold) 55%, var(--fq-road-line)); }
+.fq-road-tier[data-t="hard"] .fq-road-cost { color: var(--fq-road-gold); }
+.fq-road-tier:focus-visible { outline: 2px solid var(--fq-road-gold); outline-offset: 2px; }
+.fq-road-cost {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fq-road-dim);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+.fq-road-cost i { font-style: normal; font-size: 11px; opacity: .8; }
+
+/* the question */
+.fq-road-q {
+  font-size: 17px;
+  line-height: 1.6;
+  font-weight: 700;
+  margin: 0;
+}
+.fq-road-tag {
+  display: inline-block;
+  align-self: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--fq-road-line);
+  color: var(--fq-road-dim);
+}
+.fq-road-ans { display: flex; flex-direction: column; gap: 8px; }
+.fq-road-opt {
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--fq-road-line);
+  background: var(--fq-w05);
+  color: var(--fq-road-ink);
+  font: inherit;
+  font-size: 15px;
+  text-align: right;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .1s ease, background-color .15s ease, border-color .15s ease;
+}
+.fq-road-opt:active { transform: scale(.99); }
+.fq-road-opt[data-r="ok"] { border-color: var(--fq-road-gold); background: color-mix(in srgb, var(--fq-road-gold) 18%, transparent); }
+.fq-road-opt[data-r="no"] { border-color: var(--fq-bad); background: color-mix(in srgb, var(--fq-bad) 16%, transparent); }
+.fq-road-opt:disabled { cursor: default; opacity: .75; }
+.fq-road-opt:disabled[data-r=""] { opacity: .45; }
+
+.fq-road-verdict {
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  min-height: 20px;
+}
+.fq-road-verdict[data-v="ok"] { color: var(--fq-road-gold); }
+.fq-road-verdict[data-v="no"] { color: var(--fq-bad-2); }
+
+/* ---------- the finish ---------- */
+.fq-road-fin { display: flex; align-items: center; gap: 10px; padding: 2px 0 6px; }
+/* the winner's token is a still picture in the card, not a racer on a track: no absolute offset, no spring.
+   The [data-players] part is there to out-rank the per-racer token sizes further down, which otherwise win on
+   specificity and leave the winner at 20 px with a negative margin. */
+.fq-road-fin .fq-road-tok,
+.fq-road[data-players] .fq-road-fin .fq-road-tok {
+  position: static;
+  margin: 0;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  font-size: 15px;
+  will-change: auto;
+  box-shadow: 0 0 0 2px var(--tok, var(--fq-road-gold)), 0 2px 6px var(--fq-k40);
+}
+.fq-road-fin-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fq-road-fin-txt b { font-size: 17px; color: var(--fq-road-gold); }
+.fq-road-fin-txt i { font-style: normal; font-size: 12px; color: var(--fq-road-dim); }
+.fq-road-stand { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.fq-road-stand li {
+  display: grid;
+  grid-template-columns: 16px 1fr 48px 40px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.fq-road-stand li[data-win="1"] { background: var(--fq-w08); }
+.fq-road-rank { color: var(--fq-road-dim); font-size: 11px; text-align: center; }
+.fq-road-sname { overflow-wrap: anywhere; }
+.fq-road-ssteps,
+.fq-road-spts { text-align: center; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--fq-road-dim); }
+.fq-road-spts { color: var(--fq-road-gold); }
+.fq-road-fin-note { font-size: 11px; color: var(--fq-road-dim); text-align: center; }
+.fq-road-fin-btns { display: grid; grid-auto-flow: column; gap: 8px; }
+.fq-road-fin-btns .fq-road-tier { grid-template-columns: 1fr; }
+
+/* phone: the track gives up width before the names do */
+@media (max-width: 380px) {
+  .fq-road-lane { grid-template-columns: 52px 1fr 26px; height: 30px; }
+  .fq-road-name { font-size: 11px; }
+  .fq-road-track { height: 30px; }
+  .fq-road-tok { width: 24px; height: 24px; margin-top: -12px; margin-right: -12px; font-size: 11px; }
+  .fq-road-q { font-size: 16px; }
+  .fq-road-tier { min-height: 50px; font-size: 15px; }
+  .fq-road-rule { font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fq-road-tok { transition: none; }
+  .fq-road-tier, .fq-road-opt { transition: none; }
+}
+
+/* short screens: the four answers must fit without scrolling */
+@media (max-height: 660px) {
+  .fq-road { gap: 8px; padding: 8px; }
+  .fq-road-lanes { padding: 6px; gap: 2px; }
+  .fq-road-lane { height: 28px; }
+  .fq-road-track { height: 28px; }
+  .fq-road-card { min-height: 160px; padding: 10px; gap: 7px; }
+  .fq-road-q { font-size: 15px; line-height: 1.5; }
+  .fq-road-ans { gap: 6px; }
+  .fq-road-opt { min-height: 40px; font-size: 14px; padding: 6px 10px; }
+  .fq-road-tier { min-height: 44px; font-size: 14px; padding: 6px 12px; }
+  .fq-road-cost { font-size: 12px; }
+  .fq-road-rule { font-size: 11px; }
+}
+
+/* tablet: grow into the height instead of floating in the middle of it */
+@media (min-width: 700px) {
+  .fq-road { max-width: 720px; }
+  .fq-road-lane { height: 46px; grid-template-columns: 90px 1fr 44px; }
+  .fq-road-track { height: 46px; }
+  .fq-road-name { font-size: 15px; }
+  .fq-road-num { font-size: 14px; }
+  .fq-road-tok { width: 34px; height: 34px; margin-top: -17px; margin-right: -17px; font-size: 14px; }
+  .fq-road-card { flex: 1 1 auto; min-height: 0; padding: 22px; gap: 14px; justify-content: center; }
+  .fq-road-dial { justify-content: center; gap: 16px; }
+  .fq-road-ans { justify-content: center; gap: 14px; }
+  .fq-road-q { font-size: 22px; }
+  .fq-road-opt { font-size: 18px; min-height: 58px; }
+  .fq-road-tier { font-size: 18px; min-height: 64px; }
+  .fq-road-cost { font-size: 14px; }
+  .fq-road-rule { font-size: 15px; }
+}
+
+/* five racers: tighter lanes, but the token keeps 24 px so the face still reads */
+.fq-road[data-players="5"] .fq-road-lane { height: 28px; grid-template-columns: 48px 1fr 24px; gap: 6px; }
+.fq-road[data-players="5"] .fq-road-track { height: 28px; }
+.fq-road[data-players="5"] .fq-road-name { font-size: 11px; line-height: 1.05; }
+.fq-road[data-players="5"] .fq-road-num { font-size: 11px; }
+.fq-road[data-players="5"] .fq-road-tok { width: 24px; height: 24px; margin-top: -12px; margin-right: -12px; font-size: 10px;
+  box-shadow: 0 0 0 2px var(--tok, var(--fq-road-gold)), 0 2px 6px var(--fq-k40); }
+.fq-road[data-players="5"] .fq-road-lanes { gap: 2px; padding: 6px; }
+/* six racers: the token drops to 20 px, the smallest that still shows a face */
+.fq-road[data-players="6"] .fq-road-lane { height: 24px; grid-template-columns: 46px 1fr 22px; gap: 6px; }
+.fq-road[data-players="6"] .fq-road-track { height: 24px; }
+.fq-road[data-players="6"] .fq-road-name { font-size: 10px; line-height: 1.05; }
+.fq-road[data-players="6"] .fq-road-num { font-size: 10px; }
+.fq-road[data-players="6"] .fq-road-tok { width: 20px; height: 20px; margin-top: -10px; margin-right: -10px; font-size: 9px;
+  box-shadow: 0 0 0 1.5px var(--tok, var(--fq-road-gold)), 0 2px 6px var(--fq-k40); }
+.fq-road[data-players="6"] .fq-road-lane[data-turn="1"] .fq-road-tok {
+  box-shadow: 0 0 0 1.5px var(--tok, var(--fq-road-gold)), 0 0 0 3.5px var(--fq-road-gold), 0 3px 8px var(--fq-k55); }
+.fq-road[data-players="6"] .fq-road-lanes { gap: 2px; padding: 6px; }
+
+/* six racers on a short phone: the answers must all be reachable without a scroll */
+.fq-road[data-players="5"] .fq-road-card,
+.fq-road[data-players="6"] .fq-road-card { min-height: 0; }
+@media (max-height: 520px) {
+  .fq-road { gap: 6px; padding: 6px; }
+  .fq-road[data-players="5"] .fq-road-lane,
+  .fq-road[data-players="6"] .fq-road-lane { height: 20px; }
+  .fq-road[data-players="5"] .fq-road-track,
+  .fq-road[data-players="6"] .fq-road-track { height: 20px; }
+  .fq-road[data-players="5"] .fq-road-tok,
+  .fq-road[data-players="6"] .fq-road-tok { width: 17px; height: 17px; margin-top: -8.5px; margin-right: -8.5px; font-size: 8px;
+    box-shadow: 0 0 0 1.5px var(--tok, var(--fq-road-gold)), 0 2px 5px var(--fq-k40); }
+  /* the finish token is a still image in the card, so it keeps its size on a short screen */
+  .fq-road[data-players] .fq-road-fin .fq-road-tok { width: 34px; height: 34px; font-size: 12px; }
+  .fq-road-rule { font-size: 10px; line-height: 1.35; }
+  .fq-road-card { padding: 8px; gap: 6px; }
+  .fq-road-who { font-size: 11px; }
+  .fq-road-q { font-size: 14px; line-height: 1.4; }
+  .fq-road-ans { gap: 5px; }
+  .fq-road-opt { min-height: 36px; font-size: 13px; padding: 4px 8px; }
+  .fq-road-tier { min-height: 40px; font-size: 13px; padding: 5px 10px; }
+  .fq-road-cost { font-size: 11px; }
+}
+
+/* ---- page wiring for the road (lane a). Everything above this line is the mini-games lane's file, byte for
+   byte: road-d2611327.css, md5 662098bb9a3b10faa5f73fc3f2274456, no colour of its own. Below is only the host
+   the page gives it: the mini panel is a fixed flex column, so the road fills the room under its header and
+   scrolls inside itself if it ever has to, and the page behind never scrolls. */
+.mroad {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+}
+.mroad > .fq-road {
+  flex: 1 1 auto;
+}
+
+/* ---- the picture on the road (lane a). A picture question on the road paints the page's own picture, which the
+   main card sizes for a card that scrolls inside itself (44vh for a tall one). The road's card shares the panel
+   with the lanes and the four answers and does not scroll, so the picture gets a share of the panel instead:
+   measured at 320x568 with the main card's size, the panel needed 724 px of 477 and none of the four answers was
+   on screen. Same picture, road-sized. */
+.mroad .fq-road-pics .pics {
+  margin: 2px auto 2px;
+}
+.mroad .fq-road-pics .pics.one .pic,
+.mroad .fq-road-pics .pics.one .pic.tall {
+  max-height: 18vh;
+  max-width: min(70%, 300px);
+}
+.mroad .fq-road-pics .pics.multi .pic {
+  max-height: 14vh;
+  max-width: 30%;
+}
+
+/* ---- short landscape (lane a). The lane's tablet block (min-width 700px) grows the type into height, and a TV at
+   915x412 has no height to grow into: measured there, the panel needed 379 px of 356 without a picture and 413 of
+   356 with one. This block comes after it and gives the short landscape window the phone's sizing instead. The rule
+   line stays: it is the only place a first-time player learns that a wrong answer sends them back. */
+@media (min-width: 700px) and (max-height: 520px) {
+  .mroad .fq-road { gap: 6px; padding: 8px; max-width: 880px; }
+  .mroad .fq-road-rule { font-size: 12px; line-height: 1.35; }
+  .mroad .fq-road-lanes { padding: 5px; gap: 2px; }
+  .mroad .fq-road-lane { height: 26px; grid-template-columns: 76px 1fr 34px; }
+  .mroad .fq-road-track { height: 26px; }
+  .mroad .fq-road-name { font-size: 12px; }
+  .mroad .fq-road-tok { width: 24px; height: 24px; margin-top: -12px; margin-right: -12px; font-size: 11px; }
+  .mroad .fq-road-num { font-size: 12px; }
+  .mroad .fq-road-card { padding: 10px; gap: 6px; justify-content: flex-start; }
+  .mroad .fq-road-who { font-size: 12px; }
+  .mroad .fq-road-q { font-size: 15px; line-height: 1.45; }
+  .mroad .fq-road-ans { gap: 5px; justify-content: flex-start; }
+  .mroad .fq-road-opt { font-size: 14px; min-height: 34px; padding: 4px 10px; }
+  .mroad .fq-road-dial { gap: 6px; justify-content: flex-start; }
+  .mroad .fq-road-tier { font-size: 14px; min-height: 36px; padding: 4px 10px; }
+  .mroad .fq-road-cost { font-size: 12px; }
+  .mroad .fq-road-pics .pics.one .pic, .mroad .fq-road-pics .pics.one .pic.tall { max-height: 13vh; }
+  .mroad .fq-road-pics .pics.multi .pic { max-height: 11vh; }
+}
+
+/* ---- 320: the lane rows give up 26 px so a picture question costs less scroll (lane a, the parent's call). The face
+   stays 24 px because that is the smallest it still reads as a face; the room comes from the lane's own height, its
+   padding and its gap, which are chrome. Measured before: the panel needed 547 of 477 with a picture up and 2 of the 4
+   answers on screen. The rule line, the picture and the option height are untouched on purpose. */
+@media (max-width: 380px) {
+  .mroad .fq-road-lanes { padding: 2px; gap: 2px; }
+  .mroad .fq-road-lane { height: 22px; }
+  .mroad .fq-road-track { height: 22px; }
+}
+
+/* ---- short landscape with a picture: the picture and the answers sit side by side (lane a, the parent's call after
+   the mock frame). Measured on the merged page at 915x412 before this: the picture question needed 438 of 356 and put
+   only 2 of the 4 answers on screen, with the picture at 80x54. The card's own grid is used, so nothing about the dial,
+   the lanes or the finish screen changes. In RTL the FIRST grid column is the rightmost, so 280px first puts the
+   picture at the reading start, which is where the mock had it and where the parent wants it.
+   The rule line, the question text, the who and the tag lines stay full width above both columns. */
+@media (min-width: 700px) and (max-height: 520px) {
+  .mroad .fq-road-card:has(.fq-road-pics) {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    grid-template-areas:
+      'who who'
+      'tag tag'
+      'q q'
+      'pics ans'
+      'verdict verdict';
+    align-items: start;
+    column-gap: 10px;
+    row-gap: 6px;
+  }
+  .mroad .fq-road-card:has(.fq-road-pics) > .fq-road-who { grid-area: who; }
+  .mroad .fq-road-card:has(.fq-road-pics) > .fq-road-tag { grid-area: tag; justify-self: start; }
+  .mroad .fq-road-card:has(.fq-road-pics) > .fq-road-q { grid-area: q; }
+  .mroad .fq-road-card:has(.fq-road-pics) > .fq-road-pics { grid-area: pics; width: 280px; }
+  .mroad .fq-road-card:has(.fq-road-pics) > .fq-road-ans { grid-area: ans; justify-content: flex-start; }
+  .mroad .fq-road-card:has(.fq-road-pics) > .fq-road-verdict { grid-area: verdict; }
+  .mroad .fq-road-card:has(.fq-road-pics) .fq-road-pics .pics.one .pic,
+  .mroad .fq-road-card:has(.fq-road-pics) .fq-road-pics .pics.one .pic.tall {
+    max-width: 280px;
+    max-height: 180px;
+  }
+  /* a two-picture question (صور وكلمة) had each cell capped at 11vh = 45 px by the short-landscape block above, so the
+     pair drew 45 px tall inside a 280 px column. In the column each cell gets half the width and the height to match. */
+  .mroad .fq-road-card:has(.fq-road-pics) .fq-road-pics .pics.multi .pic {
+    max-width: 45%;
+    max-height: 160px;
+  }
+}
