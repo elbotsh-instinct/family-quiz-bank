@@ -131,26 +131,45 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     if os.path.abspath(out_dir) != os.path.abspath(HERE) and not a.no_root:
         with open(os.path.join(HERE, 'index.html'), 'w', encoding='utf-8', newline='') as f:
             f.write(page)
-    with open(os.path.join(out_dir, 'version.json'), 'w', encoding='utf-8') as f:
-        mv = os.path.join(HERE, 'minversion.txt')  # lowest build that must update; 0 = none
-        minv = int(read(mv).strip() or 0) if os.path.exists(mv) else 0
-        json.dump({'version': ver, 'build': build_no, 'minVersion': minv, 'file': 'index.html'}, f, separators=(',', ':'))
+    # 9.88: the root version.json is written from the same string as the built one, for the same reason as the page
+    # above. The two used to be written separately, so the root copy carried a trailing newline the built copy did
+    # not and the two drifted by a byte; a drift that has to be corrected on every release is a drift that will one
+    # day be corrected wrongly. One string, two files, and no way for them to disagree.
+    mv = os.path.join(HERE, 'minversion.txt')  # lowest build that must update; 0 = none
+    minv = int(read(mv).strip() or 0) if os.path.exists(mv) else 0
+    vj = json.dumps({'version': ver, 'build': build_no, 'minVersion': minv, 'file': 'index.html'}, separators=(',', ':'))
+    with open(os.path.join(out_dir, 'version.json'), 'w', encoding='utf-8', newline='') as f:
+        f.write(vj)
+    if os.path.abspath(out_dir) != os.path.abspath(HERE) and not a.no_root:
+        with open(os.path.join(HERE, 'version.json'), 'w', encoding='utf-8', newline='') as f:
+            f.write(vj)
     for p in glob.glob(os.path.join(SRC, 'static', '*')):
         if p.endswith('.webmanifest'):
             with open(os.path.join(out_dir, os.path.basename(p)), 'w', encoding='utf-8', newline='') as f:
                 f.write(read(p).replace('%%APP_NAME%%', name))
         elif p.endswith('sw.js'):
+            # the cache name carries the bank version, so a bank-only publish (same build, new bank) still
+            # changes the service worker's bytes and its cache name, and the old cache is dropped
+            bv = re.sub(r'[^A-Za-z0-9._-]', '', str(json.load(open(bank_path, encoding='utf-8')).get('version', 'nov')))[:24] or 'nov'
+            sw = read(p).replace('%%BUILD%%', str(build_no)).replace('%%BANKV%%', bv)
             with open(os.path.join(out_dir, 'sw.js'), 'w', encoding='utf-8', newline='') as f:
-                # the cache name carries the bank version, so a bank-only publish (same build, new bank) still
-                # changes the service worker's bytes and its cache name, and the old cache is dropped
-                bv = re.sub(r'[^A-Za-z0-9._-]', '', str(json.load(open(bank_path, encoding='utf-8')).get('version', 'nov')))[:24] or 'nov'
-                f.write(read(p).replace('%%BUILD%%', str(build_no)).replace('%%BANKV%%', bv))
+                f.write(sw)
+            # 9.88: the root sw.js is written from the same string, for the same reason as the root page and the root
+            # version.json. Pages serves the repository root, so a build that leaves the root copy behind ships a new
+            # page under an old service worker, and every device that already has the page keeps the cached copy. The
+            # 9.86 and 9.87 publishes were safe only because the upload route moved sw.js by hand each time.
+            if os.path.abspath(out_dir) != os.path.abspath(HERE) and not a.no_root:
+                with open(os.path.join(HERE, 'sw.js'), 'w', encoding='utf-8', newline='') as f:
+                    f.write(sw)
         else:
             shutil.copy(p, out_dir)
     if keep_stage1:
         with open(os.path.join(out_dir, '_stage1.html'), 'w', encoding='utf-8', newline='') as f:
             f.write(stage1)
-    return ver, build_no, len(page)
+    # 9.88: characters and bytes are different numbers on an Arabic page (about 3.0 M characters to 3.5 M bytes) and a
+    # log that called one the other sent a lane chasing the wrong number for an hour. Both are returned and both are
+    # printed, each labelled as what it is.
+    return ver, build_no, len(page), len(page.encode('utf-8'))
 
 
 if __name__ == '__main__':
@@ -162,4 +181,5 @@ if __name__ == '__main__':
                     help='do not write the repo-root index.html (the drift check must not repair the page it checks)')
     ap.add_argument('--protect', action='store_true', help='minify + obfuscate, add the copyright header')
     a = ap.parse_args()
-    print('built %s (build %d), %d bytes -> %s' % (*build(a.bank, a.out, a.keep_stage1, a.protect), a.out))
+    ver, no, chars, nbytes = build(a.bank, a.out, a.keep_stage1, a.protect)
+    print('built %s (build %d), %d characters (%d bytes) -> %s' % (ver, no, chars, nbytes, a.out))

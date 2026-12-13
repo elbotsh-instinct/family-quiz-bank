@@ -4,7 +4,10 @@
    hexcheck.py fails the build when a css file gets a hex colour it did not already have. */
 :root{
   /* spacing (4-point scale) */
-  --fq-s1:4px;--fq-s2:8px;--fq-s3:12px;
+    /* 9.87: the open hint's own surface. Named by role so the panel follows the theme instead of carrying its own
+     literals: the panel is a fixed object that stays on screen for the rest of the question. */
+  --fq-hint-bg:#24382e;--fq-hint-edge:#7fbf9a44;--fq-hint-ink:#e2f2e8;--fq-hint-ink-2:#1f3a2b;
+--fq-s1:4px;--fq-s2:8px;--fq-s3:12px;
   /* radius */
   --fq-r1:8px;--fq-r2:12px;
   /* type sizes (floors: nothing under 14px; TV question 40px, TV options 28px) */

@@ -393,7 +393,7 @@ html[data-light] .act {
 }
 html[data-light] .q .box.answer.rev {
   background: rgba(226, 242, 232, 0.96);
-  color: #1f3a2b;
+  color: var(--fq-hint-ink-2);
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -798,7 +798,7 @@ html[data-light] #app .over.res .final {
    sheet's top when the sheet is showing), so the panel is always 8 px clear of whatever is below it. It is sized to
    its own content, capped at four lines by 64-stage-960.css and scrolling inside itself past that, and being out of
    the flow it no longer makes the card overflow. */
-html[data-view='q'] .q.q2 .box.hintbox {
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox {
   position: fixed;
   /* The panel is content-box on purpose (64-stage-960.css caps it in line units), so a width or a max-width here is the
      CONTENT width and the padding is added on top of it. The box is centred with auto margins and its content is
@@ -814,19 +814,19 @@ html[data-view='q'] .q.q2 .box.hintbox {
   overflow-x: hidden;
   scrollbar-gutter: stable;
   z-index: 28;
-  border: 1px solid #7fbf9a44;
+  border: 1px solid var(--fq-hint-edge);
   border-radius: var(--r2);
-  background: #24382e;
+  background: var(--fq-hint-bg);
   backdrop-filter: none;
   box-shadow: 0 -6px 16px var(--fq-k55);
   animation: sheetup 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-html[data-light] .q.q2 .box.hintbox {
-  background: #e2f2e8;
-  color: #1f3a2b;
+html.fq-lay[data-light] .q.q2 .box.hintbox {
+  background: var(--fq-hint-ink);
+  color: var(--fq-hint-ink-2);
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-view='q'] .q.q2 .box.hintbox {
+  html.fq-lay[data-view='q'] .q.q2 .box.hintbox {
     animation: none;
   }
 }
@@ -838,41 +838,41 @@ html[data-light] .q.q2 .box.hintbox {
    owner's 1lh mask is switched off with [class][class] because 64-stage-960.css loads after this file and wins on an
    equal selector. The cue is hidden the moment the box is scrolled to its end, which is when the owner's hintMore()
    drops the hmore class, so the last line is never covered. */
-html[data-view='q'] .q.q2 .box.hintbox[class][class][class] {
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox[class][class][class] {
   -webkit-mask-image: none;
   mask-image: none;
 }
-html[data-view='q'] .q.q2 .box.hintbox .hintfade {
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox .hintfade {
   position: sticky;
   bottom: 0;
   display: block;
   height: 1.2em;
   margin-top: -1.2em;
   pointer-events: none;
-  background: linear-gradient(to bottom, rgba(36, 56, 46, 0), #24382e 85%);
+  background: linear-gradient(to bottom, rgba(36, 56, 46, 0), var(--fq-hint-bg) 85%);
 }
-html[data-light] .q.q2 .box.hintbox .hintfade {
-  background: linear-gradient(to bottom, rgba(226, 242, 232, 0), #e2f2e8 85%);
+html.fq-lay[data-light] .q.q2 .box.hintbox .hintfade {
+  background: linear-gradient(to bottom, rgba(226, 242, 232, 0), var(--fq-hint-ink) 85%);
 }
-html[data-view='q'] .q.q2 .box.hintbox:not(.hmore) .hintfade {
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox:not(.hmore) .hintfade {
   display: none;
 }
 
 /* 9.87: the top edge fades only when the box is scrolled away from its start, so a hint reads as scrollable in both
    directions instead of as a box that clips its first line. Same gradient as the bottom cue, of the panel's own
    colour, drawn inside the panel. */
-html[data-view='q'] .q.q2 .box.hintbox .hintfade.htop {
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox .hintfade.htop {
   position: sticky;
   top: 0;
   bottom: auto;
   margin-top: 0;
   margin-bottom: -1.2em;
   display: none;
-  background: linear-gradient(to top, rgba(36, 56, 46, 0), #24382e 85%);
+  background: linear-gradient(to top, rgba(36, 56, 46, 0), var(--fq-hint-bg) 85%);
 }
-html[data-view='q'] .q.q2 .box.hintbox.hscroll .hintfade.htop {
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox.hscroll .hintfade.htop {
   display: block;
 }
-html[data-light] .q.q2 .box.hintbox .hintfade.htop {
-  background: linear-gradient(to top, rgba(226, 242, 232, 0), #e2f2e8 85%);
+html.fq-lay[data-light] .q.q2 .box.hintbox .hintfade.htop {
+  background: linear-gradient(to top, rgba(226, 242, 232, 0), var(--fq-hint-ink) 85%);
 }

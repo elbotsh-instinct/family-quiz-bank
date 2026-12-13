@@ -396,15 +396,14 @@ function hintDock() {
     const lines = Math.max(1, Math.floor(capPx / lhPx));
     hb.style.maxHeight = Math.round(lines * lhPx) + 'px';
   }
-  // THE RESERVE, and it is the panel's own height, not a constant: the panel is out of the card's flow, so the ladder
-  // fits a card that is shorter than what the player sees, and on the re-open it decides no rung is needed where the
-  // first open had decided qc. Reserving the panel's real height at the end of the content - the same mechanism the
-  // answer sheet uses with --ansreserve - puts the same content in front of the ladder in both opens, so it takes the
-  // same decision and the two settle into one layout. The reserve is written on the last content child, which is where
-  // the panel actually paints, and restored to nothing when the panel is closed.
-  const rows = '.btns.ansrow,.lfp,.btns.act';
+  // THE RESERVE is the panel's real height, written as a margin at the end of the card's content - the same mechanism
+  // the answer sheet uses. A padding-bottom reserve was tried first and is wrong for a different reason: it lifts the
+  // action row's natural position above its sticky pin, so the footer band stops being pinned and the row sits in the
+  // flow (measured at 412x915: the act row at 637-682 in a card ending at 891, pinned at 53 px from the bottom). The
+  // margin keeps the rows pinned and costs nothing the shipped page did not already cost.
+  const rowsSel = '.btns.ansrow,.lfp,.btns.act';
   const kids = Array.prototype.slice.call(q.children).filter(function (e) {
-    return e.offsetHeight && !e.matches(rows) && e !== hb;
+    return e.offsetHeight && !e.matches(rowsSel) && e !== hb;
   });
   const tail = kids[kids.length - 1];
   if (q.__fqTail && q.__fqTail !== tail) {
