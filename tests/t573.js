@@ -6,7 +6,7 @@
 // height the picture is inline in the card and the chip is not shown.
 //
 // What it proves:
-//   SHORT (320x568, 360x440)  the chip is on screen, at least 44x44, and it carries a thumbnail of the picture itself
+//   SHORT (320x568, 360x440)  the picture is drawn at 96x72 or more, contain, and a tap on it opens the overlay
 //                             (an <img> with a src and a drawn box), so a player can see there is a picture behind the
 //                             button. Tapping it opens the overlay, the picture inside is drawn with a box that is not
 //                             zero, and the overlay's ✕ closes it again: 1 overlay, then 0.
@@ -54,7 +54,7 @@ const SHORT = [[320, 568], [360, 440]];
 const TALL = [[360, 640], [390, 844]];
 const SVG = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='#f2efe6'/><circle cx='200' cy='150' r='80' fill='#7a3b2e'/></svg>");
 const PLANT_CSS =
-  PLANT === 'nochip' ? '.q.q2 .pictap{display:none!important}' : PLANT === 'nothumb' ? '.q.q2 .pictap .pthmb{display:none!important}' : '';
+  PLANT === 'nochip' ? '.q.q2 .pics.one img.pic{display:none!important}' : PLANT === 'nothumb' ? '.q.q2 .pictap .pthmb{display:none!important}' : '';
 
 async function deal(b) {
   const J = b.ev;
@@ -83,7 +83,7 @@ async function deal(b) {
 }
 
 const MEASURE = `(()=>{const c=document.querySelector('.q.q2');if(!c)return JSON.stringify({n:0});
-  const g=e=>{if(!e)return null;const r=e.getBoundingClientRect();const cs=getComputedStyle(e);return {w:Math.round(r.width),h:Math.round(r.height),disp:cs.display,vis:cs.visibility}};
+  const g=e=>{if(!e)return null;const r=e.getBoundingClientRect();const cs=getComputedStyle(e);return {w:Math.round(r.width),h:Math.round(r.height),disp:cs.display,vis:cs.visibility,fit:cs.objectFit}};
   const chip=c.querySelector('.pictap'),th=chip?chip.querySelector('.pthmb'):null,row=c.querySelector('.pics.one'),img=row?row.querySelector('img.pic'):null;
   return JSON.stringify({n:1,chip:g(chip),chipShown:!!(chip&&chip.getBoundingClientRect().width>0&&chip.getBoundingClientRect().height>0),
     thumb:g(th),thumbSrc:!!(th&&th.getAttribute('src')),
@@ -102,14 +102,16 @@ const MEASURE = `(()=>{const c=document.querySelector('.q.q2');if(!c)return JSON
     try {
       ok(tag + ': the turn splash leaves the screen', await deal(b));
       const m = JSON.parse(await b.ev(MEASURE));
-      ok(tag + ' SHORT the chip is on screen (' + (m.chip ? m.chip.w + 'x' + m.chip.h : 'none') + ')', m.n === 1 && m.chipShown === true, JSON.stringify(m.chip));
-      ok(tag + ' SHORT the chip is at least 44x44', !!m.chip && m.chip.w >= 44 && m.chip.h >= 44, JSON.stringify(m.chip));
-      ok(tag + ' SHORT the chip carries a thumbnail of the picture (' + (m.thumb ? m.thumb.w + 'x' + m.thumb.h : 'none') + ')', !!m.thumb && m.thumb.disp !== 'none' && m.thumb.w >= 20 && m.thumb.h >= 20, JSON.stringify({ thumb: m.thumb, src: m.thumbSrc }));
-      ok(tag + ' SHORT the thumbnail has a picture url', m.thumbSrc === true);
+      // 9.86: on a short stage the picture no longer leaves the row. It is drawn at 72 px on its short side and the
+      // card takes the scroll, because a picture question the player cannot see the picture for is not a picture
+      // question. The chip stands down while the row draws, so the drawn picture is the way in.
+      ok(tag + ' SHORT the picture is drawn in the card (' + (m.img ? m.img.w + 'x' + m.img.h : 'none') + ')', !!m.img && m.img.disp !== 'none' && m.img.w >= 96 && m.img.h >= 72, JSON.stringify({ img: m.img, row: m.row, nat: m.nat }));
+      ok(tag + ' SHORT nothing is cropped (object-fit ' + (m.img ? m.img.fit : 'none') + ')', !!m.img && m.img.fit === 'contain', JSON.stringify(m.img));
+      ok(tag + ' SHORT no chip is shown while the row draws', m.chipShown === false, JSON.stringify(m.chip));
       const open = JSON.parse(
-        await b.ev("(()=>{const ch=document.querySelector('.q.q2 .pictap');if(ch)ch.click();return new Promise(function(r){setTimeout(function(){const oz=document.querySelectorAll('.picoz');const im=oz[0]?oz[0].querySelector('img'):null;const rr=im?im.getBoundingClientRect():null;r(JSON.stringify({overlays:oz.length,img:rr?Math.round(rr.width)+'x'+Math.round(rr.height):null,close:!!(oz[0]&&oz[0].querySelector('.picozx'))}))},700)})})()")
+        await b.ev("(()=>{const ch=document.querySelector('.q.q2 .pics.one img.pic');if(ch)ch.dispatchEvent(new MouseEvent('click',{bubbles:true}));return new Promise(function(r){setTimeout(function(){const oz=document.querySelectorAll('.picoz');const im=oz[0]?oz[0].querySelector('img'):null;const rr=im?im.getBoundingClientRect():null;r(JSON.stringify({overlays:oz.length,img:rr?Math.round(rr.width)+'x'+Math.round(rr.height):null,close:!!(oz[0]&&oz[0].querySelector('.picozx'))}))},700)})})()")
       );
-      ok(tag + ' SHORT tapping the chip opens the overlay', open.overlays === 1, JSON.stringify(open));
+      ok(tag + ' SHORT tapping the drawn picture opens the overlay', open.overlays === 1, JSON.stringify(open));
       ok(tag + ' SHORT the opened picture is drawn, not a zero box (' + open.img + ')', !!open.img && open.img !== '0x0', JSON.stringify(open));
       ok(tag + ' SHORT the overlay has a close button', open.close === true);
       const closed = JSON.parse(

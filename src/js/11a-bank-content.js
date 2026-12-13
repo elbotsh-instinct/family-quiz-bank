@@ -29,6 +29,24 @@ const CALIAS = {
     'رتب حروف': 12,
     'ترتيب الحروف': 12,
     رتّب: 7,
+    // 9.86: the four categories added after «صور وكلمة». The name in CATS is what the bank should use; these are
+    // the spellings a paste or an older bank may carry, so a question filed under one of them is still dealt.
+    الفلك: 17,
+    'علم الفلك': 17,
+    عربي: 18,
+    عربية: 18,
+    العربية: 18,
+    'لغة عربيه': 18,
+    إنجليزي: 19,
+    انجليزي: 19,
+    إنجليزية: 19,
+    انجليزية: 19,
+    'لغة انجليزية': 19,
+    'لغة إنجليزيه': 19,
+    الطب: 20,
+    medical: 20,
+    medicine: 20,
+    'طب وصحة': 20,
 };
 
 const PTEMPLATE =

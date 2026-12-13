@@ -1,4 +1,5 @@
-// t561: the picture chip. On a size where a question cannot hold a readable picture, the picture becomes a chip in
+// t561: the picture chip. Where a question cannot draw its picture at a legible size at all (two pictures on a short
+// stage), the picture becomes a chip in
 // the header that opens it on a tap, and closing it must return to the question with nothing lost.
 //
 // What this proves: the chip appears exactly when the card is in picthumb mode, a tap opens the picture over the
@@ -51,24 +52,28 @@ const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.
     const chip=q.querySelector('.pictap');
     const txt=(q.querySelector('.text.qtext')||{}).innerText||'';
     const chs=[...q.querySelectorAll('.ch > div')].map(e=>e.innerText.trim());
+    const pic=q.querySelector('img.pic');const pr=pic?pic.getBoundingClientRect():null;
     return JSON.stringify({thumb:q.classList.contains('picthumb'),chip:!!chip,
+      drawn:{w:pr?Math.round(pr.width):0,h:pr?Math.round(pr.height):0,fit:pic?getComputedStyle(pic).objectFit:'',nat:pic?pic.naturalWidth/pic.naturalHeight:0},
       chipVisible:!!chip&&chip.offsetParent!==null&&chip.getBoundingClientRect().height>4,
       chipText:(chip?(chip.getAttribute('aria-label')||chip.innerText||''):'').trim(),
       chipBox:chip?[Math.round(chip.getBoundingClientRect().width),Math.round(chip.getBoundingClientRect().height)]:null,
       txt:txt.trim().slice(0,40),chs:chs,state:JSON.stringify({v:S.view,t:S.turn,c:S.cur.cat,d:S.cur.d,ch:S.cur.chal,n:(S.log||[]).length})})})()`);
   const B=JSON.parse(before);
-  // at 320 the picture leaves the row by the height rule (the row is zero), so the chip is on screen without a
-  // picthumb class: what matters is that the picture is behind the chip, not which rule put it there.
-  ok('the picture question at 320x568 puts the picture behind the chip',B.chipVisible);
-  ok('the chip is on screen and says what it does ('+B.chipText.slice(0,24)+')',B.chipVisible&&B.chipText.length>3);
+  // 9.86: at 320 a single picture no longer leaves the row. The card takes the scroll instead, because a picture
+  // question the player cannot see the picture for is not a picture question. The chip stands down while the row
+  // draws, so the drawn picture is the way in and a tap on it opens the larger view.
+  ok('at 320x568 a single picture question draws the picture ('+B.drawn.w+'x'+B.drawn.h+')',B.drawn.w>=96&&B.drawn.h>=72);
+  ok('the drawn picture keeps its own proportions, nothing cropped (object-fit '+B.drawn.fit+', drawn '+B.drawn.w+'x'+B.drawn.h+')',B.drawn.fit==='contain'&&B.drawn.nat>0&&Math.abs(B.drawn.w/B.drawn.h-B.drawn.nat)<0.06);
+  ok('the chip stands down while the row draws',!B.chipVisible);
   // the tap
-  await b.ev("(()=>{const c=document.querySelector('.pictap');if(c)c.click();return 0})()");
+  await b.ev("(()=>{const c=document.querySelector(\"html[data-view='q'] .q.q2 img.pic\");if(c)c.dispatchEvent(new MouseEvent('click',{bubbles:true}));return 0})()");
   await sl(500);
   const open=JSON.parse(await b.ev(`(()=>{const oz=document.querySelector('.picoz');const im=oz?oz.querySelector('img'):null;const r=im?im.getBoundingClientRect():null;
     return JSON.stringify({open:!!oz,img:!!im,w:r?Math.round(r.width):0,h:r?Math.round(r.height):0,
       label:oz?oz.getAttribute('aria-label'):'',src:im?!!im.src:false})})()`));
   ok('a tap opens the picture over the page ('+open.w+'x'+open.h+')',open.open&&open.img&&open.src);
-  ok('the opened picture is bigger than the chip ('+open.w+' > '+B.chipBox[0]+')',open.w>B.chipBox[0]*2);
+  ok('the opened picture is bigger than the drawn one ('+open.w+' > '+B.drawn.w+')',open.w>B.drawn.w*2);
   ok('the opened picture says what it is',(open.label||'').length>2);
   // close it
   await b.ev("(()=>{const oz=document.querySelector('.picoz');if(oz)oz.click();return 0})()");
@@ -81,9 +86,23 @@ const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.
       chipVisible:!!chip&&chip.offsetParent!==null,txt:txt.trim().slice(0,40),chs:chs,
       pic:!!q.querySelector('img.pic'),state:JSON.stringify({v:S.view,t:S.turn,c:S.cur.cat,d:S.cur.d,ch:S.cur.chal,n:(S.log||[]).length})})})()`));
   ok('a tap closes it',!after.overlay);
-  ok('the question is back exactly as it was (text, four choices, chip, picture)',after.txt===B.txt&&JSON.stringify(after.chs)===JSON.stringify(B.chs)&&after.chipVisible&&after.pic);
+  ok('the question is back exactly as it was (text, four choices, chip, picture)',after.txt===B.txt&&JSON.stringify(after.chs)===JSON.stringify(B.chs)&&!after.chipVisible&&after.pic);
   ok('nothing in the game state moved',after.state===B.state);
   ok('no page error during the round trip',(await b.ev('window.__e||""'))==='');
+  // 9.86: the chip is still the answer where the row cannot draw at all. Two pictures at 320 do not fit, so they
+  // leave the row together, the chip is the way in, and it opens both.
+  await b.ev("(()=>{const q=S.bank[S.turn][0][0];q.imgs=['lm/land','lm/land'];q.ialt=['صورة','صورة'];render();return 0})()");
+  await sl(900);
+  const two=JSON.parse(await b.ev(`(()=>{const q=document.querySelector("html[data-view='q'] .q.q2");
+    const chip=q.querySelector('.pictap');
+    return JSON.stringify({chipVisible:!!chip&&chip.offsetParent!==null&&chip.getBoundingClientRect().height>4,
+      chipText:(chip?(chip.getAttribute('aria-label')||chip.innerText||''):'').trim()})})()`));
+  ok('two pictures at 320x568 still leave the row, so the chip is the way in ('+two.chipText.slice(0,24)+')',two.chipVisible&&two.chipText.length>3);
+  await b.ev("(()=>{const c=document.querySelector('.pictap');if(c)c.click();return 0})()");
+  await sl(500);
+  const open2=JSON.parse(await b.ev(`(()=>{const oz=document.querySelector('.picoz');return JSON.stringify({open:!!oz,imgs:oz?oz.querySelectorAll('img').length:0})})()`));
+  ok('the chip opens both pictures ('+open2.imgs+')',open2.open&&open2.imgs===2);
+  await b.ev("(()=>{const oz=document.querySelector('.picoz');if(oz)oz.remove();return 0})()");
   // the same page at a size with room must NOT show a chip: the fallback is per question, not per build
   await b.close();
   const big=await launch(1920,1080,'http://127.0.0.1:'+PORT+'/index.html',false);

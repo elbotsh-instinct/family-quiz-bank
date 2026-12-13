@@ -12,7 +12,7 @@
 
 const DISPLAY = location.hash === '#display';
 if (DISPLAY) document.documentElement.classList.add('display');
-const HUE = [150, 195, 32, 120, 350, 48, 18, 205, 12, 92, 215, 58, 172, 38, 5, 165, 285];
+const HUE = [150, 195, 32, 120, 350, 48, 18, 205, 12, 92, 215, 58, 172, 38, 5, 165, 285, 240, 300, 185, 100];
 const ICON = [
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.5 2.2 4 3.200 4 6a4 4 0 01-8 0c0-2.800 2.500-3.800 4-6zM5 21V12h14v9M9 21v-5a3 3 0 016 0v5"/></svg>',
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
@@ -31,6 +31,10 @@ const ICON = [
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 5h13l-3 4 3 4H5"/></svg>',
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10M19 21V10M9 21v-7M15 21v-7M12 3l9 6H3z"/></svg>',
   '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><path d="M12 15v5M9.5 17.5h5"/></svg>',
+  '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><ellipse cx="12" cy="12" rx="9.6" ry="3.6" transform="rotate(-24 12 12)"/><path d="M18.6 3.6l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z"/></svg>',
+  '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3H19v18H6.5A2.5 2.5 0 014 18.5z"/><path d="M8 7.5h7M8 11h7M8 14.5h4"/></svg>',
+  '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 016.5 3h11A2.5 2.5 0 0120 5.5v7a2.5 2.5 0 01-2.5 2.5H12l-5 4v-4H6.5A2.5 2.5 0 014 12.5z"/><path d="M9 11l3-6 3 6M10.2 9h3.6"/></svg>',
+  '<svg class="csv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-9.6A4.4 4.4 0 0112 8.2a4.4 4.4 0 017.5 2.7c0 5-7.5 9.6-7.5 9.6z"/><path d="M4.8 12.4h4l1.4-2.6 2 4.6 1.6-3h5.2"/></svg>',
 ];
 const CATS = [
     'دين',
@@ -50,9 +54,18 @@ const CATS = [
     'أعلام',
     'معالم حول العالم',
     'صور وكلمة',
+    'فلك',
+    'لغة عربية',
+    'لغة إنجليزية',
+    'طب',
   ],
   WHO = 6,
   NRMAX = 7;
+// A category is a name in CATS and nothing else: the colour and the drawing are looked up by position and fall
+// back by position, so a name added on its own renders with a borrowed colour and icon instead of printing
+// undefined into the board, the card and the picker.
+const hueOf = (c) => (HUE[c] != null ? HUE[c] : HUE[((c % HUE.length) + HUE.length) % HUE.length]);
+const iconOf = (c) => ICON[c] || ICON[((c % ICON.length) + ICON.length) % ICON.length];
 const BASE = [10, 20, 30, 40, 50, 60, 70],
   WP = BASE.map((b) => [b, Math.round(b / 2), Math.round(b * 0.27)]),
   DN3 = ['سهل', 'وسط', 'صعب'];

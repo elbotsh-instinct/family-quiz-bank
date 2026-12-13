@@ -1,5 +1,9 @@
 const {launch}=require('./cdp.js');const SD=require('os').tmpdir()+'/fqshots';const fs=require('fs');fs.mkdirSync(SD,{recursive:true});
-(async()=>{let b=await launch(1280,800,process.argv[2],true);const sl=ms=>new Promise(r=>setTimeout(r,ms));const J=e=>b.ev(e);
+// 9.81: a relative page path resolved to a page this test was not measuring, and the export test then reported a
+// missing export helper that the real page defines. The path is resolved once, here, so the test always opens the file
+// it was given, whether the caller passed a relative or an absolute path.
+const PAGE = require('path').resolve(process.argv[2] || 'dist/index.html');
+(async()=>{let b=await launch(1280,800,PAGE,true);const sl=ms=>new Promise(r=>setTimeout(r,ms));const J=e=>b.ev(e);
 // The real bank is private and never published. The committed fixture carries the cases that break an
 // exporter (a script close tag inside a question, quotes, U+2028, diacritics, emoji, an empty option, a very
 // long option), so this test runs in CI instead of skipping exactly where it matters.
@@ -8,6 +12,9 @@ const CANDS=[process.env.FQ_FINAL_BANK,'final_bank.json','../final_bank.json',pa
 const BANKP=CANDS.find(p=>{try{return fs.existsSync(p)}catch(e){return false}});
 if(!BANKP){if(process.env.CI){console.log('FAIL t66: no bank found anywhere in '+CANDS.join(', ')+' and CI is set, so a skip is not allowed');process.exit(1)}console.log('SKIP t66: no bank found anywhere in '+CANDS.join(', ')+' (set FQ_FINAL_BANK to run against the real bank)');return}
 const fb=fs.readFileSync(BANKP,'utf8');
+// 9.81: the first evaluation ran against a page that had not finished loading, and the ReferenceError read as a broken
+// export path. The suite's convention is a settle wait after launch (t586, t590), so the same wait is here.
+await sl(2000);
 await J("window.__skipCount=1;window.__e='';window.onerror=(m)=>{window.__e+=m+';'};window.__blob=null;const OB=Blob;window.Blob=function(p,o){window.__blob=p[0];return new OB(p,o)};HTMLAnchorElement.prototype.click=function(){};0");
 await J("(()=>{const fb="+fb+";S.bank=normBank(fb);S.names=['فريق الأبطال','فريق النجوم'];S.pl=[['أ','ب'],['ج','د','هـ','و']];S.chal=true;save()})();0");
 console.log('exp',await J("exportFinal();document.getElementById('exr').innerText.slice(0,150)"));

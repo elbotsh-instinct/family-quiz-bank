@@ -6,7 +6,7 @@
   FQ.names = Object.freeze({
     modes: Object.freeze({
       board: Object.freeze({ name: 'الطاولة', sub: 'أسئلة عامة', blurb: 'لكل العيلة' }),
-      ml: Object.freeze({ name: 'المليونير', sub: 'من سيربح المليون', blurb: 'من السهل للمستحيل' }),
+      ml: Object.freeze({ name: 'المليونير', sub: 'تحدّي الأسئلة', blurb: 'من السهل للمستحيل' }),
       mini: Object.freeze({ name: 'مينيجيمز', sub: 'ألعاب سريعة', blurb: 'ألعاب صغيرة' }),
     }),
     reserved: Object.freeze(['المراهنة', 'الكنز', 'العدّاد']),

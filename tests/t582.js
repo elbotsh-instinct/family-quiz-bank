@@ -35,7 +35,7 @@ const SVG="data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.or
     const q=S.bank[S.turn][0][0];
     q.q='ما اسم المعلم اللي في الصورة؟';q.a='الجواب الصح';q.ex='';
     q.ch=['الاختيار الأول','الاختيار التاني','الاختيار التالت','الاختيار الرابع'];
-    q.imgs=['t/warm'];q.ialt=['صورة'];q.cat=0;q.d=1;
+    q.imgs=['t/warm','t/warm2'];q.ialt=['صورة','صورة'];q.cat=0;q.d=1;
     PIC.urls['t/warm']=${JSON.stringify(SVG)};
     window.__draws=0;window.__nodes=new Set();
     window.__log=[];const t0=performance.now();

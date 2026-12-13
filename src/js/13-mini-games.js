@@ -49,7 +49,16 @@ const mPick = (name, arr) => arr[mFresh(name, arr.length, 1)[0]];
 // "name: 3 · name: 1" with each name isolated, so a number inside a name never runs into the score
 const mScore = (a, b) => '\u2068' + nm(0) + '\u2069: ' + a + '  ·  \u2068' + nm(1) + '\u2069: ' + b;
 // The content lists (topics, prompts, words, letters) live in 13a-mini-content.js.
-const mnm = (p) => (M.names[p] || '').trim() || STR('mini.player_default_name', {n: p + 1});
+// 9.86: two players whose names come out the same are told apart by their team instead. The default player name is
+// the same on both teams («لاعب 1»), so every duel printed «لاعب 1» over both sides and both score chips, and the
+// family could not tell who was who. nm() already adds a number when two team names are equal, so the label is
+// distinct whatever the setup is.
+const mnm = (p) => {
+  const a = (M.names[0] || '').trim(),
+    b = (M.names[1] || '').trim();
+  if (a && b && a === b) return nm(p);
+  return (M.names[p] || '').trim() || STR('mini.player_default_name', {n: p + 1});
+};
 function mStop() {
   if (MTM) {
     clearInterval(MTM);
@@ -136,6 +145,9 @@ function mWin(w, msg) {
   mRender();
 }
 function mHead() {
+  // 9.86: who/bus are scored per team and their scores are on the screen; the two player chips always read 0
+  // there, so they showed numbers that meant nothing. A team game gets no player chips.
+  const teamGame = M.g === 'who' || M.g === 'bus';
   const T = {
     menu: STR('mini.name.quick_games'),
     bid: STR('mini.name.bid'),
@@ -146,7 +158,7 @@ function mHead() {
     who: STR('mini.name.who'),
     bus: STR('mini.name.bus'),
   }[M.g];
-  return `<div class="mt"><button type="button" class="mx" aria-label="${STR('mini.header.close')}" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">' + STR('mini.header.menu') + '</button>' : ''}<b class="mtt">${T}</b><span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span><button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="${STR('mini.header.flip_title')}">⟲ <span class="mfl">${STR('mini.header.flip')}</span></button></div>`;
+  return `<div class="mt"><button type="button" class="mx" aria-label="${STR('mini.header.close')}" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">' + STR('mini.header.menu') + '</button>' : ''}<b class="mtt">${T}</b>${teamGame ? '' : `<span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span>`}<button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="${STR('mini.header.flip_title')}">⟲ <span class="mfl">${STR('mini.header.flip')}</span></button></div>`;
 }
 function mSide(p, inner, act) {
   return `<div class="ms s${p} ${p === 1 && M.flip ? 'flip' : ''} ${act ? 'act' : ''}"><div class="mn2">${E(mnm(p))}</div>${inner}</div>`;
@@ -157,7 +169,10 @@ function mRwOn() {
     typeof S !== 'undefined' &&
     S.view &&
     S.view !== 'setup' &&
-    S.view !== 'over'
+    S.view !== 'over' &&
+    // 9.86: a game has to have a score to add to. S.score is created by start(), so a state that says board with
+    // no score yet would have thrown inside scoreAdd when the +10 was applied.
+    Array.isArray(S.score)
   );
 }
 function mRwBox(w) {
@@ -448,6 +463,12 @@ MF.bnext = () => {
   beep(440, 0.08, 'sine', 0.5);
   M.to = setTimeout(step, 700);
 };
+// 9.86: the answer countdown used to reach 0 and do nothing at all, so the round waited for the judge for ever.
+// A run-out is a wrong answer now, the same rule the turn games use: the other player gets the steal, and the round
+// always ends.
+function mBuzzClock() {
+  if (M && M.t && M.t.phase === 'answer') MF.bres(0);
+}
 MF.bbuzz = (p) => {
   const t = M.t;
   if (t.locked[p]) return;
@@ -467,7 +488,7 @@ MF.bbuzz = (p) => {
   t.phase = 'answer';
   beep(700, 0.12, 'triangle', 0.7);
   mRender();
-  mTimer(10, () => {});
+  mTimer(10, mBuzzClock);
 };
 MF.brev = () => {
   M.t.rev = true;
@@ -494,7 +515,7 @@ MF.bres = (ok) => {
     t.rev = false;
     beep(200, 0.2, 'triangle', 0.5);
     mRender();
-    mTimer(10, () => {});
+    mTimer(10, mBuzzClock);
   } else {
     t.phase = 'ready';
     beep(200, 0.2, 'triangle', 0.5);

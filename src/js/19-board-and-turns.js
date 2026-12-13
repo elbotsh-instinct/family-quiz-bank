@@ -8,12 +8,12 @@ function boardView() {
   h += ch
     ? `<div class="turn banner">${STR('board.pick_alt', {cat: CATS[S.cur.cat]})} <button onclick="cancelChange()" class="sm">${STR('settings.button.cancel')}</button></div>`
     : `<div class="turn">${STR('board.turn_on')} <b class="tn${t}">${bn(t)}</b> — ${E(player(t))} ${STR('board.picks')}</div>`;
-  h += `<div class="board ${enter ? 'enter' : ''} ${ACT().length > 8 ? 'wide' : ''} ${NR() > 3 ? 'dense' : ''}" style="--nc:${ACT().length};--nr:${NR()}">`;
+  h += `<div class="board fq-board ${enter ? 'enter' : ''} ${ACT().length > 8 ? 'wide' : ''} ${NR() > 3 ? 'dense' : ''}" style="--nc:${ACT().length};--nr:${NR()}">`;
   ACT().forEach((c) => {
     const cn = CATS[c];
     const dis = ch && c !== S.cur.cat;
     h +=
-      `<div class="col ${dis ? 'dim' : ''}"><div class="cat ${c === WHO ? 'who' : ''}" style="--i:${c};--h:${HUE[c]}"><span class="ic">${ICON[c]}</span><span>${cn}</span><i class="rm${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length ? '' : ' z'}" title="${STR('board.remaining')}">${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length}</i></div>` +
+      `<div class="col ${dis ? 'dim' : ''}"><div class="cat ${c === WHO ? 'who' : ''}" style="--i:${c};--h:${hueOf(c)}"><span class="ic">${iconOf(c)}</span><span>${cn}</span><i class="rm${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length ? '' : ' z'}" title="${STR('board.remaining')}">${S.used[S.turn][c].slice(0, NR()).filter((x) => !x).length}</i></div>` +
       Array.from({ length: NR() }, (_, d) => d)
         .map((d) => {
           const u = S.used[S.turn][c][d] || (ch && c === S.cur.cat && d === S.cur.d);

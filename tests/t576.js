@@ -5,7 +5,8 @@
 // yet at that moment, so the copy found nothing and nothing ever tried again: the chip stayed a button with no
 // thumbnail and no magnifier for the rest of the question, even after the picture itself had finished loading.
 //
-// What this proves, at 320x568 where a picture question becomes a chip: with the picture deliberately held back past
+// What this proves, at 320x568 with two pictures, which is where a picture question still becomes a chip (9.86: one
+// picture is drawn at 96x72 there and the chip stands down): with the picture deliberately held back past
 // the draw, the chip is on screen with an empty thumbnail and no magnifier, and once the picture arrives the
 // thumbnail carries it (src set, drawn with a non-zero box), the word and the plain icon give way to it, the
 // magnifier appears, the chip stays 64x44, and no page error was raised.
@@ -59,7 +60,7 @@ const MEASURE=`(()=>{const q=document.querySelector("html[data-view='q'] .q.q2")
     const q=S.bank[S.turn][0][0];
     q.q='ما اسم المعلم اللي في الصورة؟';q.a='الجواب الصح';q.ex='';
     q.ch=['الاختيار الأول','الاختيار التاني','الاختيار التالت','الاختيار الرابع'];
-    q.imgs=['t/delay'];q.ialt=['صورة'];q.cat=0;q.d=1;
+    q.imgs=['t/delay','t/delay2'];q.ialt=['صورة','صورة'];q.cat=0;q.d=1;
     delete PIC.urls['t/delay'];
     window.__pend=[];window.__stub=0;
     window.picGet=function(id){window.__stub++;return new Promise(function(res){window.__pend.push(function(){res(${JSON.stringify(SVG)})})})};

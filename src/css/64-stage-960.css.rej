@@ -1,0 +1,11 @@
+diff a/src/css/64-stage-960.css b/src/css/64-stage-960.css	(rejected hunks)
+@@ -978,7 +978,6 @@ html.fq-lay[data-view='q'] .q.q2 > .qbody.qmore {
+    is صح, and one of the four was a red (the warm theme's #bd564e, matte's var(--fq-bad-2)). The accent is a slate that
+    means nothing else in the palette and cannot be read as an answer. Same specificity as the theme rules and later in
+    the cascade, so every theme gets it without editing a theme. */
+-html[data-theme] .ch > div:nth-child(n),
+-html:not([data-theme]) .ch > div:nth-child(n) {
+-  border-inline-start-color: #8ea0b3;
++html.fq-lay[data-view='q'] .q.q2 .ch > div:nth-child(n) {
++  border-inline-start-color: var(--fq-bar);
+ }

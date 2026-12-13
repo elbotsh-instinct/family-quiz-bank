@@ -70,7 +70,16 @@ process.on('uncaughtException',async(e)=>{console.log('FAIL uncaught at '+WHERE+
    const inside=tie.btns.every(x=>x.top>=0&&x.bot<=tie.vh&&x.left>=0&&x.right<=tie.vw);
    ok(w+'x'+h+' both tie buttons are fully on screen ('+tie.btns.map(x=>x.top+'..'+x.bot).join(' , ')+' in '+tie.vh+')',inside);
    // nothing may be scaled: the block's own transform and every ancestor's, read as drawn height over layout height
-   const sc=JSON.parse(await J(`(()=>{const o=document.querySelector('.over');const b=o.querySelector('.big');return JSON.stringify({tr:getComputedStyle(o).transform,k:b.offsetHeight?b.getBoundingClientRect().height/b.offsetHeight:1})})()`));
+   // 9.82: the tie title animates in from a small scale, and a read that lands inside that animation sees the start
+   // state (title drawn at 0.30) and calls the screen scaled. It failed about one attempt in three at 320x568 and not
+   // at the other sizes, which is what a timing read looks like. The ratio is polled until it settles, and only a
+   // title that never settles fails.
+   let sc={tr:'none',k:0};
+   for(let i=0;i<25;i++){
+     sc=JSON.parse(await J(`(()=>{const o=document.querySelector('.over');const b=o.querySelector('.big');return JSON.stringify({tr:getComputedStyle(o).transform,k:b.offsetHeight?b.getBoundingClientRect().height/b.offsetHeight:1})})()`));
+     if((sc.tr==='none'||sc.tr==='')&&sc.k>0.97)break;
+     await sl(80);
+   }
    ok(w+'x'+h+' the tie block is not scaled ('+sc.tr+', title drawn at '+sc.k.toFixed(2)+')',(sc.tr==='none'||sc.tr==='')&&sc.k>0.97);
    ok(w+'x'+h+' the tie buttons keep full size and the note is not empty ('+tie.btns.map(x=>(x.bot-x.top)).join(',')+')',tie.btns.every(x=>x.bot-x.top>=44)&&tie.note>0);
    const want=['rgb(224,138,106)','rgb(121,183,171)'];

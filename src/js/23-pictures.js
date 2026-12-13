@@ -151,6 +151,13 @@ function chipThumb() {
   try {
     const t = document.querySelector('.q.q2 .pictap .pthmb');
     if (!t || t.getAttribute('src')) return false;
+    // 9.86: only when the row is showing a thumbnail instead of the picture. With the row drawn full the chip would
+    // carry a second copy of the same url, and the board asked for 9 pictures twice: 186 requests for 24 pictures,
+    // which is a player's data. In the picthumb state the row's copy is the small one and the chip's is the way in.
+    const qq = document.querySelector('.q.q2');
+    const rowImg = qq ? qq.querySelector('img.pic') : null;
+    const rowShowsIt = !!rowImg && !qq.classList.contains('picthumb') && rowImg.getBoundingClientRect().width > 1;
+    if (rowShowsIt) return false;
     const p = document.querySelector('.q.q2 img.pic');
     if (p && p.src) { t.setAttribute('src', p.src); return true; }
   } catch (e) { diag('23-pictures.js:chipThumb', e); }
@@ -232,7 +239,7 @@ function picZoom(btn) {
 // a new inline handler as a new handler. The listener sits on the document, so a re-rendered board needs no
 // rewiring and a tap on the chip opens the picture exactly as the inline call did.
 document.addEventListener('click', (e) => {
-  const b = e.target && e.target.closest ? e.target.closest('.pictap') : null;
+  const b = e.target && e.target.closest ? e.target.closest('.pictap') || e.target.closest('.q.q2 .pics.one img.pic') : null;
   if (!b) return;
   e.preventDefault();
   picZoom(b);

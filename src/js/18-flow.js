@@ -120,7 +120,7 @@ function fTopics() {
     const dis = ready && BB.snap && !bankHas(c);
     const on = A.includes(c) && !dis;
     const cnt = ready ? (dis ? STR('flow.unavailable') : catCount(c) + STR('flow.questions_suffix')) : NR() * 1 + STR('flow.per_team_suffix');
-    return `<button type="button" class="ftc ${on ? 'on' : ''}" style="--h:${HUE[c % HUE.length]}" aria-pressed="${on}" ${dis || need ? 'disabled' : ''} onclick="fTog(${c})"><u>${on ? '✓' : ''}</u><span class="ic">${ICON[c] || ''}</span><b>${E(n)}</b><small>${cnt}</small></button>`;
+    return `<button type="button" class="ftc ${on ? 'on' : ''}" style="--h:${hueOf(c)}" aria-pressed="${on}" ${dis || need ? 'disabled' : ''} onclick="fTog(${c})"><u>${on ? '✓' : ''}</u><span class="ic">${iconOf(c)}</span><b>${E(n)}</b><small>${cnt}</small></button>`;
   }).join('');
   return {
     h: fHead(ready ? STR('flow.pick_topics') : STR('flow.your_topics'), "flowGo('mode')"),
@@ -669,6 +669,14 @@ function fitCard() {
         if (shEl)
           q.style.setProperty('--ansb', Math.round(window.innerHeight - bandTopEl.getBoundingClientRect().top + 8) + 'px');
         else q.style.removeProperty('--ansb');
+        // 9.86: the sheet is fixed above the footer band and reserves nothing, so on a card that does not scroll it is
+        // painted over what sits above the band. On a picture question that was the picture row: at 360x640 the sheet
+        // ran 435 to 500 over a row at 393 to 489, so 54 of the row's 96 px were behind the answer. The content now
+        // reserves the sheet's own height, and the room comes from the stem, which steps down on a picture card.
+        if (shEl) q.style.setProperty('--ansreserve', Math.round(shEl.getBoundingClientRect().height) + 'px');
+        else q.style.removeProperty('--ansreserve');
+        // 9.86: the band's air comes back the moment the card fits, whatever the rung above did on this pass.
+        if (q.scrollHeight - q.clientHeight <= 1) setBand(8);
         // 9.85: a long hint at rest was drawn under the footer. The hint box is capped at four lines and scrolls
         // inside itself, but on a card that still overflows the cap is too tall for the room above the band, so its
         // last lines sat behind «اظهر الإجابة»: 31.1 px at 320x568 and 32.0 at 915x412, measured at rest, and the
@@ -694,8 +702,11 @@ function fitCard() {
             if (cap >= hh) break;
             hb.style.maxHeight = cap + 'px';
           }
-          // the last rung: the band's air, and only when the card still overflows with the hint at its floor
-          if (q.scrollHeight - q.clientHeight > 1) setBand(0);
+          // the last rung: the band's air, and only when the card still overflows with the hint at its floor.
+          // 9.86: it gives back 2 px of the 8, not all 8. At 0 the lifeline row sat flush on the act row at rest
+          // and 3.3 px above it at the end of the scroll, under the 6 px floor the playtester holds, on a card that
+          // scrolls with no cue. 6 is the floor, so 6 is what the rung may spend.
+          if (q.scrollHeight - q.clientHeight > 1) setBand(6);
         }
       }
     }

@@ -117,6 +117,11 @@ html.fq-lay[data-view='q'] .q.q2.picthumb > .pics[class][class][class] {
   min-height: 0;
   height: 0;
 }
+/* 9.86: the revealed answer is a fixed sheet above the footer band; this reserves its height at the bottom of the
+   card's content, so the picture row gives it back instead of being painted over. */
+html.fq-lay[data-view='q'] .q.q2 > .pics {
+  margin-bottom: var(--ansreserve, 0px);
+}
 html.fq-lay[data-view='q'] .q.q2.picthumb > .pics.one {
   position: static;
   display: flex;
@@ -127,11 +132,14 @@ html.fq-lay[data-view='q'] .q.q2.picthumb > .pics.one {
 }
 html.fq-lay[data-view='q'] .q.q2.picthumb > .pics.one .pic {
   position: static;
-  width: 52px;
-  height: 39px;
+  /* 9.86: a question picture has to be readable, and 52x39 with cover drew a 39 px crop of it. contain draws the
+     whole picture, and the box is big enough that the drawn smaller side clears the 48 px floor at every phone size
+     the geometry test covers (96x72 draws a 3:2 flag at 96x64, a 4:3 photo at 96x72, and a 2:3 portrait at 48x72). */
+  width: 96px;
+  height: 72px;
   border-radius: 9px;
-  object-fit: cover;
-  opacity: 0.92;
+  object-fit: contain;
+  opacity: 0.96;
 }
 html.fq-lay[data-view='q'] .q.q2 .pictap {
   display: none;
@@ -232,16 +240,27 @@ html.fq-lay[data-view='q'] .q.q2 {
   /* 51-pictures.css sizes the picture box with the same selector plus :not(.picside); the [class] here is one
      more class-level of specificity so this rule wins without needing one */
   html.fq-lay[data-view='q'] .q.q2:not(.picside) > .pics.one[class][class] {
-    flex: 0 0 0;
-    min-height: 0;
-    height: 0;
-    flex-basis: 0;
+    flex: 0 0 auto;
+    min-height: 72px;
+    height: auto;
+    flex-basis: auto;
     padding: 0;
-    margin: 0;
-    overflow: hidden;
+    margin: 4px 0;
+    overflow: visible;
+  }
+  /* 9.86: with the picture drawn the chip is the same flag twice, a 96x72 row and a 64x44 chip under it, and two
+     copies of one picture read as a mistake. The row is the picture here and a tap on it opens the same larger
+     view, so the chip stands down. Two pictures still leave the row, so the chip stays for them. */
+  html.fq-lay[data-view='q'] .q.q2:not(.picside):has(> .pics.one) > .pictap {
+    display: none;
   }
   html.fq-lay[data-view='q'] .q.q2:not(.picside) > .pics.one[class][class] .pic {
-    display: none;
+    display: block;
+    width: auto;
+    height: 72px;
+    max-height: 72px;
+    max-width: 100%;
+    object-fit: contain;
   }
   /* 9.60: a question can carry two pictures, and at 915x412 the row they take is what pushed the lifeline row
      29 px into the answer bar. The picture is not a game function and a lifeline is, so at 635 px of stage and
@@ -1011,4 +1030,15 @@ html.fq-lay[data-view='q'] .q.q2:has(.pics) .text.qtext {
   border-radius: 14px;
   padding: 10px 12px;
   box-shadow: inset 0 0 0 1px rgba(227, 168, 87, 0.22);
+}
+
+/* 9.86: on a phone's stage the picture row is the question, so the stem steps DOWN here rather than up. 9.85 raised
+   it for the flag case, where a small picture is a clue under a question about it; on a short card the picture is
+   what the player is reading, and three lines of stem at the raised size is what pushed the picture row under the
+   answer sheet. The floor is untouched: the fit ladder still shrinks from here to 20 px when it must. */
+@media (max-height: 760px) {
+  html.fq-lay[data-view='q'] .q.q2:has(.pics) .text.qtext {
+    --qtext-fs: clamp(24px, 3.6vh, 34px);
+    padding: 6px 10px;
+  }
 }

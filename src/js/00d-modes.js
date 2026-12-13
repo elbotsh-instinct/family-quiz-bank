@@ -143,4 +143,23 @@
   }
 
   FQ.modes = { define, list, get, has, cur, render, afterRender, idle, live, busy, finished, publicState, award, bonus, state, finish, tick, keys };
+
+  // 9.86: the Millionaire mode registers itself, once, and only if its module is actually there. The module loads in
+  // 18c, after this shell, and the early shell still has to render the default board, so the registration is
+  // deferred to DOMContentLoaded. With no FQ.millionaire nothing is defined at all: the home screen, the release
+  // path and the live game are exactly as they were, which is what the lane asked for until its door, bank and save
+  // adapter are ready.
+  const regMl = () => {
+    try {
+      // 9.86: only when the mode's own ready() says its bank is there. The preview slice is not a playable mode yet,
+      // and registering it now put it in front of t543's mode contract, whose history-row promises a preview does not
+      // keep. Nothing of it is defined until the bank embed lands, so the live game is untouched.
+      const m = FQ.millionaire;
+      if (m && m.mode && typeof m.ready === 'function' && m.ready() && !has('ml')) define('ml', m.mode);
+    } catch (e) {
+      diag('00d-modes.js: millionaire registration', e);
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', regMl);
+  else setTimeout(regMl, 0);
 })();

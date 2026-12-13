@@ -180,10 +180,10 @@ function catSplash(c, d, cb) {
   try {
     const o = document.createElement('div');
     o.className = 'csp';
-    o.style.setProperty('--h', HUE[c]);
+    o.style.setProperty('--h', hueOf(c));
     o.innerHTML =
       '<div class="ci">' +
-      ICON[c] +
+      iconOf(c) +
       '</div><div class="cn">' +
       CATS[c] +
       '</div><div class="cd">' +

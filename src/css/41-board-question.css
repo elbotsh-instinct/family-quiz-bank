@@ -736,3 +736,56 @@ html[data-light] #app .over.res .final {
    1920x1080 the old clamp gave 80 px and the question alone took 504 px of the card, which is what pushed the
    fourth choice off the screen there.
 */
+
+/* THE WHOLE BOARD ON A PHONE, AND ON THE TABLET ON ITS SIDE (9.86).
+   Below 900 px wide the board becomes one row per topic (11-base.css), each row a chip and three tiles, and the
+   tiles carry a 52 px minimum. That is taller than the stage the header leaves: measured on the 9.85 tree at
+   390x640 with his seven topics the board ended 148 px below the fold (page scrolled 156 px) and with ten topics
+   381 px below it, with nothing on the screen saying a row was missing. At 360x740 it was 56 px. The board is a
+   grid of cells a player must see at once; a row under the edge is a row nobody picks.
+   What this does: the board takes exactly the room the header leaves (flex:1 1 0 with min-height:0, the same
+   mechanism that already makes it fit in landscape), its rows share that room (minmax(46px,1fr)), and when there
+   are more topics than fit at a tappable 46 px the board scrolls inside itself instead of pushing the page. 46 px
+   is the floor because a cell has to stay a cell: with ten topics at 390x640 every row keeps 46 px and the board
+   scrolls 130 px, and with seven every row gets 55 px and nothing scrolls.
+   Only the board view is touched (html[data-view='board']), so the question screen, its card and the 9.60-9.85
+   measurements in 64-stage-960.css are left exactly as they are. */
+@media (max-width: 900px) {
+  html[data-view='board'] #app .board.fq-board {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-rows: repeat(var(--nc, 7), minmax(46px, 1fr));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  html[data-view='board'] #app .board.fq-board .col {
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  html[data-view='board'] #app .board.fq-board .col .tile {
+    min-height: 0;
+  }
+}
+/* the chip is 86 px wide and a two-line name does not fit a 46 px row at the sizes 11-base.css gives it:
+   «معلومات عامة» drew its second line over the row below and «من أنا» was cut by the board's edge. On a short
+   screen the icon and the name are sized to the row they live in; a tall one (the tablet on its side, 820x1180)
+   keeps the larger chip it already had, because its rows are 126 px and nothing there is tight. */
+@media (max-width: 900px) and (max-height: 800px) {
+  html[data-view='board'] #app .board.fq-board .col .cat {
+    min-height: 0;
+    gap: 1px;
+    padding: 2px 3px;
+    font-size: 11.5px;
+    line-height: 1;
+    overflow: hidden;
+  }
+  html[data-view='board'] #app .board.fq-board .col .cat .ic {
+    font-size: 13px;
+  }
+  html[data-view='board'] #app .board.fq-board .col .cat > span:not(.ic) {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}

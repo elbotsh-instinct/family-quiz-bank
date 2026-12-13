@@ -38,9 +38,14 @@ process.on('uncaughtException',e=>{console.log('FAIL uncaught: '+e.message);proc
  ok('the action bar is above the confetti ('+cf.bar+' > '+cf.cf+')',!cf.none&&cf.bar>cf.cf);
 
  // 2. a dialog above a toast
+ // 9.81 moved the toast into the toolbar island (#ist) and .fx is only the fallback for screens without one, so this
+ // read a null .fx. The toast now lives inside the toolbar, and the rule that matters is the same one: an open dialog
+ // has to sit above every layer the toast can be drawn in, or a toast would paint over the words of the dialog.
  await J("ask('سؤال تجريبي','تمام',()=>{});toast('تنبيه');0");await sl(400);
- const md=JSON.parse(await J(`(()=>{const m=document.getElementById('md');const f=document.querySelector('.fx');if(!m||!f)return JSON.stringify({none:1});
-  return JSON.stringify({md:+getComputedStyle(m).zIndex||0,fx:+getComputedStyle(f).zIndex||0})})()`));
- ok('a dialog is above a toast ('+md.md+' > '+md.fx+')',!md.none&&md.md>md.fx);
+ const md=JSON.parse(await J(`(()=>{const m=document.getElementById('md');const f=document.getElementById('ist');
+  if(!m||!f)return JSON.stringify({none:1});
+  const z=(e)=>{let n=0,x=e;while(x&&x!==document.documentElement){const v=+getComputedStyle(x).zIndex;if(!isNaN(v)&&v>n)n=v;x=x.parentElement}return n};
+  return JSON.stringify({md:z(m),fx:z(f),inBar:!!f.closest('.tb')})})()`));
+ ok('a dialog is above a toast ('+md.md+' > '+md.fx+', toast in the toolbar '+md.inBar+')',!md.none&&md.md>md.fx&&md.inBar);
  ok('no page errors',await J("(window.__e||'')===''"));
  b.close();console.log(fails?'FAILED '+fails:'LAYERS ALL PASSED (page md5 '+PAGE_MD5+')');process.exit(fails?1:0)})().catch(e=>{console.log('FAIL t569 crashed: '+((e&&e.message)||e));process.exit(1)});

@@ -12,7 +12,16 @@ const net=require('net');
 const freePort=()=>new Promise(res=>{const s=net.createServer();s.unref();s.on('error',()=>res(0));
  s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p))})});
 const PROFILES=[];
-process.on('exit',()=>{for(const q of PROFILES){try{fs.rmSync(q,{recursive:true,force:true})}catch(e){}}});
+// 9.87: every browser this process starts is registered here, and the process reaps all of them however it ends.
+// Why: a test that throws between launch and close left its browser running, the next test inherited a loaded box,
+// and the failure it produced looked like a page defect. Four tests did that in the 9.86 pass (t501, t548, t586,
+// t596) and every one of them passed alone. Teardown is now a property of the harness, not of each test's last line.
+const LIVE=[];
+const reap=()=>{for(const c of LIVE){try{process.kill(-c.pid,'SIGKILL')}catch(e){}try{c.kill('SIGKILL')}catch(e){}}LIVE.length=0;};
+const forget=c=>{const i=LIVE.indexOf(c);if(i>=0)LIVE.splice(i,1)};
+process.on('exit',()=>{reap();for(const q of PROFILES){try{fs.rmSync(q,{recursive:true,force:true})}catch(e){}}});
+for(const sig of ['SIGINT','SIGTERM','SIGHUP'])process.on(sig,()=>{reap();process.exit(130)});
+process.on('uncaughtException',(e)=>{reap();console.error((e&&e.stack)||e);process.exit(1)});
 exports.launch=async function(w,h,file,mobile){
  let port=await freePort();
  if(!port) port=9300+Math.floor(Math.random()*500);
@@ -27,6 +36,7 @@ exports.launch=async function(w,h,file,mobile){
   // 9.72: detached puts the browser in its own process group, so close() can kill the whole tree with one signal and
  // no chrome child is left behind to become a zombie.
  const ch=spawn(CHROME,['--headless=new','--no-sandbox','--disable-gpu','--remote-debugging-port='+port,'--user-data-dir='+prof,'about:blank'],{stdio:'ignore',detached:true});
+ LIVE.push(ch);
  let j;for(let i=0;i<50;i++){try{j=await (await fetch(`http://127.0.0.1:${port}/json`)).json();if(j.find(x=>x.type==='page'))break}catch(e){}await new Promise(r=>setTimeout(r,200))}
  const ws=new WebSocket(j.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
  let id=0;const pend={};ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id]}};
@@ -85,6 +95,7 @@ await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});
    try{process.kill(-ch.pid,'SIGKILL')}catch(e){}
    try{fs.rmSync(prof,{recursive:true,force:true,maxRetries:5,retryDelay:100})}catch(e){}
    const k=PROFILES.indexOf(prof);if(k>=0)PROFILES.splice(k,1)
+   forget(ch)
  }}
 }
 
@@ -101,6 +112,7 @@ exports.launchBrowser = async function(){
   const prof=fs.mkdtempSync(path.join(os.tmpdir(),'fq-chrome-'));
   PROFILES.push(prof);
   const ch=spawn(CHROME,['--headless=new','--no-sandbox','--disable-gpu','--remote-debugging-port='+port,'--user-data-dir='+prof,'about:blank'],{stdio:'ignore',detached:true});
+ LIVE.push(ch);
   let ver;
   for(let i=0;i<50;i++){try{ver=await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();if(ver&&ver.webSocketDebuggerUrl)break}catch(e){}await new Promise(r=>setTimeout(r,200))}
   if(!ver||!ver.webSocketDebuggerUrl) throw new Error('the browser never came up on port '+port);
@@ -142,6 +154,7 @@ exports.launchBrowser = async function(){
       try{process.kill(-ch.pid,'SIGKILL')}catch(e){}
       try{fs.rmSync(prof,{recursive:true,force:true,maxRetries:5,retryDelay:100})}catch(e){}
       const k=PROFILES.indexOf(prof);if(k>=0)PROFILES.splice(k,1)
+      forget(ch)
     }
   };
 };

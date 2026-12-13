@@ -273,7 +273,11 @@ const mk=(pic,plain,short,hint)=>`(()=>{
     const okFit=m=>m.clipDeep<=1||(m.qfs>=20&&m.vis===4);
     ok(sz+'nothing is clipped inside the card unless it scrolls at the type floor (Q '+qm.clipDeep+' '+qm.clipWho+', P '+pm.clipDeep+' '+pm.clipWho+', C '+cm.clipDeep+' '+cm.clipWho+')',[qm,pm,cm].every(okFit));
     ok(sz+'no scroll on the question card, or a scroll with the type at the floor and every choice visible (Q '+qm.scroll+', P '+pm.scroll+', C '+cm.scroll+')',[qm,pm,cm].every(m=>m.scroll===0||(m.qfs>=20&&m.vis===4)));
-    ok(sz+'picture at least 120 px wide with four choices, or behind a tap (P '+pm.picW+'x'+pm.picH+', tap '+pm.tapOK+')',pm.picW>=120||pm.tapOK);
+    // 9.86: on a short stage the picture is drawn now rather than moved behind a tap, so the size that matters there
+    // is the 96x72 a picture question is promised, not the 120 px floor that belongs to a screen with room. Behind a
+    // tap is still the answer where the row cannot draw at all, which is why the second branch stays.
+    const needPic=H<=635?{w:96,h:72}:{w:120,h:1};
+    ok(sz+'the picture is drawn at least '+needPic.w+'x'+needPic.h+' with four choices, or behind a tap (P '+pm.picW+'x'+pm.picH+', tap '+pm.tapOK+')',(pm.picW>=needPic.w&&pm.picH>=needPic.h)||pm.tapOK);
     // 9.66: when the who label has to cut, it says so. The label wraps to two lines and clamps there, and a clamp
     // whose text-overflow is clip cuts the second line mid word with no marker, so a name longer than two lines read
     // as a name that simply ended. This asserts the marker is available and that the label really is at its clamp
