@@ -63,6 +63,11 @@ if [ -f "$PIN" ] && [ -f "$PINSHA" ]; then
   a=$(sha256sum "$PIN" | cut -d' ' -f1); b=$(head -1 "$PINSHA" | tr -d '[:space:]')
   [ "$a" = "$b" ] && ok "bank pin: snapshot sha256 ${a:0:12} matches tests/fixtures/bank-pinned.sha256" || bad "bank pin: snapshot sha256 $a does not match the recorded $b (the pin was edited without saying so)"
 else bad "bank pin: tests/fixtures/bank-pinned.json or its .sha256 is missing"; fi
+# 0b2 the bank in three places: bank.json (what the live app fetches and the release build embeds), the page's own
+# embedded block (what a device with no network plays) and the pinned fixture (what every browser test plays) are
+# three copies of one fact and nothing else compares them. On 2026-12-13 a page built from a newer bank went green
+# against an older one and nothing said so. banktriple.py prints all three on failure, so the odd one is visible.
+t=$(python3 banktriple.py 2>&1); if [ $? -eq 0 ]; then ok "bank triple: $(echo "$t" | tail -1)"; else bad "bank triple"; echo "$t"; fi
 python3 - "$BANK" <<'PYB' || F=1
 import json,re,sys,urllib.request,hashlib,os
 path=sys.argv[1]
