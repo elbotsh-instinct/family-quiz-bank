@@ -857,3 +857,22 @@ html[data-light] .q.q2 .box.hintbox .hintfade {
 html[data-view='q'] .q.q2 .box.hintbox:not(.hmore) .hintfade {
   display: none;
 }
+
+/* 9.87: the top edge fades only when the box is scrolled away from its start, so a hint reads as scrollable in both
+   directions instead of as a box that clips its first line. Same gradient as the bottom cue, of the panel's own
+   colour, drawn inside the panel. */
+html[data-view='q'] .q.q2 .box.hintbox .hintfade.htop {
+  position: sticky;
+  top: 0;
+  bottom: auto;
+  margin-top: 0;
+  margin-bottom: -1.2em;
+  display: none;
+  background: linear-gradient(to top, rgba(36, 56, 46, 0), #24382e 85%);
+}
+html[data-view='q'] .q.q2 .box.hintbox.hscroll .hintfade.htop {
+  display: block;
+}
+html[data-light] .q.q2 .box.hintbox .hintfade.htop {
+  background: linear-gradient(to top, rgba(226, 242, 232, 0), #e2f2e8 85%);
+}

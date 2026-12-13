@@ -105,7 +105,7 @@ function qView() {
         ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div><div class="chcnt"></div>`
         : '<div class="box">' + STR('board.read_choices') + '</div>';
     if (c.hint && !c.hintShut)
-      h += `<div class="box hintbox" tabindex="0">${E(q.hint || STR('board.give_hint'))}<i class="hintfade" aria-hidden="true"></i></div>`;
+      h += `<div class="box hintbox" tabindex="0"><i class="hintfade htop" aria-hidden="true"></i>${E(q.hint || STR('board.give_hint'))}<i class="hintfade" aria-hidden="true"></i></div>`;
   }
   h += ch
     ? ''
@@ -443,6 +443,8 @@ function hintDock() {
           const lh = parseFloat(getComputedStyle(hbSnap).lineHeight) || 20;
           const s2 = Math.round(hbSnap.scrollTop / lh) * lh;
           if (Math.abs(s2 - hbSnap.scrollTop) > 0.5) hbSnap.scrollTop = s2;
+          // the top edge fades only when there is text above it, so the box reads as scrollable both ways
+          hbSnap.classList.toggle('hscroll', hbSnap.scrollTop > 1);
         }, { passive: true });
       }
       const qS = document.querySelector('html[data-view="q"] .q.q2');
