@@ -21,6 +21,12 @@
      With auto the image is ten card-widths wide and exactly one card-width tall, so each cell stays SQUARE like the
      source cell (128 px of 1280 x 128), and the bottom fifth of the card is the dark floor. */
   background-size: 1000% auto;
+  /* 9.90: THE ART BOX KEEPS ITS OWN 4:5, so the crop factor is one number at every width. The base rule sets
+     aspect-ratio 4/5, but the card is a grid and a grid item stretches to its row by default, so the box took the
+     row's height instead: the same cell then covered 0.583 of the box at 320, 0.646 at 344, 0.685 at 360 and 0.810 at
+     412. align-self: start keeps the declared ratio and the cell covers the same share at every width. */
+  align-self: start;
+  width: 100%;
 }
 /* The atlas is the studio's; in the picker the sheet is the only face, so a character whose atlas happens to be
    loaded does not appear twice or at a different size from its neighbours. */
