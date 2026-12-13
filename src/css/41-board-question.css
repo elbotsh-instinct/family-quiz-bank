@@ -789,3 +789,71 @@ html[data-light] #app .over.res .final {
     overflow: hidden;
   }
 }
+
+/* 9.87: the open hint is a fixed panel above the footer band, the same kind of object as the answer sheet, not the
+   last item in the card's scrolling flow. In the flow its top could sit under the footer's top (3.1 px of band at
+   320x568, 0 at 915x412, and below the card entirely at 1056x660 with the choices row open) and no height cap can
+   lift a box whose top is already under the footer. Anchored to the bottom it cannot be pushed under the footer at
+   any viewport: --hintb is the distance from the screen's bottom edge to the topmost footer row (or to the answer
+   sheet's top when the sheet is showing), so the panel is always 8 px clear of whatever is below it. It is sized to
+   its own content, capped at four lines by 64-stage-960.css and scrolling inside itself past that, and being out of
+   the flow it no longer makes the card overflow. */
+html[data-view='q'] .q.q2 .box.hintbox {
+  position: fixed;
+  /* The panel is content-box on purpose (64-stage-960.css caps it in line units), so a width or a max-width here is the
+     CONTENT width and the padding is added on top of it. The box is centred with auto margins and its content is
+     capped at the wanted width minus the padding, which is what keeps the text inside the panel's own edge. */
+  left: 0;
+  right: 0;
+  top: var(--hinttop, 0px);
+  bottom: auto;
+  margin: 0 auto;
+  max-width: calc(min(92vw, 760px) - 56px);
+  padding: 12px 16px;
+  padding-inline-end: 40px;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  z-index: 28;
+  border: 1px solid #7fbf9a44;
+  border-radius: var(--r2);
+  background: #24382e;
+  backdrop-filter: none;
+  box-shadow: 0 -6px 16px var(--fq-k55);
+  animation: sheetup 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-light] .q.q2 .box.hintbox {
+  background: #e2f2e8;
+  color: #1f3a2b;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-view='q'] .q.q2 .box.hintbox {
+    animation: none;
+  }
+}
+
+/* 9.87: the "there is more below" cue is a gradient of the panel's OWN colour drawn over the scrolling text, not a mask
+   on the box. A mask makes the last band of the panel see-through, and the page underneath shows in it: at 390x844 the
+   option labels «أبو الهول» and a «ج» were readable inside the faded strip, and at 320x568 the reveal button's own
+   «اظهر الإجابة» was. The panel stays solid and opaque everywhere; this only paints its colour over its own text. The
+   owner's 1lh mask is switched off with [class][class] because 64-stage-960.css loads after this file and wins on an
+   equal selector. The cue is hidden the moment the box is scrolled to its end, which is when the owner's hintMore()
+   drops the hmore class, so the last line is never covered. */
+html[data-view='q'] .q.q2 .box.hintbox[class][class][class] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+html[data-view='q'] .q.q2 .box.hintbox .hintfade {
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 1.2em;
+  margin-top: -1.2em;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(36, 56, 46, 0), #24382e 85%);
+}
+html[data-light] .q.q2 .box.hintbox .hintfade {
+  background: linear-gradient(to bottom, rgba(226, 242, 232, 0), #e2f2e8 85%);
+}
+html[data-view='q'] .q.q2 .box.hintbox:not(.hmore) .hintfade {
+  display: none;
+}

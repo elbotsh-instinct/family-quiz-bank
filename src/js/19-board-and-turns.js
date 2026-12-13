@@ -104,7 +104,8 @@ function qView() {
       h += q.ch.length
         ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div><div class="chcnt"></div>`
         : '<div class="box">' + STR('board.read_choices') + '</div>';
-    if (c.hint) h += `<div class="box hintbox" tabindex="0">${E(q.hint || STR('board.give_hint'))}</div>`;
+    if (c.hint && !c.hintShut)
+      h += `<div class="box hintbox" tabindex="0">${E(q.hint || STR('board.give_hint'))}<i class="hintfade" aria-hidden="true"></i></div>`;
   }
   h += ch
     ? ''
@@ -140,13 +141,16 @@ function qView() {
       (who || !!q.ty
         ? ''
         : LK(
-            l.hint < 1 || c.hint,
-            'askLf(1)',
+            // 9.87: once the hint is bought the button stops being a lifeline and becomes a toggle for text the player
+            // has already paid for. The points stay deducted and the counter stays at 0; only the panel's visibility
+            // changes, so the player can look at the four options and the hint in turn.
+            c.hint ? false : l.hint < 1,
+            c.hint ? 'hintToggle()' : 'askLf(1)',
             I2,
             STR('lf.hint'),
             STR('board.lf.hint_sub'),
             l.hint,
-            c.hint ? 'act' : l.hint < 1 ? 'off' : 'on',
+            c.hint ? (c.hintShut ? 'on' : 'act') : l.hint < 1 ? 'off' : 'on',
           )) +
       LK(
         !canChange(),
@@ -303,7 +307,7 @@ function qScrollCue() {
   // 9.63: measured with qOver, the honest overflow. scrollHeight - clientHeight reports 8 px on a card that fits,
   // because the sticky action row inflates scrollHeight, and this cue is what tells a player to scroll: an arrow
   // with nothing below it is a wrong instruction.
-  const upd = () => q.classList.toggle('qmore', qOver(q) - q.scrollTop > 6);
+  const upd = () => q.classList.toggle('qmore', qOver(q) - q.scrollTop > 0);
   if (!q.__cue) {
     q.__cue = 1;
     q.addEventListener('scroll', upd, { passive: true });
@@ -312,6 +316,161 @@ function qScrollCue() {
   requestAnimationFrame(upd);
   setTimeout(upd, 600);
 }
+// 9.87: THE BOTTOM STACK OF THE CARD IS ORDERED. fitCard() measures the card, and two things can still end up
+// under the three pinned footer rows after it has finished:
+//   1. the revealed answer sheet. 9.86 reserves its height with --ansreserve, and the shared css applies that to the
+//      picture row, which sits ABOVE the hint: the reserve pushes the hint down into the footer and leaves nothing
+//      reserved under the hint, so the sheet then lands on the hint itself (45 px of it at 320x568). The zone is
+//      placed here at the END of the content instead, which is where the sheet actually paints.
+//   2. the hint box. Its cap is written in px by the ladder in 18-flow.js, but .hintbox is content-box on purpose,
+//      so the cap counts the content and the box still draws its 14 px of padding below it: at 320x568 the box
+//      ended 9 px under the reveal button, at 360 and 390 it ended 27 px under it. This pass shrinks the box until
+//      its bottom edge is above the footer band, never below one line.
+// 9.87: the open hint is a fixed panel above the footer band (41-board-question.css), the same kind of object as the
+// answer sheet. All this pass does is measure the band the panel has to clear and hand it to CSS as --hintb; the
+// panel is out of the card's flow, so nothing about the card's overflow can carry it out of the band.
+// 9.87: the hint panel stays for the whole question - the lifeline is one shot and the button disables - and while it
+// is open it covers the option plates at every size (at 320x568 the panel runs 310-417 over a plate at 373-427, and
+// elementFromPoint at the plate's centre returns the panel, so the plate cannot be tapped). A hint you cannot dismiss
+// would leave the player unable to answer, which is worse than a hint they cannot see. The panel therefore carries a
+// close button; closing it keeps c.hint (the points are already spent and the suffix already shows) and only stops
+// the panel being drawn, and the next question starts with a fresh cur, so it comes back when the hint is bought again.
+function hintShut() {
+  if (!S.cur) return;
+  S.cur.hintShut = 1;
+  render();
+}
+function hintToggle() {
+  if (!S.cur || !S.cur.hint) return;
+  if (S.cur.hintShut) delete S.cur.hintShut;
+  else S.cur.hintShut = 1;
+  render();
+}
+function hintDock() {
+  const q = document.querySelector('html[data-view="q"] .q.q2');
+  if (!q) return;
+  const hb = q.querySelector('.box.hintbox');
+  if (!hb || !hb.offsetHeight) {
+    q.style.removeProperty('--hinttop');
+    return;
+  }
+  // LAYOUT SPACE, NOT DRAWN GEOMETRY. getBoundingClientRect reports the drawn box, so an in-flight transform moves it:
+  // the rows ride the card's rise animation and sat 29 px low at fit time, which put the panel 29 px low with them and
+  // cut the tops off «اظهر الإجابة» while every clearance number said it cleared. offsetTop and offsetHeight are layout
+  // values and a transform never changes either, and the panel is now an absolutely positioned child of the same card,
+  // so the panel and the rows are in one coordinate system and the card's rise carries both together. A separation is
+  // then not something to fix; it cannot happen.
+  // The band is read with getBoundingClientRect, and the only thing that makes that safe is WHEN this runs: the fit
+  // calls it early, the card's own animationend and transitionend call it again once nothing is moving, and the late
+  // timers cover a band that settles without an event. Each route alone has one flaw - the rect is only valid at
+  // settle, an offsetTop sum is only valid if the containing-block assumption holds - and together the event supplies
+  // the moment and the rect supplies the coordinate.
+  let top = Infinity;
+  ['button.ans2', '.btns.ansrow', '.lfp', '.btns.act', '.lfk'].forEach(function (sel) {
+    Array.prototype.forEach.call(q.querySelectorAll(sel), function (el) {
+      if (!el.offsetHeight) return;
+      const t = el.getBoundingClientRect().top;
+      if (t < top) top = t;
+    });
+  });
+  const sh = q.querySelector('.box.answer.rev');
+  if (sh && sh.offsetHeight) {
+    const ansb = parseFloat(getComputedStyle(q).getPropertyValue('--ansb')) || 0;
+    top = Math.min(top, window.innerHeight - ansb - sh.offsetHeight);
+  }
+  if (top === Infinity) {
+    q.style.removeProperty('--hinttop');
+    return;
+  }
+  q.style.setProperty('--hinttop', Math.round(top - hb.offsetHeight - 12) + 'px');
+  hb.style.padding = '12px 16px';
+  hb.style.paddingInlineEnd = '40px';
+  hb.style.maxWidth = 'calc(min(92vw, 760px) - 56px)';
+  // THE RESERVE, and it is the panel's own height, not a constant: the panel is out of the card's flow, so the ladder
+  // fits a card that is shorter than what the player sees, and on the re-open it decides no rung is needed where the
+  // first open had decided qc. Reserving the panel's real height at the end of the content - the same mechanism the
+  // answer sheet uses with --ansreserve - puts the same content in front of the ladder in both opens, so it takes the
+  // same decision and the two settle into one layout. The reserve is written on the last content child, which is where
+  // the panel actually paints, and restored to nothing when the panel is closed.
+  const rows = '.btns.ansrow,.lfp,.btns.act';
+  const kids = Array.prototype.slice.call(q.children).filter(function (e) {
+    return e.offsetHeight && !e.matches(rows) && e !== hb;
+  });
+  const tail = kids[kids.length - 1];
+  if (q.__fqTail && q.__fqTail !== tail) {
+    q.__fqTail.style.marginBottom = q.__fqTailPrev || '';
+    q.__fqTail = null;
+  }
+  if (tail) {
+    if (q.__fqTail !== tail) {
+      q.__fqTail = tail;
+      q.__fqTailPrev = tail.style.marginBottom || '';
+    }
+    tail.style.marginBottom = Math.round(hb.offsetHeight) + 'px';
+  }
+}
+(function () {
+  if (typeof fitCard !== 'function' || fitCard.__fqCueWrapped) return;
+  const fit = fitCard;
+  window.__fqFit0 = fit;
+  fitCard = function () {
+    const r = fit.apply(this, arguments);
+    try {
+      hintDock();
+      // THE TWO OPENS MUST SETTLE INTO THE SAME LAYOUT, and they did not: the first open's card carried the ladder's
+      // rung classes qc, picthumb and cardscroll, and every render after it carried none of them - the choices row is
+      // in the DOM in both (four plates), so the missing thing was the ladder's own classes, not the row. With qc the
+      // reveal button is 35.4 px tall and the band is 101; without it the button is 52 and the band is 124, which is
+      // the whole 135 px gap between the first open and the re-open at 390x844. A rung class is added when the card
+      // needs it and never taken off, so a later render inherits the first render's decision. The settle below starts
+      // from a clean slate - the three rung classes cleared, the ladder asked again - so both opens are fitted from
+      // the same state and can only agree.
+      const qS = document.querySelector('html[data-view="q"] .q.q2');
+      const hbS = qS && qS.querySelector('.box.hintbox');
+      if (qS && hbS && !hbS.__fqSettle) {
+        hbS.__fqSettle = 1;
+        const settle = function () {
+          try {
+            qS.classList.remove('qc', 'picthumb', 'cardscroll');
+            if (typeof window.__fqFit0 === 'function') window.__fqFit0();
+          } catch (e) { diag('19-board-and-turns.js:refit', e); }
+          try { hintDock(); } catch (e) {}
+        };
+        requestAnimationFrame(function () { requestAnimationFrame(settle); });
+        setTimeout(settle, 120);
+        setTimeout(settle, 600);
+      }
+      // The fit converges after this pass: the ladder's band air is written again on a later frame, and at 320x568 the
+      // reveal button moved 24 px between the number the dock measured and the pixels 900 ms later. A dock computed
+      // once per fit is therefore computed against a layout that no longer exists by the time the player sees it, which
+      // is how the panel ended up over the top of «اظهر الإجابة» while its own numbers said it cleared it. The cue in
+      // this same file already re-checks itself on a timer for the same reason.
+      requestAnimationFrame(hintDock);
+      setTimeout(hintDock, 250);
+      setTimeout(hintDock, 800);
+      setTimeout(hintDock, 1500);
+      // At 320x568 the band is still moving at 1.5 s: the reveal row sat at 428.9 until between 1.5 and 2.2 s and then
+      // moved to 399.9, which is a late re-fit, not the card's entrance animation. The event handlers cover the
+      // animation; these two cover the late pass.
+      setTimeout(hintDock, 2500);
+      setTimeout(hintDock, 4000);
+      // The card itself rises into place (0.5 s, 0.12 s delay, fill both), so its drawn top at fit time is not where it
+      // settles: at 320x568 the reveal row's settled top is 399.9 against 428.9 while the rise runs, and a panel placed
+      // from the earlier position ended 20 px inside the row. The end of that animation is an event, not a guess, so the
+      // dock runs when it ends and again when any transition on the card ends.
+      const q2 = document.querySelector('html[data-view="q"] .q.q2');
+      if (q2 && !q2.__fqDockEv) {
+        q2.__fqDockEv = 1;
+        q2.addEventListener('animationend', function () { try { hintDock(); } catch (e) {} });
+        q2.addEventListener('transitionend', function () { try { hintDock(); } catch (e) {} });
+      }
+    } catch (e) { diag('19-board-and-turns.js:hintDock', e); }
+    try {
+      qScrollCue();
+    } catch (e) { diag('19-board-and-turns.js:fitCue', e); }
+  };
+  fitCard.__fqCueWrapped = 1;
+})();
 let flowKeep = null;
 function render() {
   const a = document.getElementById('app');
