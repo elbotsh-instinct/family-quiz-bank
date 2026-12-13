@@ -1,0 +1,134 @@
+name: sync-source
+
+# Applies an uploaded source archive (zip or tar.gz) over the tree, proves it rebuilds what the live site is
+# serving, and only then commits. The upload page renames uploads to "<n>-<name>", so the
+# archive arrives at the repo root as e.g. 1-src-987.zip.
+#
+# Safety properties, in the order they matter:
+#   1. permissions are contents: write and nothing else - no packages, no pages, no actions;
+#   2. the unpack and the proofs are separate steps from the commit. If anything fails, the job
+#      stops before the commit step, so nothing reaches main; the runner's tree is discarded;
+#   3. the archive is deleted inside the same commit that brings the source in (rm before
+#      git add -A). If the sync fails, the zip is still on main from the upload - it is the
+#      source archive, harmless, and a second dispatch removes it;
+#   4. the commit is refused unless the tree rebuilds the live page exactly: index.html against
+#      the live page (or an override), and version.json and sw.js against what the site serves,
+#      which is the only way to catch a stale minversion.txt, the service worker's BUILD and the
+#      cache name - none of which appear in index.html.
+on:
+  workflow_dispatch:
+    inputs:
+      archive:
+        description: name of the uploaded archive at the repo root, zip or tar.gz (e.g. 1-fq-src-v982-9.87.tar.gz)
+        required: true
+      expect_md5:
+        description: optional override - md5 the built index.html must have; blank means "the md5 of the live page"
+        required: false
+        default: ""
+      message:
+        description: commit message
+        required: false
+        default: sync the source that builds the live page
+
+permissions:
+  contents: write
+
+env:
+  SITE: https://elbotsh-instinct.github.io/family-quiz-bank
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: check the archive before it is unpacked
+        env:
+          ZIP: ${{ inputs.archive }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "$ZIP" ]; then echo "no such archive in the tree: $ZIP"; exit 1; fi
+          echo "archive $ZIP is $(wc -c < "$ZIP") bytes, sha256 $(sha256sum "$ZIP" | cut -d' ' -f1)"
+          # sniff the format rather than trust the name: uploaded files get a hash inserted into
+          # their name (fq-src-9.87.tar-6e01b3df.gz), so an extension match is not reliable
+          if unzip -Z1 "$ZIP" >/dev/null 2>&1; then KIND=zip
+          elif tar -tzf "$ZIP" >/dev/null 2>&1; then KIND=tar
+          else echo "REFUSING: $ZIP is neither a readable zip nor a gzipped tarball"; exit 1
+          fi
+          echo "format: $KIND"
+          # list once into a file: piping into `grep -q` under `pipefail` reports the lister's
+          # SIGPIPE as a failure, which would refuse every good archive
+          if [ "$KIND" = zip ]; then unzip -Z1 "$ZIP" > /tmp/archive-list.txt; else tar -tzf "$ZIP" > /tmp/archive-list.txt; fi
+          echo "top-level entries:"
+          awk -F/ '{print $1}' /tmp/archive-list.txt | sort -u | sed -n '1,10p'
+          # the archive must be rooted at the repo root, not at a wrapper directory
+          if ! grep -q '^src/' /tmp/archive-list.txt; then
+            echo "REFUSING: the archive has no src/ at its top level, so it would unpack into a subdirectory"
+            exit 1
+          fi
+
+      - name: unpack over the tree
+        env:
+          ZIP: ${{ inputs.archive }}
+        run: |
+          set -euo pipefail
+          if unzip -Z1 "$ZIP" >/dev/null 2>&1; then unzip -o -q "$ZIP" -d .
+          else tar -xzf "$ZIP" -C .
+          fi
+          rm -f "$ZIP"
+          echo "changed files: $(git status --porcelain | wc -l)"
+          git status --porcelain | sed -n '1,40p'
+
+      - name: prove the tree rebuilds the live page
+        env:
+          OVERRIDE: ${{ inputs.expect_md5 }}
+        run: |
+          set -euo pipefail
+          cb="${GITHUB_RUN_ID:-0}"
+          curl -s -o /tmp/live-index.html "$SITE/index.html?cb=$cb"
+          live=$(md5sum /tmp/live-index.html | cut -d' ' -f1)
+          expect="${OVERRIDE:-$live}"
+          if [ -n "$OVERRIDE" ]; then
+            echo "override md5 $expect, live page md5 $live"
+          else
+            echo "no override given, expecting the live page: $live"
+          fi
+          rm -rf /tmp/dist-check
+          python3 build.py --bank bank.json --out /tmp/dist-check --no-root
+          got=$(md5sum /tmp/dist-check/index.html | cut -d' ' -f1)
+          echo "built index.html md5 $got"
+          if [ "$got" != "$expect" ]; then
+            echo "REFUSING TO COMMIT: the tree does not rebuild the expected page"
+            exit 1
+          fi
+          echo "the tree rebuilds the expected page"
+
+      - name: the companions must match what the site serves
+        run: |
+          set -euo pipefail
+          cb="${GITHUB_RUN_ID:-0}"
+          bad=0
+          for f in version.json sw.js; do
+            curl -s -o "/tmp/live-$f" "$SITE/$f?cb=$cb"
+            built=$(md5sum "/tmp/dist-check/$f" | cut -d' ' -f1)
+            live=$(md5sum "/tmp/live-$f" | cut -d' ' -f1)
+            echo "$f built $built, live $live"
+            [ "$built" = "$live" ] || { echo "REFUSING TO COMMIT: $f differs from what the site serves"; bad=1; }
+          done
+          exit $bad
+
+      - name: commit
+        env:
+          MSG: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          git config user.name "elbotsh-instinct"
+          git config user.email "elbotshsinstinct@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "$MSG"
+          git push
+          echo "HEAD now $(git rev-parse HEAD)"
