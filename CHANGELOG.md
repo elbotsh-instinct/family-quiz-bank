@@ -42,6 +42,27 @@ belong to Millionaire mode:
 Both were proved pre-existing the same way - identical test md5 and identical failures on the older tree - so neither
 was introduced here. The rest of the gate is green: 77 of 79 names, all run fresh on these bytes.
 
+### Content pack
+The v493 content pack is published as `content-v493.zip` (3,767,594 B, sha256
+`791b7e48c3cdee9d779851bd2d9515d0a0eff573b022479fee9494c6001c2810`), with `content.json` pointing at it, so the app
+and the page play the same bank. The rule for the future: a bank change bumps `APP_BUILD` in the same commit, because
+`bank.json` is fetched as `bank.json?v=APP_BUILD` and that number is the only thing that separates a new bank from the
+edge's cached copy.
+
+### Source
+The source tree that produced this page is preserved on branch `fq-9.95-gated-02405fd4` as a git bundle
+(`fq-9.95-02405fd4-dc6a7957.bundle`, 3,274,489 B, sha256
+`dd4706002581ebb9ca544f0746c8c6bd6cddfc307b6086fbdc4842e0baa9c0ce`), because the 9.93 to 9.95 sources were never
+committed. The bundle carries one root commit, `029a6c1d`, whose tree builds this page exactly (index.html
+4,120,679 B, md5 `02405fd488461061fc06dbc2f0b04cdf`); recover it by downloading the file and running
+`git fetch <the bundle>`.
+
+Two things whoever reconciles this should know. The bundle's commit and this repository's history are unrelated -
+no common ancestor - so a merge needs `--allow-unrelated-histories` and would mean deciding, path by path, which
+side wins for every shared file: the tree is 251 files, and `main` currently builds 9.92 while this tree builds the
+page that is live. And a branch you can clone and build does not exist yet: putting the tree itself on a branch
+needs either push credentials or a workflow on `main`, and that is the next thing this repository needs.
+
 ## [9.78] - 2026-12-08 (build 978)
 
 ### Fixed
