@@ -853,7 +853,11 @@ function fitCardPass(q) {
         if (frac <= 0.02 || botBound - cb < frac) return;
         q.style.minHeight = Math.ceil(q.getBoundingClientRect().height + frac) + 'px';
       };
-      const picsRow = q.querySelector('.pics.one');
+      // 9.95 build 1002: any picture row, not only the single one. A question with two pictures (صور وكلمة) skipped
+      // this branch, took qshort, and the card shrank to its content: the media row, which flexes from a basis of 0,
+      // fell to its 96 px floor while the two pictures kept the 250 px their own max-height gives them, so they were
+      // drawn over the question text above and the reveal pill and help row below (1280x720 and 360x640).
+      const picsRow = q.querySelector('.pics');
       const picsLive = !!picsRow && picsRow.getBoundingClientRect().height > 40;
       if (picsLive) {
         q.style.removeProperty('margin-block-start');

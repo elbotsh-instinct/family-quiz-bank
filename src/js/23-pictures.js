@@ -197,8 +197,13 @@ function picWarm() {
       ['easy', 'medium', 'hard'].forEach((t) => (cat[t] || []).forEach((q) => (q.imgs || []).forEach((id) => ids.add(String(id)))));
     });
     if (!ids.size) return;
+    // once per set of pictures: the board draws again after every pick, and each draw used to start another two-at-a-time
+    // loop over the same list, so the queue multiplied itself (three flags started at the same instant on a cold device)
+    const key = [...ids].sort().join(',');
+    if (PIC.warmKey === key) return;
+    PIC.warmKey = key;
     picIndex().then((ix) => {
-      if (!ix) return;
+      if (!ix) { PIC.warmKey = null; return; } // no index yet: the next draw tries again
       const list = [...ids].filter((id) => ix[id] && !PIC.urls[id]);
       if (!list.length) return;
       // Two at a time, and none at all while a dealt question is still waiting for its own pictures. The browser
