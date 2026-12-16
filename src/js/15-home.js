@@ -211,6 +211,9 @@ function hGo(a) {
       delete S.score;
       delete S.cur;
       S.log = [];
+      // THE SHELL PAINTS WHATEVER S.fmt POINTS AT, so a device that last played the studio kept fmt='ml' and a new
+      // quiz opened the mode's waiting paper with no board behind it. A new game is the board mode, always.
+      S.fmt = 'board';
       S.view = 'setup';
       W.step = 'mode';
       W.anim = true;
@@ -222,6 +225,8 @@ function hGo(a) {
     else go();
   } else if (a === 'cont') {
     closeHome();
+    // The continue button is the quiz's, never the studio's: the mode resumes through its own tile.
+    S.fmt = 'board';
     resume();
   } else if (a === 'quick') {
     closeHome();

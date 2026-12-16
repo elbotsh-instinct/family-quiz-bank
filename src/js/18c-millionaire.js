@@ -1358,7 +1358,9 @@
         show('.fq-ml-question');
       },
       render() {
-        if (!playing() || DISPLAY) return paper(STR('ml.waiting'));
+        // Reached when the shell paints this mode while it is not the one playing - the waiting paper is a dead end
+        // without its exit control, and a dead end is exactly what a stale S.fmt produced on the new-game route.
+        if (!playing() || DISPLAY) return paper(STR('ml.waiting'), true);
         const g = state();
         if (!g.player) return picker(g);
         if (g.phase === 'done') return resultPaper(g);
