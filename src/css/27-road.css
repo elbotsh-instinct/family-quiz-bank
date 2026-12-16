@@ -465,3 +465,44 @@
     max-height: 160px;
   }
 }
+
+/* 9.95: THE ROAD AT TWO AND THREE PLAYERS. The per-player block above only ever sized five and six, so a two-player
+   race - which is every race the app mounts, roadPlayers() returns two - drew the five-player lane: 22 px tall with a
+   24 px token on a 320 wide phone, and 26 px with the same 24 px token at 915x412. The lane is the board the race is
+   read from, so two players get the room the five-player block was taking away: 54 px lane and a 40 px token, 46/32
+   under 380 px of width. Three players get 44/34. Every selector keeps the owner prefix fq-road-; the parent file also
+   carried a .fq-road[data-players] half, which seam 3 refuses because the owner prefix is fq-road- and that class is
+   the road identity, so the half was dropped and only the .fq-road-root half is here. 
+   SHORT LANDSCAPE IS EXCLUDED, NOT DOWN-SIZED. At 915x412 the road panel had zero slack before this change (host
+   340 of 340 px), so any lane growth overflows and pushes the third difficulty row below the fold. Rather than trade
+   a bigger lane for a scroll, the whole block is gated on 500 px of height: 915x412 keeps exactly the sizing it
+   shipped with. The honest answer to that inconsistency is a short-landscape layout that puts the three difficulty
+   rows side by side instead of stacked, which would fit without growth and let the road keep the bigger lanes there
+   too; that is a layout change, noted here so the guard is not mistaken for a design decision.
+   AND THE 26 px LANE IS NOT A SIZE, IT IS A SQUEEZE. At 915x412 the avatar (24 px in a 26 px lane) is taller than its own
+   lane, so the two team tokens overlap each other on the two stacked rows - visible in the frame taken at that size after
+   the guard went in. That is the shipped state, not something the guard created, and it is the second reason short
+   landscape wants the three-column treatment rather than a smaller lane: shrinking the lane further moves the avatars
+   closer together, and they are already colliding. */
+@media (min-height: 500px) {
+    .fq-road-root[data-players="2"] .fq-road-lane {  height: 54px; grid-template-columns: 24% 1fr 13%; gap: 10px; }
+    .fq-road-root[data-players="2"] .fq-road-track {  height: 54px; }
+    .fq-road-root[data-players="2"] .fq-road-name {  font-size: 15px; line-height: 1.15; }
+    .fq-road-root[data-players="2"] .fq-road-num {  font-size: 16px; }
+    .fq-road-root[data-players="2"] .fq-road-tok {  width: 40px; height: 40px; margin-top: -20px; margin-right: -20px; font-size: 16px; box-shadow: 0 0 0 3px var(--tok, var(--fq-road-gold)), 0 3px 8px var(--fq-k40); }
+    .fq-road-root[data-players="2"] .fq-road-lane[data-turn="1"] .fq-road-tok {  box-shadow: 0 0 0 3px var(--tok, var(--fq-road-gold)), 0 0 0 6px var(--fq-road-gold), 0 3px 10px var(--fq-k55); }
+    .fq-road-root[data-players="2"] .fq-road-mark {  height: 8px; margin-top: -4px; }
+    .fq-road-root[data-players="2"] .fq-road-mark[data-goal="1"] {  height: 22px; margin-top: -11px; }
+    .fq-road-root[data-players="2"] .fq-road-lanes {  padding: 10px; gap: 6px; }
+    .fq-road-root[data-players="3"] .fq-road-lane {  height: 44px; grid-template-columns: 22% 1fr 13%; gap: 8px; }
+    .fq-road-root[data-players="3"] .fq-road-track {  height: 44px; }
+    .fq-road-root[data-players="3"] .fq-road-tok {  width: 34px; height: 34px; margin-top: -17px; margin-right: -17px; font-size: 14px; box-shadow: 0 0 0 2px var(--tok, var(--fq-road-gold)), 0 3px 8px var(--fq-k40); }
+    .fq-road-root[data-players="3"] .fq-road-name {  font-size: 14px; }
+    .fq-road-root[data-players="3"] .fq-road-num {  font-size: 14px; }
+  @media (max-width: 380px) {
+    .fq-road-root[data-players="2"] .fq-road-lane {  height: 46px; grid-template-columns: 22% 1fr 13%; }
+    .fq-road-root[data-players="2"] .fq-road-track {  height: 46px; }
+    .fq-road-root[data-players="2"] .fq-road-tok {  width: 32px; height: 32px; margin-top: -16px; margin-right: -16px; font-size: 14px; }
+    .fq-road-root[data-players="2"] .fq-road-name {  font-size: 14px; }
+  }
+}

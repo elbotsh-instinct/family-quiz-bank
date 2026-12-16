@@ -105,7 +105,7 @@ function qView() {
         ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div><div class="chcnt"></div>`
         : '<div class="box">' + STR('board.read_choices') + '</div>';
     if (c.hint && !c.hintShut)
-      h += `<div class="box hintbox" tabindex="0"><i class="hintfade htop" aria-hidden="true"></i>${E(q.hint || STR('board.give_hint'))}<i class="hintfade" aria-hidden="true"></i></div>`;
+      h += `<div class="box hintbox" tabindex="0"><i class="hintfade htop" aria-hidden="true"></i><span class="hinttx">${E(q.hint || STR('board.give_hint'))}</span><i class="hintfade" aria-hidden="true"></i></div>`;
   }
   h += ch
     ? ''
@@ -345,8 +345,21 @@ function hintShut() {
 }
 function hintToggle() {
   if (!S.cur || !S.cur.hint) return;
-  if (S.cur.hintShut) delete S.cur.hintShut;
-  else S.cur.hintShut = 1;
+  if (S.cur.hintShut) {
+    delete S.cur.hintShut;
+    // 9.95: ONE AT A TIME. Opening the hint closes a revealed answer, because at 320x568 and 360x640 the two do not fit
+    // together (with both on screen the panel covers the sheet by 65 px and the lifeline row by 23) and the player's last
+    // action is the one that should win. The reveal button brings the answer back, so nothing is lost but a tap.
+    // The cost, measured: at 820x1180 the two WOULD fit (both on screen, zero overlap on every element), so this rule is
+    // stricter than it needs to be there. A measurement-based version was tried and could not be trusted: taken in the
+    // dock it read a box before the panel's top had been applied, and taken in a deferred timer it still closed the
+    // answer at 820x1180. One honest rule everywhere beats a size-dependent one that misfires.
+    if (S.cur.ans) {
+      S.cur.ans = false;
+      delete S.cur.rev;
+    }
+  } else S.cur.hintShut = 1;
+  save();
   render();
 }
 function hintDock() {
@@ -369,7 +382,13 @@ function hintDock() {
   // settle, an offsetTop sum is only valid if the containing-block assumption holds - and together the event supplies
   // the moment and the rect supplies the coordinate.
   let top = Infinity;
-  ['button.ans2', '.btns.ansrow', '.lfp', '.btns.act', '.lfk'].forEach(function (sel) {
+  // 9.95: THE CHOICES ROW IS PART OF THE BAND. The panel docks above the first footer row it can find, and the choices
+  // were not in this scan, so the panel went over them: at 820x1180 with a hint open the picture row collapses to its
+  // 8 px chip, the panel lands at 653-717 and the four answer plates are in that band, which is the defect the
+  // playtester saw in pixels. With .ch in the scan the panel sits between the question and the choices - over the
+  // picture when there is one, which is what a hint may cover - and never over the answers. When the choices are not
+  // on screen the scan falls back to the answer sheet exactly as before.
+  ['.ch', 'button.ans2', '.btns.ansrow', '.lfp', '.btns.act', '.lfk'].forEach(function (sel) {
     Array.prototype.forEach.call(q.querySelectorAll(sel), function (el) {
       if (!el.offsetHeight) return;
       const t = el.getBoundingClientRect().top;
@@ -385,7 +404,53 @@ function hintDock() {
     q.style.removeProperty('--hinttop');
     return;
   }
-  q.style.setProperty('--hinttop', Math.round(top - hb.offsetHeight - 12) + 'px');
+  // 9.95: THE PANEL FITS BETWEEN THE QUESTION AND THE FOOTER, OR IT GETS SHORTER. With the choices row in the band the
+  // panel docks above the answers, but in the no-picture + answer-revealed phone states there is not enough room between
+  // the question text and the sheet, so the panel covered the question by up to 54 px - trading one overlap for another.
+  // The panel already scrolls inside a line cap, so the honest answer is fewer lines: the cap drops to the whole number
+  // of lines that fit in the room between the question's bottom and the footer band, never below one line, and then the
+  // top is written from the panel's real height. Where not even one line fits, the old behaviour stands and the caller
+  // keeps the numbers to report.
+  const qt = q.querySelector('.text.qtext');
+  const qtB = qt && qt.offsetHeight ? qt.getBoundingClientRect().bottom : 0;
+  // 9.95: AND WHEN THERE IS NO ROOM ABOVE THE ANSWER SHEET, THE PANEL GOES BELOW IT. The frame at 320x568 with the answer
+  // revealed showed the panel over «الإجابة: أبو سمبل» and clipping the lifeline row: the room between the question's
+  // bottom (310) and the sheet's top (338) is 28 px and one line plus the panel's padding needs 46. Below the sheet
+  // there is 86 px of free card (403 to 489), which holds a one-line panel with nothing covered. The sheet's top is
+  // still part of the band, so this only fires when the band is already tighter than the panel.
+  let belowSheet = false;
+  const lhEarly = parseFloat(getComputedStyle(hb).lineHeight) || 20;
+  const chrome = 26; // 12 + 12 of padding and 2 of border: the box is content-box, so lines are all that is capped
+  const shRev = q.querySelector('.box.answer.rev');
+  if (shRev && shRev.offsetHeight) {
+    const sr = shRev.getBoundingClientRect();
+    // one line is the least this panel can be, so one line is what has to fit for the fallback to be worth taking
+    const needMin = chrome + lhEarly;
+    if (sr.top - qtB < needMin) {
+      let bandTop = window.innerHeight;
+      ['.lfp', '.btns.act'].forEach(function (sel) {
+        const el = q.querySelector(sel);
+        if (!el || !el.offsetHeight) return;
+        const t2 = el.getBoundingClientRect().top;
+        if (t2 < bandTop) bandTop = t2;
+      });
+      if (bandTop - sr.bottom >= needMin) {
+        top = bandTop;
+        belowSheet = true;
+        const roomB = bandTop - 8 - (sr.bottom + 4);
+        const fitB = Math.max(1, Math.floor((roomB - chrome) / lhEarly));
+        if (fitB * lhEarly + chrome <= roomB) hb.style.maxHeight = Math.round(fitB * lhEarly) + 'px';
+      }
+    }
+  }
+  const room = Math.round(top - 12 - (qtB + 8));
+  if (room > 0 && hb.offsetHeight > room) {
+    const fitLines = Math.max(1, Math.floor((room - chrome) / lhEarly));
+    if (fitLines * lhEarly + chrome <= room) hb.style.maxHeight = Math.round(fitLines * lhEarly) + 'px';
+  }
+  // 9.95: and the top is never above the question's own bottom edge. The cap above is what makes room; this is the
+  // promise. Where even one line cannot fit, the panel sits at the question's edge and the caller's numbers say so.
+  q.style.setProperty('--hinttop', Math.round(belowSheet ? top - hb.offsetHeight - 8 : Math.max(qtB, top - hb.offsetHeight - 12)) + 'px');
   hb.style.padding = '12px 16px';
   hb.style.paddingInlineEnd = '40px';
   hb.style.maxWidth = 'calc(min(92vw, 760px) - 56px)';
@@ -393,12 +458,22 @@ function hintDock() {
   // padding and on where a line box happens to land, and a scrolled hint ended with half a line of glyphs at the
   // panel's edge, which reads as broken. The cap is snapped to the nearest whole line below it, so the cut always
   // falls in the gap between two lines; a hint that still overflows keeps the fade cue at the bottom edge.
-  const lhPx = parseFloat(getComputedStyle(hb).lineHeight) || 20;
-  const capPx = parseFloat(getComputedStyle(hb).maxHeight);
-  if (isFinite(capPx) && capPx > 0 && lhPx > 0) {
-    const lines = Math.max(1, Math.floor(capPx / lhPx));
-    hb.style.maxHeight = Math.round(lines * lhPx) + 'px';
+  // 9.95: THE CAP IS DECIDED ONCE PER OPEN, NOT ONCE PER PASS. getComputedStyle(hb).maxHeight returns the value this
+  // function wrote last time, so snapping it to whole lines on every pass re-snapped its own output: one open ran the
+  // dock from the fit, from animationend, and from five timers (250/800/1500/2500/4000 ms), and the panel walked
+  // 114 -> 76 -> 38 px while --hinttop walked 773 -> 811 -> 887. Each pass therefore measured a panel the previous pass
+  // had resized - the feedback loop the guard saw as three different card heights. The cap is now taken from the
+  // STYLESHEET's cap (the same 3lh/4lh the design sets) on the first dock for this panel, and every later pass writes
+  // that one value back, so a pass can only measure what the fit chose.
+  if (!hb.__fqCap) {
+    const lh0 = parseFloat(getComputedStyle(hb).lineHeight) || 20;
+    const cap0 = parseFloat(getComputedStyle(hb).maxHeight);
+    if (isFinite(cap0) && cap0 > 0 && lh0 > 0) {
+      const lines0 = Math.max(1, Math.floor(cap0 / lh0));
+      hb.__fqCap = Math.round(lines0 * lh0) + 'px';
+    }
   }
+  if (hb.__fqCap) hb.style.maxHeight = hb.__fqCap;
   // THE RESERVE is the panel's real height, written as a margin at the end of the card's content - the same mechanism
   // the answer sheet uses. A padding-bottom reserve was tried first and is wrong for a different reason: it lifts the
   // action row's natural position above its sticky pin, so the footer band stops being pinned and the row sits in the
@@ -451,9 +526,41 @@ function hintDock() {
       if (hbSnap && !hbSnap.__fqSnap) {
         // the box scrolls in whole lines, so a stop never leaves half a line of glyphs against either edge
         hbSnap.__fqSnap = 1;
+        // 9.95: THE BOX TAKES A FINGER ITSELF. Measured at 320x568 with the bank's 83-character hint: a real touch drag
+        // inside the panel (touch emulation on, start plus eight moves plus end) delivered seven touch events to the
+        // panel and left scrollTop at 0, while the same box moved to its 31 px maximum when scrollTop was set from
+        // script and moved under a wheel. So the box can scroll; the finger's gesture never reaches its scroller,
+        // because the panel is fixed over a card that is itself a scroll container and the gesture is claimed by the
+        // card. The drag is therefore driven here - the finger's travel is added to scrollTop and the move is claimed
+        // with preventDefault so the card behind cannot take the gesture - and everything downstream of a scroll still
+        // runs, because setting scrollTop fires a real scroll event: the whole-line snap below, the top-edge cue, and
+        // hintMore()'s document listener, which drops hmore so the bottom cue lifts once the last line is in view.
+        if (!hbSnap.__fqDrag) {
+          hbSnap.__fqDrag = 1;
+          let dragY = null, dragS0 = 0;
+          hbSnap.addEventListener('touchstart', function (e) {
+            if (e.touches.length !== 1) { dragY = null; return; }
+            dragY = e.touches[0].clientY; dragS0 = hbSnap.scrollTop;
+          }, { passive: true });
+          hbSnap.addEventListener('touchmove', function (e) {
+            if (dragY === null || e.touches.length !== 1) return;
+            const dy = dragY - e.touches[0].clientY;
+            if (Math.abs(dy) < 3) return;
+            e.preventDefault();
+            hbSnap.scrollTop = dragS0 + dy;
+          }, { passive: false });
+          const endDrag = function () { dragY = null; };
+          hbSnap.addEventListener('touchend', endDrag, { passive: true });
+          hbSnap.addEventListener('touchcancel', endDrag, { passive: true });
+        }
         hbSnap.addEventListener('scroll', function () {
           const lh = parseFloat(getComputedStyle(hbSnap).lineHeight) || 20;
-          const s2 = Math.round(hbSnap.scrollTop / lh) * lh;
+          // 9.95: THE SNAP STOPS AT THE END. At 320x568 the box's maximum scroll was 43 px and one line is 31, so the
+          // snap rounded the last stop back to 31 and left 12 px of the last line below the edge - and because the box
+          // was then never at its end, hintMore() never dropped hmore and the bottom cue never lifted. At the end the
+          // box stays where it is.
+          const atEnd = hbSnap.scrollTop + hbSnap.clientHeight >= hbSnap.scrollHeight - 2;
+          const s2 = atEnd ? hbSnap.scrollTop : Math.round(hbSnap.scrollTop / lh) * lh;
           if (Math.abs(s2 - hbSnap.scrollTop) > 0.5) hbSnap.scrollTop = s2;
           // the top edge fades only when there is text above it, so the box reads as scrollable both ways
           hbSnap.classList.toggle('hscroll', hbSnap.scrollTop > 1);

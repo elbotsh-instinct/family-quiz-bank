@@ -28,6 +28,11 @@
     });
     d.history = d.history !== false;
     d.overlay = d.overlay === true;
+    // NORM IS OPTIONAL BY THE OWNER'S DECISION, not because a mode forgot it. A mode declares norm only if it has a
+    // normalised reading of its own state to hand over: the board does (18b-mode-board.js), and ml does not, which the
+    // owner chose rather than inventing one. So the shell checks the shape of norm when a mode supplies it and says
+    // nothing when it does not. A walk of the contract must therefore ask before it calls: t543's norm assertion
+    // reaches ml, throws, and is recorded as a SKIP with the error as its reason, not as a pass.
     ['rules', 'start', 'render', 'live', 'resume', 'liveSummary', 'idle'].concat(d.history ? NEEDS_RESULT : []).concat(['norm', 'bonus', 'secret', 'publicState', 'afterRender'].filter((k) => d[k] !== undefined)).forEach((k) => {
       if (typeof d[k] !== 'function') throw new Error('FQ.modes: mode "' + id + '" field ' + k + ' must be a function');
     });
@@ -156,6 +161,12 @@
       // keep. Nothing of it is defined until the bank embed lands, so the live game is untouched.
       const m = FQ.millionaire;
       if (m && m.mode && typeof m.ready === 'function' && m.ready() && !has('ml')) define('ml', m.mode);
+      // 9.95: THE CROWD'S VOICE, WIRED ONCE AT BOOT. The mode exposes useCrowdClips(base) and setCrowd(null) and
+      // deliberately leaves the call site to the app, so the app calls it here, after the mode is registered and only
+      // when the mode exists: the base ends in a slash because the provider builds its URLs by appending the clip name.
+      // The clips live in ml/crowd/ beside the served bank, fifteen .m4a, and a missing one falls back to the device
+      // voice inside the provider rather than failing here, so the guard is about the mode, not about the files.
+      if (m && typeof m.useCrowdClips === 'function') m.useCrowdClips('ml/crowd/');
     } catch (e) {
       diag('00d-modes.js: millionaire registration', e);
     }

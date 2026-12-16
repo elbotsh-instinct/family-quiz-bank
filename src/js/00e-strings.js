@@ -803,6 +803,10 @@
     'ml.host.reveal.1': 'ورّينا بقى يا {name}.',
     'ml.host.reveal.2': 'خلّينا نشوف يا {name}.',
     'ml.host.reveal.3': 'الحظة الحقيقة يا {name}.',
+    'ml.rules': 'خمستاشر سؤال على سلّم الجوائز. كل سؤال أربع إجابات، تختار واحدة وتثبّتها، وبعدها الصح بيظهر. كل ما تطلع، الجايزة بتكبر والسؤال بيصعب، ولو غلطت المشوار بيقف عند اللي وصلت له. في الآخر الشيك بيتكتب باسمك.',
+    'ml.rules.title': 'قواعد',
+    'ml.rules.open': 'القواعد',
+    'ml.rules.help': '؟',
     'ml.ladder': 'سلّم الجوائز',
     'ml.lock': 'ثبّت الإجابة',
     'ml.locked': 'الإجابة اتثبّتت',
@@ -829,6 +833,20 @@
     'ml.waiting': 'أسئلة {mode} لسه مش جاهزة',
     'ml.walk.take': 'اقبض {amount}',
     'ml.wrong': 'إجابة غلط',
+
+    // ---- Millionaire: the cheque and the host's land lines. Merged from the mode lane's ml-strings.json (60 keys,
+    // 51 of which were already here); the mode reads them through STR like every other line, so there is no separate
+    // fetch and no second place for a translator to miss. ----
+    'ml.host.land.1': 'تمام يا {name}، كمل.',
+    'ml.host.land.2': 'ماشي يا {name}، السؤال اللي جاي أتقل.',
+    'ml.host.land.3': 'الله ينور يا {name}.',
+    'ml.cheque.label': 'شيك المليون',
+    'ml.cheque.pay': 'يُدفع لـ {name}',
+    'ml.cheque.continue': 'كمّل',
+    'ml.host.cheque.1': 'شيك المليون يا {name}. خدها وحطها في إطار.',
+    'ml.host.cheque.2': 'مبروك يا {name}، المليون بقت بتاعتك.',
+    'ml.host.cheque.3': 'ورّينا الشيك يا {name}. تحفة والله.',
+
   });
 
   FQ.strings = T;

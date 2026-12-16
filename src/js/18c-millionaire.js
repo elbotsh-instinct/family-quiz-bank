@@ -1,5 +1,5 @@
 // Millionaire solo playtest: the question board and the four phases (ask, pick, lock, reveal).
-// A provider returns a normalized question from get(level): {id, prompt, choices, correctIndex, hint?}.
+// A provider returns a normalized question from get(level): {id, prompt, choices, correctIndex, category?, d?, hint?}.
 // The mode has no demo bank fallback and accepts no currency or payout rules from the bank.
 (() => {
   const FQ = window.FQ;
@@ -14,22 +14,25 @@
   const levelLabel = (level, total) => STR('ml.rung', { n: levels.format(level), total: levels.format(total) });
   let bank = null;
   let preview = null;
+  // How long the beat between two questions holds, and the one timer that owns it.
+  const BETWEEN_MS = 520;
+  let beatTimer = 0;
   // The cast is a flat list of asset ids. Swapping a placeholder for a 3D render is one line here.
   // Six family characters the player can pick, plus the one fixed host, who is not on the list.
   const roster = Object.freeze([
-    { id: 'girl', label: STR('ml.cast.girl') },
-    { id: 'young_man', label: STR('ml.cast.young_man') },
-    { id: 'woman', label: STR('ml.cast.woman') },
-    { id: 'man', label: STR('ml.cast.man') },
-    { id: 'hijab', label: STR('ml.cast.hijab') },
-    { id: 'glasses', label: STR('ml.cast.glasses') },
+    { id: 'girl', label: 'ml.cast.girl' },
+    { id: 'young_man', label: 'ml.cast.young_man' },
+    { id: 'woman', label: 'ml.cast.woman' },
+    { id: 'man', label: 'ml.cast.man' },
+    { id: 'hijab', label: 'ml.cast.hijab' },
+    { id: 'glasses', label: 'ml.cast.glasses' },
   ]);
   // «أنت» in one of three colours. The colour is part of the id, which is the shape the character screen writes, so
   // there is one spelling of a player and no map between two of them: player_rust is a cast id like any other.
   const PLAYER_TINTS = Object.freeze([
-    { id: 'player_ivory', label: STR('ml.cast.you_ivory') },
-    { id: 'player_rust', label: STR('ml.cast.you_rust') },
-    { id: 'player_slate', label: STR('ml.cast.you_slate') },
+    { id: 'player_ivory', label: 'ml.cast.you_ivory' },
+    { id: 'player_rust', label: 'ml.cast.you_rust' },
+    { id: 'player_slate', label: 'ml.cast.you_slate' },
   ]);
   const castIds = ['host', 'backdrop'].concat(roster.map((m) => m.id)).concat(PLAYER_TINTS.map((t) => t.id));
   // Everything the player can be. The host and the backdrop are cast art, not people the player can choose.
@@ -73,6 +76,10 @@
     if (g.phase === 'pick') return 'tension';
     if (g.phase === 'lock') return g.level === (settings().amounts || []).length ? 'hype' : 'tension';
     if (g.phase === 'ask') return (settings().milestones || []).indexOf(g.level) >= 0 ? 'hype' : 'waiting';
+    // The beat between questions: the answer landed, so the room reacts for a moment before the next one is asked.
+    if (g.phase === 'between') return 'hype';
+    // The cheque: the contestant has won, and the host is presenting it.
+    if (g.phase === 'cheque') return 'win';
     return 'neutral';
   };
   // The shipping pipeline is one atlas per character: 3 columns by 2 rows, cells 384x768, beats in the order
@@ -100,7 +107,7 @@
   function cleanName(raw) {
     return [...String(raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim();
   }
-  const playerName = () => cleanName(state().player?.name) || STR('ml.picker.neutral');
+  const playerName = () => cleanName(state().player?.name) || T('ml.picker.neutral');
   const isTint = (id) => PLAYER_TINTS.some((t) => t.id === id);
 
   // THE SEAT. One shape, written by the character screen and read here, from seats.json in the app support
@@ -219,33 +226,24 @@
   // Host lines are composed here, never in markup: the typed name is escaped before it reaches the
   // template, so a name with spaces, Arabic, Latin or punctuation is just text the host says.
   const HOST_VARIANTS = 3;
-  // The host's lines are the one place a key is chosen by beat rather than typed at the call site. Written out
-  // as literal calls so every key this module uses is visible to the strings test, and so a missing line is
-  // reported once at load instead of the first time the host has to say something.
-  const HOST_KEYS = {
-    ask: [(v) => STR('ml.host.ask.1', v), (v) => STR('ml.host.ask.2', v), (v) => STR('ml.host.ask.3', v)],
-    lock: [(v) => STR('ml.host.lock.1', v), (v) => STR('ml.host.lock.2', v), (v) => STR('ml.host.lock.3', v)],
-    pick: [(v) => STR('ml.host.pick.1', v), (v) => STR('ml.host.pick.2', v), (v) => STR('ml.host.pick.3', v)],
-    reveal: [(v) => STR('ml.host.reveal.1', v), (v) => STR('ml.host.reveal.2', v), (v) => STR('ml.host.reveal.3', v)],
-  };
   function hostLine(phase) {
     const g = state();
     const name = { name: playerName() };
-    const lines = HOST_KEYS[phase] || [];
     const used = (g.hostUsed && g.hostUsed[phase]) || [];
-    for (let i = 1; i <= Math.min(HOST_VARIANTS, lines.length); i += 1) {
+    for (let i = 1; i <= HOST_VARIANTS; i += 1) {
       if (used.indexOf(i) >= 0) continue;
-      const text = lines[i - 1](name);
+      const text = T(`ml.host.${phase}.${i}`, name);
       if (text) {
         g.hostUsed = g.hostUsed || {};
         g.hostUsed[phase] = used.concat(i);
+        g.hostKey = `ml.host.${phase}.${i}`;
         return text;
       }
     }
     if (g.hostUsed && g.hostUsed[phase]) delete g.hostUsed[phase];
-    const first = lines.length ? lines[0](name) : '';
+    const first = T(`ml.host.${phase}.1`, name);
     if (first) { g.hostUsed = g.hostUsed || {}; g.hostUsed[phase] = [1]; return first; }
-    return '';
+    return T(`ml.host.${phase}`, name);
   }
 
   // Device voice. Availability varies by device, so every path is a no-op that cannot throw or block:
@@ -263,7 +261,10 @@
     };
     try { if (synth && synth.addEventListener) synth.addEventListener('voiceschanged', pick); } catch (e) {}
     return {
-      speak(text) {
+      // append=true queues behind whatever is speaking instead of cutting it off. The question is read straight
+      // after the host's line that introduces it, and cancelling first turned that into a race: whichever of the
+      // two went second killed the other.
+      speak(text, append) {
         if (!synth || !valid(text)) return false;
         try {
           if (typeof CFG !== 'undefined' && CFG.mute) return false;
@@ -274,7 +275,7 @@
           u.rate = 0.95;
           u.pitch = 1;
           if (arVoice) u.voice = arVoice;
-          synth.cancel();
+          if (!append) synth.cancel();
           synth.speak(u);
           return true;
         } catch (e) { return false; }
@@ -420,18 +421,140 @@
     };
   })();
 
-  function say(text) {
+  function say(text, append) {
     if (!valid(text)) return;
-    try { if (voice) voice(text); else speech.speak(text); } catch (e) { diag('18c-millionaire.js: voice', e); }
+    try { if (voice) voice(text); else speech.speak(text, append); } catch (e) { diag('18c-millionaire.js: voice', e); }
+  }
+
+  // THE HOST'S RECORDED LINES. The device voice is only as good as the phone it runs on: the browser this lane
+  // tests in reports nineteen voices and not one of them Arabic, so on a phone without an Arabic voice the host is
+  // mute. The fifteen colour lines are fixed text, so they ship as audio files keyed by their own string key and
+  // the device voice is left with the one thing that cannot be recorded - the question. A line with no file falls
+  // back to the device voice, so the mode still works with no clips wired at all.
+  //
+  //     setHostVoice({ 'ml.host.ask.1': 'audio/host.ask.1.m4a', ... })
+  //
+  // Each file is fetched once and the same element is replayed, so a round does not re-download a line it has
+  // already heard; the elements are preloaded when the map is set rather than when a line is first needed.
+  let voiceFiles = {};
+  const clips = new Map();
+  let speakingClip = null;
+  function clipFor(url) {
+    let el = clips.get(url);
+    if (!el) { el = new Audio(url); el.preload = 'auto'; clips.set(url, el); }
+    return el;
+  }
+  function stopClips() {
+    if (speakingClip) { try { speakingClip.pause(); speakingClip.currentTime = 0; } catch (e) {} speakingClip = null; }
+  }
+  // Plays the clip for a key and calls `after` when it ends - that is what keeps the question from talking over the
+  // line that introduces it. No clip, a refused play or a load error all fall through to `after` immediately, so the
+  // question is never lost to a missing file.
+  function sayKey(key, text, after) {
+    const done = typeof after === 'function' ? after : () => {};
+    if (muted()) { done(); return false; }
+    const url = voiceFiles[key];
+    if (!url || typeof Audio === 'undefined') { say(text); done(); return false; }
+    let el;
+    try { el = clipFor(url); } catch (e) { say(text); done(); return false; }
+    stopClips();
+    speakingClip = el;
+    let settled = false;
+    const finish = () => { if (settled) return; settled = true; if (speakingClip === el) speakingClip = null; done(); };
+    el.addEventListener('ended', finish, { once: true });
+    el.addEventListener('error', () => { if (settled) return; settled = true; say(text); done(); }, { once: true });
+    try { el.currentTime = 0; } catch (e) {}
+    const played = el.play();
+    if (played && typeof played.catch === 'function') played.catch(() => { if (settled) return; settled = true; say(text); done(); });
+    return true;
+  }
+
+  // THE CROWD. The show's third voice is the room: a murmur while the question is read, a clap when the player
+  // locks an answer, and a cheer or a groan when the truth lands. None of it exists yet, and it cannot be
+  // synthesised honestly - a fake murmur sounds worse than silence - so the mode calls four hooks and does nothing
+  // when nobody has wired them. A provider is one function, set through setCrowd():
+  //
+  //     setCrowd((kind, band, detail) => { ... })
+  //
+  // kind is 'murmur' on the ask, 'clap' on the lock and 'judge' on the reveal; band is 'soft', 'mid' or 'loud' -
+  // the last five rungs are 'loud', the middle five 'mid', the first five 'soft', which is the same shape the
+  // ladder's difficulty ramp already has; detail is { right } on a judge, so a cheer and a groan are one call.
+  // Clips for it belong to todo-01M9C0RZ53XN4CC7XY3AB2FTJT. Mute silences it with everything else.
+  //
+  // DEC 13 2026: that warning was written when no set existed. A generated set now does, and the owner accepted it
+  // on trial, so what changed is the measurement and not the taste - the clips are not static (envelope variation
+  // 0.84 against 0.04 for white noise; 41-60% of the murmur's envelope energy in the 2-8 Hz syllable band, where
+  // noise puts 77% in 15-60 Hz). Both halves stand: the warning is why this stayed inert until a set could be
+  // measured, and the trial is why it is wired. setCrowd(null) silences it and stops whatever is playing.
+  let crowd = null;
+
+  // One provider over the generated clip set. Reversible: nothing here runs unless somebody calls useCrowdClips.
+  function makeCrowdClips(base) {
+    const root = String(base || '');
+    const made = {};
+    const stop = () => Object.keys(made).forEach((key) => {
+      try { made[key].pause(); made[key].currentTime = 0; } catch (e) { /* a stopped clip is not a fault */ }
+    });
+    const clipUrl = (kind, band, detail) => {
+      const b = band === 'mid' || band === 'loud' ? band : 'soft';
+      if (kind === 'judge') return root + 'crowd.judge.' + (detail && detail.right ? 'right' : 'wrong') + '.' + b + '.m4a';
+      const k = kind === 'clap' || kind === 'walkaway' ? kind : 'murmur';
+      return root + 'crowd.' + k + '.' + b + '.m4a';
+    };
+    const provider = (kind, band, detail) => {
+      stop();
+      const src = clipUrl(kind, band, detail);
+      let el = made[src];
+      if (!el) {
+        try { el = new Audio(src); el.preload = 'auto'; } catch (e) { diag('18c-millionaire.js: crowd clip', e); return; }
+        made[src] = el;
+      }
+      try {
+        el.currentTime = 0;
+        const started = el.play();
+        if (started && started.catch) started.catch(() => {});
+      } catch (e) { diag('18c-millionaire.js: crowd play', e); }
+    };
+    provider.stop = stop;
+    provider.clipUrl = clipUrl;
+    return provider;
+  }
+
+  function setCrowdProvider(provider) {
+    if (provider !== null && typeof provider !== 'function') throw new TypeError('Millionaire crowd must be a function');
+    if (crowd && crowd !== provider && typeof crowd.stop === 'function') {
+      try { crowd.stop(); } catch (e) { diag('18c-millionaire.js: crowd stop', e); }
+    }
+    crowd = provider;
+  }
+  const crowdBand = (level) => (level >= 11 ? 'loud' : level >= 6 ? 'mid' : 'soft');
+  function crowdSay(kind, detail) {
+    if (!crowd || muted()) return;
+    try { crowd(kind, crowdBand(state().level), detail || null); } catch (e) { diag('18c-millionaire.js: crowd', e); }
   }
 
   // A line is drawn from the phase pool without repeating until the pool is used up, and the drawn line is
   // stored in state so a re-render shows the same sentence instead of advancing the pool.
+  // The key of the line just drawn, so the recorded clip and the caption cannot drift apart: the pool draws a key,
+  // and the caption is the same key rendered with the player's name.
+  function hostKey() {
+    const key = state().hostKey;
+    return valid(key) ? key : '';
+  }
+
   function advanceHost(phase) {
     const text = hostLine(phase);
     const g = state();
     g.hostText = text;
-    say(text);
+    // THE HOST ASKS THE QUESTION. He asked for the host's voice asking the question, not only colour lines around
+    // it: the line introduces it and the question follows. With a recorded line the question waits for the clip's
+    // end event, because a clip and a synth utterance do not queue against each other the way two synth utterances
+    // do; with no clip the line is synth and the question queues behind it. The caption keeps the line alone - the
+    // question is already on the plate, and reading it twice on screen is noise. Only the ask phase speaks the
+    // prompt: on the lock and the reveal the question is settled and repeating it would talk over the moment.
+    const asks = phase === 'ask' && valid(g.question?.prompt);
+    if (asks) crowdSay('murmur');
+    sayKey(asks ? hostKey() : '', text, asks ? () => say(g.question.prompt) : null);
     return text;
   }
 
@@ -660,7 +783,7 @@
     const q = bank?.get(level);
     if (!q || !valid(q.id) || !valid(q.prompt) || !Array.isArray(q.choices) || q.choices.length !== 4 ||
         ![...q.choices].every(valid) || !Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3) return null;
-    return { id: q.id, prompt: q.prompt, choices: q.choices.slice(), correctIndex: q.correctIndex, ...(valid(q.hint) ? { hint: q.hint } : {}) };
+    return { id: q.id, prompt: q.prompt, choices: q.choices.slice(), correctIndex: q.correctIndex, ...(valid(q.category) ? { category: q.category } : {}), ...(Number.isInteger(q.d) && q.d >= 1 && q.d <= 5 ? { d: q.d } : {}), ...(valid(q.hint) ? { hint: q.hint } : {}) };
   }
 
   function rungList(level) {
@@ -717,6 +840,7 @@
       try {
         const g = state();
         if (g.question) sound.reveal(revealPlan(g.question, g.pick, false), g.pick === g.question.correctIndex);
+        crowdSay('judge', { right: !!(g.question && g.pick === g.question.correctIndex) });
       } catch (e) { diag('18c-millionaire.js: reveal sound', e); }
       stage.querySelectorAll('.fq-ml-answer[data-look-to]').forEach((el) => {
         const to = el.dataset.lookTo;
@@ -776,38 +900,62 @@
       const tile = valid(atlas) ? '--fq-ml-art:none' : valid(art) ? `--fq-ml-art:url(&quot;${esc(art)}&quot;)` : '';
       return `<button type="button" class="fq-ml-castcard" data-action="ml.choose" data-cast="${m.id}" aria-pressed="${chosen}">
         <span class="fq-ml-castcard-art"${tile ? ` style="${tile}"` : ''} aria-hidden="true">${valid(atlas) ? `<img class="fq-ml-castcard-img" src="${esc(atlas)}" alt="" decoding="async">` : ''}</span>
-        <span class="fq-ml-castcard-name">${esc(m.label)}</span></button>`;
+        <span class="fq-ml-castcard-name">${esc(T(m.label))}</span></button>`;
     }).join('');
     return `<section class="fq-ml-picker" dir="rtl" aria-labelledby="fq-ml-picker-title">
       <div class="fq-ml-picker-card">
         <div class="fq-ml-picker-top">
           <button type="button" class="fq-ml-picker-exit" data-action="ml.exit" aria-label="${esc(STR('ml.exit'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-          <h2 id="fq-ml-picker-title" tabindex="-1">${esc(STR('ml.picker.title'))}</h2>
+          <h2 id="fq-ml-picker-title" tabindex="-1">${esc(T('ml.picker.title'))}</h2>
         </div>
-      <p class="fq-ml-picker-hint">${esc(STR('ml.picker.hint'))}</p>
-      <div class="fq-ml-roster" role="group" aria-label="${esc(STR('ml.picker.title'))}">${cards}</div>
+      <button type="button" class="fq-ml-picker-rules" data-action="ml.rules">${esc(STR('ml.rules.open'))}</button>
+      <p class="fq-ml-picker-hint">${esc(T('ml.picker.hint'))}</p>
+      <div class="fq-ml-roster" role="group" aria-label="${esc(T('ml.picker.title'))}">${cards}</div>
       ${tint ? `<div class="fq-ml-name">
-        <label class="fq-ml-name-label" for="fq-ml-name-input">${esc(STR('ml.picker.name_label'))}</label>
-        <input class="fq-ml-name-input" id="fq-ml-name-input" type="text" maxlength="${NAME_MAX}" autocomplete="off" dir="auto" placeholder="${esc(STR('ml.picker.name_placeholder'))}" value="${esc(g.draft || '')}">
-        <p class="fq-ml-name-hint">${esc(STR('ml.picker.name_hint'))}</p>
-        <button type="button" class="fq-ml-name-start" data-action="ml.start">${esc(STR('ml.picker.start'))}</button>
+        <label class="fq-ml-name-label" for="fq-ml-name-input">${esc(T('ml.picker.name_label'))}</label>
+        <input class="fq-ml-name-input" id="fq-ml-name-input" type="text" maxlength="${NAME_MAX}" autocomplete="off" dir="auto" placeholder="${esc(T('ml.picker.name_placeholder'))}" value="${esc(g.draft || '')}">
+        <p class="fq-ml-name-hint">${esc(T('ml.picker.name_hint'))}</p>
+        <button type="button" class="fq-ml-name-start" data-action="ml.start">${esc(T('ml.picker.start'))}</button>
       </div>` : ''}
-      </div>
+      </div>${rulesSheet()}
     </section>`;
   }
+
+  // THE CHEQUE. He asked for an ending for the character with the million cheque - or the money actually won -
+  // together with the host, and on Dec 12 at 7:17 PM he dropped the coins that had briefly been part of the same
+  // idea. So the money stops here: it is the number on the cheque, presented in the studio, and the paper result
+  // card follows it. One string for the label, one for the payee line, one for the button.
+  function chequePlate(amount, name) {
+    return `<div class="fq-ml-cheque" role="group" aria-label="${esc(T('ml.cheque.label'))}">
+      <span class="fq-ml-cheque-label">${esc(T('ml.cheque.label'))}</span>
+      <bdi class="fq-ml-cheque-amount" dir="ltr">${format(amount)}</bdi>
+      <span class="fq-ml-cheque-pay">${esc(T('ml.cheque.pay', { name }))}</span>
+      <button type="button" class="fq-ml-cheque-go" data-action="ml.cheque">${esc(T('ml.cheque.continue'))}</button>
+    </div>`;
+  }
+
+  // 9.94m: THE MODE'S RULES, WHICH NO PLAYER COULD REACH BEFORE. The mode declared rules: () => STR('ml.rules') and
+  // nothing rendered it: the app's only rules sheet is the board's, behind the toolbar this mode does not draw, so the
+  // text was guarded by an assertion and read by nobody. One sheet, opened from the picker before a seat is chosen and
+  // from a «؟» in the studio for a player mid-run, both showing the same string.
+  // THE HEADING IS COMPOSED, NOT WRITTEN: the mode's name comes from FQ.names through FQ.modeName(), because the gate
+  // holds every mode name to one place (check.sh:143) and a name typed into the strings layer is exactly what that rule
+  // is for. The sheet's own word is the prefix.
+  const rulesTitle = () => STR('ml.rules.title') + ' ' + FQ.modeName(id);
+  const rulesSheet = () => `<dialog class="fq-ml-sheet fq-ml-rules" aria-labelledby="fq-ml-rules-title"><div class="fq-ml-sheet-header"><h2 id="fq-ml-rules-title">${esc(rulesTitle())}</h2><button type="button" class="fq-ml-close" data-action="ml.close" autofocus>${STR('ml.close')}</button></div><p class="fq-ml-rules-body">${esc(STR('ml.rules'))}</p></dialog>`;
 
   function stage(q, phase, pick, level, enter) {
     const { amounts, milestones } = settings();
     const wrong = phase === 'reveal' && q.correctIndex !== pick;
-    const status = phase === 'reveal' ? (wrong ? STR('ml.wrong') : STR('ml.correct')) : phase === 'lock' ? STR('ml.locked') : phase === 'pick' ? STR('ml.pending') : STR('ml.pick');
-    const action = phase === 'reveal' && (wrong || level === amounts.length) ? 'finish' : phase === 'reveal' ? 'next' : phase === 'lock' ? 'reveal' : 'lock';
-    const label = action === 'finish' ? STR('ml.finish') : action === 'next' ? STR('ml.next') : action === 'reveal' ? STR('ml.reveal') : STR('ml.lock');
+    const status = phase === 'between' ? '' : phase === 'reveal' ? (wrong ? STR('ml.wrong') : STR('ml.correct')) : phase === 'lock' ? STR('ml.locked') : phase === 'pick' ? STR('ml.pending') : STR('ml.pick');
+    const action = phase === 'between' ? 'none' : phase === 'reveal' && (wrong || level === amounts.length) ? 'finish' : phase === 'reveal' ? 'next' : phase === 'lock' ? 'reveal' : 'lock';
+    const label = action === 'none' ? '' : action === 'finish' ? STR('ml.finish') : action === 'next' ? STR('ml.next') : action === 'reveal' ? STR('ml.reveal') : STR('ml.lock');
     const ladder = STR('ml.ladder');
     // The cheque is offered only where the show offers it: on the rungs that are already banked, after the answer
     // that got you there, and never on the last one. Taking it ends the round as a win with that amount kept.
     const walkable = phase === 'reveal' && pick === q.correctIndex && milestones.indexOf(level) >= 0 && level < amounts.length;
     const walkAmount = walkable ? format(amounts[level - 1]) : '';
-    const walkLabel = walkable ? (STR('ml.walk.take', { amount: walkAmount }) || ('اقبض ' + walkAmount)) : '';
+    const walkLabel = walkable ? (T('ml.walk.take', { amount: walkAmount }) || ('اقبض ' + walkAmount)) : '';
     const plan = phase === 'reveal' && !state().revealDone ? revealPlan(q, pick) : null;
     return `<section class="fq-ml-stage" dir="rtl" data-phase="${phase}" data-level="${level}"${enter ? ' data-enter' : ''}${plan ? ` data-reveal-pending="${plan.total}"` : ''} aria-label="${esc(FQ.modeName(id))}">
       <div class="fq-ml-atmosphere" aria-hidden="true"><div class="fq-ml-floor"></div></div>${studioLayer()}
@@ -820,14 +968,16 @@
         <aside class="fq-ml-rail" aria-label="${esc(ladder)}"><h2>${ladder}</h2>${rungList(level)}</aside>
         <main class="fq-ml-board">
           ${state().hostText ? `<p class="fq-ml-host" aria-hidden="true">${esc(state().hostText)}</p>` : ''}
-          <h2 class="fq-ml-plate fq-ml-question" tabindex="-1" dir="auto">${esc(q.prompt)}</h2>
+          ${phase === 'cheque' ? chequePlate(state().cheque || 0, playerName()) : `<h2 class="fq-ml-plate fq-ml-question" tabindex="-1" dir="auto">${valid(q.category) ? `<span class="fq-ml-cat">${esc(q.category)}</span>` : ''}<span class="fq-ml-prompt">${esc(q.prompt)}</span></h2>
           <div class="fq-ml-answers">${q.choices.map((text, i) => answer(q, phase, pick, text, i, plan)).join('')}</div>
-          <div class="fq-ml-controls"><p class="fq-ml-status" role="status"${plan ? ` data-text="${esc(status)}"` : ''}>${plan ? '' : status}</p><span class="fq-ml-actions">${walkable ? `<button type="button" class="fq-ml-walk" data-action="ml.walk"${plan ? ' disabled' : ''}>${esc(walkLabel)}</button>` : ''}<button type="button" class="fq-ml-advance" data-action="ml.${action}"${phase === 'ask' || plan ? ' disabled' : ''}>${label}</button></span></div>
+          ${phase === 'cheque' ? '' : `<div class="fq-ml-lifelines" aria-hidden="true" data-reserved="lifelines"><span></span><span></span><span></span></div>`}`}
+          ${phase === 'cheque' ? '' : `<div class="fq-ml-controls"><p class="fq-ml-status" role="status"${plan ? ` data-text="${esc(status)}"` : ''}>${plan ? '' : status}</p><span class="fq-ml-actions">${walkable ? `<button type="button" class="fq-ml-walk" data-action="ml.walk"${plan ? ' disabled' : ''}>${esc(walkLabel)}</button>` : ''}${action === 'none' ? '' : `<button type="button" class="fq-ml-advance" data-action="ml.${action}"${phase === 'ask' || plan ? ' disabled' : ''}>${label}</button>`}</span></div>`}
         </main>
       </div>
       <button type="button" class="fq-ml-mute" data-action="ml.mute" aria-pressed="${muted()}" aria-label="${esc(muted() ? STR('sound.unmute') : STR('sound.mute'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3l4-4v14l-4-4H4z"/><path d="${muted() ? 'M16 9l5 6M21 9l-5 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12'}"/></svg></button>
+      <button type="button" class="fq-ml-help" data-action="ml.rules" aria-label="${esc(rulesTitle())}">${esc(STR('ml.rules.help'))}</button>
       ${preview ? `<button type="button" class="fq-ml-preview-exit" data-action="ml.exit">${STR('ml.close')}</button>` : ''}
-      <dialog class="fq-ml-sheet" aria-labelledby="fq-ml-sheet-title"><div class="fq-ml-sheet-header"><h2 id="fq-ml-sheet-title">${ladder}</h2><button type="button" class="fq-ml-close" data-action="ml.close" autofocus>${STR('ml.close')}</button></div>${rungList(level)}</dialog>
+      <dialog class="fq-ml-sheet" aria-labelledby="fq-ml-sheet-title"><div class="fq-ml-sheet-header"><h2 id="fq-ml-sheet-title">${ladder}</h2><button type="button" class="fq-ml-close" data-action="ml.close" autofocus>${STR('ml.close')}</button></div>${rungList(level)}</dialog>${rulesSheet()}
     </section>`;
   }
 
@@ -841,7 +991,7 @@
     const won = !walked && g.level === amounts.length && g.pick === g.question.correctIndex;
     const paidLevel = won ? g.level : [...milestones].reverse().find((safe) => safe < g.level) || 0;
     const total = walked || (paidLevel ? amounts[paidLevel - 1] : 0);
-    const title = walked ? (STR('ml.result_walk') || 'وقفت بالفلوس') : won ? STR('ml.result_win') : STR('ml.result_loss');
+    const title = walked ? (T('ml.result_walk') || 'وقفت بالفلوس') : won ? STR('ml.result_win') : STR('ml.result_loss');
     const description = won || walked ? '' : paidLevel ? STR('ml.result_safety') : STR('ml.result_zero');
     return `<section class="fq-ml-paper fq-ml-result" dir="rtl" aria-labelledby="fq-ml-result-title">
       <span class="fq-ml-result-mode">${esc(FQ.modeName(id))}</span><h2 id="fq-ml-result-title" tabindex="-1">${title}</h2>
@@ -871,7 +1021,18 @@
         rail.append(highlight);
         highlight.animate([{ transform: `translateY(${oldRung.top - newRung.top}px)`, opacity: 0.8 }, { transform: 'none', opacity: 0 }], { duration: 240, easing: 'ease-out' }).onfinish = () => highlight.remove();
       } else {
-        scope.querySelector('.fq-ml-strip bdi')?.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 140 });
+        // THE COLLAPSED LADDER STILL HAS TO MOVE. Below the width where the rail is drawn, the ladder is a strip in
+        // the header, and a rung landing used to be a 140ms blink of the amount - the one moment the whole mode is
+        // about, reduced to a fade. The new amount now rolls up into place with the rung label, so the strip says
+        // "you moved" in the same beat the plates do. Same 240ms as the rail's travel, so the two sizes feel alike.
+        const strip = scope.querySelector('.fq-ml-strip');
+        const amount = strip?.querySelector('bdi');
+        const label = strip?.querySelector('span');
+        if (amount) {
+          amount.animate([{ transform: 'translateY(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.2,.7,.25,1)' });
+          strip.animate([{ backgroundColor: 'rgb(246 132 10 / 0.26)' }, { backgroundColor: 'rgb(246 132 10 / 0)' }], { duration: 420, easing: 'ease-out' });
+        }
+        if (label) label.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
       }
     }
     startReveal(scope);
@@ -930,6 +1091,7 @@
     beginRound();
   });
   FQ.act('ml.recast', () => {
+    clearTimeout(beatTimer); beatTimer = 0;
     const g = state();
     g.player = null;
     g.question = null;
@@ -938,7 +1100,7 @@
     g.pickTint = '';
     g.hostText = '';
     g.hostUsed = {};
-    speech.stop();
+    speech.stop(); stopClips();
     show('#fq-ml-picker-title');
   });
   FQ.act('ml.pick', (el) => {
@@ -955,6 +1117,7 @@
   FQ.act('ml.lock', () => {
     if (!active() || state().phase !== 'pick') return;
     sound.cue('lock');
+    crowdSay('clap');
     state().phase = 'lock';
     advanceHost('lock');
     show('.fq-ml-advance');
@@ -974,46 +1137,89 @@
     if (g.phase !== 'reveal' || g.pick !== g.question.correctIndex) return;
     if (milestones.indexOf(g.level) < 0 || g.level >= amounts.length) return;
     g.walked = amounts[g.level - 1];
-    g.phase = 'done';
+    g.cheque = g.walked;
+    g.phase = 'cheque';
     speech.stop();
-    show('#fq-ml-result-title');
+    advanceHost('cheque');
+    show('.fq-ml-cheque-go');
   });
   FQ.act('ml.mute', () => {
     try {
       if (typeof hTog === 'function') hTog('mute');
       else { CFG.mute = !CFG.mute; if (typeof saveCfg === 'function') saveCfg(); }
     } catch (e) { diag('18c-millionaire.js: mute', e); }
-    if (muted()) { speech.stop(); sound.stop(); }
+    if (muted()) { speech.stop(); stopClips(); sound.stop(); }
     show('.fq-ml-mute');
   });
+  // THE BEAT BETWEEN QUESTIONS. The rung changes, and the studio used to change nothing: the next question simply
+  // appeared as if the last answer had never happened. Now the rung lands first - the strip and the ladder take the
+  // new amount, the rail's highlight travels to it, the room reacts - the host says the answer landed, and only then
+  // does the next question come up. Half a second of consequence, not an animation: the plates go out, the player
+  // sees the rung they earned, and the next question arrives on a cleared stage.
+  function afterBeat(next) {
+    clearTimeout(beatTimer);
+    beatTimer = setTimeout(() => {
+      beatTimer = 0;
+      const g = state();
+      if (g.phase !== 'between' || !playing()) return;
+      setQuestion(g.level, next);
+      advanceHost('ask');
+      // No render() before show(): show() renders, and it compares the level in the DOM before and after that
+      // render to decide whether the ladder moved. Rendering first made both readings the same number, so the
+      // rung never animated on the one path a player actually takes - the beat between questions.
+      show('.fq-ml-question');
+    }, reduceMotion() ? 0 : BETWEEN_MS);
+  }
   FQ.act('ml.next', () => {
     if (!active() || !revealReady()) return;
     const g = state();
     if (g.phase !== 'reveal' || g.pick !== g.question.correctIndex || g.level >= settings().amounts.length) return;
     const next = questionAt(g.level + 1);
-    if (next) {
-      sound.cue('rise');
-      setQuestion(g.level + 1, next);
-      advanceHost('ask');
-      show('.fq-ml-question');
-    } else {
-      g.phase = 'unavailable';
-      show();
-    }
+    if (!next) { g.phase = 'unavailable'; show(); return; }
+    sound.cue('rise');
+    g.level += 1;
+    g.phase = 'between';
+    g.pick = null;
+    g.revealDone = false;
+    g.walked = 0;
+    advanceHost('land');
+    // show() renders, and it reads the rung out of the DOM before and after that render to decide whether the
+    // ladder moved. A render() first made both readings the same number, so the rung never animated on the path a
+    // player takes every question. The beat that follows re-renders into the next question, by which time the level
+    // is already the new one, so the ladder moves exactly once.
+    show('.fq-ml-question');
+    afterBeat(next);
   });
   FQ.act('ml.finish', () => {
     if (!active() || !revealReady()) return;
     const g = state();
     if (g.phase !== 'reveal' || (g.pick === g.question.correctIndex && g.level !== settings().amounts.length)) return;
+    // A win gets the cheque in the studio first; a loss has nothing to present and goes straight to the card.
+    if (g.pick === g.question.correctIndex) {
+      g.cheque = settings().amounts[g.level - 1];
+      g.phase = 'cheque';
+      advanceHost('cheque');
+      show('.fq-ml-cheque-go');
+      return;
+    }
+    g.phase = 'done';
+    show('#fq-ml-result-title');
+  });
+  // The cheque is presented, then the round is over: the paper card carries the number and the three ways out.
+  FQ.act('ml.cheque', () => {
+    const g = state();
+    if (g.phase !== 'cheque') return;
     g.phase = 'done';
     show('#fq-ml-result-title');
   });
   FQ.act('ml.replay', () => {
+    clearTimeout(beatTimer); beatTimer = 0;
     if (!active() || state().phase !== 'done') return;
     sound.stop();
     FQ.millionaire.mode.start();
   });
   FQ.act('ml.exit', () => {
+    clearTimeout(beatTimer); beatTimer = 0;
     sound.stop();
     if (preview) { preview.root.close(); return; }
     if (DISPLAY || FQ.modes.cur()?.id !== id) return;
@@ -1023,6 +1229,7 @@
     openHome();
   });
   FQ.act('ml.ladder', () => document.querySelector('.fq-ml-sheet:not([open])')?.showModal());
+  FQ.act('ml.rules', () => document.querySelector('.fq-ml-rules:not([open])')?.showModal());
   FQ.act('ml.close', () => document.querySelector('.fq-ml-sheet[open]')?.close());
 
   FQ.millionaire = Object.freeze({
@@ -1084,6 +1291,25 @@
     // The host's device voice is a seam too: register a speaker and every host line goes through it.
     setVoice(fn) { voice = typeof fn === 'function' ? fn : null; },
     hostLine,
+    // The recorded host lines, keyed by their own string keys. Not setVoice(): that seam takes a function and is
+    // how a host takes over the whole device voice, and two keys of the same name in this object would have
+    // silently replaced one with the other.
+    setHostVoice(map) {
+      if (map === null) { stopClips(); voiceFiles = {}; clips.clear(); return; }
+      if (typeof map !== 'object') throw new TypeError('Millionaire voice map must be an object of key -> url');
+      const next = {};
+      Object.keys(map).forEach((key) => { if (valid(key) && valid(map[key])) next[key] = String(map[key]); });
+      voiceFiles = next;
+      Object.keys(next).forEach((key) => { try { clipFor(next[key]); } catch (e) { diag('18c-millionaire.js: voice clip', e); } });
+    },
+    // Inert until clips exist: see the CROWD block above for the contract.
+    setCrowd(provider) {
+      setCrowdProvider(provider);
+    },
+    // The generated set, by base URL (ending in a slash). useCrowdClips wires it; crowdClips returns the provider
+    // without wiring it, for a caller that wants to hand it to setCrowd itself.
+    crowdClips(base) { return makeCrowdClips(base); },
+    useCrowdClips(base) { setCrowdProvider(makeCrowdClips(base)); },
     setBank(provider) {
       if (playing()) throw new Error('Cannot replace the Millionaire bank during a round');
       if (provider !== null && typeof provider?.get !== 'function') throw new TypeError('Millionaire bank must expose get(level)');
@@ -1095,7 +1321,12 @@
       // isolating the playing team in the light; it does not fit the cheque-and-coins ending, so teams stays [1].
       // No shared history, persisted scores, TV state or live door in this slice either.
       icon: 'board', teams: [1], steps: [], history: false, order: 20,
-      rules: () => '',
+      // 9.94: THE RULES ARE READ BY A PLAYER, NOT BY A TEST. This returned an empty string - a placeholder from the
+      // slice - and the mode contract's "rules text is a string" assertion wants more than twenty characters, so it
+      // failed for the one reason a rule can fail: there was nothing in it. The text below says what the mode asks of
+      // the player in the app's own voice, in the same register as the board's how-to-play line, and it is a function
+      // because the shell requires one (define() rejects a string in this field).
+      rules: () => STR('ml.rules'),
       start() {
         const g = state();
         if (!preview) S.view = id;
@@ -1108,11 +1339,11 @@
         show('.fq-ml-question');
       },
       render() {
-        if (!playing() || DISPLAY) return paper(STR('ml.waiting', { mode: FQ.modeName(id) }));
+        if (!playing() || DISPLAY) return paper(STR('ml.waiting'));
         const g = state();
         if (!g.player) return picker(g);
         if (g.phase === 'done') return resultPaper(g);
-        if (!g.question || g.phase === 'unavailable') return paper(STR('ml.waiting', { mode: FQ.modeName(id) }), true);
+        if (!g.question || g.phase === 'unavailable') return paper(STR('ml.waiting'), true);
         const enter = g.enter;
         g.enter = false;
         return stage(g.question, g.phase, g.pick, g.level, enter);

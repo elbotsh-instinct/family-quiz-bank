@@ -185,6 +185,53 @@
 }
 .fq-ml-mute svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .fq-ml-mute[aria-pressed='true'] { color: rgb(120 138 156); }
+/* 9.94m: THE MODE'S RULES HAVE A DOOR. The mode declared its rules text and nothing showed it - the app's only rules
+   sheet is the board's, behind a toolbar this mode does not draw. One entry on the picker (before a seat is chosen) and
+   one «؟» beside the mute in the studio (for a player mid-run), both opening the same sheet. The entry is a real
+   button with a 36px target rather than a line of text, and the «؟» keeps the mute's 44px target and sits 52px from
+   it on the same edge, so a thumb never has to aim. */
+.fq-ml-picker-rules {
+  display: block;
+  margin: 0 auto 10px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid rgb(210 243 252 / 0.28);
+  border-radius: 999px;
+  background: rgb(1 5 2 / 0.5);
+  color: var(--fq-ml-light);
+  font: inherit;
+  font-size: clamp(13px, 2.6vw, 16px);
+}
+.fq-ml-help {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: max(6px, env(safe-area-inset-top));
+  inset-inline-start: max(58px, calc(env(safe-area-inset-left) + 52px));
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fq-ml-light);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+}
+/* The sheet's body scrolls inside itself when the rules are longer than the screen, so the close button stays where
+   it was and nothing is cut: 60dvh is the cap, the sheet's own max-height still wins on a very short screen. */
+.fq-ml-rules-body {
+  margin: 0;
+  padding: 0 2px;
+  max-height: 60dvh;
+  overflow: auto;
+  line-height: 1.9;
+  font-size: clamp(14px, 3.4vw, 18px);
+  color: var(--fq-ml-white);
+  text-align: start;
+}
 .fq-ml-board {
   grid-area: board;
   min-width: 0;
@@ -229,7 +276,15 @@
   text-align: center;
   font-size: clamp(17px, 3vw, 32px);
   font-weight: 800;
+  /* The category is context, not content: it sits above the prompt at a size and weight that read as a label, with
+     its own row so it can never reflow the question, and the longest name in the bank («معلومات عامة») is what the
+     row has to hold without moving or shrinking the prompt at 320. */
+  align-content: center;
+  grid-template-rows: auto auto;
+  row-gap: clamp(3px, 0.7vh, 8px);
 }
+.fq-ml-cat { font-size: clamp(10px, 1.5vw, 12px); font-weight: 600; color: var(--fq-ml-light); opacity: 0.72; line-height: 1.2; }
+.fq-ml-prompt { display: block; }
 .fq-ml-answers {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -293,6 +348,63 @@
 [data-rm='1'] .fq-ml-stage[data-reveal] .fq-ml-answer,
 [data-rm='1'] .fq-ml-stage[data-reveal] .fq-ml-answer::after,
 [data-rm='1'] .fq-ml-stage[data-reveal] .fq-ml-answer svg path { transition: none; }
+/* RESERVED, INERT. The owner's rule for this mode is that lifelines are the app's own three - «اختيارات»,
+   «تلميح», «غيّر السؤال» - with the same components and the same behaviour, and whether a solo mode has them at all
+   is his open decision (todo-01M9BYTB2411WX8RQC3H1DWWZ7). Until he answers, the board keeps the room they will
+   take: three slots, no controls, nothing focusable, nothing announced. The point is that the answer changes what
+   fills this row, not where the rest of the board sits. */
+/* THE CHEQUE. The ending he described: the contestant, the host and the money as a number on a cheque, in the
+   studio rather than on paper. Same pointed lozenge family as the plates - one ice hairline inside the blue glow,
+   a near-black field - with the amount in the ladder's amber, because that is the money's colour everywhere else in
+   the mode. The payee line is the only place the player's name is written by the mode itself. */
+.fq-ml-cheque {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: clamp(2px, 0.6vh, 8px);
+  padding: clamp(14px, 3.4vh, 30px) calc(var(--fq-ml-taper) + clamp(4px, 1.6vw, 23px));
+  /* The cheque is the question plate's size class, so it carries the question plate's taper, not a literal of its own. */
+  --fq-ml-taper: clamp(18px, 4vw, 33px);
+  --fq-ml-polygon: polygon(var(--fq-ml-taper) 0, calc(100% - var(--fq-ml-taper)) 0, 100% 50%, calc(100% - var(--fq-ml-taper)) 100%, var(--fq-ml-taper) 100%, 0 50%);
+  isolation: isolate;
+  clip-path: var(--fq-ml-polygon);
+  /* The hairline is the plate's own trick: an ice layer under a face layer inset 1px, each clipped to the polygon, so the
+     line follows the angled ends instead of stopping where an inset shadow's rectangle stops. */
+  background: rgb(210 243 252 / 0.55);
+  box-shadow: 0 0 26px rgb(99 147 182 / 0.24);
+  text-align: center;
+}
+.fq-ml-cheque::before {
+  content: '';
+  position: absolute;
+  inset: 1px 2px;
+  z-index: -1;
+  pointer-events: none;
+  clip-path: var(--fq-ml-polygon);
+  background:
+    linear-gradient(180deg, rgb(99 147 182 / 0.1), rgb(1 5 2 / 0.98) 22%, rgb(1 5 2 / 0.98) 78%, rgb(99 147 182 / 0.08)),
+    var(--fq-ml-field);
+}
+.fq-ml-cheque > * { position: relative; }
+.fq-ml-cheque-label { font-size: clamp(11px, 1.8vw, 15px); font-weight: 700; letter-spacing: 0.06em; color: var(--fq-ml-light); }
+.fq-ml-cheque-amount { font-size: clamp(30px, 7.4vw, 62px); font-weight: 800; line-height: 1.05; color: var(--fq-ml-current); }
+.fq-ml-cheque-pay { font-size: clamp(12px, 2.2vw, 18px); font-weight: 650; color: var(--fq-ml-white); }
+.fq-ml-cheque-go {
+  min-height: 44px;
+  margin-top: clamp(4px, 1vh, 10px);
+  padding: 4px 22px;
+  border: 1px solid var(--fq-ml-pick);
+  border-radius: 8px;
+  background: var(--fq-ml-pick);
+  color: var(--fq-ml-field);
+  font-weight: 800;
+  /* The app's own primary buttons (`.mbtn`) set their labels at 16px at every width; the cheque's button matches them. */
+  font-size: 16px;
+}
+.fq-ml-cheque-go:hover { filter: drop-shadow(0 0 8px rgb(246 132 10 / 0.5)); }
+.fq-ml-lifelines { display: flex; justify-content: center; align-items: center; gap: clamp(8px, 1.6vw, 16px); height: clamp(26px, 4.2vh, 34px); }
+.fq-ml-lifelines span { width: clamp(26px, 4.2vh, 34px); aspect-ratio: 1; border: 1px dashed rgb(42 105 157 / 0.42); border-radius: 50%; }
+.fq-ml-stage[data-phase='between'] .fq-ml-lifelines { opacity: 0; transition: opacity 160ms ease-out; }
 .fq-ml-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 10px; }
 .fq-ml-actions { display: flex; align-items: center; gap: 8px; }
 /* The cheque, when it is on offer: the board's own amber, because it is the money and the money is that colour. */
@@ -593,15 +705,25 @@
 /* The camera moves across the room but does not change the size of the two figures: the shot pans to whoever the
    moment belongs to, and the scale stays at one. A camera that also zoomed made the contestant about seven per cent
    smaller on the reveal than on the pick, and a character who shrinks at the moment she wins reads as a bug. */
-.fq-ml-studio[data-shot='host'] { --fq-ml-shot-x: 2.2%; --fq-ml-shot-z: 1; }
-.fq-ml-studio[data-shot='contestant'] { --fq-ml-shot-x: -2.2%; --fq-ml-shot-z: 1; }
-.fq-ml-studio[data-shot='wide'] { --fq-ml-shot-x: 0%; --fq-ml-shot-z: 1; }
+.fq-ml-studio[data-shot='host'] { --fq-ml-shot-x: 2.2%; --fq-ml-shot-far: 0.99%; --fq-ml-shot-mid: 1.65%; --fq-ml-shot-near: 2.2%; --fq-ml-shot-z: 1; --fq-ml-set-z: 1.06; }
+.fq-ml-studio[data-shot='contestant'] { --fq-ml-shot-x: -2.2%; --fq-ml-shot-far: -0.99%; --fq-ml-shot-mid: -1.65%; --fq-ml-shot-near: -2.2%; --fq-ml-shot-z: 1; --fq-ml-set-z: 1.06; }
+.fq-ml-studio[data-shot='wide'] { --fq-ml-shot-x: 0%; --fq-ml-shot-far: 0%; --fq-ml-shot-mid: 0%; --fq-ml-shot-near: 0%; --fq-ml-shot-z: 1; --fq-ml-set-z: 1; }
+/* PARALLAX. The three depths travel by different amounts for the same camera move: the set by 45% of it, the rig
+   by 75%, the cast by all of it. Without that the whole frame slid as one picture and the room read flat, which is
+   the opposite of what a camera moving through a set does. The numbers are written out per shot rather than
+   computed with calc(): a number times a percentage inside calc() is the one thing this stylesheet has already been
+   bitten by, and three literal values per shot cost nothing. */
 .fq-ml-set, .fq-ml-rig, .fq-ml-cast {
   position: absolute;
   inset: 0;
   transform: translateX(var(--fq-ml-shot-x)) scale(var(--fq-ml-shot-z));
   transition: transform 520ms cubic-bezier(.18,.62,.22,1);
 }
+/* The room pushes in; the figures do not. --fq-ml-set-z is the dolly and it is the set's alone: the cast keeps
+   scale 1 at every shot, because a character who changes size between the pick and the reveal reads as a bug. */
+.fq-ml-set { transform: translateX(var(--fq-ml-shot-far, 0%)) scale(var(--fq-ml-set-z, 1)); }
+.fq-ml-rig { transform: translateX(var(--fq-ml-shot-mid, 0%)) scale(var(--fq-ml-shot-z)); }
+.fq-ml-cast { transform: translateX(var(--fq-ml-shot-near, 0%)) scale(var(--fq-ml-shot-z)); }
 .fq-ml-set {
   inset: -9% -7%;
   background:
@@ -609,13 +731,7 @@
     radial-gradient(ellipse 44% 44% at 96% 34%, rgb(99 147 182 / 0.3), transparent 70%),
     radial-gradient(ellipse 54% 32% at 50% 33%, rgb(42 69 109 / 0.52), transparent 72%),
     repeating-linear-gradient(90deg, rgb(138 181 227 / 0.055) 0 1px, transparent 1px 12.5%),
-    /* The horizon, faded at its ends. This was a plain linear-gradient, which is full width by construction, so the
-       hairline reached the dark side walls at x=4 and x=W and read as a seam across the whole room on a phone. An
-       ellipse 1px tall does the same job and falls off before the edges: 120% keeps the ends lit, 62% only halves
-       them, 46% is where the lift at x=0 and x=W drops under 3 over the local mean. The middle stays as bright as
-       the old flat line, and nothing else in the stack changed. The lane's 9.90 file was built before this swap and
-       carried the flat line back in; it is re-applied here, not re-invented. */
-    radial-gradient(ellipse 46% 1px at 50% 45.3%, rgb(138 181 227 / 0.2), transparent 100%),
+    linear-gradient(180deg, transparent 44.9%, rgb(138 181 227 / 0.14) 45.2% 45.45%, transparent 45.8%),
     linear-gradient(180deg, rgb(0 0 1 / 0.92), rgb(1 6 56 / 0.2) 16%, transparent 38%),
     linear-gradient(0deg, rgb(0 0 1 / 0.86), transparent 32%),
     radial-gradient(ellipse 74% 44% at 50% 45%, transparent 52%, rgb(0 0 1 / 0.6) 100%);

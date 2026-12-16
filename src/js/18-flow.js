@@ -744,7 +744,15 @@ function fitCardPass(q) {
         // box stays above the band at rest and every line is still reachable by the box's own scroll.
         const hb = q.querySelector('.hintbox');
         if (hb) {
-          hb.style.removeProperty('max-height');
+          // 9.95: THE CAP IS NOT REMOVED UNLESS THIS PASS IS GOING TO SET ONE. hintDock (19-board-and-turns.js) owns
+          // the panel's line cap - 3lh/4lh from the stylesheet, snapped to whole lines - and this branch removed that
+          // inline cap on EVERY pass before deciding whether it needed to. On a card that fits, the overflow test below
+          // breaks out immediately, so the pass left the panel with no cap at all: measured on 9.95 at 820x1180, the
+          // first hint pass read the panel at its natural content height, 178.4 px, while the dock's 140 px arrived
+          // afterwards - so the fit measured a panel 38 px taller than the one the player sees, and fitpasses is right
+          // to call that a pass measuring something the resting page never has. The removal is now inside the
+          // overflow branch: a card that fits keeps the dock's cap, and every pass in one open sees the same panel.
+          if (q.scrollHeight - q.clientHeight > 1) hb.style.removeProperty('max-height');
           // the card's overflow is measured, then given back out of the hint's cap, and measured again: shrinking
           // the box changes the overflow it was measured from, so one pass is not enough. Three passes, and the
           // loop stops the moment the card no longer overflows.
@@ -834,6 +842,14 @@ function fitCardPass(q) {
           if (b > low) low = b;
         }
         const frac = low - cb;
+        // 9.93: THIS RETURN IS WHY THE GROWTH PATH CANNOT ANSWER A CARD THAT IS ALREADY ON ITS BAND'S BOTTOM EDGE, and
+        // the next person will try the growth path first, so it is written down here rather than learned twice. When
+        // there is no room below the card (botBound - cb < frac) the box cannot grow at all, and minHeight is cleared
+        // at the top of every pass anyway, so a growth written by an earlier pass is discarded before the fit settles.
+        // The core lane's `Math.max(qOver(q), q.scrollHeight - q.clientHeight)` here changed nothing for exactly this
+        // reason. On the css-scope card at 412x915 (784.6 px box, 786 px min-height, the scroller reporting 8 px of
+        // content hidden under the pinned action row) the growth had nowhere to go: the remedy there is the ladder's
+        // own rung, and a rung only fires if the measurement sees those 8 px, which is the 9.93 note in qOver.
         if (frac <= 0.02 || botBound - cb < frac) return;
         q.style.minHeight = Math.ceil(q.getBoundingClientRect().height + frac) + 'px';
       };
@@ -917,6 +933,20 @@ function qOver(q) {
   for (let i = 0; i < kids.length; i++) {
     const el = kids[i];
     if (!el.offsetHeight) continue;
+    // 9.92: AN ELEMENT THAT IS OUT OF THE FLOW HAS NO PLACE IN A FLOW MEASUREMENT. The open hint is position:fixed, and
+    // offsetTop for a fixed element is its distance from its containing block, not a position in the card's column - so
+    // its own box was being summed in as content. Measured at 820x1180 with the panel uncapped: the panel's term was
+    // offsetTop 887 + height 178 = 1065 against a card whose clientHeight and scrollHeight are both 1059, so the card
+    // read 6 px of overflow it did not have, took qc, picthumb and the scroll rung, and set the question at 20 px where
+    // 46 fits. With the panel capped the same term read 883 and the card measured 0, which is why the number moved with
+    // the panel's height instead of with the card's content. A fixed or absolutely positioned child contributes nothing
+    // to the card's flow, so it is skipped here.
+    // AND THIS IS WHY A SETTLED MEASUREMENT WILL NEVER REPRODUCE IT: by the time a settled read is taken the panel is
+    // capped, its term sits below the tallest row, and qOver reads 0 in both the broken and the fixed card. The defect
+    // exists only in the decision taken during the pass, when the panel was still uncapped. Measure the pass, not the
+    // resting page.
+    const pos = getComputedStyle(el).position;
+    if (pos === 'fixed' || pos === 'absolute') continue;
     const x = el.offsetTop + el.offsetHeight;
     if (x > b) b = x;
   }
@@ -962,15 +992,26 @@ function shrinkText(els, overPx, floor) {
   // the floor is tried first: if the text cannot fit even at 16 px the caller takes the next rung, and nothing else is
   // measured. If it does fit, a bounded search finds the largest size that does.
   set(floor);
-  // 9.92: and the floor is given back when it did not fix the card. It used to stay applied: a card that still
-  // overflowed at the floor went on to the scroll rung with its type already at 20 px, so the player got the small
-  // type and the scroll. The playtester's 820x1180 hint panel is that card (type 46 shut, 20 open, 20 re-opened, the
-  // picture already a chip and the card already scrolling). A card that scrolls is an annoyance; 20 px Arabic is a
-  // reason to stop playing, and the room the floor bought is worthless if the card scrolls anyway.
-  if (overPx() > 1) {
-    list.forEach((el) => el.style.removeProperty('font-size'));
-    return;
-  }
+  // 9.94j: THE FLOOR IS KEPT WHEN IT DOES NOT FIX THE CARD, and this deliberately reverses 9.92 on the owner's word
+  // after the measurement below. 9.92 gave the floor back when the card still overflowed at 20 px, so a question too
+  // long to fit read at display size and the card scrolled anyway. That made the ladder NON-MONOTONIC: a question too
+  // long to fit at the floor ended up with a BIGGER type size than a shorter one that had fitted at 22 px. Measured at
+  // 820x1180, hint open, this test's own 95-character sentence repeated (page aeb3e45b, 9.94i, and the same probe after):
+  //
+  //   repeats   chars   9.92 rule (floor given back)   9.94j (floor kept)
+  //   1         95      50.8 px   scroll 0            50.8 px   scroll 0
+  //   2         190     50.8 px   scroll 0            50.8 px   scroll 0
+  //   5         475     32 px     scroll 0            32 px     scroll 0
+  //   10        950     22 px     scroll 0            22 px     scroll 0
+  //   20        1900    50.8 px   scroll 5,038        20 px     scroll 204
+  //   40        3800    50.8 px   scroll 10,605       20 px     scroll 1,014
+  //
+  // So the size is non-increasing and the scroll at 40 repeats falls by a factor of ten: a card that cannot fit even at
+  // the floor is better off small and short to scroll than display-size and ten thousand pixels long. The card 9.92 was
+  // written for is unaffected - a normal question with four long choices and a four-line hint reads the same at
+  // 820x1180 and 360x640 - and the first hint open no longer leaves 120 px more card than a re-open does. t599 holds the
+  // monotonicity table and t600 the realistic card, so a later fit cannot trade one of them away for the other.
+  if (overPx() > 1) return;
   // 9.63: at most four steps, because every step is a layout. The first version walked one pixel at a time in both
   // directions, up to eighty reflows per call on a card that is re-fitted on every render, and t559 started timing out
   // inside the gate on a loaded machine: a fit that costs eighty layouts is not a fit, it is a stall.

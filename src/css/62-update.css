@@ -9,4 +9,11 @@
 .fq-updbar b{font-weight:700}
 .fq-updbar button{min-height:44px;min-width:44px;font:inherit;font-weight:700;border-radius:var(--fq-r1);border:2px solid var(--fq-cocoa);background:var(--fq-paper);color:var(--fq-cocoa)}
 .fq-updbar-p{display:inline-block;min-width:3.5em;text-align:center;font-variant-numeric:tabular-nums}
-body.fq-updbar-on{padding-top:var(--fqupdb-h,48px)}
+/* 9.94: THE BAR IS AN OVERLAY AND TAKES NO LAYOUT SPACE. It is position:fixed already, but body.fq-updbar-on padded
+   the body by the bar's height, so every screen below it was laid out as though the stage were still full: at
+   820x1180 the page gained exactly 66 px of scroll (scrollHeight - viewport) and the card's bottom landed 60 px under
+   the viewport, at every size, because the padding is the bar's height and the bar's height does not change. The
+   padding is gone: the stage keeps the viewport's height and the page cannot scroll because a bar appeared. The bar
+   paints over the top of the screen instead, and 17-app-update.js holds it back until the app is not mid-question, so
+   what it paints over is the home or setup screen's header, never a live card. */
+body.fq-updbar-on{overflow-x:hidden}
