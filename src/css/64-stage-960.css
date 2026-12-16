@@ -1186,3 +1186,14 @@ html.fq-lay[data-view='q'] .q.q2 > .pics[class][class][class] .pic {
   }
 }
 
+/* 9.95 build 1005: the waiting box and the unavailable box are the size of the picture they stand for. The build 1002 rule
+   above (a picture never outgrows its row) sets min-height 0 on every picture, and the box had relied on its own 90 px
+   floor, so a picture still on its way drew as a 24 px sliver. A square the width the row gives it, capped by the row's
+   own height, is what a picture is: 256x256 at 1280x720, 93x93 at 360x640. */
+html.fq-lay[data-view='q'] .q.q2 > .pics[class][class][class] .pic.nopic {
+  height: auto;
+  aspect-ratio: 1 / 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
