@@ -115,22 +115,48 @@ function picFitView() {
     if (typeof qScrollCue === 'function') qScrollCue();
   } catch (e) { diag('23-pictures.js:122', e); }
 }
-// 9.95 build 1006: the assertion behind the picthumb rule. A question that carries a picture has to give the player a way
-// to see it: the row draws it (at least 40 px tall) or the chip is there (at least 44 px each way). If neither is true the
-// picture has no way in, and that is written to the diagnostics instead of passing in silence. It changes nothing on screen.
+// 9.95 build 1007: THE ASSERTION BEHIND THE picthumb RULE, REWRITTEN SO IT CAN FAIL.
+// The first version returned true whenever it could not find a row, and it asked only whether the row was tall or the chip
+// was big - so a row that was tall but drew nothing passed, and so did a question it could not find at all. Tried in the
+// state it exists to catch it reported green, which is worse than having no guard. This version asks the two questions the
+// player's eye asks: is the picture actually drawn on the card, or is there a chip big enough to tap? Both are checked on
+// the elements themselves (display, and their own rect), not on their parent's height. It returns false and writes one
+// diagnostic line naming the sizes when neither is true.
 function picReach() {
   try {
-    const q = document.querySelector('.q.q2');
-    const row = q && q.querySelector('.pics');
-    if (!row) return true;
-    const rh = row.getBoundingClientRect().height;
+    const q = document.querySelector("html[data-view='q'] .q.q2");
+    if (!q) return true; // no question on screen: nothing to reach
+    const row = q.querySelector('.pics');
+    if (!row) return true; // this question carries no picture
+    const pic = row.querySelector('.pic');
     const tap = q.querySelector('.pictap');
-    const tr = tap ? tap.getBoundingClientRect() : null;
-    const chipOk = !!tr && tr.width >= 44 && tr.height >= 44;
-    if (rh >= 40 || chipOk) return true;
-    diag('23-pictures.js:picReach', 'picture unreachable: row ' + Math.round(rh) + ' px, chip ' + (tr ? Math.round(tr.width) + 'x' + Math.round(tr.height) : 'none') + ' at ' + innerWidth + 'x' + innerHeight);
+    const shown = (el) => {
+      if (!el) return false;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
+      const b = el.getBoundingClientRect();
+      return { w: b.width, h: b.height, rh: row.getBoundingClientRect().height };
+    };
+    const p = shown(pic);
+    const t = shown(tap);
+    // the picture is drawn: the row it sits in is tall enough to be a picture row and the picture itself has a size
+    const picOk = !!p && p.rh >= 40 && p.w >= 8 && p.h >= 8;
+    // or the chip is the way in, at the 44 px touch floor in both directions
+    const chipOk = !!t && t.w >= 44 && t.h >= 44;
+    if (picOk || chipOk) return true;
+    diag(
+      '23-pictures.js:picReach',
+      'picture unreachable at ' + innerWidth + 'x' + innerHeight +
+        ': row ' + Math.round((p || t || { rh: row.getBoundingClientRect().height }).rh) +
+        ' px, picture ' + (p ? Math.round(p.w) + 'x' + Math.round(p.h) : 'absent') +
+        ', chip ' + (t ? Math.round(t.w) + 'x' + Math.round(t.h) : 'absent') +
+        ', class "' + q.className + '"'
+    );
     return false;
-  } catch (e) { diag('23-pictures.js:picReach', e); return true; }
+  } catch (e) {
+    diag('23-pictures.js:picReach', e);
+    return true;
+  }
 }
 window.addEventListener('resize', () => { setTimeout(picFitView, 150); setTimeout(picFitView, 450); setTimeout(picReach, 700); });
 function picErr(el) {
