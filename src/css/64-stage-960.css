@@ -1197,3 +1197,31 @@ html.fq-lay[data-view='q'] .q.q2 > .pics[class][class][class] .pic.nopic {
   box-sizing: border-box;
 }
 
+/* 9.95 build 1006: THE picthumb STATE HIDES ITS PICTURE ON EVERY HEIGHT, NOT ONLY BELOW 480 PX.
+   picthumb means the card could not hold the picture, so the chip is the way in and the row is a row of zero height.
+   The rule that makes the row hold nothing (visibility hidden, overflow hidden, the picture not drawn) lived only inside
+   @media (max-height: 480px), above. Between 636 px and tall screens the row was height 0 with the picture 96x72 and
+   static inside it, which overflows a zero row and paints over the question text; it stayed clean on 1001 and 1002 only
+   because the build 1002 rule (a picture never outgrows its row) happened to cap the 72 px at 0. A cap that works by
+   accident is a guard that disappears with the next edit. This is the same hiding, stated for the heights the 480 rule
+   does not cover. 481 to 635 px is left alone on purpose: there the 9.86 rules draw the picture itself in a 72 px row
+   and stand the chip down. Measured with the class forced on a single-picture question: 390x844, 1280x720, 800x700,
+   820x1180 and 360x640 all give row height 0, picture display none, chip 44 px and hit-testable at its centre. */
+@media (min-height: 636px) {
+  html.fq-lay[data-view='q'] .q.q2.picthumb > .pics.one[class][class][class][class] {
+    display: flex;
+    flex: 0 0 0;
+    flex-basis: 0;
+    height: 0;
+    min-height: 0;
+    max-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  html.fq-lay[data-view='q'] .q.q2.picthumb > .pics.one[class][class][class][class] .pic {
+    display: none;
+  }
+}
+

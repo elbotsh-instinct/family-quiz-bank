@@ -85,6 +85,7 @@ function picFit(el) {
     // 9.60: a picture that arrives after the card was laid out changes the room the card has, so the card's
     // decision about that picture is taken again here, not only at render time.
     if (typeof fitCard === 'function') fitCard();
+    setTimeout(picReach, 400);
   } catch (e) { diag('23-pictures.js:65', e); }
 }
 // 9.55: the card scrolls inside itself and stops above the action bar (see 42-question-r4.css), so a picture no longer
@@ -114,7 +115,24 @@ function picFitView() {
     if (typeof qScrollCue === 'function') qScrollCue();
   } catch (e) { diag('23-pictures.js:122', e); }
 }
-window.addEventListener('resize', () => { setTimeout(picFitView, 150); setTimeout(picFitView, 450); });
+// 9.95 build 1006: the assertion behind the picthumb rule. A question that carries a picture has to give the player a way
+// to see it: the row draws it (at least 40 px tall) or the chip is there (at least 44 px each way). If neither is true the
+// picture has no way in, and that is written to the diagnostics instead of passing in silence. It changes nothing on screen.
+function picReach() {
+  try {
+    const q = document.querySelector('.q.q2');
+    const row = q && q.querySelector('.pics');
+    if (!row) return true;
+    const rh = row.getBoundingClientRect().height;
+    const tap = q.querySelector('.pictap');
+    const tr = tap ? tap.getBoundingClientRect() : null;
+    const chipOk = !!tr && tr.width >= 44 && tr.height >= 44;
+    if (rh >= 40 || chipOk) return true;
+    diag('23-pictures.js:picReach', 'picture unreachable: row ' + Math.round(rh) + ' px, chip ' + (tr ? Math.round(tr.width) + 'x' + Math.round(tr.height) : 'none') + ' at ' + innerWidth + 'x' + innerHeight);
+    return false;
+  } catch (e) { diag('23-pictures.js:picReach', e); return true; }
+}
+window.addEventListener('resize', () => { setTimeout(picFitView, 150); setTimeout(picFitView, 450); setTimeout(picReach, 700); });
 function picErr(el) {
   const d = document.createElement('div');
   d.className = 'pic nopic';

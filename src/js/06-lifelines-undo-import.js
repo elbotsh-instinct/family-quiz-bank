@@ -87,6 +87,16 @@ function useHint() {
     snap();
     S.lf[t].hint--;
     c.hint = true;
+    // 9.95 build 1006: A HINT BOUGHT AFTER THE ANSWER IS UP MUST SHOW. Revealing the answer shuts the hint panel (hintShut) so
+    // the two never fight for the same room, and nothing opened it again when the hint was bought afterwards: the lifeline
+    // went 1 to 0, hint true, panel shut, nothing on screen (measured on 998 at 320x568 and 360x640). The same one-at-a-time
+    // rule as hintToggle applies: the player's last action wins. The answer sheet closes, the panel opens, and the reveal
+    // button brings the answer back.
+    if (c.ans) {
+      c.ans = false;
+      delete c.rev;
+    }
+    delete c.hintShut;
     lfTime();
     save();
     render();
