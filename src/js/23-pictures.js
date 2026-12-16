@@ -201,13 +201,17 @@ function picWarm() {
       if (!ix) return;
       const list = [...ids].filter((id) => ix[id] && !PIC.urls[id]);
       if (!list.length) return;
+      // Two at a time, and none at all while a dealt question is still waiting for its own pictures. The browser
+      // allows about six connections to one host; four warm downloads plus the question's two used to queue the
+      // question behind flags it did not need (5 to 33 s each on a slow link).
       let i = 0;
       const next = () => {
         if (i >= list.length) return;
+        if (PIC.urgent > 0) return void setTimeout(next, 300);
         const id = list[i++];
         picGet(id).then(next, next);
       };
-      for (let k = 0; k < 4; k++) next();
+      for (let k = 0; k < 2; k++) next();
     });
   } catch (e) { diag('23-pictures.js:picWarm', e); }
 }
@@ -228,6 +232,11 @@ function qPics(q) {
     return `${op}<img class="pic" data-pid="${E(id)}" alt="${alt}" src="${u}" draggable="false" onload="picFit(this)" onerror="picErr(this)">`;
   });
   setTimeout(() => {
+    // the question on screen comes first: the warm-up stands still until its pictures are in hand
+    if (need.length) {
+      PIC.urgent = (PIC.urgent || 0) + 1;
+      Promise.allSettled(need.map((id) => picGet(id))).then(() => { PIC.urgent = Math.max(0, (PIC.urgent || 1) - 1); });
+    }
     picNeed(need);
     picFitRetry();
     chipThumb();
