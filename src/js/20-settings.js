@@ -427,7 +427,17 @@ function sxPane(k) {
       sxRow('all', STR('settings.clear.all_title'), STR('settings.clear.all_desc'), sxBtn('sxClearAll()', `${ico('trash')} ${STR('settings.button.clear_all')}`, 'dng'), 'dng')
     );
   return (
-    sxRow('ver', APP_NAME, STR('settings.status.version_label') + E(VER) + STR('settings.status.editor_copy'), '') +
+    sxRow(
+      'ver',
+      APP_NAME,
+      STR('settings.status.version_label') +
+        E(VER) +
+        STR('settings.status.build_sep') +
+        STR('settings.status.build_label') +
+        E(String(APP_BUILD)) +
+        STR('settings.status.editor_copy'),
+      ''
+    ) +
     sxRow('upd', STR('settings.update.title'), STR('settings.update.desc'), appStatusHTML() + apkHTML(), 'sxcol') +
     sxRow('news', STR('settings.about.whats_new'), '', sxBtn("hShow('news')", STR('settings.button.read'))) +
     sxRow('how', STR('settings.about.how_to_play'), STR('settings.about.how_to_play_desc'), sxBtn("hShow('how')", STR('settings.button.read'))) +

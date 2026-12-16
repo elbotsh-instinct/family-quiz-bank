@@ -319,6 +319,12 @@
     'settings.status.seconds': ' ثانية',
     'settings.status.questions_label': 'الأسئلة ',
     'settings.status.version_label': 'الإصدار ',
+    // 9.95 build 1008: the build number sits next to the version in الإعدادات. The owner tracks numbers, and until now the
+    // page could not answer "which build am I on": الإعدادات showed the version and the data timestamp and nothing else.
+    // The number is APP_BUILD, which is the value build.py reads out of 17-app-update.js and writes into sw.js's BUILD, so
+    // the page and the served service worker cannot disagree about it.
+    'settings.status.build_sep': ' · ',
+    'settings.status.build_label': 'بناء ',
     'settings.section.themes': 'شكل اللعبة',
     'settings.section.room': 'شكل الغرفة',
     'settings.section.screen': 'الشاشة',
