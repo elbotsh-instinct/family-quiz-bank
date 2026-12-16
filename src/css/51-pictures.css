@@ -38,6 +38,14 @@
   color: var(--fq-honey);
   line-height: 1;
 }
+.pic.nopic.loading {
+  /* the picture is on its way: the same box, no icon, no alt text, a slow pulse so it reads as waiting */
+  animation: fq-pic-wait 1.4s ease-in-out infinite alternate;
+}
+@keyframes fq-pic-wait {
+  from { background: rgba(255, 255, 255, 0.06); }
+  to { background: rgba(255, 255, 255, 0.14); }
+}
 .pic.nopic {
   display: flex;
   align-items: center;

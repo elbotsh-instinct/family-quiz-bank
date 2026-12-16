@@ -139,8 +139,13 @@ function picNeed(ids) {
           d.replaceWith(im);
         });
       },
-      () =>
-        document.querySelectorAll('img[data-pid="' + id + '"]').forEach((e) => picErr(e)),
+      () => {
+        document.querySelectorAll('img[data-pid="' + id + '"]').forEach((e) => picErr(e));
+        document.querySelectorAll('.nopic.loading[data-pid="' + id + '"]').forEach((d) => {
+          d.classList.remove('loading');
+          d.textContent = STR('pictures.unavailable');
+        });
+      },
     ),
   );
 }
@@ -174,6 +179,38 @@ function chipHeal(el) {
     if (chipThumb() && typeof fitCard === 'function') fitCard();
   } catch (e) { diag('23-pictures.js:chipHeal', e); }
 }
+// THE ROUND'S PICTURES ARE FETCHED WHEN THE BOARD OPENS, not when a picture question is dealt. A cold device used to
+// start the download at the moment the question appeared, with the clock already running, and a 60-second question
+// could be lost to a picture that had not arrived. The ids come from the bank the game is already holding and the
+// categories the round was set up with, so finding them costs nothing.
+function picWarm() {
+  try {
+    if (typeof BB === 'undefined' || !BB.snap || !BB.snap.cats) return;
+    const cats = (typeof S !== 'undefined' && S.cfg && S.cfg.cats) || [];
+    if (!cats.length) return;
+    const names = cats.map((i) => (typeof CATS !== 'undefined' ? CATS[i] : null)).filter(Boolean);
+    if (!names.length) return;
+    const ids = new Set();
+    BB.snap.cats.forEach((cat) => {
+      const nm = typeof CAL === 'function' ? CAL(cat.name) : cat.name;
+      if (names.indexOf(nm) < 0) return;
+      ['easy', 'medium', 'hard'].forEach((t) => (cat[t] || []).forEach((q) => (q.imgs || []).forEach((id) => ids.add(String(id)))));
+    });
+    if (!ids.size) return;
+    picIndex().then((ix) => {
+      if (!ix) return;
+      const list = [...ids].filter((id) => ix[id] && !PIC.urls[id]);
+      if (!list.length) return;
+      let i = 0;
+      const next = () => {
+        if (i >= list.length) return;
+        const id = list[i++];
+        picGet(id).then(next, next);
+      };
+      for (let k = 0; k < 4; k++) next();
+    });
+  } catch (e) { diag('23-pictures.js:picWarm', e); }
+}
 function qPics(q) {
   if (!q || !q.imgs || !q.imgs.length) return '';
   const need = [];
@@ -184,7 +221,11 @@ function qPics(q) {
     const u = PIC.urls[id];
     if (!u) need.push(id);
     const op = i > 0 ? `<span class="pop" aria-hidden="true">${E((q.ops && q.ops[i - 1]) || (q.ops && q.ops.length ? '' : '+'))}</span>` : '';
-    return `${op}<img class="pic" data-pid="${E(id)}" alt="${alt}" ${u ? `src="${u}"` : ''} draggable="false" onload="picFit(this)" onerror="picErr(this)">`;
+    // NO SRC, NO <img>: an image element without a source is a broken-image icon and its alt text, which reads as a
+    // damaged game. Until the picture is in hand the cell is the same box with nothing in it, and picNeed swaps the
+    // picture in when it lands - or turns the box into the unavailable one if it never does.
+    if (!u) return `${op}<div class="pic nopic loading" data-pid="${E(id)}" role="img" aria-label="${E(alt)}"></div>`;
+    return `${op}<img class="pic" data-pid="${E(id)}" alt="${alt}" src="${u}" draggable="false" onload="picFit(this)" onerror="picErr(this)">`;
   });
   setTimeout(() => {
     picNeed(need);

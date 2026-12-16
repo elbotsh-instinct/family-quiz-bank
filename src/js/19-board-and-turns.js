@@ -2,6 +2,8 @@ function setupView() {
   return PRE === null ? flowView() : hiddenSetup();
 }
 function boardView() {
+  // The board is the last moment before a picture question can be dealt, so the round's pictures are fetched here.
+  setTimeout(() => { if (typeof picWarm === 'function') picWarm(); }, 0);
   const t = S.turn,
     ch = S.changing;
   let h = toolbar() + topbar();
