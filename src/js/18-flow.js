@@ -679,6 +679,14 @@ function fitCardPass(q) {
     // the picture gives way before the type does: 9.60 made the media row the one elastic row, so the answers and the
     // question keep their size and the picture leaves. Taking the text first shrank a picture question's question to
     // 18 px at 360x640 to keep a picture that was about to leave anyway (t559 caught it).
+    // 9.95 build 1007: READ THIS BEFORE TOUCHING THE FIT LADDER. Two notes from a night of chasing this class.
+    // (1) THE picthumb STATE ABOVE 480 PX IS THE FIRST THING TO RE-TEST AFTER ANY CHANGE TO THESE RULES. It is the state
+    //     where the card could not hold its picture, and it has broken twice by looking fine on a fresh deal.
+    // (2) THE TRIGGER IS .pics.one ON PURPOSE, AND THE HIDING RULE IS SCOPED THE SAME WAY. The stylesheet hides an escaped
+    //     picture only under .pics.one (64-stage-960.css, 9.91 and the 1006 block), so a multi-picture card never receives
+    //     this class and never needs that hiding. If the trigger is ever widened to .pics.multi, the hiding rule has to be
+    //     widened with it the same day: a card marked picthumb with its pictures still drawn pushes its own صح/غلط bar off
+    //     the screen, and the page does not scroll to reach it.
     if (over() && q.querySelector('.pics.one')) q.classList.add('picthumb');
     // 9.73: the floor is 20 px, and it is the only floor. 9.63 wrote 16 here and argued for it; the header of
     // 64-stage-960.css and t559's own assertion both said 20, and the three lived together for days with nothing
