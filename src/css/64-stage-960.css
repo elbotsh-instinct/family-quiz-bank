@@ -60,6 +60,33 @@ html.fq-lay[data-view='q'] .q.q2.cardscroll {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* 9.94n: THE TOP ROW STAYS WHEN THE CARD SCROLLS. It carries the pause button, so a player in a long question who
+   scrolled down for the last answer watched «59 / ⏸ / 10 نقاط / دين» leave the top of the card, and with it the only
+   way to stop the clock. Pinned to the card's own top edge, the row keeps the pause reachable at any scroll and the
+   content scrolls under it, the way the footer rows already work from the bottom.
+   THE SCOPE IS THE POINT: the rule only applies while the card has .cardscroll. On a card that fits, the row stays in
+   the flow exactly as it was, and the fit ladder's flow measurement (qOver, which reads every child's offsetTop) never
+   meets a sticky box - see the 9.82 note in qOver, where this Chrome reported a sticky child at its painted place. */
+html.fq-lay[data-view='q'] .q.q2.cardscroll > .qtop {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  /* THE STRIP MUST BE THE COLOUR BEHIND IT, NOT THE CARD'S OWN. The card is transparent (no background of its own) and
+     the page body paints under it, so filling the pinned row with --card drew a band 11 levels lighter than the page -
+     rgb(42 36 32) over rgb(31 27 24) - which reads as a pasted strip rather than a pinned header. The footer rows have
+     used --bg since 9.82 for the same reason; this matches them. */
+  background: var(--bg);
+  /* 9.95: THE PINNED ROW MUST PAINT DOWN TO THE CARD'S TOP EDGE, NOT TO ITS PADDING EDGE. A sticky box pins at the
+     scrollport's padding edge, so the card's own padding-top strip above the row was never painted by anything: the
+     card's background is transparent and the question text lives inside it, so scrolled text showed through a strip
+     that measured 2 px at 320x568 and 360x640 and 8 px at 412x915 and 820x1180 (the card's padding-top, which is 2 px
+     in the max-height blocks and 8 px at full height). A background on the card would NOT fix it, because the question
+     text is inside the card and would paint over that background.
+     THE BAND IS NOT A LAYOUT NUMBER. It is a paint extent chosen to be larger than any padding the card can have, and
+     the card's own scrollport clips it at the card's edge, so it covers a 2 px strip and an 8 px strip with the same
+     declaration and cannot drift out of step with the padding at a breakpoint. */
+  box-shadow: 0 -120px 0 var(--bg), 0 8px 0 var(--bg);
+}
 html.fq-lay[data-view='q'] .q.q2.cardscroll > .btns.act {
   position: sticky;
   bottom: 0;
@@ -148,7 +175,14 @@ html.fq-lay[data-view='q'] .q.q2.picthumb .pictap {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 40px;
+  /* 9.95d: the touch floor is a property of the control, not of one breakpoint. 44 for a finger, 40 of footprint:
+     the negative block margin gives the pill its height without letting it push the card if it ever draws between
+     the breakpoints. Measured on the shipping bytes: at 915x481, 500, 540, 580 and 600 the chip is not drawn at all
+     (display none, 0x0) with the picture on the card at 72 px, so this rule is unexercised there and nothing in those
+     cards moved - band tops 343.0 / 359.5 / 396.8 / 411.2 / 421.0 identical before and after. Where it does draw,
+     915x412, the chip is 64x44 and elementFromPoint at its centre returns the chip itself. */
+  min-height: 44px;
+  margin-block: -2px;
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -1075,15 +1109,46 @@ html.fq-lay[data-view='q'] .q.q2:has(.pics) .text.qtext {
     justify-content: center;
     gap: 6px;
     width: auto;
-    height: 40px;
-    min-height: 40px;
-    max-height: 40px;
+    /* 9.95c: THE CHIP ITSELF IS 44, not a 44 px layer around a 40 px box. The layer below was measured and it did not
+       satisfy the rule: t559 requires the chip's OWN rect to be at least 44 in both axes before it hit-tests anything,
+       and at 915x412 the chip's rect read 64x40, so the tap branch stayed false with the layer in place. The four
+       pixels come out of the chip's own layout footprint with a negative block margin: the pill is 44 px for a finger
+       and occupies 40 px in the column, so the card does not grow. Measured after: chip 64x44, the gap under it 1.5 px
+       where it was 3.5, the footer gap 134.3 where it was 136.3, and the card's own height unchanged. */
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    margin-block: -2px;
     padding: 0 10px;
-    overflow: hidden;
+    /* 9.95: overflow was hidden here, and a clipped box cannot carry a hit layer: the 44 px ::after below was laid
+       out at 74x44 and elementFromPoint still returned the card 22 px above and below the chip's centre, because
+       the pseudo-element was clipped with everything else. Nothing inside the chip needs the clip - it holds a 28 px
+       thumbnail in a 40 px box - so the clip goes and the hit layer is reachable. */
+    overflow: visible;
     font-size: 13px;
   }
   /* the chip carries the picture itself as img.pthmb, and with no size rule it painted at its natural
      400x300 over the header and the first choice. It is a 28 px thumbnail inside the chip here. */
+  /* 9.95: A 44 px TARGET AROUND A 40 px CHIP. The rule is that a thumb can hit the thing, not that the painted box is
+     44 tall: at 915x412 the card has no room to give, so the box stays 40 and a transparent layer around it takes the
+     hit area to 44 tall and 44 wide at the smallest. Nothing moves, nothing is added to the card's height. */
+  /* the chip is a direct child of the card on a phone but sits inside .qtop on a short landscape stage, so the
+     selector is a descendant, not a child: as a child selector it matched at 360, 390 and 412 and silently did
+     nothing at 915x412, which is the one size that needs it. */
+  html.fq-lay[data-view='q'] .q.q2.picthumb .pictap[class][class][class][class] {
+    position: relative;
+  }
+  html.fq-lay[data-view='q'] .q.q2.picthumb .pictap[class][class][class][class]::after {
+    content: '';
+    position: absolute;
+    /* 4 px out on each side, so the layer is 48 px tall around a 40 px chip: a 44 px target with the test's points at
+       21 px from the centre leaves 1 px of slack on each side, where an inset of exactly -2px put the point on the
+       layer's own edge and the hit test read the card instead of the chip. */
+    inset: -4px -6px;
+    min-width: 48px;
+    min-height: 48px;
+    margin: auto;
+  }
   html.fq-lay[data-view='q'] .q.q2.picthumb > .pictap[class] .pthmb {
     display: block;
     width: 28px;

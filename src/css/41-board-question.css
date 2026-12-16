@@ -819,6 +819,16 @@ html.fq-lay[data-view='q'] .q.q2 .box.hintbox {
   background: var(--fq-hint-bg);
   backdrop-filter: none;
   box-shadow: 0 -6px 16px var(--fq-k55);
+}
+/* 9.95: THE PANEL'S ARRIVAL IS ANIMATED ON ITS TEXT, NOT ON THE PANEL. The fit and its guard both measure the panel's
+   own box, and sheetup moved it: at 820x1180 the panel's top read up to 40 px lower than it settles for the first
+   220 ms of every open, so a pass taken in that window measured a box in flight. The rise is part of how the sheet
+   arrives, so it moves to the text span instead of being removed - the same lesson 42-question-r4 records one level
+   down ("a property the layout code measures cannot be animated"), applied to a transform. Measured with the span in
+   place: the panel's transform reads none at every sample and the span's translateY runs 40 -> 27.8 -> 10.7 -> 4.4 ->
+   1.8 -> 0.6 -> 0.14 -> none over 220 ms, so the family sees the same rise. */
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox > .hinttx {
+  display: block;
   animation: sheetup 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 html.fq-lay[data-light] .q.q2 .box.hintbox {
@@ -826,7 +836,8 @@ html.fq-lay[data-light] .q.q2 .box.hintbox {
   color: var(--fq-hint-ink-2);
 }
 @media (prefers-reduced-motion: reduce) {
-  html.fq-lay[data-view='q'] .q.q2 .box.hintbox {
+  html.fq-lay[data-view='q'] .q.q2 .box.hintbox,
+  html.fq-lay[data-view='q'] .q.q2 .box.hintbox > .hinttx {
     animation: none;
   }
 }
@@ -842,9 +853,18 @@ html.fq-lay[data-view='q'] .q.q2 .box.hintbox[class][class][class] {
   -webkit-mask-image: none;
   mask-image: none;
 }
+/* 9.95: THE CUE REACHES THE BOX'S BOTTOM EDGE, NOT THE CONTENT'S. A sticky box with `bottom: 0` stops at the scrollport's
+   bottom, and the scrollport's bottom is the CONTENT edge - 12 px of padding and a 1 px border above the panel's own
+   bottom edge. Text that overflows paints into that padding, so the cue stopped 13 px short and the last line was drawn
+   at full brightness underneath it: measured at 320x568 with the bank's 83-character hint, the panel ran 248 to 367, the
+   cue 330 to 354, and the 12 rows below the cue read an ink of 199.7 - the same as the brightest row in the body, a line
+   cut in half rather than a fade that says there is more. The cue keeps its own height and its one-line overlap and moves
+   its sticky bottom 12 px past the content edge, into the padding, so it reaches the panel's own bottom edge without
+   adding a single pixel to the box's scroll height (a taller cue did add 12 px of empty scroll when it was tried:
+   scrollHeight went 148 -> 160 and the box scrolled past its last line into the cue's own tail). */
 html.fq-lay[data-view='q'] .q.q2 .box.hintbox .hintfade {
   position: sticky;
-  bottom: 0;
+  bottom: -12px;
   display: block;
   height: 1.2em;
   margin-top: -1.2em;
@@ -909,8 +929,16 @@ html.fq-lay[data-light] .q.q2 .box.hintbox .hintfade.htop {
   /* a long team name must not squeeze the chips: the name truncates, the chips keep
      their width */
   html.fq-lay .wrap > .top .team .head.head { margin: 0; flex: 0 1 auto; min-width: 0; }
-  html.fq-lay .wrap > .top .team .head .nm { min-width: 0; overflow: hidden; }
-  html.fq-lay .wrap > .top .team .head .nm bdi { display: block; max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 9.95: the ACTIVE card is the one that squeezed the name: with .on it draws the timer and the lifeline row in the same
+     head row, and the name fell to 75 px while the inactive card gave it 108. The name is the thing that tells the two
+     teams apart, so it gets a floor here and the timer and badge keep the rest; measured at 915x412, the floor costs the
+     row nothing it does not have (the card is 425 px wide and the score and badge sit 90 px clear of the name). */
+  html.fq-lay .wrap > .top .team .head .nm { min-width: 88px; overflow: hidden; }
+  /* 9.95: 13ch, not 11. «فريق الصقور» is eleven characters and at 20 px it needs 88 px; 11ch measured 76 px, so the cap
+     cut a short name on a phone held sideways - a defect the live page has had since this rule landed. 13ch is 90 px at
+     this font and size, which holds the short name whole and still cuts the 24 character name cleanly. The row has the
+     room: the two cards are 425 px each at 915x412 and the badge and the score do not move. */
+  html.fq-lay .wrap > .top .team .head .nm bdi { display: block; min-width: 88px; max-width: 13ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html.fq-lay .wrap > .top .team .info { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 0; flex: 1 1 auto; min-width: 0; }
   /* the player line repeats the turn banner under the bar, so on one row it goes and
      the lifeline chips keep their labels and pips. The per-team answered count is
@@ -924,4 +952,21 @@ html.fq-lay[data-light] .q.q2 .box.hintbox .hintfade.htop {
   html.fq-lay .wrap > .top .team .info .ll .lfc b { font-size: 11px; line-height: 1.1; }
   html.fq-lay .wrap > .top .team .info .ll .lfc > i { width: 20px; height: 20px; padding: 4px; }
   html.fq-lay .wrap > .top .team .prog { margin: 0; flex: 0 0 auto; align-self: stretch; }
+  /* 9.91c: THE FLOOR STAYS, AND THE CHIPS PAY FOR IT. The 88 px floor is right - the name is what tells the two teams
+     apart - but at 915x412 the row could not afford both the floor and the chips as they were drawn: chips 225.3 px,
+     head 200.6 px (88 of name plus 112.6 of badge and score) and an 8 px gap make 433.9 px inside a 420.5 px card, so
+     the chip row ended 14.4 px past the content edge and 6.4 px outside the card's border. The name cannot pay, because
+     the floor is what stops the active card crushing it; the badge and the score are not this file's to shrink. So the
+     chips pay: their own icon disc, padding and gaps lose 24 px between them, and the row's gap loses 2. The name keeps
+     its floor and its 13ch cap, and the chips hold their own width so they can never be pushed out of the row again.
+     Measured on the live 9.93 bytes at 915x412 with a 26-character name: the chip row's left edge goes 456.1 -> 477.5
+     against a content edge of 470.5, so -14.4 px becomes +7.0 px, with the name at 89 px (above its 88 px floor). At a
+     24 px name font it is still +7.0 px, and at 1440x412 the name is whole (163 of 163) with +135.2 px. */
+  html.fq-lay .wrap > .top .team { gap: 6px; }
+  html.fq-lay .wrap > .top .team .info { flex: 0 0 auto; min-width: max-content; }
+  html.fq-lay .wrap > .top .team .info .ll { gap: 3px; }
+  html.fq-lay .wrap > .top .team .info .ll .lfc { padding: 1px 3px; gap: 2px; }
+  html.fq-lay .wrap > .top .team .info .ll .lfc > i { width: 16px; height: 16px; padding: 3px; }
+  /* the name yields inside the head down to its own floor, never below it */
+  html.fq-lay .wrap > .top .team .head .nm.nm bdi { flex: 0 1 auto; max-width: 100%; }
 }

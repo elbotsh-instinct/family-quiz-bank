@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=992;
+const APP_BUILD=995;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
 const AU = {
@@ -155,6 +155,7 @@ function chkStamp() {
 // 9.53: the update bar. It takes its own height at the top of the page (body.fq-updbar-on), so the board,
 // the score and the question are never underneath it. It has no dismiss button on purpose: the bar is the
 // only place that says a new build exists, and the tap is what starts the swap.
+let updBarWait = 0;
 const updIdle = () => {
   try {
     return !S || !S.view || S.view === 'home' || FQ.modes.idle();
@@ -163,11 +164,40 @@ const updIdle = () => {
   }
 };
 function updBar() {
-  const show =
+  const ready =
     AU.web &&
     !!AU.latest &&
     +AU.latest.build > APP_BUILD &&
     (AU.st === 'new' || AU.st === 'applying' || AU.st === 'done' || AU.st === 'offline');
+  // 9.94: THE BAR DOES NOT LAND IN THE MIDDLE OF A ROUND. It used to appear whenever the check came back, and the
+  // moment it appears is the moment a version is published, which is to say while the family is playing: the
+  // playtester's frame is a player mid-question with the hint open and a failed-update bar across the top. A message
+  // about a new build can wait for a screen where nothing is being played. While a round is on, the bar stays queued
+  // and a light timer asks again; the moment the app is idle (home, setup, the end of a round) it paints.
+  if (ready && !updIdle()) {
+    if (!updBarWait) {
+      let n = 0;
+      updBarWait = setInterval(() => {
+        if (++n > 240 || !updIdle()) {
+          if (n > 240) {
+            clearInterval(updBarWait);
+            updBarWait = 0;
+          }
+          return;
+        }
+        clearInterval(updBarWait);
+        updBarWait = 0;
+        updBar();
+      }, 1000);
+    }
+    const old = document.getElementById('fqupdb');
+    if (old) old.remove();
+    try {
+      document.body.classList.remove('fq-updbar-on');
+    } catch (x) {}
+    return;
+  }
+  const show = ready;
   let e = document.getElementById('fqupdb');
   if (!show) {
     if (e) e.remove();

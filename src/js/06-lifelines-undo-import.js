@@ -1,7 +1,7 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.92';
+const VER='9.95';
 const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
 // The item the team is looking at right now: the swapped-in alternate question when one was used.
 const curItem = () => {
@@ -185,6 +185,13 @@ function toggleAns() {
       if (inQ()) {
         S.cur.ans = true;
         S.cur.rev = 1;
+        // 9.95: THE HINT'S JOB ENDS WHEN THE ANSWER IS ON THE SHEET. Nothing closed the panel when the answer was
+        // revealed, so a player who had bought the hint kept it open over the answer - and at 320x568 with the answer
+        // revealed the card has no room for it at all (28 px between the question and the sheet, 4 px below it), so
+        // the panel had to cover something. The panel renders on c.hint && !c.hintShut, so setting the existing shut
+        // flag is the whole change: the hint closes when the answer appears, and the chip still reopens it for a
+        // player who wants to read it again (that is what hintShut is for).
+        S.cur.hintShut = 1;
         save();
         render();
         beep(880, 0.18, 'triangle', 0.8);

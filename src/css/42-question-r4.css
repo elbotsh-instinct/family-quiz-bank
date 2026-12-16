@@ -56,7 +56,48 @@
   line-height: 1;
   color: var(--c);
 }
+/* 9.95: THE ANSWER SHEET RISES. Revealing the answer swaps the reveal button for the sheet, and the sheet comes in over
+   200 ms instead of appearing in one frame. THIS COMMENT USED TO SAY MORE AND THE REST WAS WRONG: it described a
+   transition on the card's centring margin and its min-height, which was added and then removed the same day (9.95k and
+   9.95n below), because fitCard writes those numbers and then reads them back - animating them made the ladder decide on
+   an interpolated height and stop shrinking a long question. The card's own change is instant on purpose. What animates
+   here is paint only: nothing measures the sheet's rise. */
+html.fq-lay[data-view='q'] .q.q2 .box.answer.rev {
+  animation: sheetup 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* 9.95: THE REVEALED CARD IS NOT ONE STATE, AND THE 17 px IS THE CARD'S OWN TEXT HEIGHT MOVING. Measured at 320x568 with
+   one fixture (81-character ordering question, four long choices, a picture): hidden the card settles qmore qc picthumb
+   cardscroll with qOver 89 (the sticky phantom, nothing past the edge), revealed it settles qc picthumb qmore and cuts
+   17 px of the action row. The playtester, on the live page, gets qc picthumb with no qmore and 0.1 px. Removing qmore
+   from the revealed card here and letting the cue write itself back re-settled the question text from 132 px to 116 px
+   and the cut from 17 to 1.5: the 16 px that moved is the question text's own height, decided by whichever pass of the
+   ladder ran last, not by the cue and not by the answer sheet. So two honest measurements of "revealed" can differ by
+   16 px because the text is not settled, and the rung set after a reveal is not deterministic across questions. The fix
+   is in the ladder's pass, which is not this file's to make; recorded here so the next person does not read the class
+   list as a fixed state. */
 html[data-view='q'] .wrap .q.q2 {
+  /* 9.95b: the transition lives in this rule rather than a rule of its own directly above it. Two rules with the same
+     selector is one selector to seam 3's ratchet, and this file is grandfathered, so the duplicate pushed the whole
+     tree from 2007 to 2008 and failed the ceiling. Same declarations, same element, nothing between the two rules
+     touches transition, so the computed value is unchanged. */
+  /* THE RULE FOR THE WHOLE APP, learned the hard way today: A PROPERTY THE LAYOUT CODE MEASURES CANNOT BE ANIMATED.
+     fitCard reads the card's margin-block-start and writes the next value from that reading, so animating it meant every
+     pass measured an interpolated number and the card settled at margin 0 with the whole band below it (t548 read
+     topBand 0 against the live page's 125 at 1056x660, and a 900 ms settle did not change it, so it was the final state
+     and not a read taken mid flight). min-height and the answer sheet's rise can move; anything the fit passes read
+     cannot. Before animating a property, ask whether any code reads it. */
+  /* 9.95b: min-height only. The margin-block-start half is gone because the app READS the margin during a fit pass:
+     with it transitioned, a pass measured an interpolated margin and wrote a different one from it, and the card settled
+     at margin 0 with the whole band below it. Measured at 1056x660, 1024x600, 1056x620 and 915x412: live 9.91 reads
+     topBand 125/95/105/47, the branch with the margin transition read 0/0/0/0 with the band doubled below, and a 900 ms
+     settle did not change it, so it is the final state and not a read taken mid flight. A property the layout code
+     measures cannot be animated. */
+  /* 9.95n: NO TRANSITION AT ALL ON THIS CARD. min-height went the way of margin-block-start, for the same reason: the
+     fit passes write it and then read it back, so animating it means the ladder decides on an interpolated height. On a
+     40x question the card stopped shrinking at 50.84 px with 5402 px of scroll at 820x1180, against 20 px and 77 px on
+     the live page. The answer sheet still rises (the sheetup animation below), which is a paint nothing measures. If the
+     card's own change looks harsh, fix it with something the layout does not read - a fade, a shadow - never with a
+     number the ladder measures. */
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   background: none;
@@ -368,14 +409,27 @@ html[data-view='q'] .q.q2 .btns.act button {
   html[data-view='q'] .q.q2 .qm .wh {
     flex: 1 1 auto;
     min-width: 0;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    /* 9.93: ONE LINE, ALWAYS. 9.66 let this line wrap to a second line and clamp there, which was the same mistake the
+       team chip made: the name is player data, so the card's height was player data. Measured at 320x568, 390x844 and
+       412x915 with a 24 character name typed into the setup field: the card grew 312.2 -> 325.9, 406.2 -> 413.9 and
+       406.2 -> 413.9, and it took its own top edge with it (187.4 -> 189.8, 278.4 -> 283.8, 314.4 -> 319.8). One line
+       with an ellipsis: the line box is fixed, the card cannot move, and a name longer than the room says it was cut. */
+    white-space: nowrap;
     overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    display: block;
     text-overflow: ellipsis;
     text-align: start;
+    /* 9.95: no padding. One pixel of slack was tried for the glyph box - this face draws 1 px outside its line box at
+       14 px - and it cost the card 1 px of height, which put the picture card 1 px into scroll at 412x915. The line is
+       one line and the glyph's own 1 px overshoot is invisible; the height is not negotiable. */
+    /* 9.95b: THE OVERSHOOT WAS NOT INVISIBLE. Measured at 320x568, 360x640, 390x844 and 412x915: the box was 21.69 px
+       tall while its own line box needs 23, so clientHeight 22 against scrollHeight 23 - one pixel row of the line,
+       which on an Arabic line is where the descender sits, was outside the box. min-height 23px is the content box's
+       own height, so the box is now as tall as what it holds and scrollHeight equals clientHeight. It costs nothing:
+       measured on the same three cards (412x915 with a picture, 320x568 with and without), the card's own scroll stayed
+       0 and its height unchanged at 789.61, 312.17 and 387.36 before and after. Padding was the wrong lever - it adds
+       to the row; min-height fits inside the row the label already has. */
+    min-height: 23px;
   }
   html[data-view='q'] .q.q2 .lfp .lfk b {
     font-size: 14px;
@@ -419,17 +473,19 @@ html[data-view='q'] .q.q2 .btns.act button {
     font-size: 16px;
     flex: 1 1 100%;
     order: 3;
-    white-space: normal;
-    /* 9.66: a name longer than the two lines this box allows used to spill out of the chip and over the timer ring,
-       because the box was capped with overflow visible. It clamps at two lines with an ellipsis now, the same rule
-       the «جاوب:» line follows: a box that has to cut says it cut. Names the setup allows never reach two lines. */
+    /* 9.93: ONE LINE, ALWAYS, and the same rule in both chips. 9.65 put the name on its own row at the full chip
+       width, which was right - every name starts with «الفريق», so the inline slot cut the only part that told the two
+       apart - but it wrapped the name to a second line at 24 characters, and a name is player data, so the row's
+       height was player data too. Measured on the live page at 320x568, 390x844 and 412x915: the score row grew
+       52.4 -> 70.8 px (+18.4, exactly one line of 16 px at 1.15) and it took the question card with it, 187.4 -> 189.8
+       at 320x568 and 314.4 -> 323.8 at 412x915. One line with an ellipsis now: the chip is as tall as its rows and its
+       rows are fixed, so no name can move the card. The full chip width is kept, so the cut keeps the part that tells
+       the two teams apart. */
+    white-space: nowrap;
     overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    display: block;
     text-overflow: ellipsis;
     line-height: 1.15;
-    max-height: 2.3em;
   }
   .sb .sc {
     font-size: 24px;
