@@ -1172,3 +1172,17 @@ html.fq-lay[data-view='q'] .q.q2 > .pics[class][class][class] .pic {
   min-height: 0;
   box-sizing: border-box;
 }
+
+/* 9.95 build 1004: a phone held sideways. Four rules each set the bar's buttons to 40 px at 460 and 520 px of height (the
+   short-screen ladder, written when every pixel counted). The pictures leave the row in landscape, so the room exists, and
+   a 40 px button is a thumb target the player can miss and blame themselves for. The floor is 44 px, the same figure the
+   rest of the game uses for a target. Landscape only: a portrait phone this short has no picture row to give back. */
+@media (max-height: 500px) and (orientation: landscape) {
+  html.fq-lay[data-view='q'] .q.q2 > .btns.act button,
+  html.fq-lay[data-view='q'] .q.q2.qc > .btns.act button,
+  html.fq-lay[data-view='q'] .q.q2 .btns.act .ok,
+  html.fq-lay[data-view='q'] .q.q2 .btns.act .no {
+    min-height: 44px;
+  }
+}
+
