@@ -94,7 +94,13 @@ function picFitView() {
   try {
     const ps = document.querySelectorAll('.pics .pic');
     const qEl = document.querySelector('.q');
-    if (qEl) qEl.classList.toggle('picside', ps.length > 0 && window.innerWidth >= 1100);
+    // 9.95 build 1002+: picside is the 9.24 layout (card as a wrapping row, picture beside the text). The 9.60 stage
+    // makes the card a column whose last row is the action bar, and in a column the old row layout turned the bar into
+    // a 224 px column on the left that sat under the card's own clip (x 29 against a card edge of 90 at 1280, x -48 at
+    // 1600), so «غلط» could not be tapped. The class was only ever set from this resize handler, never at first layout,
+    // so a fresh load was fine and any later resize (a window drag, fullscreen, a rotation) latched it on. With the
+    // stage active the class stays off, which is the layout every first draw already has.
+    if (qEl) qEl.classList.toggle('picside', ps.length > 0 && window.innerWidth >= 1100 && !document.documentElement.classList.contains('fq-lay'));
     ps.forEach((e) => (e.style.maxHeight = ''));
     const qt = document.querySelector('.q .qtext');
     // 9.63: the question text's size belongs to fitCard now, because a long question shrinks its own text before the
