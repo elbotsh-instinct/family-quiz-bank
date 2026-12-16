@@ -344,7 +344,11 @@ function sxCurrent(k) {
   }
   if (k === 'rules') return NR() + STR('settings.status.rows_sep') + TIME + STR('settings.status.seconds');
   if (k === 'data') return bankWhen().replace(STR('settings.status.questions_label'), '');
-  return STR('settings.status.version_label') + VER;
+  // 9.95 build 1009: this is the line the owner actually reads - the subtitle of the last row on the settings list - so the
+  // build number goes here, not only in the pane behind it. Same source as the pane and as sw.js: APP_BUILD.
+  return (
+    STR('settings.status.version_label') + VER + STR('settings.status.build_sep') + STR('settings.status.build_label') + APP_BUILD
+  );
 }
 function sxPane(k) {
   const live = hLive();
