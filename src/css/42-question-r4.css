@@ -883,3 +883,23 @@ html.fq-lay[data-view='q'] .q.q2 .tw2 .ring {
   height: auto;
   aspect-ratio: 1;
 }
+
+/* 9.95 build 1010: THE QUESTION TEXT FADES IN ON A QUESTION CARD, IT DOES NOT RISE.
+   `.q .text` carries the entrance `rise` (11-base.css: 0.5 s, 0.12 s delay, from translateY(18px) and opacity 0). On a card
+   with pictures that is the whole of the entrance-frame defect: the pictures are painted at their final place from the first
+   frame, while the text starts 18 px lower, so whenever the settled gap between the stem and the media row is under 18 px the
+   stem's painted box sits ON the pictures for the first ~0.7 s. Measured on 1009 at 390x844 and 360x640 with a long stem on a
+   صور وكلمة row (the settled gap is 12 px there): the stem's bottom was 6 px BELOW the pictures' top from the first frame
+   until about 660 ms, then it cleared. A short stem hides it because the gap is bigger than the 18 px; a long one does not.
+   A stagger would fix it too, but the crossing is caused by moving one of the two boxes and not the other, so the honest fix
+   is to stop moving it: the stem fades in where it will stay, and the card's own 6 px rise (fqcard) still gives the screen
+   its motion. Nothing measures a transform that is no longer there, which is the second reason to prefer this. */
+@keyframes qfade {
+  from {
+    opacity: 0;
+  }
+}
+html[data-view='q'] .q.q2 .text.qtext {
+  animation: qfade 0.5s 0.12s both;
+}
+
