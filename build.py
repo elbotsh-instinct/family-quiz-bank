@@ -95,6 +95,11 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     css, js = join_css(), join_dir('js', 'js')
     assert '/*@CSS@*/' in tpl and '/*@JS@*/' in tpl
     ver = re.search(r"const VER='([^']+)'", js).group(1)
+    # 9.95: THE BUILD NUMBER IS READ FROM THE PAGE'S OWN SOURCE, NEVER PASSED IN, AND IT MUST STAY THAT WAY.
+    # 17-app-update.js holds `const APP_BUILD=`; this line reads it and writes the same number into sw.js's BUILD and into
+    # the settings panel, so the page, the service worker and the settings line cannot disagree. Do not "simplify" this into
+    # a second source (an argument, a counter, a git tag): the reason it matters is that a page built from a tree that said
+    # 992 was once published and served as 995, and nothing on the page could show the mismatch. One source, read here.
     build_no = int(re.search(r'const APP_BUILD=(\d+)', js).group(1))
     mname = re.search(r"const APP_NAME = '([^']+)';", js)
     if mname:
