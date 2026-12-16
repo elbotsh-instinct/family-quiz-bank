@@ -803,8 +803,12 @@
 .fq-ml-reflect i:first-child { --fq-ml-dur: 13s; --fq-ml-delay: -3.4s; }
 .fq-ml-reflect i:last-child { --fq-ml-dur: 21s; --fq-ml-delay: -12s; width: clamp(160px, 38vw, 540px); opacity: 0.75; }
 /* The feet line is the one number the whole scene hangs from: both figures stand on it, so they share a floor
-   and the glass reads as the ground they are standing on. 44% of the stage height puts it just above the board. */
-.fq-ml-cast { --fq-ml-floor: 44%; }
+   and the glass reads as the ground they are standing on. It is written as a bottom offset, so 56% from the bottom
+   is 44% down the stage - just above the board on every size the mode is played at. The script measures the board's
+   own top and writes this same variable on the cast, because the board does not begin at the same fraction of the
+   stage on a phone as it does on a wide window: at 44% from the bottom the figures stood 36px inside the question
+   plate at 390x844, 41px at 320x700 and 87px at 1600x813, legs cut by the plate on every size. */
+.fq-ml-cast { --fq-ml-floor: 56%; }
 .fq-ml-actor {
   position: absolute;
   bottom: var(--fq-ml-floor);

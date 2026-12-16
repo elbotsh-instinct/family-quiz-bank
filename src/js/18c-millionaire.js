@@ -722,6 +722,24 @@
     actor.dataset.filled = valid(url) ? '1' : '0';
   }
 
+  // THE FEET LINE IS MEASURED FROM THE BOARD, NOT ASSUMED. The cast stands on a percentage of the stage height, and
+  // the board does not begin at the same fraction of the stage on every screen. With the line at 44% from the bottom
+  // the figures stood inside the question plate on every size measured - 36px at 390x844, 41px at 320x700, 87px at
+  // 1600x813 - with the legs cut by the plate. The line is placed just above the plate instead, and written on the
+  // cast because that is the element the rule reads it from. Nothing else moves: the figures keep their height.
+  function setFeetLine(studio) {
+    const stage = studio.closest('.fq-ml-stage');
+    const cast = studio.querySelector('.fq-ml-cast');
+    const plate = stage?.querySelector('.fq-ml-question');
+    if (!stage || !cast || !plate) return;
+    const sb = stage.getBoundingClientRect();
+    const pb = plate.getBoundingClientRect();
+    if (!(sb.height > 0) || !(pb.height > 0)) return;
+    const air = 8; // px of room between the feet and the plate's hairline
+    const floor = Math.max(0, Math.min(70, ((sb.bottom - pb.top + air) / sb.height) * 100));
+    cast.style.setProperty('--fq-ml-floor', floor.toFixed(2) + '%');
+  }
+
   // The crop follows the slot's rendered height, and a window resize changes that height without a re-render, so
   // the studio repaints once per resize frame. It repaints from state, so nothing else has to know.
   let cropFrame = 0;
@@ -730,7 +748,7 @@
     cropFrame = requestAnimationFrame(() => {
       cropFrame = 0;
       const studio = document.querySelector('.fq-ml-studio');
-      if (studio) paintStudio(studio);
+      if (studio) { paintStudio(studio); setFeetLine(studio); }
     });
   });
 
@@ -746,6 +764,7 @@
     studio.dataset.shot = phase === 'lock' || phase === 'pick' ? 'contestant'
       : phase === 'reveal' ? 'wide' : 'host';
     paintStudio(studio);
+    setFeetLine(studio);
     return studio;
   }
 
