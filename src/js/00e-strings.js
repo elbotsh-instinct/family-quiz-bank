@@ -830,7 +830,9 @@
     'ml.result_zero': 'الجولة خلصت قبل أول نقطة أمان',
     'ml.reveal': 'اكشف الإجابة',
     'ml.rung': 'السؤال {n} من {total}',
-    'ml.waiting': 'أسئلة {mode} لسه مش جاهزة',
+    // The mode lane's merged table re-declared this key with a template placeholder in it, and both call sites
+    // pass no parameters, so the home screen printed the placeholder itself. Same words as the key above.
+    'ml.waiting': 'أسئلة الجولة لسه مش جاهزة',
     'ml.walk.take': 'اقبض {amount}',
     'ml.wrong': 'إجابة غلط',
 
