@@ -35,11 +35,25 @@ if (bad.length) console.log('   bad keys: ' + bad.join(', '));
 
 // 1. keys used vs keys defined
 const files = fs.readdirSync(SRC).filter((f) => f.endsWith('.js'));
+// 9.96: a key is used when a file reaches for it, and a file reaches for the table in more than one way. Millionaire
+// calls it through a local alias (T, an alias of STR, in 18c-millionaire.js), builds some keys at run time
+// (T(`ml.host.${phase}.${i}`)), and passes others as data ({id:'girl', label:'ml.cast.girl'}, resolved through T when
+// the card is drawn). The old scan matched only STR('...') and called 42 live keys dead - the ml.cast.* names, the
+// ml.host.* lines and the picker/cheque wording - which is a property of the scan, not of the table. What counts now:
+//   - STR('k') and T('k')
+//   - a table key quoted anywhere in src/js outside the table itself (the data case)
+//   - a template head T(`ml.host.${...}`) covers every key that starts with that head
 const used = {};
+const quote = (k, f) => (used[k] = used[k] || []).push(f);
+const dyn = [];
 for (const f of files) {
   const s = fs.readFileSync(path.join(SRC, f), 'utf8');
-  for (const m of s.matchAll(/STR\('([^']+)'/g)) (used[m[1]] = used[m[1]] || []).push(f);
+  for (const m of s.matchAll(/(?:STR|T)\(\s*'([^']+)'/g)) quote(m[1], f);
+  for (const m of s.matchAll(/(?:STR|T)\(\s*`([^`$]*)\$\{/g)) dyn.push(m[1]);
+  if (f !== '00e-strings.js')
+    for (const m of s.matchAll(/'([a-z0-9][a-z0-9_.]*)'/g)) if (m[1] in (T || {})) quote(m[1], f);
 }
+for (const k of keys) if (!used[k] && dyn.some((p) => k.startsWith(p))) quote(k, 'built at run time');
 const missing = Object.keys(used).filter((k) => !(k in (T || {})));
 ok('every key a file uses exists in the table', missing.length === 0);
 if (missing.length) console.log('   missing: ' + missing.join(', '));
