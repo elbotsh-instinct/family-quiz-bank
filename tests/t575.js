@@ -7,10 +7,10 @@
 // and never clipped by the name's own box. The long name is cut at phone widths and only just fits at 820, so the
 // "it really is too long" check runs where the box is narrow and a final line proves a cut happened somewhere. The badge is hidden below 600 px by a rule that predates this work, so its position is
 // asserted only where it is drawn (820).
-// 9.73: the name gets two lines and a hard clamp at two. The longest name the input allows (24 characters) is measured
-// whole at every supported width: whole means two line boxes or fewer AND no horizontal overflow, because a single
-// nowrap line would otherwise pass a line count of 1 while the text ran off the box. A 60 character name at 320 proves
-// the clamp: the text needs 6 or 7 line boxes and the box shows two.
+// 9.73: the name gets two lines and a hard clamp at two, except at the landscape-short size (915x412), where 9.95
+// caps it at one line and 13ch and cuts it with an ellipsis. The longest name the input allows (24 characters) is
+// measured whole at every supported width except that one, where the row has no room for it and the cut must be
+// visible. A 60 character name at 320 proves the clamp: the text needs 6 or 7 line boxes and the box shows two.
 // What it cannot prove: that the name reads well to a native reader at every length, and that no other theme draws
 // the card differently. It measures the boxes, not the beauty.
 const {launch}=require('./cdp.js');
@@ -81,8 +81,21 @@ const MEASURE=`(()=>{const out=[];
    // their opening words were indistinguishable on the label that says whose turn it is.
    await J("S.names=["+JSON.stringify(N24)+","+JSON.stringify(SHORT)+"];S.turn=0;render();0");await sl(400);
    const M24=JSON.parse(await J(MEASURE)),c24=M24.cards[0];
-   const whole24=!!c24&&c24.ln<=2&&c24.sw<=c24.cw+1;
-   ok(tag+': a 24 character team name is shown whole ('+(whole24?'whole':'not whole')+', '+c24.ln+' line(s), '+c24.sw+' wide in '+c24.cw+')',whole24);
+   // 9.73 wrote this rule when the name had two lines at every size: 24 characters is the input's own cap, and two
+   // lines held it everywhere. 9.95 changed it at the one landscape-short size. On a 915x412 phone held sideways each
+   // card is 425 px wide, the active card draws the timer, the badge and the lifeline chips in the same row, and the
+   // name gets a 13ch cap (41-board-question.css): measured here, 160 px of text in an 89 px box. That file records
+   // the measurement and the reason the row cannot give the name more without pushing the chips out of the card, and
+   // it says the 24 character name is cut there on purpose. So the rule that holds at that size is not "whole" but
+   // "cut visibly": an ellipsis, never a silent clip, and the box still inside its row. Everywhere else the whole-name
+   // rule stands, and it is the one that keeps two names sharing an opening distinguishable.
+   if(W>H){
+     const cut24=!!c24&&c24.sw>c24.cw+1&&c24.ov==='ellipsis'&&c24.bdi[1]<=c24.head[1]+0.5;
+     ok(tag+': the 24 character name is cut with a visible ellipsis at the landscape-short size ('+(c24?c24.sw+' wide in '+c24.cw+', text-overflow '+c24.ov+', name '+Math.round(c24.bdi[1])+' <= head '+Math.round(c24.head[1]):'no card')+')',cut24);
+   } else {
+     const whole24=!!c24&&c24.ln<=2&&c24.sw<=c24.cw+1;
+     ok(tag+': a 24 character team name is shown whole ('+(whole24?'whole':'not whole')+', '+c24.ln+' line(s), '+c24.sw+' wide in '+c24.cw+')',whole24);
+   }
    // 9.73: and the clamp is what stops a name that cannot fit in two lines from pushing the card around. A 60 character
    // name is rendered at the narrowest supported width only: it must stop at two lines and ellipsise there.
    if(W<=320){
