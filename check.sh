@@ -152,6 +152,35 @@ else
   prep_block
 fi
 R=$PWD; RC=0
+# THE ARGUMENT IS A PATH, and that is deliberate. 24 of the 76 tests do
+# `fs.copyFileSync(process.argv[2], ...)` - they copy the page into a scratch directory - and t66 does
+# `path.resolve(process.argv[2])` and launches at that path. Passing a URL instead breaks every one of them
+# before a page loads (ENOENT on copyfile, or a resolved nonsense path). Measured on 2026-12-17 by swapping the
+# argument for a served URL across the suite: t66, t460, t559 and t561 failed for that reason alone, and no test
+# was shown to depend on file:// rendering.
+# SO THE SERVED FORM IS PER TEST, not a harness-wide switch. The server below still starts and its URL is exported
+# as FQ_PAGE_URL for any test written to use it. t599 accepts either form and passes both ways, so it is the place
+# to start if someone wants the gate to exercise the page the family's browser actually loads.
+# 9.97: the browser tests get the page over http, not as a file path. The family's browser loads it over http, and a
+# file:// page is not the same thing: t599 evaluates CATS before the page's own script has run and dies with
+# "ReferenceError: CATS is not defined", while the same test passes against a served page. FQ_SERVE=0 keeps the old
+# file-path behaviour, so the two can be compared test by test rather than argued about.
+PAGE="$R/dist/index.html"; FQ_SRV_PID=""
+if [ "${FQ_SERVE:-1}" != "0" ] && [ -f "$R/dist/index.html" ]; then
+  FQ_PORT=$(python3 -c 'import socket
+s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()' 2>/dev/null)
+  if [ -n "${FQ_PORT:-}" ]; then
+    python3 -m http.server "$FQ_PORT" --bind 127.0.0.1 --directory "$R/dist" >/dev/null 2>&1 &
+    FQ_SRV_PID=$!
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      python3 -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$FQ_PORT/index.html',timeout=1).read(1)" 2>/dev/null && break
+      sleep 0.2
+    done
+    PAGE="http://127.0.0.1:$FQ_PORT/index.html"
+  fi
+fi
+export FQ_PAGE_URL="$PAGE"
+[ -n "$FQ_SRV_PID" ] && trap 'kill $FQ_SRV_PID 2>/dev/null' EXIT
 # 9.75: the page every test is handed, and its md5, so a test can prove which page it measured. t564 to t569 used to
 # ignore the path they were given and open a hardcoded one; six tests that measured another file, or nothing.
 export FQ_PAGE_MD5=$(md5sum "$R/dist/index.html" | cut -d' ' -f1)
@@ -220,6 +249,7 @@ if want t534; then o=$(run t534); echo "$o" | grep -q "ANSWER DEDUPE ALL PASSED"
 if want t538; then o=$(run t538); echo "$o" | grep -q "BANK CACHE ALL PASSED" && ok "t538 bank cache: after one online load the bank sits in the build cache, a newer bank replaces it, and with the network gone the cached bank is served and a game starts" || { bad "t538 bank cache"; showfail "$o"; }; fi
 if want t539; then o=$(run t539); echo "$o" | grep -q "UPDATE BAR ALL PASSED" && ok "t539 update bar: a game in progress only announces and the bar waits for an idle screen, the bar then paints with a real height and fully on screen and takes no layout space (the page does not scroll and the app does not move), and a page that does not carry the announced build never reaches done" || { bad "t539 update bar"; showfail "$o"; }; fi
 if want t547; then o=$(run t547); echo "$o" | grep -q "PICTURE ALT ALL PASSED" && ok "t547 picture alt: one picture and two pictures carry only a neutral label, the ialt text never reaches the markup" || { bad "t547 picture alt"; showfail "$o"; }; fi
+if want t599; then o=$(run t599 200); echo "$o" | grep -q "DEFECT 1+2 ALL PASSED" && ok "t599 the two defects the critic found: a true/false card draws its two options free with the choices lifeline absent rather than greyed (and C spends nothing), a four-option card still sells the lifeline and still halves the points, a tap on a board cell while the 3-2-1 count is up opens no question, and a clock asked to start under the count does not run until it clears" || { bad "t599 true/false options and start count"; showfail "$o"; }; fi
 # 9.65 (H4): the test prints its known-fail line on every run, and this branch used to throw it away on a pass, so a
 # green gate log hid the parked 820x1180. The line is echoed here whether the test passes or fails.
 if want t548; then o=$(run t548 180); if echo "$o" | grep -q "LAYOUT ALL PASSED"; then ok "t548 layout contract: at 1056x660, 1024x600, 1056x620, 915x412 and 390x640 the card ends above the action bar, the page does not scroll, a median plain question fits, picture questions show the cue, and the home title is on screen"; echo "$o" | grep -i "known fail"; else bad "t548 layout contract"; echo "$o"|grep FAIL|head -12; fi; fi
