@@ -60,7 +60,14 @@ preflight(){
   tmp_mb=$(du -sm /tmp 2>/dev/null | awk '{print $1}')
   disk_free=$(df -m /tmp 2>/dev/null | awk 'NR==2{print $4}')
   pidmax=$(cat /proc/sys/kernel/pid_max 2>/dev/null || echo 32768)
-  [ "${z:-0}" -gt $((pidmax / 4)) ] && { echo "PREFLIGHT FAIL: ${z} zombie processes, a quarter of pid_max ($pidmax)"; bad=1; }
+  # 9.98: the old ceiling was pid_max/4 = 65,536, which never fires. t559 crashed twice with a cdp timeout on its
+  # FIRST call (Emulation.setDeviceMetricsOverride, then Runtime.evaluate) on a box carrying 1,359 and 1,511 zombies
+  # while two gate slices ran at once; the same test passes on a clean box (0 zombies), alone and in sequence after
+  # t460. So the ceiling is 400: roughly five times a healthy run's preflight count (84 measured) and a third of the
+  # lowest count at which a crash was seen. Raise it only with a run that failed at 400 for a reason that was not the
+  # box. The gate never kills processes it did not start.
+  ZMAX=${FQ_MAX_ZOMBIES:-400}
+  [ "${z:-0}" -gt "$ZMAX" ] && { echo "PREFLIGHT FAIL: ${z} zombie processes on this box, ceiling ${ZMAX}. They are browsers whose parent never reaped them, and a gate run here produces numbers rather than results - t559 crashed on its first cdp call at 1,359 zombies. Nothing was measured and this run is red. Reap them (restart the box, or let whatever is running finish) and run the gate again; the gate does not kill processes it did not start."; bad=1; }
   [ "${free_mb:-0}" -lt 300 ] && { echo "PREFLIGHT FAIL: ${free_mb} MB of memory available (floor 300)"; bad=1; }
   [ "${tmp_mb:-0}" -gt 6000 ] && { echo "PREFLIGHT FAIL: /tmp holds ${tmp_mb} MB of leftovers (ceiling 6000)"; bad=1; }
   [ "${disk_free:-0}" -lt 2000 ] && { echo "PREFLIGHT FAIL: ${disk_free} MB free on the filesystem holding /tmp (floor 2000)"; bad=1; }
