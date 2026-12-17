@@ -73,6 +73,12 @@ The last step of `check.sh` rebuilds `dist/` from the repo `bank.json` and asser
 2. Upload `index.html` (and `sw.js` etc. only if changed).
 3. Upload `version.json` **last**. Players see the update only after this file changes, so the new `index.html` is always already there.
 
+### A bank-only publish must change `sw.js`
+
+The page's own update check compares `version.json`'s `build` against `const APP_BUILD` in `index.html`. A bank-only publish leaves the build alone, so that check reads as "nothing to do" and never fetches a new page by itself. What carries it is the service worker: `sw.js` names its cache `'fq-app-'+BUILD+'-'+BANKV`, so changing `BANKV` changes the script's bytes, the browser installs the new worker, and the worker's install step fetches the new `index.html` and `bank.json` into the new cache and drops the old one. If a bank publish ever leaves `sw.js` byte-identical, that path dies and only the page's raw `bank.json` sync is left. So any publish that changes `bank.json` must change `BANKV` in `sw.js` in the same commit.
+
+None of that reaches the Android app. It reads `content.json`, compares that version with the bank version it is playing, and downloads the pack it names, verifying the byte count and sha256 before it swaps a bank in. A newer bank reaches phones only when `content.json` names a pack at or above it, which is what `pack_content.py` produces. Publishing a bank without moving `content.json` leaves every phone on the older bank, silently, because the app's own content check then answers "up to date".
+
 ## Rules for private questions
 
 Private question sets stay on the device (browser storage). They must never be added to this repo or to any file that is published.
