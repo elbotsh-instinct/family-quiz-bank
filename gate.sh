@@ -71,6 +71,19 @@ preflight(){
   [ "${free_mb:-0}" -lt 300 ] && { echo "PREFLIGHT FAIL: ${free_mb} MB of memory available (floor 300)"; bad=1; }
   [ "${tmp_mb:-0}" -gt 6000 ] && { echo "PREFLIGHT FAIL: /tmp holds ${tmp_mb} MB of leftovers (ceiling 6000)"; bad=1; }
   [ "${disk_free:-0}" -lt 2000 ] && { echo "PREFLIGHT FAIL: ${disk_free} MB free on the filesystem holding /tmp (floor 2000)"; bad=1; }
+  # A `want` in check.sh with no file beside it is the worst kind of red: it fails as "<test> failed", which reads
+  # like a page defect, when the test was never there. t599 sat in check.sh for an hour that way. The pair travels in
+  # one commit, and this is what enforces it - refuse before measuring rather than report a missing module as a FAIL.
+  # Three wants are inline checks written into check.sh itself rather than test files: t511 runs js_inventory.py at the
+  # repo root, t520 and t546 are greps over src/js. They are named here so that "no file" means "missing file" and not
+  # "written differently". Anything else in a want block must have a tests/<name>... file of some kind.
+  local inline=" t511 t520 t546 "
+  local missing="" t
+  for t in $(grep -oE "want t[0-9]+" check.sh 2>/dev/null | sed 's/want //' | sort -u); do
+    case "$inline" in *" $t "*) continue;; esac
+    compgen -G "tests/$t*" >/dev/null || missing="$missing $t"
+  done
+  [ -n "$missing" ] && { echo "PREFLIGHT FAIL: check.sh wants$missing but there is no tests/<name>... file in this tree. A want block and its file must be committed together; nothing was measured and this run is red."; bad=1; }
   echo "PREFLIGHT: zombies=$z free=${free_mb}MB tmp=${tmp_mb}MB disk_free=${disk_free}MB pid_max=$pidmax"
   return $bad
 }
