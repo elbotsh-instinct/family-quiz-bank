@@ -14,6 +14,16 @@
 # back 644, and a mode bit is not something to depend on for the gate to run at all.
 #   ./gate.sh bank.json    same, against a given bank
 #
+#
+# A red is three different things and this runner must not average them:
+#   FAIL  tNNN <assertion>   the test ran, and the page disagreed with it.
+#   FAIL  tNNN crashed: ...  the harness never got its answer - a cdp timeout, a browser from the previous group
+#                            still shedding, or the box out of memory. That is not a failure of the page and it is
+#                            not a pass. It is an unanswered question, so the group is re-run; if it crashes again
+#                            on the same tree it is unresolved, not green. Never fold a crash into a pass rate: 74
+#                            passes and one crash is not 98.7%, it is 74 answered and one unknown.
+#   flake                    same tree, same command, opposite verdicts on two runs. Also not a pass: a green
+#                            re-run confirms a flake rather than clearing it.
 # One test per group by default, on evidence: t320, t380 and t430 each passed alone and failed inside a six-test
 # group with different symptoms (a mid-test hang, a page ReferenceError, a missing line). Grouping is not safe
 # until that interference is understood, and a gate that fails for a reason nobody can name is worse than a slow
