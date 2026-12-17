@@ -72,6 +72,7 @@ The last step of `check.sh` rebuilds `dist/` from the repo `bank.json` and asser
 1. `bank.json` (if changed) can go any time, it is independent.
 2. Upload `index.html` (and `sw.js` etc. only if changed).
 3. Upload `version.json` **last**. Players see the update only after this file changes, so the new `index.html` is always already there.
+4. When a bank changed, the phones need it too: build the pack (`python3 pack_content.py --repo <tree> --out <dir> --expect-version v<version>`), put the zip and the manifest it wrote in the tree, and run `python3 pack_check.py` **before** the push. It is a required step, not a courtesy: it is the only thing that checks the manifest, the bytes it describes and the bank inside those bytes as one chain, and `check.sh` now runs the same script so a broken chain is a red gate rather than a thing a careful person might notice.
 
 ### A bank-only publish must change `sw.js`
 
@@ -90,6 +91,15 @@ What actually rolls back, using the real case: v542 is live and turns out bad, a
 3. **The website runs the other way.** The page's bank sync stores whatever `bank.json` it fetches as long as the shape is valid, with no version comparison, so reverting `bank.json` on main takes effect on the next page load. If the service-worker path should carry the revert too, change `BANKV` in `sw.js`, because that is what makes the browser notice.
 
 None of this replaces the hash chain: whatever pack you publish, extract its `bank.json` and compare the sha256 with the file you meant to ship.
+
+## Known bank defects, named
+
+Two rows the validator reports as warnings, kept here so they are named work rather than background noise. Neither is fixed yet.
+
+- **c11-0222** (أكمل المثل / صعب): the answer is already in the question's own stem. Same defect class as the picture stems the cover test was built for, and it needs the same treatment: the stem has to be rewritten so it does not contain or paraphrase the answer.
+- **c19-0037** (لغة عربية / وسط): two choices differ only in spelling, `الكتاب` against `كتاب`, which makes the question unanswerable by anyone who does not already know which spelling the writer meant.
+
+The rest of the warnings are the standing bulk set: categories that ship without hints, where the hint lifeline shows a placeholder. That is a content decision, not a defect.
 
 ## Rules for private questions
 

@@ -267,6 +267,11 @@ else bad "release build: no bank.json in the tree"; fi
 # 0d the artefact: when a zip is given, inspect the zip itself, not only the build tree. release.sh always sets
 # FQ_ZIP, so every release zip is checked by construction; CI has no zip and says so instead of skipping quietly.
 if [ -n "$FQ_ZIP" ]; then python3 zipcheck.py "$FQ_ZIP" || F=1; else echo "NOT RUN  artefact check: no FQ_ZIP given (release.sh sets it; CI has no zip)"; fi
+# 0e the content pack a phone reads. A phone trusts content.json and nothing else, so the manifest, the bytes it
+# describes and the bank inside those bytes are checked as one chain rather than as three files that happen to be
+# in the tree. pack_check.py prints its own PASS/FAIL lines and exits non-zero, so a broken chain is a red gate.
+# NOT RUN, said out loud, when the tree has no manifest: that is an older tag, not a pass.
+if [ -f content.json ]; then python3 pack_check.py || F=1; else echo "NOT RUN  content pack: no content.json in the tree"; fi
 # 9.65 (H6): the count invariant. A test that was wanted and never reported is a failure, and so is a run that wanted
 # nothing at all - the only exception is an explicit prepare-only run, which says so on its own line.
 if [ "${FQ_ONLY:-}" = "__none__" ]; then
