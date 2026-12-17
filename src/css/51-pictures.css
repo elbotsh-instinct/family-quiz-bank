@@ -38,7 +38,7 @@
   color: var(--fq-honey);
   line-height: 1;
 }
-.pic.nopic.loading {
+html.fq-lay .pic.nopic.loading {
   /* the picture is on its way: the same box, no icon, no alt text, a slow pulse so it reads as waiting */
   animation: fq-pic-wait 1.4s ease-in-out infinite alternate;
 }

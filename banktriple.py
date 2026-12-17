@@ -7,8 +7,18 @@
 
 Three copies of the same fact drift silently: on 2026-12-13 the tree built a page from the old bank while a
 newer page was in hand, and the gate went green about a bank nobody would ever see. This check is deliberately
-ten lines of fact and no framework: it reads the version and the item count from each copy and requires all
-three to agree. On failure it prints all three, so the next person can see which one is the odd one out.
+ten lines of fact and no framework: it reads the version and the item count from each copy. On failure it
+prints all three, so the next person can see which one is the odd one out.
+
+TWO COMPARISONS, ONE HARD AND ONE SOFT, ON PURPOSE.
+  bank.json against the page  HARD. The page is what a device with no network plays and bank.json is what the live
+                              app fetches. A page carrying a different bank from the one in the tree is the
+                              2026-12-13 defect, and it has to fail.
+  the pin against those two  SOFT, advisory only. tests/fixtures/bank-pinned.json is a test fixture, not a copy of
+                              the live bank: the README says it moves only when the bank's SHAPE changes, so it is
+                              meant to sit still through content churn and will normally be older. Requiring it to
+                              match made this check red from the second bank publish after 13 December onwards,
+                              which is how a gate turns into noise nobody reads.
 """
 import json, re, sys, os
 
@@ -47,11 +57,18 @@ def main():
         rows.append((where, bank.get('version'), count(bank)))
     for where, version, items in rows:
         print('  %-8s version %-6s items %d' % (where, version, items))
-    if len({(v, i) for _, v, i in rows}) == 1:
-        print('BANK TRIPLE PASSED: bank.json, the page and the pin are all %s with %d items' % (rows[0][1], rows[0][2]))
-        return 0
-    print('BANK TRIPLE FAILED: the three copies disagree (version, items): ' + ', '.join('%s %s/%d' % r for r in rows))
-    return 1
+    (_, bank_v, bank_i), (_, page_v, page_i), (_, pin_v, pin_i) = rows
+    if (bank_v, bank_i) != (page_v, page_i):
+        print('BANK TRIPLE FAILED: bank.json is %s/%d and the page carries %s/%d; the page and the bank in the tree '
+              'must be the same bank' % (bank_v, bank_i, page_v, page_i))
+        return 1
+    print('BANK TRIPLE PASSED: bank.json and the page are both %s with %d items' % (bank_v, bank_i))
+    if (pin_v, pin_i) != (bank_v, bank_i):
+        print('ADVISORY  the pin is %s/%d and the bank is %s/%d: expected, the pin is a test fixture and moves only '
+              'when the bank shape changes' % (pin_v, pin_i, bank_v, bank_i))
+    else:
+        print('ADVISORY  the pin happens to match the bank too (%s/%d)' % (pin_v, pin_i))
+    return 0
 
 
 if __name__ == '__main__':

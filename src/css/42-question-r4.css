@@ -904,7 +904,7 @@ html.fq-lay[data-view='q'] .q.q2 .tw2 .ring {
    the card's life and still at 0.08 when the card settled at 690 ms, fully legible only at about 1.1 s: the pictures arrive
    first and the question is a beat behind them, which is the wrong way round on a screen a player has to read to answer. No
    delay, 0.26 s, so the stem is legible before the card's own 6 px rise finishes. Measured after: opacity 1.0 by ~300 ms. */
-html[data-view='q'] .q.q2 .text.qtext {
+html.fq-lay[data-view='q'] .q.q2 .text.qtext {
   animation: qfade 0.26s both;
 }
 

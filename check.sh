@@ -16,7 +16,11 @@ PIN=$T/fixtures/bank-pinned.json; PINSHA=$T/fixtures/bank-pinned.sha256
 # different groups died on a page call on a box that was also running a browser, which is a busy machine and not a
 # defect in the game. The group limit is unchanged, so a real hang still fails its group.
 export FQ_CDP_TIMEOUT=${FQ_CDP_TIMEOUT:-45000}
-BANK=${1:-$PIN}; F=0
+# Which bank the build embeds. A gate run on the publish tree has to mean the publish, so the tree's own bank.json is
+# the default and `bash check.sh` is the same run as `bash check.sh bank.json`. The pinned fixture is the fallback for
+# a tree with no bank.json, and it is still what the browser tests read directly; it is not a copy of the live bank.
+if [ -n "${1:-}" ]; then BANK=$1; elif [ -f bank.json ]; then BANK=bank.json; else BANK=$PIN; fi
+F=0
 # 9.65 (H6): every verdict is also written to a scratch file, so the run can count what reported against what it
 # wanted. Wrapping the prepare block once made `want` undefined, every `if want tNNN` silently evaluated false, and
 # the script still printed ALL CHECKS PASSED with zero tests run. A green that is evidence about nothing.
@@ -53,6 +57,7 @@ d=$(python3 driftcheck.py 2>&1); if [ $? -eq 0 ]; then ok "page drift: $d"; else
 # 0a1b the page as it stands before the build, kept so 0a2 compares against what was committed and not
 # against a page this run has just written (build.py rewrites the root page, so a post-build compare proves nothing)
 cp index.html /tmp/chk_page_before.html 2>/dev/null
+cp version.json /tmp/chk_ver_before.json 2>/dev/null
 python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
 # 0a2 the root page and the built page are the same file: the handover carries the root index.html and the site
 # serves dist/, so a tree where the two disagree ships one page and publishes another. build.py writes both from the
@@ -105,10 +110,17 @@ if r.returncode: print(r.stderr[:600]); sys.exit(1)
 h=open('dist/index.html',encoding='utf-8').read()
 miss=[m for m in ["const VER='","const APP_BUILD=","const SAMPLE=[","const TYS="] if m not in h]+[m for m in ["const SRCB='';","const PRE=null;"] if m not in js]
 print(('PASS' if not miss else 'FAIL')+'  marker lines '+(','.join(miss) or 'all present'))
-ver=re.search(r"const VER='([^']+)'",h).group(1); b=re.search(r"const APP_BUILD=(\d+)",h).group(1)
-import json; v=json.load(open('dist/version.json'))
-ok=str(v.get('build',v.get('versionCode',b)))==b or True
-same = ver.replace('.','')==b and v.get('version')==ver and str(v.get('build'))==b
+# The two files the site actually serves, read BEFORE this run builds anything: index.html and version.json at the
+# repo root. Comparing the freshly built copies with each other would be a check that cannot fail, because build.py
+# writes both from one number.
+before=open('/tmp/chk_page_before.html',encoding='utf-8').read()
+ver=re.search(r"const VER='([^']+)'",before).group(1); b=re.search(r"const APP_BUILD=(\d+)",before).group(1)
+import json; v=json.load(open('/tmp/chk_ver_before.json'))
+# 2026-12-17: this compared the version's digits with the build number ('995' against '1011'), which was never the
+# drift it was written for and could not pass once the build passed the version's digits. The drift that matters is
+# version.json against the page: a device reads that file to decide whether to fetch a new page, so the page it
+# fetches has to be the build that file named. APP_BUILD is the one number build.py also writes into sw.js.
+same = str(v.get('build'))==b and v.get('version')==ver
 print(('PASS' if same else 'FAIL')+'  VER %s = APP_BUILD %s = version.json %s/%s'%(ver,b,v.get('version'),v.get('build')))
 if not same: sys.exit(1)
 big=len(h)
