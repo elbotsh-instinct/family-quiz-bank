@@ -152,7 +152,7 @@ okf() { grep -q "^ALL CHECKS PASSED" "$1"; }
 if [ -f "$OUT/prep.txt" ] && okf "$OUT/prep.txt"; then
   echo "PREP   cached (build and static checks already passed for this tree)"
 else
-  FQ_ONLY="__none__" run_bounded "$TMO" "$OUT/prep.txt" bash ./check.sh "$BANK"
+  FQ_ONLY="__none__" run_bounded "$TMO" "$OUT/prep.txt" python3 tests/subreap.py bash ./check.sh "$BANK"
   rc=$?
   if [ $rc -eq 124 ]; then echo "PREP   DID NOT FINISH within ${TMO}s"; elif okf "$OUT/prep.txt"; then echo "PREP   passed"; else echo "PREP   FAILED"; grep "^FAIL" "$OUT/prep.txt" | head -5; fi
 fi
@@ -192,7 +192,7 @@ run_group() { # $1 = group number, $2.. = tests
   # answers that for the next one, so the report carries a cause instead of a guess.
   echo "G$g     mem $(awk '/^MemFree|^MemAvailable/{n=$1;sub(":","",n);printf "%s=%dMB ", n, int($2/1024)}' /proc/meminfo 2>/dev/null)"
   GT="$TMO"; case " $ids " in *" t559 "*) GT=220;; esac  # t559 carries a longer limit: it measures seven screen sizes in one process
-  FQ_SKIP_PREP=1 FQ_ONLY="$ids" run_bounded "$GT" "$f" bash ./check.sh "$BANK"
+  FQ_SKIP_PREP=1 FQ_ONLY="$ids" run_bounded "$GT" "$f" python3 tests/subreap.py bash ./check.sh "$BANK"
   local rc=$?
   if [ $rc -eq 124 ]; then
     if [ $# -gt 1 ]; then
