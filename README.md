@@ -79,6 +79,18 @@ The page's own update check compares `version.json`'s `build` against `const APP
 
 None of that reaches the Android app. It reads `content.json`, compares that version with the bank version it is playing, and downloads the pack it names, verifying the byte count and sha256 before it swaps a bank in. A newer bank reaches phones only when `content.json` names a pack at or above it, which is what `pack_content.py` produces. Publishing a bank without moving `content.json` leaves every phone on the older bank, silently, because the app's own content check then answers "up to date".
 
+### Rolling back a pack
+
+A manifest whose version is not above the bank the phone is playing is ignored by design: `content_checker.dart` answers `ContentUpToDate` for `latest <= current`, and the only caller of `install()` sits in the `ContentAvailable` branch. So pointing `content.json` back at an older pack does nothing for a phone that already installed the newer one. That is deliberate: a silent downgrade would be a way to put old questions, or old bugs, back on a phone without anyone deciding it.
+
+What actually rolls back, using the real case: v542 is live and turns out bad, and the last good bank was v539.
+
+1. **Phones below the last good version.** Point `content.json` back at `content-v539.zip` with its own bytes and sha256. A phone still on its bundled v529 sees v539 above v529 and installs the good bank. A phone already on v539 sees an equal version and installs nothing, which is right. A phone that took v542 is untouched, because `v539 <= v542` reads as up to date.
+2. **Phones that already installed v542: roll forward to v543.** Pointing `content.json` at v539 does nothing for them, because `v539 <= v542` reads as up to date. Build a v543 pack whose `bank.json` inside carries `"version": "v543"` and whose questions are the v539 content, because `install()` refuses a pack whose bank says a different version from the manifest. So the rollback bank is the old questions under a new version stamp, not the old file byte for byte, and the pack is published as `content.json` like any other.
+3. **The website runs the other way.** The page's bank sync stores whatever `bank.json` it fetches as long as the shape is valid, with no version comparison, so reverting `bank.json` on main takes effect on the next page load. If the service-worker path should carry the revert too, change `BANKV` in `sw.js`, because that is what makes the browser notice.
+
+None of this replaces the hash chain: whatever pack you publish, extract its `bank.json` and compare the sha256 with the file you meant to ship.
+
 ## Rules for private questions
 
 Private question sets stay on the device (browser storage). They must never be added to this repo or to any file that is published.
