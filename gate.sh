@@ -67,7 +67,7 @@ preflight(){
   # lowest count at which a crash was seen. Raise it only with a run that failed at 400 for a reason that was not the
   # box. The gate never kills processes it did not start.
   ZMAX=${FQ_MAX_ZOMBIES:-400}
-  [ "${z:-0}" -gt "$ZMAX" ] && { echo "PREFLIGHT FAIL: ${z} zombie processes on this box, ceiling ${ZMAX}. They are browsers whose parent never reaped them, and a gate run here produces numbers rather than results - t559 crashed on its first cdp call at 1,359 zombies. Nothing was measured and this run is red. Reap them (restart the box, or let whatever is running finish) and run the gate again; the gate does not kill processes it did not start."; bad=1; }
+  [ "${z:-0}" -gt "$ZMAX" ] && { echo "PREFLIGHT FAIL: ${z} zombie processes on this box, ceiling ${ZMAX}. They are browsers whose parent never reaped them, and a gate run here produces numbers rather than results - t559 crashed on its first cdp call at 1,359 zombies. Nothing was measured and this run is red. They are already dead and cannot be reaped by anything here: their parents are gone and this box PID 1 does not reap orphans, so the count only falls on a restart. Re-running will refuse again until then; the gate does not kill processes it did not start."; bad=1; }
   [ "${free_mb:-0}" -lt 300 ] && { echo "PREFLIGHT FAIL: ${free_mb} MB of memory available (floor 300)"; bad=1; }
   [ "${tmp_mb:-0}" -gt 6000 ] && { echo "PREFLIGHT FAIL: /tmp holds ${tmp_mb} MB of leftovers (ceiling 6000)"; bad=1; }
   [ "${disk_free:-0}" -lt 2000 ] && { echo "PREFLIGHT FAIL: ${disk_free} MB free on the filesystem holding /tmp (floor 2000)"; bad=1; }
@@ -75,6 +75,32 @@ preflight(){
   return $bad
 }
 preflight || { echo "PREFLIGHT: this box is not fit to measure anything; fix it before running the gate"; exit 3; }
+# 9.99: a test killed on timeout used to leave its browsers behind. The old line was `timeout $GT bash ./check.sh`,
+# and timeout signals only the shell it started: node and every chrome under it were orphaned, their parent never
+# reaped them, and this box's PID 1 does not reap either, so each killed test added zombies that never left.
+# run_bounded puts the whole job in its own process group and, on timeout, signals the GROUP - TERM first, because
+# cdp.js reaps the browsers it started on SIGTERM and that is the only thing that stops them becoming zombies, then
+# KILL for anything that ignored it - and waits for the group before the next test starts.
+set -m
+run_bounded() { # $1 = seconds, $2 = output file, rest = the command
+  local secs=$1 out=$2; shift 2
+  local pid t=0
+  "$@" > "$out" 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$t" -ge "$secs" ]; then
+      kill -TERM -"$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+      local i=0
+      while [ $i -lt 10 ] && kill -0 "$pid" 2>/dev/null; do sleep 1; i=$((i+1)); done
+      kill -KILL -"$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null
+      wait "$pid" 2>/dev/null
+      return 124
+    fi
+    sleep 1; t=$((t+1))
+  done
+  wait "$pid"
+}
+
 mkdir -p "$OUT"
 
 # The stamp is the source tree, not dist: the prepare step rebuilds dist every time, so a dist timestamp would
@@ -126,7 +152,7 @@ okf() { grep -q "^ALL CHECKS PASSED" "$1"; }
 if [ -f "$OUT/prep.txt" ] && okf "$OUT/prep.txt"; then
   echo "PREP   cached (build and static checks already passed for this tree)"
 else
-  FQ_ONLY="__none__" timeout "$TMO" bash ./check.sh "$BANK" > "$OUT/prep.txt" 2>&1
+  FQ_ONLY="__none__" run_bounded "$TMO" "$OUT/prep.txt" bash ./check.sh "$BANK"
   rc=$?
   if [ $rc -eq 124 ]; then echo "PREP   DID NOT FINISH within ${TMO}s"; elif okf "$OUT/prep.txt"; then echo "PREP   passed"; else echo "PREP   FAILED"; grep "^FAIL" "$OUT/prep.txt" | head -5; fi
 fi
@@ -166,7 +192,7 @@ run_group() { # $1 = group number, $2.. = tests
   # answers that for the next one, so the report carries a cause instead of a guess.
   echo "G$g     mem $(awk '/^MemFree|^MemAvailable/{n=$1;sub(":","",n);printf "%s=%dMB ", n, int($2/1024)}' /proc/meminfo 2>/dev/null)"
   GT="$TMO"; case " $ids " in *" t559 "*) GT=220;; esac  # t559 carries a longer limit: it measures seven screen sizes in one process
-  FQ_SKIP_PREP=1 FQ_ONLY="$ids" timeout "$GT" bash ./check.sh "$BANK" > "$f" 2>&1
+  FQ_SKIP_PREP=1 FQ_ONLY="$ids" run_bounded "$GT" "$f" bash ./check.sh "$BANK"
   local rc=$?
   if [ $rc -eq 124 ]; then
     if [ $# -gt 1 ]; then
