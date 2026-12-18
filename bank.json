@@ -1,5 +1,5 @@
 {
- "version": "v547",
+ "version": "v548",
  "cats": [
   {
    "name": "دين",
@@ -68175,7 +68175,7 @@
       "مجرة النحّات القزمة"
      ],
      "a": "سحابة ماجلان الكبرى",
-     "hint": "استبعد «سحابة ماجلان الصغرى» و«مجرة التنين القزمة».",
+     "hint": "استبعد مجرة التنين القزمة ومجرة النحّات القزمة.",
      "id": "c18-0118"
     }
    ],
@@ -68273,7 +68273,7 @@
       "قانون نيوتن الثالث"
      ],
      "a": "قانون كبلر الثالث",
-     "hint": "استبعد «قانون كبلر الأول» و«قانون كبلر الثاني».",
+     "hint": "استبعد اللي بيقول إن لكل فعل ردّ فعل مساوي له في المقدار ومعاكس في الاتجاه.",
      "id": "c18-0056"
     },
     {
@@ -71831,7 +71831,7 @@
      "q": "ما الغاز الذي يحتاجه الجسم من الهواء؟",
      "ch": [
       "Oxygen",
-      "Nitrogen",
+      "Ozone",
       "Carbon dioxide",
       "Hydrogen"
      ],
@@ -71917,7 +71917,7 @@
       "Pancreas",
       "Thyroid gland",
       "Adrenal gland",
-      "Pituitary gland"
+      "Thymus"
      ],
      "a": "Pancreas",
      "hint": "الغدة اللي فوق الكلية والغدة اللي في الرقبة مش الإجابة",
@@ -71989,7 +71989,7 @@
       "Respiration",
       "Digestion",
       "Excretion",
-      "Growth"
+      "Circulation"
      ],
      "a": "Respiration",
      "hint": "ما تقولش العملية اللي بتهضم الأكل ولا اللي بتطلع الفضلات",
@@ -72025,7 +72025,7 @@
       "Liver",
       "Kidney",
       "Spleen",
-      "Gallbladder"
+      "Lung"
      ],
      "a": "Liver",
      "hint": "عضو واحد، مش زوج",
@@ -72048,7 +72048,7 @@
      "ch": [
       "Pulse",
       "Temperature",
-      "Weight",
+      "BMI",
       "Height"
      ],
      "a": "Pulse",
@@ -72242,7 +72242,7 @@
      "ch": [
       "Diabetes mellitus",
       "Hypoglycemia",
-      "Obesity",
+      "Hyperlipidemia",
       "Hypothyroidism"
      ],
      "a": "Diabetes mellitus",
@@ -72255,7 +72255,7 @@
       "Carbon dioxide",
       "Oxygen",
       "Nitrogen",
-      "Helium"
+      "Sulfur dioxide"
      ],
      "a": "Carbon dioxide",
      "hint": "الجواب مش الغاز اللي بنستنشقه عشان نعيش",
@@ -72289,12 +72289,12 @@
      "q": "ما المرض الناتج عن نقص iron؟",
      "ch": [
       "Anemia",
-      "Diabetes mellitus",
-      "Thrombocytopenia",
-      "Osteoporosis"
+      "Leukemia",
+      "Scurvy",
+      "Rickets"
      ],
      "a": "Anemia",
-     "hint": "ما تقولش مشكلة في الصفائح ولا في العظام",
+     "hint": "ما تقولش مشكلة في العظام ولا نقص فيتامين",
      "id": "c21-0031"
     },
     {
@@ -72315,7 +72315,7 @@
       "Stomach",
       "Gallbladder",
       "Large intestine",
-      "Duodenum"
+      "Ileum"
      ],
      "a": "Stomach",
      "hint": "العضو اللي بيخزن الصفراء مش الجواب، ولا اللي بيعيد امتصاص الماء",
@@ -72350,7 +72350,7 @@
      "ch": [
       "Virus",
       "Bacteria",
-      "Fungus",
+      "Prion",
       "Parasite"
      ],
      "a": "Virus",
@@ -72387,7 +72387,7 @@
       "Platelets",
       "White blood cells",
       "Red blood cells",
-      "Hemoglobin"
+      "Albumin"
      ],
      "a": "Platelets",
      "hint": "ما تقولش خلية كاملة",
@@ -72397,12 +72397,12 @@
      "q": "ما المرض الذي يصيب bronchi ويسبب صعوبة تنفس؟",
      "ch": [
       "Asthma",
-      "Diabetes mellitus",
+      "Croup",
       "Influenza",
       "Pneumonia"
      ],
      "a": "Asthma",
-     "hint": "بيضيّق الشعب الهوائية وبينفع معاه البخاخ",
+     "hint": "ما تقولش الالتهاب الرئوي ولا الأنفلونزا",
      "id": "c21-0040"
     },
     {
@@ -72414,7 +72414,7 @@
       "Liver function tests"
      ],
      "a": "Complete blood count",
-     "hint": "تحليل بيتسحب في أنبوبة فيها مانع تجلط بنفسجي",
+     "hint": "ما تقولش تحليل البول ولا تحليل السكر صايم",
      "id": "c21-0042"
     },
     {
@@ -72435,7 +72435,7 @@
       "Diaphragm",
       "Left ventricular muscle",
       "Anterior thigh muscle",
-      "Rectus abdominis"
+      "Iliopsoas"
      ],
      "a": "Diaphragm",
      "hint": "لا في الصدر ولا في الرجل",
@@ -72458,8 +72458,8 @@
      "ch": [
       "Growth hormone",
       "Insulin",
-      "Thyroxine",
-      "Prolactin"
+      "Thyroid hormone",
+      "Aldosterone"
      ],
      "a": "Growth hormone",
      "hint": "استبعد بتاع السكر وبتاع الأيض",
@@ -72602,7 +72602,7 @@
      "ch": [
       "Goiter",
       "Splenomegaly",
-      "Arthritis",
+      "Gout",
       "Hepatomegaly"
      ],
      "a": "Goiter",
@@ -72677,7 +72677,7 @@
       "Pleura",
       "Pericardium",
       "Peritoneum",
-      "Meninges"
+      "Fascia"
      ],
      "a": "Pleura",
      "hint": "الغشاء اللي حوالين القلب واللي حوالين الأمعاء مش الإجابة",
@@ -72747,9 +72747,9 @@
      "q": "ما نوع دواء paracetamol؟",
      "ch": [
       "Antipyretic and analgesic",
-      "Antibiotic",
-      "Antifungal",
-      "Bronchodilator"
+      "Antibacterial agent",
+      "Antifungal medication",
+      "Bronchodilator inhaler"
      ],
      "a": "Antipyretic and analgesic",
      "hint": "الجواب مش بيقتل ميكروب",
@@ -72771,12 +72771,12 @@
      "q": "ما الهرمون المسؤول عن إعادة امتصاص الماء في الكلية؟",
      "ch": [
       "Antidiuretic hormone",
-      "Aldosterone",
-      "Insulin",
-      "Cortisol"
+      "Parathyroid hormone",
+      "Thyroid hormone",
+      "Growth hormone"
      ],
      "a": "Antidiuretic hormone",
-     "hint": "ما تقولش الهرمون اللي بينزل السكر",
+     "hint": "الهرمون بتاع الكالسيوم والهرمون بتاع النمو مش الإجابة",
      "id": "c21-0059"
     },
     {
@@ -72788,7 +72788,7 @@
       "Tricuspid valve"
      ],
      "a": "Pulmonary valve",
-     "hint": "بيقع في الناحية اليمنى من القلب",
+     "hint": "اللي بين الأذين والبطين، يمين أو شمال، مش الإجابة",
      "id": "c21-0060"
     },
     {
@@ -72808,7 +72808,7 @@
      "ch": [
       "Tendon",
       "Ligament",
-      "Cartilage",
+      "Bursa",
       "Joint capsule"
      ],
      "a": "Tendon",
@@ -72820,7 +72820,7 @@
      "ch": [
       "Oxytocin",
       "Growth hormone",
-      "Prolactin",
+      "Cortisol",
       "Aldosterone"
      ],
      "a": "Oxytocin",
@@ -72844,11 +72844,11 @@
      "ch": [
       "Anticoagulant",
       "Antibiotic",
-      "Diuretic",
+      "Antihistamine",
       "Vasodilator"
      ],
      "a": "Anticoagulant",
-     "hint": "ما تقولش بيقتل ميكروب ولا بيسكّن وجع",
+     "hint": "ما تقولش بيقتل ميكروب ولا اللي بيوسّع الأوعية",
      "id": "c21-0065"
     },
     {
@@ -72857,7 +72857,7 @@
       "Hypoglycemia",
       "Hyperglycemia",
       "Diabetic ketoacidosis",
-      "Hyperosmolar state"
+      "Glycosuria"
      ],
      "a": "Hypoglycemia",
      "hint": "استبعد الاسم اللي معناه سكر زيادة، والاسم اللي بيوصف حموضة الدم",
@@ -72892,7 +72892,7 @@
      "ch": [
       "Parathyroid hormone",
       "Thyroid hormone",
-      "Estrogen",
+      "Growth hormone",
       "Pancreatic hormone"
      ],
      "a": "Parathyroid hormone",
@@ -72916,7 +72916,7 @@
      "ch": [
       "Autosomal recessive",
       "Autosomal dominant",
-      "X-linked",
+      "X-linked recessive",
       "Mitochondrial"
      ],
      "a": "Autosomal recessive",
@@ -72928,11 +72928,11 @@
      "ch": [
       "Thrombocytopenia",
       "Thrombocytosis",
-      "Hemophilia",
-      "Leukemia"
+      "Thalassemia",
+      "Agranulocytosis"
      ],
      "a": "Thrombocytopenia",
-     "hint": "الاسم اللي معناه زيادة في الصفائح مش الجواب، ولا اسم مرض النزيف الوراثي",
+     "hint": "الاسم اللي معناه زيادة في الصفائح مش الجواب، ولا اسم فقر الدم الوراثي",
      "id": "c21-0072"
     },
     {
@@ -73001,10 +73001,10 @@
       "Brachial artery",
       "Carotid artery",
       "Pulmonary artery",
-      "Aorta"
+      "Femoral artery"
      ],
      "a": "Pulmonary artery",
-     "hint": "الشريان الأورطي والشريان السباتي مش الإجابة",
+     "hint": "الشريان السباتي والشريان الفخذي مش الإجابة",
      "id": "c21-0111"
     },
     {
@@ -73097,7 +73097,7 @@
       "Glomerulus",
       "Bowman's capsule",
       "Collecting duct",
-      "Renal tubule"
+      "Renal vein"
      ],
      "a": "Glomerulus",
      "hint": "محفظة بومان والقناة الجامعة مش الإجابة",
