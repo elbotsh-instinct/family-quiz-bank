@@ -24,7 +24,7 @@ let fails=0;
 const ok=(n,c,extra)=>{console.log((c?'PASS ':'FAIL ')+n+(extra?' :: '+extra:''));if(!c)fails++};
 const TILE="(()=>{const t=document.querySelector('.lfp .lfk');return JSON.stringify({cls:t?t.className:null,dis:t?t.disabled:null})})()";
 (async()=>{
-  const b=await launch(390,844,process.argv[2],false);const J=b.ev;await sl(1800);
+  const b=await launch(390,844,require('path').resolve(process.argv[2]||'index.html'),false);const J=b.ev;await sl(1800);
   await J("window.__skipCount=1;S.names=['فريق النجوم','فريق الصقور'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();0");
   await sl(600);
   for(let i=0;i<40;i++){if(!(await J("!!document.querySelector('.splash')")))break;await sl(100)}
