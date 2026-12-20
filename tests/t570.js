@@ -19,27 +19,39 @@
 // occlusion, but it is not a state that occurs in play: its card is 373 px tall where a real one is 450, and it
 // reported this defect as zero on the very build that had it.
 //
+// WHY IT NO LONGER USES PLAYWRIGHT (9.97): it was the only test in the tree that did, and the gate's play job installs
+// python, node and chrome but not playwright-core - so on the runner the require threw, the test died before its
+// first measurement, and the gate reported "the test's last line is not a verdict". A test that cannot start in CI
+// measures nothing, however good its assertions are. It now runs on tests/cdp.js like every other test here.
+//
+// FONTS FIRST (9.97): a text-fit number taken before the Arabic face has loaded measures whichever fallback the
+// browser had, which is why this test could pass on one machine and die on another. Every size now waits for
+// document.fonts.ready and prints what it waited for, before it measures anything. A number printed without that
+// line above it is not a measurement.
+//
 //   node t570.js <index.html> [bank.json]
 //   FQ_T570_SIZES=320x568 node t570.js <index.html>        (a subset, for a quick look)
 //   FQ_T570_COUNT=24 node t570.js <index.html>             (how many of the longest questions to walk)
+//   FQ_T570_PLANT=nocue       takes the .qmore class off a card that scrolls, the way the page behaved before the cue
+//                             existed; the cue assertion must fail, with a verdict
+//   FQ_T570_PLANT=overlap     pulls the answer row 70 px up over the card's content; the reach assertion must fail,
+//                             with a verdict. Raising the font is NOT a plant for these two properties: a taller card
+//                             still scrolls, still cues, and is still reachable, which is the app behaving correctly.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
-let pw;
-try {
-  pw = require('/usr/share/code/resources/app/node_modules/playwright-core');
-} catch (e) {
-  pw = require('playwright-core');
-}
+const { launch } = require('./cdp.js');
+const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const PAGE = process.argv[2];
 const BANK = process.argv[3] || path.join(__dirname, 'fixtures', 'bank-pinned.json');
 const SIZES = (process.env.FQ_T570_SIZES || '320x568,360x640,390x844,412x915,820x1180,915x412')
   .split(',')
   .map((s) => s.trim().split('x').map(Number));
 const COUNT = +(process.env.FQ_T570_COUNT || 12);
+const PLANT = process.env.FQ_T570_PLANT || '';
 const MD5 = crypto.createHash('md5').update(fs.readFileSync(PAGE)).digest('hex');
-console.log('page ' + MD5 + ' bank ' + path.basename(BANK));
+console.log('page ' + MD5 + ' bank ' + path.basename(BANK) + (PLANT ? ' PLANT ' + PLANT : ''));
 
 const bank = JSON.parse(fs.readFileSync(BANK, 'utf8'));
 const items = [];
@@ -69,15 +81,9 @@ const ok = (n, c) => {
   if (!c) fails++;
 };
 
-const BUILD = (a) => {
-  // the app's own path: the question is in the bank before the card is picked
-  const c = S.bank[0][4][2];
-  S.bank[0][4][2] = Object.assign({}, c, { q: a.t, ch: a.c, a: a.c[1] });
-  S.used[0][4][2] = false;
-  S.turn = 0;
-  pick(4, 2);
-};
-const READ = () => {
+// the app's own path: the question is in the bank before the card is picked
+const BUILD = `(()=>{const c=S.bank[0][4][2];S.bank[0][4][2]=Object.assign({},c,{q:ARG_T,ch:ARG_C,a:ARG_C[1]});S.used[0][4][2]=false;S.turn=0;pick(4,2);return 1})()`;
+const READ = `(()=>{
   const q = document.querySelector('.q.q2');
   const cs = getComputedStyle(q, '::after');
   const ans = q.querySelector('.btns.ansrow').getBoundingClientRect();
@@ -92,8 +98,6 @@ const READ = () => {
   return {
     qmore: q.classList.contains('qmore'),
     cue: cs.content,
-    // the app's own threshold: qScrollCue lights the cue only when more than 6 px is below, so a card that hides
-    // 4 px is a card the app means to show without a cue and the assertion has to agree with it.
     scrollable: Math.max(0, q.scrollHeight - q.clientHeight) > 6,
     scrollTop: q.scrollTop,
     maxScroll: Math.max(0, q.scrollHeight - q.clientHeight),
@@ -101,75 +105,67 @@ const READ = () => {
     footerTop: +ans.top.toFixed(1),
     cardH: q.clientHeight,
   };
-};
+})()`;
 
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const url = 'http://127.0.0.1:' + srv.address().port + '/' + file;
-  const browser = await pw.chromium.launch({
-    executablePath: '/usr/bin/google-chrome',
-    headless: true,
-    args: ['--no-sandbox', '--disable-dev-shm-usage'],
-  });
   const bad = { cueMissing: [], cueStale: [], stranded: [] };
   const cueOnFitting = [];
   let walked = 0;
+  const per = {};
   for (const [W, H] of SIZES) {
-    const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-    const p = await ctx.newPage();
-    p.on('pageerror', () => {});
-    await p.goto(url, { waitUntil: 'load', timeout: 60000 });
-    await p.waitForTimeout(1400);
-    await p.evaluate(() => {
-      window.__skipCount = 1;
-      window.__beat = 1;
-      S.names = ['فريق النجوم', 'الصقور'];
-      sample();
-      start();
-    });
-    await p.waitForTimeout(300);
+    const b = await launch(W, H, url, false);
+    const st = { cards: 0, scroll: 0, maxScroll: 0, worstOver: -999, cueMiss: 0, cueFit: 0, stranded: 0, stale: 0 };
+    const J = b.ev;
+    await sl(1400);
+    await J("window.__skipCount=1;window.__beat=1;S.names=['فريق النجوم','الصقور'];sample();start();0");
+    await sl(300);
+    // FONTS FIRST: nothing is measured until the face this page draws with has loaded
+    const fonts = await J('(async()=>{await document.fonts.ready;const f=[...document.fonts].map(x=>x.family+":"+x.status);return JSON.stringify({n:document.fonts.size,faces:f})})()');
+    const fj = JSON.parse(fonts);
+    const pending = fj.faces.filter((s) => !/:loaded$/.test(s));
+    console.log(`FONTS ${W}x${H}: document.fonts.ready, ${fj.n} faces, ${pending.length ? 'NOT LOADED: ' + pending.join(',') : 'all loaded'}`);
     const build = async (it) => {
-      await p.evaluate(BUILD, { t: it.q, c: it.ch });
+      await J(BUILD.split('ARG_T').join(JSON.stringify(it.q)).split('ARG_C').join(JSON.stringify(it.ch)));
       for (let i = 0; i < 30; i++) {
-        if (await p.evaluate(() => !!document.querySelector('.q.q2'))) break;
-        await p.waitForTimeout(100);
+        if (await J("!!document.querySelector('.q.q2')")) break;
+        await sl(100);
       }
-      await p.evaluate(() => {
-        S.cur.halved = true;
-        render();
-      });
-      await p.waitForTimeout(1100); // the cue is refreshed on render, on a rAF and on a 600 ms timer
+      await J('S.cur.halved = true; render(); 0');
+      await sl(1100); // the cue is refreshed on render, on a rAF and on a 600 ms timer
     };
     for (const it of QS) {
       await build(it);
-      const rest = await p.evaluate(READ);
+      if (PLANT === 'nocue') await J("(()=>{document.querySelector('.q.q2').classList.remove('qmore');return 1})()");
+      const rest = await J(READ);
       walked++;
       // (b) at rest: a card that scrolls must show the cue, a card that fits must not
+      st.cards++; st.maxScroll = Math.max(st.maxScroll, rest.maxScroll); if (rest.scrollable) st.scroll++;
       if (rest.scrollable && !(rest.qmore && rest.cue !== 'none'))
         bad.cueMissing.push(`${W}x${H} ${it.id} (scrolls ${rest.maxScroll}px, qmore ${rest.qmore}, cue ${rest.cue})`);
-      if (!rest.scrollable && rest.qmore) cueOnFitting.push(`${W}x${H} ${it.id} (fits, cue on)`);
+      if (!rest.scrollable && rest.qmore) { cueOnFitting.push(`${W}x${H} ${it.id} (fits, cue on)`); st.cueFit++; }(`${W}x${H} ${it.id} (fits, cue on)`);
       // (c) at the end of the scroll: the last real content must sit at or above the footer's top
-      const end = await p.evaluate(() => {
-        const q = document.querySelector('.q.q2');
-        q.scrollTop = q.scrollHeight;
-        return null;
-      });
-      await p.waitForTimeout(120);
-      const at = await p.evaluate(READ);
+      if (PLANT === 'overlap') await J("(()=>{const s=document.createElement('style');s.id='fqplant';s.textContent='.q.q2 .btns.ansrow{margin-top:-70px !important}';document.head.appendChild(s);return 1})()");
+      await J("(()=>{const q=document.querySelector('.q.q2');q.scrollTop=q.scrollHeight;return null})()");
+      await sl(120);
+      const at = await J(READ);
       const over = +(at.lastBot - at.footerTop).toFixed(1);
-      if (over > 0.5) bad.stranded.push(`${W}x${H} ${it.id} (${over}px under the footer at full scroll)`);
+      st.worstOver = Math.max(st.worstOver, over);
+      if (over > 0.5) { st.stranded++; bad.stranded.push(`${W}x${H} ${it.id} (${over}px under the footer at full scroll)`); }
       // (b) at the end: nothing is below, so the cue must be off
-      if (at.qmore) bad.cueStale.push(`${W}x${H} ${it.id} (cue still on at the end)`);
+      if (at.qmore) { st.stale++; bad.cueStale.push(`${W}x${H} ${it.id} (cue still on at the end)`); }
     }
     for (const it of SHORT) {
       await build(it);
-      const r = await p.evaluate(READ);
+      const r = await J(READ);
       if (r.qmore && !r.scrollable) cueOnFitting.push(`${W}x${H} ${it.id} (short question, cue on)`);
     }
+    if (st.cueMiss === 0) st.cueMiss = bad.cueMissing.length;
+    console.log(`MEASURED ${W}x${H}: ${st.cards} cards, ${st.scroll} of them scroll, max scroll ${st.maxScroll}px, worst content-under-footer at full scroll ${st.worstOver === -999 ? 'n/a' : st.worstOver + 'px'}, cue missing ${bad.cueMissing.length}, cue on a card that fits ${st.cueFit}, stranded ${st.stranded}, cue stale ${st.stale}`);
     console.log(`INFO ${W}x${H}: ${QS.length} longest questions + ${SHORT.length} short ones walked`);
-    await ctx.close();
+    await b.close();
   }
-  await browser.close();
   srv.close();
   ok('every card that scrolls shows its ▾ cue at rest, and every card that fits does not' + (bad.cueMissing.length ? ': ' + bad.cueMissing.join('; ') : '') + (cueOnFitting.length ? '; cue on a card that fits: ' + cueOnFitting.join('; ') : ''), bad.cueMissing.length === 0 && cueOnFitting.length === 0);
   ok('the cue is off at the end of the scroll, where nothing is below' + (bad.cueStale.length ? ': ' + bad.cueStale.join('; ') : ''), bad.cueStale.length === 0);
@@ -179,6 +175,6 @@ const READ = () => {
   process.exit(fails ? 1 : 0);
 })().catch((e) => {
   console.log('FAIL t570 crashed: ' + ((e && e.message) || e));
-  srv.close();
+  try { srv.close(); } catch (e2) {}
   process.exit(1);
 });

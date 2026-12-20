@@ -77,3 +77,21 @@ box number is printed in the same line as information and is not asserted.
 Shown to fail when the defect is present: with FQ_DEFECT=nofloat the button is put back over the first line, and all three
 C checks fail with 1368 px² of drawn-text intersection at 320x568 and 360x640 and 1178 px² at 915x412. So the green run is
 a real zero and not a check that cannot see the thing.
+
+## H6. A GitHub App cannot write `.github/workflows`, so that directory is frozen against automation (found 2026-12-21)
+
+Every carrier that tried to commit a change to a workflow file was refused at the push, after the commit succeeded:
+
+```
+ ! [remote rejected] HEAD -> main (refusing to allow a GitHub App to create or update workflow
+   `.github/workflows/land-601.yml` without `workflows` permission)
+```
+
+`permissions: workflows: write` is not a way around it: that key does not exist, and the workflow file is rejected as
+invalid before it runs ("Invalid workflow file: (Line: 9, Col: 3): Unexpected value 'workflows'").
+
+So `.github/workflows/` changes by hand through the web editor, never by a carrier. Nobody should spend another hour
+rediscovering this. The corollary that cost the most: a test that needs a package the play job does not install cannot
+be fixed by editing check.yml from a workflow — fix the test. t570 used playwright-core, which the play job never
+installs, so on the runner it died at its first require and the gate reported "the test's last line is not a verdict".
+It now runs on tests/cdp.js like every other test here.
