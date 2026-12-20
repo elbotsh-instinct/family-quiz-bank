@@ -17,6 +17,14 @@ const hasHint = () => {
   const q = curItem();
   return !!q && !!String(q.hint || '').trim();
 };
+// 1024: a question with no options cannot sell the choices lifeline either, and this one was a live hole rather than a
+// hypothetical: the tile was gated only on the lifeline count and on halved, so a row whose options list is empty let a
+// player pay half the points and reveal nothing. The hint tile has been gated on its own text since 9.90; this is the
+// same gate on the options, and it reads the question the player is actually looking at (curItem honours the alternate).
+const hasChoices = () => {
+  const q = curItem();
+  return !!q && Array.isArray(q.ch) && q.ch.length > 0;
+};
 const NOHINT_MSG = STR('life.no_hint');
 function openSplash() {
   if (DISPLAY || document.getElementById('osp')) return;
@@ -43,7 +51,7 @@ function askLf(k) {
   const b = pts();
   let a, ttl, msg;
   if (k === 0) {
-    if (!(S.lf[t].ch > 0 && !c.halved)) return;
+    if (!(S.lf[t].ch > 0 && !c.halved) || !hasChoices()) return;
     a = Math.max(0, Math.floor(BASE[c.d] / 2) - (c.hint ? 5 : 0));
     ttl = STR('life.use_choices_title');
     msg = STR('life.use_choices_msg');
@@ -65,7 +73,7 @@ function useCh() {
   if (!inQ() || S.cur.chal) return;
   const c = S.cur,
     t = c.team;
-  if (S.lf[t].ch > 0 && !c.halved && c.cat !== WHO) {
+  if (S.lf[t].ch > 0 && !c.halved && c.cat !== WHO && hasChoices()) {
     snap();
     S.lf[t].ch--;
     c.halved = true;

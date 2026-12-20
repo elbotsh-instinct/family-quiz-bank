@@ -132,13 +132,14 @@ function qView() {
       (who
         ? ''
         : LK(
-            l.ch < 1 || c.halved,
+            // 1024: off when the question has no options to reveal, the way the hint tile is off when it has no text.
+            l.ch < 1 || c.halved || !hasChoices(),
             'askLf(0)',
             I1,
             STR('lf.choice'),
             STR('board.lf.choices_sub'),
             l.ch,
-            c.halved ? 'act' : l.ch < 1 ? 'off' : 'on',
+            c.halved ? 'act' : l.ch < 1 || !hasChoices() ? 'off' : 'on',
           )) +
       (who || !!q.ty
         ? ''

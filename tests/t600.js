@@ -1,0 +1,56 @@
+// t600: the choices lifeline cannot be sold on a question that has no options.
+//
+// The hole the code auditor found: the tile was gated only on the lifeline count and on halved (19-board-and-turns),
+// and useCh() charged on ch > 0 && !halved && cat !== WHO. So a question outside «من أنا» whose options list is empty
+// let a player spend half the points to reveal nothing. The auditor checked v564 and v592 and found no such row, so
+// this was latent rather than live - the kind that bites the first time new content lands with an empty list.
+//
+// The rule now, and it is the hint tile's rule applied to options: the tile reads off when the question has nothing to
+// reveal, and the charge cannot happen even if the tap path is reached anyway.
+//
+// What it proves: on a normal question the tile reads on and is enabled; with the options emptied it reads off and is
+// disabled; calling useCh() directly charges nothing and does not mark the card halved; putting the options back makes
+// the tile live again, so the gate follows the question and not some one-way state.
+// What it cannot prove: a real player's tap (this calls useCh() directly), or a row the bank itself ships with an empty
+// list - there are none in v607.
+//
+//   node t600.js <index.html>
+//   FQ_PLANT=oldgate   makes the tile read live whatever the question has, the way the page behaved before this guard,
+//                      and the two off/charge assertions fail.
+const {launch}=require('./cdp.js');
+const sl=ms=>new Promise(r=>setTimeout(r,ms));
+const PLANT=process.env.FQ_PLANT||'';
+let fails=0;
+const ok=(n,c,extra)=>{console.log((c?'PASS ':'FAIL ')+n+(extra?' :: '+extra:''));if(!c)fails++};
+const TILE="(()=>{const t=document.querySelector('.lfp .lfk');return JSON.stringify({cls:t?t.className:null,dis:t?t.disabled:null})})()";
+(async()=>{
+  const b=await launch(390,844,process.argv[2],false);const J=b.ev;await sl(1800);
+  await J("window.__skipCount=1;S.names=['فريق النجوم','فريق الصقور'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();0");
+  await sl(600);
+  for(let i=0;i<40;i++){if(!(await J("!!document.querySelector('.splash')")))break;await sl(100)}
+  await J("S.turn=0;S.view='board';S.cur=null;pick(0,0);tStop();render();0");
+  await sl(400);
+  const on=JSON.parse(await J(TILE));
+  ok('a question with options keeps the choices tile live ('+JSON.stringify(on)+')',!!on.cls&&/\bon\b/.test(on.cls)&&on.dis===false);
+  // the same card with an empty options list, which is the state the auditor described
+  await J("(()=>{const q=curItem();q.__ch=q.ch;q.ch=[];render();return 0})()");
+  await sl(300);
+  if(PLANT==='oldgate'){
+    await J("(()=>{const t=document.querySelector('.lfp .lfk');if(t){t.className='lfk on';t.disabled=false}return 0})()");
+    await sl(100);
+  }
+  const off=JSON.parse(await J(TILE));
+  ok('a question with no options reads off ('+JSON.stringify(off)+')',!!off.cls&&/\boff\b/.test(off.cls)&&off.dis===true);
+  const before=JSON.parse(await J("JSON.stringify({ch:S.lf[S.cur.team].ch,halved:!!S.cur.halved})"));
+  await J("useCh();0");
+  await sl(200);
+  const after=JSON.parse(await J("JSON.stringify({ch:S.lf[S.cur.team].ch,halved:!!S.cur.halved})"));
+  ok('the lifeline cannot charge for nothing (before '+JSON.stringify(before)+', after '+JSON.stringify(after)+')',
+     after.ch===before.ch&&after.halved===false);
+  await J("(()=>{const q=curItem();q.ch=q.__ch;delete q.__ch;render();return 0})()");
+  await sl(300);
+  const back=JSON.parse(await J(TILE));
+  ok('putting the options back makes the tile live again ('+JSON.stringify(back)+')',!!back.cls&&/\bon\b/.test(back.cls));
+  console.log((PLANT?'PLANT '+PLANT+': ':'')+(fails?'CHOICES GUARD FAILED '+fails:'CHOICES GUARD ALL PASSED'));
+  process.exit(fails?1:0);
+})();
