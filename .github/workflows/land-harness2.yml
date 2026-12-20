@@ -1,0 +1,76 @@
+# One-shot carrier: the web uploader cannot replace an existing file, so land-601.yml is edited
+# here, checked by sha256 against the file the two runs were made on, and committed with this
+# workflow's own removal and the first carrier's. Dispatch once.
+name: land-harness2
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: the file we are editing is the file the runs were made on
+        run: |
+          set -euo pipefail
+          sha=$(sha256sum .github/workflows/land-601.yml | cut -d' ' -f1)
+          [ "$sha" = "3f520152ac37160f0f781791063171bf968fff76b974ad8811b5641c8adc9ed2" ] || { echo "::error::land-601.yml is $sha, not the file edited here"; exit 1; }
+      - name: the two lines, and nothing else in the file
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          p = '.github/workflows/land-601.yml'
+          t = open(p, encoding='utf-8').read()
+          o1 = 'a=$(node tests/t601.js index.html 2>&1); ra=$?'
+          o2 = 'b=$(node tests/t600.js index.html 2>&1); rb=$?'
+          n1 = 'a=$(node tests/t601.js "$PWD/index.html" 2>&1); ra=$?'
+          n2 = 'b=$(node tests/t600.js "$PWD/index.html" 2>&1); rb=$?'
+          assert t.count(o1) == 1 and t.count(o2) == 1, 'the lines to change are not there once each'
+          open(p, 'w', encoding='utf-8').write(t.replace(o1, n1).replace(o2, n2))
+          PY
+          sha=$(sha256sum .github/workflows/land-601.yml | cut -d' ' -f1)
+          [ "$sha" = "aa6ad30a3955312d31a294b5d7ac1d8fef23cc0e697efbfb28aff518f3a52f0c" ] || { echo "::error::the edited file is $sha, not the file proved locally"; exit 1; }
+          grep -c 'node tests/t60[01].js "\$PWD/index.html"' .github/workflows/land-601.yml
+          git diff --stat
+      - name: commit the harness fix and both carriers' removal together
+        run: |
+          set -euo pipefail
+          git config user.name "elbotsh-instinct"
+          git config user.email "elbotsh-instinct@users.noreply.github.com"
+          git rm -q .github/workflows/land-harness.yml .github/workflows/land-harness2.yml
+          git add .github/workflows/land-601.yml
+          git commit -F - <<'MSG'
+          land-601: hand the tests the page by an absolute path, so t600 can run at all
+
+          land-601 died at its own pre-commit check on a48415a: seven t601 assertions PASS and
+          "BANK UPDATE SIGNAL ALL PASSED", then
+
+            Error: ReferenceError: normCfg is not defined  at <anonymous>:1:60
+                at async .../tests/t600.js:28:3
+            Error: t600 failed (exit 1). Nothing committed.
+
+          The page was handed to the test as a relative path (`node tests/t600.js index.html`), and a page
+          loaded that way is not the page: normCfg is undefined in the document that comes back. Not a bug
+          in the page and not a flaky test - the instrument, one layer below the v452 line.
+
+          Two runs on one tree, before and after:
+            node tests/t600.js index.html          -> ReferenceError: normCfg is not defined, t600.js:28, exit 1
+            node tests/t600.js "$PWD/index.html"   -> 4 PASS lines and CHOICES GUARD ALL PASSED
+
+          The quotes and the $PWD are the point: an unquoted path breaks on a workspace with a space, and
+          a relative path is a different document. That is why this commit exists.
+
+          Why the carrier does not run those two here: a first carrier (run 50686438562) did, and it could
+          not get a browser up on a bare runner step - cdp.js gave up after its 10 s launch wait and threw
+          TypeError: Cannot read properties of undefined (reading 'find') at cdp.js:41, before either run
+          touched the page. That red is the instrument, not this file, so the carrier's gate is instead the
+          sha256 of the exact file these two runs were made on. The runner proof is the next land-601
+          dispatch, which runs t600 as its own pre-commit check.
+          MSG
+          git push origin HEAD:main
+          git log --oneline -1
