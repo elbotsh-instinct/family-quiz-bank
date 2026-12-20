@@ -38,7 +38,7 @@
 # FQ_GATE_OUT (where the group logs go, default /tmp/gate).
 set -u
 cd "$(dirname "$0")"
-BANK=${1:-tests/fixtures/bank-pinned.json}
+if [ -n "${1:-}" ]; then BANK=$1; elif [ -f bank.json ]; then BANK=bank.json; else BANK=tests/fixtures/bank-pinned.json; fi
 OUT=${FQ_GATE_OUT:-/tmp/gate}
 SZ=${FQ_GROUP_SIZE:-1}  # one test per check.sh call by default: see the note below
 # A group timeout shorter than a test's own timeout turns a passing test into a TIMEOUT: t548 takes about 130 s

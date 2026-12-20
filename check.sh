@@ -118,7 +118,7 @@ def num(x):
     m2 = re.search(r'[0-9]+', str(x or ''))
     return int(m2.group(0)) if m2 else -1
 if num(v) != num(tree):
-    print('the page embeds %s and bank.json is %s: the page must embed the bank it ships with, because a device with no network plays the embed and an online device plays the bank - two versions apart is two different games at the same build' % (v, tree))
+    print('the page embeds %s and %s is %s: the page must embed the bank it ships with, because a device with no network plays the embed and an online device plays the bank - two versions apart is two different games at the same build' % (v, sys.argv[2], tree))
     sys.exit(1)
 print('%s with %d items, the same bank the tree ships' % (v, items))
 PYE
