@@ -1,0 +1,114 @@
+# TEMPORARY, 2026-12-20. Dispatch-only: no push or pull_request trigger. It publishes one bank: it downloads the bank
+# from a release asset, refuses unless the bytes are the ones this workflow names, builds the served page from that bank
+# with build.py, and commits bank.json, index.html, sw.js and version.json in ONE commit together with the removal of
+# this workflow.
+#
+# Why a release asset: the bank is 2,102,679 bytes, which is too big to carry inside a workflow expression (the cap is
+# 21,000 characters) and the web uploader's commit POST returns HTTP ERROR 400 for it. The asset is the carrier; the
+# sha256 below is the lock on it, and it is checked before the file is used at all.
+#
+# Why one commit: the embed guard (0a2b) requires the served page to carry the bank it ships beside. Landing the bank
+# first and the page after would leave a window where the page embeds a bank that is no longer the one on disk, which is
+# exactly the drift the guard exists to catch. This is that guard's first real test: if it goes red, the publish stops.
+name: land-bank
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: fetch the bank from its release asset and refuse unless it is the file this workflow names
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/bank.json \
+            "https://github.com/elbotsh-instinct/family-quiz-bank/releases/download/bank-v607/bank-v610-c1ede767.json"
+          got_size=$(wc -c < /tmp/bank.json)
+          got_sha=$(sha256sum /tmp/bank.json | cut -d' ' -f1)
+          echo "downloaded $got_size bytes, sha256 $got_sha"
+          [ "$got_size" = "2045674" ] || { echo "::error::the asset is $got_size bytes, not 2045674. Nothing written."; exit 1; }
+          [ "$got_sha" = "3d4f0530b7fa0518be84a1a49767f55fb35f5eb71f7254adc4e8aabceb0ec2f7" ] || { echo "::error::the asset hashes to $got_sha, not the file this workflow names. Nothing written."; exit 1; }
+          python3 -c "import json,sys; d=json.load(open('/tmp/bank.json')); print('bank version', d.get('version')); sys.exit(0 if d.get('version')=='v610' else 1)"
+
+      - name: the repo's own bank validator decides - any error refuses the publish, warnings pass
+        run: |
+          set -euo pipefail
+          set +e
+          out=$(python3 bank_validate.py --bank /tmp/bank.json --img-dir img 2>&1)
+          rc=$?
+          set -e
+          echo "$out" | tail -4
+          if [ "$rc" != "0" ]; then
+            echo "::error::the bank validator rejected this bank (exit $rc). Nothing written. Do not relax this gate to get a bank through it."
+            echo "$out" | grep -E "^(FAIL|BANK CHECK)" | head -20
+            exit 1
+          fi
+          echo "$out" | grep -E "^BANK CHECK"
+
+      - name: build the served page from this tree and this bank
+        run: |
+          set -euo pipefail
+          cp /tmp/bank.json bank.json
+          python3 build.py --bank bank.json --out dist
+          ls -l bank.json index.html sw.js version.json dist/index.html
+
+      - name: refuse to commit unless the page, its worker, its version file and the bank agree
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, re, sys
+          page = open('index.html', encoding='utf-8').read()
+          dist = open('dist/index.html', encoding='utf-8').read()
+          ver = json.load(open('version.json', encoding='utf-8'))
+          sw = open('sw.js', encoding='utf-8').read()
+          bank = json.load(open('bank.json', encoding='utf-8'))
+          bad = []
+          if page != dist:
+              bad.append('root index.html and dist/index.html differ')
+          mver = re.search(r"const VER='([^']+)'", page)
+          mbld = re.search(r"const APP_BUILD=(\d+)", page)
+          mswb = re.search(r'BUILD=(\d+)', sw)
+          mswv = re.search(r"BANKV='([^']+)'", sw)
+          if not (mver and mbld and mswb and mswv):
+              bad.append('a marker is missing from the page or from sw.js')
+          else:
+              pver, pbld = mver.group(1), mbld.group(1)
+              if str(ver.get('version')) != pver: bad.append('version.json version %s != page VER %s' % (ver.get('version'), pver))
+              if str(ver.get('build')) != pbld: bad.append('version.json build %s != page APP_BUILD %s' % (ver.get('build'), pbld))
+              if mswb.group(1) != pbld: bad.append('sw.js BUILD %s != page APP_BUILD %s' % (mswb.group(1), pbld))
+              if mswv.group(1) != bank.get('version'): bad.append('sw.js BANKV %s != bank.json version %s' % (mswv.group(1), bank.get('version')))
+              # the embed itself: the page must carry this bank, and must not still carry the one it replaces
+              if bank.get('version') not in page:
+                  bad.append('the page does not embed %s at all' % bank.get('version'))
+              if '"v592"' in page and bank.get('version') != 'v592':
+                  bad.append('the page still embeds v592 somewhere')
+              print('page VER %s APP_BUILD %s | version.json %s/%s | sw.js BUILD %s BANKV %s | bank.json %s | page %d bytes | bank %d bytes'
+                    % (pver, pbld, ver.get('version'), ver.get('build'), mswb.group(1), mswv.group(1),
+                       bank.get('version'), len(page.encode('utf-8')), len(open('bank.json','rb').read())))
+          if bad:
+              for b in bad: print('::error::' + b)
+              sys.exit(1)
+          print('the page, its worker, its version file and the bank all agree')
+          PY
+
+      - name: commit the bank and the page it builds, in one commit
+        run: |
+          set -euo pipefail
+          git config user.name "land-bank"
+          git config user.email "land-bank@users.noreply.github.com"
+          git rm -q .github/workflows/land-bank-610.yml
+          git add bank.json index.html sw.js version.json
+          git commit -m "publish bank v610, and the page rebuilt from it in the same commit" \
+                     -m "bank.json is the v610 release asset, 2,045,674 bytes, sha256 3d4f0530b7fa0518be84a1a49767f55fb35f5eb71f7254adc4e8aabceb0ec2f7, checked before it was used. index.html, sw.js and version.json are build.py's output for that bank at this tree, so the page embeds the bank it ships beside. The workflow that did this removes itself in the same commit."
+          git show --stat --oneline HEAD
+          git push origin HEAD:main
