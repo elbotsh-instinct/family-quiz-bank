@@ -1,0 +1,35 @@
+name: page-guard
+
+# The fast guard on the page itself: does the committed page still carry what src builds?
+#
+# It exists because of 2026-12-20. The tree built a page at 1013 while the site served 1018, and the served page
+# carried three CSS blocks (builds 1015, 1016, 1017) and a winner-screen score line that existed nowhere in src.
+# check.yml would have caught it at its first step, but check.yml takes about 20 minutes and cancels its own earlier
+# runs (concurrency: cancel-in-progress), so four builds pushed in one evening left one run standing and none of them
+# finished. This job is seconds, needs no browser, and deliberately has no concurrency block: every push is checked on
+# its own, and a red here is a tree that would revert shipped work the next time anyone ran a normal build.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  page-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      # pageguard.py builds src/ into a scratch directory and compares the committed page with it, one named fact at
+      # a time: the build number in four places, the bank version in three, the shipped CSS and markup that no number
+      # covers, and the page, sw.js and version.json byte for byte (with the embedded bank and the page's own base64
+      # source copy masked, both being data the build writes).
+      - name: page guard
+        run: python3 pageguard.py
