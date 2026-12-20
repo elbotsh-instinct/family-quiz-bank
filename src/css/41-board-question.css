@@ -775,12 +775,12 @@ html[data-light] #app .over.res .final {
     min-height: 0;
     gap: 1px;
     padding: 2px 3px;
-    font-size: 11.5px;
+    font-size: clamp(11px, calc(var(--row-h, 46px) * 0.25), 15px);
     line-height: 1;
     overflow: hidden;
   }
   html[data-view='board'] #app .board.fq-board .col .cat .ic {
-    font-size: 13px;
+    font-size: clamp(12px, calc(var(--row-h, 46px) * 0.28), 22px);
   }
   html[data-view='board'] #app .board.fq-board .col .cat > span:not(.ic) {
     display: -webkit-box;
@@ -802,12 +802,12 @@ html[data-light] #app .over.res .final {
     min-height: 0;
     gap: 1px;
     padding: 2px 3px;
-    font-size: 11.5px;
+    font-size: clamp(11px, calc(var(--row-h, 46px) * 0.25), 15px);
     line-height: 1;
     overflow: hidden;
   }
   html[data-view='board'] #app .board.fq-board.wide .col .cat .ic {
-    font-size: 13px;
+    font-size: clamp(12px, calc(var(--row-h, 46px) * 0.28), 22px);
   }
   html[data-view='board'] #app .board.fq-board.wide .col .cat > span:not(.ic) {
     display: -webkit-box;
@@ -997,4 +997,49 @@ html.fq-lay[data-light] .q.q2 .box.hintbox .hintfade.htop {
   html.fq-lay .wrap > .top .team .info .ll .lfc > i { width: 16px; height: 16px; padding: 3px; }
   /* the name yields inside the head down to its own floor, never below it */
   html.fq-lay .wrap > .top .team .head .nm.nm bdi { flex: 0 1 auto; max-width: 100%; }
+}
+
+/* 9.95 build 1015: THE CHIP IS SIZED TO ITS ROW, NOT TO A CONSTANT. Everything above gives the chip a size for a
+   particular screen - 11.5 px type when the screen is short, 14 px on a phone, 14-17 px on a wide board - and the
+   playtester found the cost on a tablet: at 800x1280 with 21 topics every name was 11.5 px in a 86 px chip beside
+   221 px tiles, and the two longest names ended 3 px off the bottom of the row. The sizes above are still the floor
+   and the ceiling; what changes is that the type and the icon now follow the row they are drawn in (--row-h, set by
+   the board from its own measurement in 18b-mode-board.js), and the chip takes a share of the row's width instead
+   of a fixed 86 px, so a tablet reads its categories at 18 px and a phone keeps exactly what it had.
+   When the chip is wide enough for one line (.catwide, also set from the same measurement) the name is drawn on one
+   line with an ellipsis: two lines at a readable size do not fit a 46 px row, and one line at 18 px does. */
+@media (max-width: 900px) {
+  html[data-view='board'] #app .board.fq-board .col {
+    grid-template-columns: minmax(86px, min(24%, 200px)) repeat(var(--nr, 3), minmax(0, 1fr));
+  }
+}
+html[data-view='board'] #app .board.fq-board.catwide .col .cat {
+  font-size: clamp(13px, calc(var(--row-h, 46px) * 0.4), 26px);
+  padding: 2px 6px;
+}
+html[data-view='board'] #app .board.fq-board.catwide .col .cat > span:not(.ic) {
+  display: block;
+  -webkit-line-clamp: unset;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.15;
+}
+
+/* 9.95 build 1016: A TAP IS NOT FOR THE COUNTDOWN. The 3-2-1 letter is a fixed, full-screen, z-index 130 layer with a
+   dark wash over whatever is behind it, and it took the pointer while it was up: on the board that is a tap on a
+   category that opens nothing, about one in six, which a family reads as a slow phone. It is decoration and it
+   answers nothing, so it no longer takes a tap; the board underneath gets it. */
+.beat {
+  pointer-events: none;
+}
+
+/* 9.95 build 1017: FEW TOPICS, A CELL-SIZED ROW. With one or two topics the board is one or two rows and the row took the
+   whole height - 74x361 tiles at 360x640 instead of 74x46 - which is tappable and ugly, and reachable by choosing a
+   single topic. A few rows stop growing at twice the 46 px cell and sit centred in the board. */
+@media (max-width: 900px) {
+  html[data-view='board'] #app .board.fq-board.fewcats {
+    grid-template-rows: repeat(var(--nc, 1), minmax(46px, 92px));
+    align-content: center;
+  }
 }

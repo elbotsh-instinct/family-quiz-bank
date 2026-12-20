@@ -54,8 +54,23 @@ python3 build.py --bank bank.json --out dist
 Writes `dist/index.html` (game with the built-in offline bank), `dist/version.json` and the static files.
 Version: `const VER` in `src/js/06-lifelines-undo-import.js` and `const APP_BUILD` in `src/js/17-app-update.js`. Raise both for every release; `build` must always grow, or the update button will not offer it.
 
+## The page is built, never edited
+
+`index.html` at the root is what GitHub Pages serves, and it is only ever the output of `build.py` from `src/`. Editing it by hand puts work in the page that no source file owns, and the next normal build reverts it without an error.
+
+That is not hypothetical. On 2026-12-20 the tree was found building a page at 1013 while the site served 1018, and the served page carried the whole of builds 1015-1017 - the row-sized board chip, the countdown that stopped taking a tap, the few-topics board and the winner screen's score line - none of which existed in `src/`. `APP_BUILD` in `src/js/17-app-update.js` still said 1012, so a rebuild dropped all of it and said nothing.
+
+Two checks hold the line now, both cheap enough to run before any publish:
+
+- `python3 driftcheck.py` - the committed page against a from-source build, byte for byte, with the embedded bank masked.
+- `python3 pageguard.py` - the same comparison with the page's own base64 source copy masked too, plus every fact by name: the build number in `src`, the page, `sw.js` and `version.json`; the bank version in `bank.json`, the page and `sw.js`; and the shipped CSS and markup that no number covers (the nine markers listed at the top of the script).
+
+`check.sh` runs both at the top of its prepare block, and `.github/workflows/page-guard.yml` runs the guard on every push without waiting for the 20-minute browser suite. Neither proves a hand-uploaded file came from the tree: the guard proves the tree is right, and a publish still has to be built from `src/`.
+
+`pageguard.py` prints a note, not a failure, when the served page's embedded source copy or `sw.js`'s first-line comment names a build one behind the page's own number. That is what a hand-edited build token leaves behind - it is the 2026-12-20 publish - and the next real build writes both from `src/`.
+
 ## Two things a clean clone cannot reproduce
-- **The protect pass, and why it is not used.** `build.py --protect` can minify and obfuscate the output, and it needs `protect.js` from `FQ_GUARD_DIR` (default `/tmp/w/guard`), which is deliberately not published. The shipped file is **not** built with it: the published `index.html` is the plain build, so the gate tests exactly the file that ships and there is no untested obfuscated copy of the game anywhere. A clean clone therefore reproduces the shipped file byte for byte; `build.py` only prints `protect: skipped` when someone asks for `--protect` without the guard present.
+- **The protect pass, and why it is not used.** `build.py --protect` can minify and obfuscate the output, and it needs `protect.js` from `FQ_GUARD_DIR` (default `/tmp/w/guard`), which is deliberately not published. The shipped file is **not** built with it: the published `index.html` is the plain build, so the gate tests exactly the file that ships and there is no untested obfuscated copy of the game anywhere. A clean clone therefore reproduces the shipped page from source, which is what `driftcheck.py` and `pageguard.py` check; `build.py` only prints `protect: skipped` when someone asks for `--protect` without the guard present.
 - **The real question bank.** The family's own questions (`final_bank.json`) are never published. The export test therefore runs against a committed fixture, `tests/fixtures/export_bank.json`: 42 questions built to break an exporter (a script close tag inside a question, quotes and apostrophes, U+2028, heavy diacritics, mixed Arabic and Latin, emoji, an empty option, a very long option). Set `FQ_FINAL_BANK=/path/to/final_bank.json` to run the same test against the real bank. With no bank found at all the test skips, and a skip is a failure when CI is set.
 
 ## The gate runs against a pinned bank
@@ -77,6 +92,8 @@ The last step of `check.sh` rebuilds `dist/` from the repo `bank.json` and asser
 ### A bank-only publish must change `sw.js`
 
 The page's own update check compares `version.json`'s `build` against `const APP_BUILD` in `index.html`. A bank-only publish leaves the build alone, so that check reads as "nothing to do" and never fetches a new page by itself. What carries it is the service worker: `sw.js` names its cache `'fq-app-'+BUILD+'-'+BANKV`, so changing `BANKV` changes the script's bytes, the browser installs the new worker, and the worker's install step fetches the new `index.html` and `bank.json` into the new cache and drops the old one. If a bank publish ever leaves `sw.js` byte-identical, that path dies and only the page's raw `bank.json` sync is left. So any publish that changes `bank.json` must change `BANKV` in `sw.js` in the same commit.
+
+**`BUILD` moves only when app code moves, and then `const APP_BUILD` in `src/js/17-app-update.js` moves in the same commit.** A bank-only publish changes `BANKV` and leaves `BUILD` alone - the cache key carries both, so the new bank still reaches every device. `version.json` never names a build that is not served. This is the rule `pageguard.py` enforces: the four places that hold the build number must agree, and src is one of them. Decided 2026-12-20, after six builds of app code reached the page and never reached src.
 
 None of that reaches the Android app. It reads `content.json`, compares that version with the bank version it is playing, and downloads the pack it names, verifying the byte count and sha256 before it swaps a bank in. A newer bank reaches phones only when `content.json` names a pack at or above it, which is what `pack_content.py` produces. Publishing a bank without moving `content.json` leaves every phone on the older bank, silently, because the app's own content check then answers "up to date".
 

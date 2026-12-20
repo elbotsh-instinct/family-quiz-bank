@@ -1,6 +1,56 @@
+// 9.95 build 1015: the board's category chip is sized to the row it lands in. The row height is the board's own
+// height divided by the number of topics and only the browser knows it, so it is measured once per layout change
+// and published as --row-h (41-board-question.css sizes the chip's type and icon from it). The chip is also wide
+// when the row gives it room, and .catwide is what lets the name run on one line instead of two tiny ones.
+let fqRowKey = '';
+function fqRow() {
+  const b = document.querySelector('#app .board');
+  if (!b) return;
+  const col = b.querySelector('.col');
+  if (!col) return;
+  const chip = col.querySelector('.cat') || col;
+  // offsetWidth/offsetHeight, not getBoundingClientRect: the board arrives with an enter animation, and a rect
+  // measured mid-animation reports the scaled box (74 px for a 181 px chip), which is how the first version of
+  // this measured the phone size on a tablet.
+  const h = col.offsetHeight;
+  const w = chip.offsetWidth;
+  if (!h || !w) return;
+  const key = h + '/' + w;
+  if (key === fqRowKey) return;
+  fqRowKey = key;
+  b.style.setProperty('--row-h', h + 'px');
+  b.classList.toggle('catwide', w >= 130);
+  // 9.95 build 1017: with one or two topics the board's rows share the whole height, so a single row of tiles was 361 px
+  // tall at 360x640. Few rows means the row stops growing at twice the 46 px cell.
+  b.classList.toggle('fewcats', ACT().length <= 4);
+}
+// The first measurement can land before the board has its final width (the screen settles a frame or two after the
+// render), and a stale 86 px chip would leave the type at the phone size on a tablet. So the board is measured again
+// on the next frames, on resize, and whenever its own box changes.
+function fqRowWatch() {
+  const b = document.querySelector('#app .board');
+  if (!b) return;
+  fqRow();
+  requestAnimationFrame(() => {
+    fqRowKey = '';
+    fqRow();
+    requestAnimationFrame(fqRow);
+  });
+  if (window.ResizeObserver && b.__fqRO !== true) {
+    b.__fqRO = true;
+    new ResizeObserver(() => fqRow()).observe(b);
+  }
+}
 // MODE: the question board. Nothing is moved here: every function below already existed and is registered as
 // it is, so the diff on the board is a wrapper and not a rewrite. The board keeps its flat state in S (S.score,
 // S.used, S.bank, S.cur) because the family has saved games from before the shell and they must keep working.
+if (!window.__fqRowResize) {
+  window.__fqRowResize = 1;
+  addEventListener('resize', () => {
+    fqRowKey = '';
+    fqRow();
+  });
+}
 FQ.modes.define('board', {
   icon: 'board',
   teams: [2],
@@ -21,6 +71,7 @@ FQ.modes.define('board', {
           ? qView()
           : overView(),
   afterRender: () => {
+    fqRowWatch();
     [0, 1].forEach((t) => {
       const el = document.getElementById('sc' + t);
       if (!el || S.score == null) return;

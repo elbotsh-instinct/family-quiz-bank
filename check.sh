@@ -54,6 +54,14 @@ SW=$(bash "$T/sweep-profiles.sh" "${TMPDIR:-/tmp}" 60 2>&1) || SW="profile sweep
 echo "note: $SW"
 prep_block(){
 d=$(python3 driftcheck.py 2>&1); if [ $? -eq 0 ]; then ok "page drift: $d"; else bad "page drift: $d"; fi
+# 0a1a the page guard: driftcheck answers "is the page what src builds" with a byte offset, which is unreadable inside
+# a 4 MB page. This answers "does the page carry the work src says it carries", one fact at a time: the build number in
+# four places, the bank version in three, and the shipped CSS and markup that no number covers. Added 2026-12-20, when
+# the tree built 1013 against a served 1018 and the page carried three CSS blocks and a winner-screen score line that
+# existed nowhere in src - every number agreed with itself, so nothing numeric could see it.
+pg=$(python3 pageguard.py 2>&1); pgrc=$?
+echo "$pg" | grep -E '^note ' || true
+if [ $pgrc -eq 0 ]; then ok "$(echo "$pg" | tail -1)"; else bad "page guard"; echo "$pg" | grep -E '^FAIL '; fi
 # 0a1b the page as it stands before the build, kept so 0a2 compares against what was committed and not
 # against a page this run has just written (build.py rewrites the root page, so a post-build compare proves nothing)
 cp index.html /tmp/chk_page_before.html 2>/dev/null
@@ -62,7 +70,19 @@ python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&
 # 0a2 the root page and the built page are the same file: the handover carries the root index.html and the site
 # serves dist/, so a tree where the two disagree ships one page and publishes another. build.py writes both from the
 # same string; this compares them on every run, because that is the only thing that proves it.
-if cmp -s /tmp/chk_page_before.html dist/index.html; then ok "root index.html (as committed, before the build) is byte-identical to dist/index.html ($(wc -c < /tmp/chk_page_before.html) bytes)"; else bad "root index.html differs from dist/index.html: the handover would carry one page and the site would serve another"; fi
+# The page's own base64 source copy is masked in this comparison, the same way driftcheck.py and pageguard.py mask it:
+# it is written by the same build from the same source, so a difference inside it is a byte in the middle of base64 and
+# nothing else. 2026-12-20 is the case that made that concrete - the served page's copy was one build behind because
+# the build token was edited by hand after the build, and that single byte was the only thing this line disagreed on.
+cmp_page(){ python3 - "$1" "$2" <<'PYC'
+import re, sys
+def m(p):
+    s = open(p, encoding='utf-8', newline='').read()
+    return re.sub(r"(const SRCB=')[^']*(';)", r"\1\2", s)
+sys.exit(0 if m(sys.argv[1]) == m(sys.argv[2]) else 1)
+PYC
+}
+if cmp_page /tmp/chk_page_before.html dist/index.html; then ok "root index.html (as committed, before the build) is the same page as dist/index.html ($(wc -c < /tmp/chk_page_before.html) bytes, the page's own source copy masked)"; else bad "root index.html differs from dist/index.html: the handover would carry one page and the site would serve another"; fi
 # 0b the pinned bank: the file the gate tests against must be the file that was pinned
 if [ -f "$PIN" ] && [ -f "$PINSHA" ]; then
   a=$(sha256sum "$PIN" | cut -d' ' -f1); b=$(head -1 "$PINSHA" | tr -d '[:space:]')

@@ -11,7 +11,12 @@ Exit 0 when they match, 1 when they differ, 2 when the build itself failed.
 import os, re, subprocess, sys, tempfile, shutil
 
 def mask(html):
-    return re.sub(r'(id="bbemb">).*?(</script>)', r'\1<BANK>\2', html, flags=re.S)
+    """Two data blocks are blanked, not compared: the embedded bank, and the page's own base64 source copy
+    (`const SRCB='...'`). Both are written by build.py from the tree, so neither can drift on its own, and a
+    difference inside either is a byte in the middle of JSON or base64 - which is a red nobody can read.
+    A stale copy is a different fact and pageguard.py reports it by name."""
+    html = re.sub(r'(id="bbemb">).*?(</script>)', r'\1<BANK>\2', html, flags=re.S)
+    return re.sub(r"(const SRCB=')[^']*(';)", r'\1\2', html)
 
 def main():
     root = os.path.abspath('.')

@@ -325,6 +325,8 @@
     // the page and the served service worker cannot disagree about it.
     'settings.status.build_sep': ' · ',
     'settings.status.build_label': 'بناء ',
+    'settings.status.bank_label': 'بنك ',
+    'settings.status.bank_embedded': 'المدمج ',
     'settings.section.themes': 'شكل اللعبة',
     'settings.section.room': 'شكل الغرفة',
     'settings.section.screen': 'الشاشة',

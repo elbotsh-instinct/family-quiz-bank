@@ -6,3 +6,66 @@
 html[data-turn="1"] .col .tile.used.won {
   outline-color: color-mix(in srgb, var(--t1) 75%, transparent);
 }
+
+/* 9.95 build 1017: THE FINAL SCORE ON THE WINNER SCREEN AT PHONE SIZE. The two team totals live in the podium, which is
+   hidden under 760 px of height, and they are repeated only inside «تفاصيل اللاعبين», which starts closed. So the
+   screen a family looks at after a game showed the winner, the two awards and the exits, and no score at all. This is
+   that score: one line, drawn only where the podium is not, under the winner's name and above the awards. */
+.over.res .resline {
+  display: none;
+}
+@media (max-height: 760px) {
+  .over.res .resline {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 auto 6px;
+    font-weight: 900;
+    direction: rtl;
+  }
+  .over.res .resline b {
+    font-size: 26px;
+    color: var(--gold);
+  }
+  .over.res .resline .rl {
+    font-size: 15px;
+    opacity: 0.92;
+  }
+  .over.res .resline .rl.t0 {
+    color: var(--t0);
+  }
+  .over.res .resline .rl.t1 {
+    color: var(--t1);
+  }
+  .over.res .resline .rlsep {
+    font-size: 18px;
+    opacity: 0.45;
+  }
+}
+
+/* 9.95 build 1017: the same line at 320x568, where the result sheet has 41 px less room than it uses. Measured on the
+   built page: the sheet was 609 px for a 568 px screen, with the exits below the fold. The line, the two award cards,
+   the detail button and the trophy give back the 41 px here and nothing moves above 600 px of height. */
+@media (max-height: 600px) {
+  .over.res .resline {
+    margin: 0 0 2px;
+    gap: 8px;
+  }
+  .over.res .resline b {
+    font-size: 20px;
+  }
+  .over.res .resline .rl {
+    font-size: 13px;
+  }
+  .over.res .hl {
+    margin: 4px 0;
+    gap: 6px;
+  }
+  .over.res .detbtn {
+    margin-top: 6px;
+  }
+  .over.res .trophy {
+    font-size: 44px;
+  }
+}

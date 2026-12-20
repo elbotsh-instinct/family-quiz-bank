@@ -336,6 +336,43 @@ function sxClearAll() {
     });
   });
 }
+// 9.95 build 1013: the bank is a second thing that can differ between two phones on the same build - three
+// content publishes on Dec 17 rebuilt the page without touching version.json - so the row that names the build
+// names the bank too. BB.snap is the bank this page is actually playing with: the embedded one, or a newer one
+// it fetched, which is what a family is looking at.
+function sxBankVer() {
+  try {
+    const v = BB && BB.snap && BB.snap.version;
+    return v ? String(v) : '';
+  } catch (e) {
+    return '';
+  }
+}
+function sxBankSuffix() {
+  const v = sxBankVer();
+  return v ? STR('settings.status.build_sep') + STR('settings.status.bank_label') + E(v) : '';
+}
+// The one way two phones on the same build can be playing different banks: the page fetches a newer bank and
+// plays that one, while its own copy stays behind. The pane says both numbers when they differ and says nothing
+// extra when they agree, so a page with nothing stale reads exactly as it did before this line existed. Only the
+// version token is read out of the embedded bank, not the bank: the whole blob is a megabyte and this runs when
+// the settings pane opens.
+function sxBankEmbedded() {
+  try {
+    const el = document.getElementById('bbemb');
+    if (!el) return '';
+    const m = /"version"\s*:\s*"([^"]*)"/.exec(String(el.textContent).slice(0, 400));
+    return m ? m[1] : '';
+  } catch (e) {
+    return '';
+  }
+}
+function sxBankStaleSuffix() {
+  const v = sxBankVer(),
+    e = sxBankEmbedded();
+  if (!v || !e || e === v) return '';
+  return STR('settings.status.build_sep') + STR('settings.status.bank_embedded') + E(e);
+}
 function sxCurrent(k) {
   if (k === 'snd') return CFG.mute ? STR('settings.status.muted') : STR('settings.status.on') + Math.round(CFG.vol * 100) + '%';
   if (k === 'app') {
@@ -346,9 +383,10 @@ function sxCurrent(k) {
   if (k === 'data') return bankWhen().replace(STR('settings.status.questions_label'), '');
   // 9.95 build 1009: this is the line the owner actually reads - the subtitle of the last row on the settings list - so the
   // build number goes here, not only in the pane behind it. Same source as the pane and as sw.js: APP_BUILD.
-  return (
-    STR('settings.status.version_label') + VER + STR('settings.status.build_sep') + STR('settings.status.build_label') + APP_BUILD
-  );
+  // At 320 the subtitle has 170 px and the three-fact line measures 224, so the version is not repeated here: the
+  // pane behind this row carries all three, and the version does not move between builds while the build and the
+  // bank both do. Measured: "بناء 1012 · بنك v547" is 134 px, 36 px of room at the smallest phone.
+  return STR('settings.status.build_label') + APP_BUILD + sxBankSuffix();
 }
 function sxPane(k) {
   const live = hLive();
@@ -439,6 +477,8 @@ function sxPane(k) {
         STR('settings.status.build_sep') +
         STR('settings.status.build_label') +
         E(String(APP_BUILD)) +
+        sxBankSuffix() +
+        sxBankStaleSuffix() +
         STR('settings.status.editor_copy'),
       ''
     ) +
