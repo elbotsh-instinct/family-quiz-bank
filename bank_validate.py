@@ -635,12 +635,21 @@ def check_categories(bank, items, cats, who, report, source_known=True):
             continue
         game = game_cat(name, cats)
         if game is None:
-            report.err('CAT', '', 'category "%s" is not a name the game knows (CAL() returns -1), so none of its %d questions is ever dealt'
-                       % (name, counts.get(name, 0)))
-            continue
-        if game in known:
-            report.err('CAT', '', 'category "%s" and "%s" both map to the game category "%s"' % (known[game], name, game))
-        known[game] = name
+            # WARNING, not an error, on purpose. DEFAULT_CATS is a cross-repo assumption: it is the game's
+            # category list as it looked when this file was written, copied into a repository that does not
+            # control the app. The app has moved since - it deals فلك, طب, لغة عربية and لغة إنجليزية today,
+            # and none of the four is in that list - and a hardcoded copy in another repo will always drift
+            # again. A name the copy does not recognise is a reason to look at the app, not a reason to fail
+            # the bank: a playtester put all four on the served build, each one tiled the board and dealt
+            # questions labelled with itself. Do not turn this back into an error, and do not make the bank
+            # agree with the list. The checks that do not need the game's own name still run below.
+            report.warn('CAT', '', 'category "%s" is not in this file\'s copy of the game\'s category list, so '
+                                   'that list is out of date and cannot say whether the app deals it '
+                                   '(%d question(s) in the bank)' % (name, counts.get(name, 0)))
+        else:
+            if game in known:
+                report.err('CAT', '', 'category "%s" and "%s" both map to the game category "%s"' % (known[game], name, game))
+            known[game] = name
         if not counts.get(name):
             report.err('CAT', '', 'category "%s" has no questions' % name)
         # the game needs 2 x rows per tier (question + alternate)

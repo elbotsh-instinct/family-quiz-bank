@@ -271,11 +271,6 @@ def _(b):
     b['cats'][0]['hard'] = []
 
 
-@case('category name the game does not know', 'CAT', None)
-def _(b):
-    b['cats'][0]['name'] = 'فئة مخترعة'
-
-
 @case('tier too small to fill 3 rows', 'CAT', None)
 def _(b):
     b['cats'][0]['easy'] = b['cats'][0]['easy'][:4]
@@ -417,6 +412,23 @@ def main():
         fails += 1
         for m in bad[:3]:
             print('        %s' % m)
+
+    # a category name the built-in copy does not know is a warning that names it, not an error. DEFAULT_CATS is
+    # a cross-repo copy of the app's category list and it drifts: the app deals فلك, طب, لغة عربية and لغة
+    # إنجليزية today and none of the four is in that copy. The three CAT cases above (no questions, tier too
+    # small, two names on one game category) are the errors that still have to fire.
+    ub = json.loads(json.dumps(base))
+    ub['cats'][0]['name'] = 'فلك'
+    rep = run(ub)
+    cat_err = [e['msg'] for e in rep.errors if e['code'] == 'CAT']
+    named = [w['msg'] for w in rep.warns
+             if w['code'] == 'CAT' and 'فلك' in w['msg'] and 'out of date' in w['msg']]
+    ok = (not cat_err) and len(named) == 1
+    print(('PASS  ' if ok else 'FAIL  ') + '%-46s -> CAT' % 'unknown name: one warning naming it, no error')
+    if not ok:
+        fails += 1
+        print('        CAT errors: %s' % (cat_err[:2] or 'none'))
+        print('        warnings naming it: %s' % (named[:2] or 'none'))
 
     # a bank category the app only knows through its import alias map must be accepted, not called dead
     gj = "const CATS = ['كورة قدم'],\n  WHO = 0,\n  NRMAX = 7;\n"
