@@ -67,11 +67,12 @@ jobs:
           echo "built:   $A"
           echo "fetched: $B"
           [ "$A" = "$B" ] || { echo "::error::the asset fetched back is not the zip that was uploaded"; exit 1; }
-          M_VER=$(python3 -c "import json;print(json.load(open('dist/content.json'))['version'])")
-          M_URL=$(python3 -c "import json;print(json.load(open('dist/content.json'))['archive']['url'])")
-          M_BYTES=$(python3 -c "import json;print(json.load(open('dist/content.json'))['archive']['bytes'])")
-          M_SHA=$(python3 -c "import json;print(json.load(open('dist/content.json'))['archive']['sha256'])")
+          M_VER=$(python3 -c "import json;print(json.load(open('content.json'))['version'])")
+          M_URL=$(python3 -c "import json;print(json.load(open('content.json'))['archive']['url'])")
+          M_BYTES=$(python3 -c "import json;print(json.load(open('content.json'))['archive']['bytes'])")
+          M_SHA=$(python3 -c "import json;print(json.load(open('content.json'))['archive']['sha256'])")
           F_BYTES=$(stat -c%s /tmp/back.zip)
+          F_SHA=$B   # the hash of the bytes that came back, not of the file we sent
           [ "$M_VER" = "$V" ] || { echo "::error::the manifest says version $M_VER, this run packed $V"; exit 1; }
           case "$M_URL" in *"bank-$V/content-$V.zip") ;; *) echo "::error::the manifest names $M_URL, not the asset this run uploaded"; exit 1;; esac
           [ "$M_BYTES" = "$F_BYTES" ] || { echo "::error::the asset fetched back is $F_BYTES bytes, the manifest says $M_BYTES"; exit 1; }
@@ -82,7 +83,7 @@ jobs:
         if: ${{ inputs.publish_manifest }}
         run: |
           set -euo pipefail
-          cp dist/content.json content.json
+          test -f content.json   # pack_content.py writes the manifest at the repo root (--manifest default), not into dist/
           git config user.name "pack-publish"
           git config user.email "pack-publish@users.noreply.github.com"
           git add content.json
