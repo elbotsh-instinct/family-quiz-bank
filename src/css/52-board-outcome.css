@@ -70,7 +70,7 @@ html[data-turn="1"] .col .tile.used.won {
   }
 }
 
-/* 9.96 build 1020: THE OUTCOME SCREEN FITS A 320x568 PHONE. At that size the winner card ended 4 px below the
+/* 9.95 build 1020: THE OUTCOME SCREEN FITS A 320x568 PHONE. At that size the winner card ended 4 px below the
    viewport and the wrapper's own 8 px bottom padding carried the document to 585, so the one screen a family looks at
    after a game was the one screen that scrolled - and the exits row sat partly under the fold. The wrapper keeps its
    padding everywhere else; on this screen at this size it has nothing to add, because the card ends the page. The

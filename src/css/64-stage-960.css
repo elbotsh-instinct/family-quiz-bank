@@ -1225,3 +1225,20 @@ html.fq-lay[data-view='q'] .q.q2 > .pics[class][class][class] .pic.nopic {
   }
 }
 
+
+/* 9.95 build 1021: THE FOUR CONTROLS A PLAYER TOUCHES ON EVERY QUESTION ARE AT LEAST 44 PX AT 320x568. Measured on
+   1020: «اظهر الإجابة» 135x36 and each of the three lifelines 88x40. A 36 px target with people leaning over a table
+   is a missed tap, and this is the cheap-phone size the family actually plays on. The room comes from the card's own
+   spare height: the question text keeps its size and the card stays inside 568. It lives at the end of this file
+   because the rules it has to beat are here (40 px at the short-height block above), and at equal specificity the
+   later rule wins. Scoped under html.fq-lay, so the css ratchet does not move. */
+@media (max-width: 420px) and (max-height: 620px) {
+  html.fq-lay[data-view='q'] .q.q2 .lfp .lfk {
+    min-height: 44px;
+    height: 44px;
+  }
+  html.fq-lay[data-view='q'] .q.q2 .btns.ansrow .ans2 {
+    min-height: 44px;
+    height: 44px;
+  }
+}
