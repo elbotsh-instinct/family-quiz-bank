@@ -1,0 +1,62 @@
+# TEMPORARY, 2026-12-20. Dispatch-only. It fetches a small zip from the bank-v607 release, refuses unless the bytes are
+# the ones this workflow names, unpacks it over the tree, removes itself and pushes, all in one commit.
+#
+# Why a release asset: the web uploader's commit POST returns HTTP ERROR 400 for these files, and a workflow that carried
+# them inside itself would be ~45 KB of base64, which is more than one expression template allows (21000 characters) and
+# more than the uploader will take as a file. The asset is the carrier; the sha256 below is the lock on it.
+name: land-src
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  land:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: fetch the zip and refuse unless it is the one this workflow names
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/src.zip "https://github.com/elbotsh-instinct/family-quiz-bank/releases/download/bank-v607/src-1024.zip"
+          got_size=$(wc -c < /tmp/src.zip)
+          got_sha=$(sha256sum /tmp/src.zip | cut -d' ' -f1)
+          echo "fetched $got_size bytes, sha256 $got_sha"
+          [ "$got_size" = "28339" ] || { echo "::error::the asset is $got_size bytes, not 28339. Nothing written."; exit 1; }
+          [ "$got_sha" = "df92977e0b3f9ef865e68701ff9c82b878f99275c4b581e82d5de6b6492c78e0" ] || { echo "::error::the asset hashes to $got_sha, not the file this workflow names. Nothing written."; exit 1; }
+          rm -rf /tmp/src1024 && mkdir -p /tmp/src1024
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/src.zip').extractall('/tmp/src1024')"
+          ls -l /tmp/src1024/src/js /tmp/src1024/tests
+
+      - name: refuse unless the unpacked files are the ones this workflow means to land
+        run: |
+          set -euo pipefail
+          for f in src/js/06-lifelines-undo-import.js src/js/19-board-and-turns.js src/js/17-app-update.js tests/t600.js; do
+            echo "$f $(wc -c < /tmp/src1024/$f) bytes $(sha256sum /tmp/src1024/$f | cut -d' ' -f1)"
+          done
+          grep -q "hasChoices" /tmp/src1024/src/js/06-lifelines-undo-import.js || { echo "::error::the unpacked files are not this change"; exit 1; }
+          grep -q "hasChoices" /tmp/src1024/src/js/19-board-and-turns.js || { echo "::error::the tile is not gated in the unpacked file"; exit 1; }
+          grep -q "const APP_BUILD=1024;" /tmp/src1024/src/js/17-app-update.js || { echo "::error::the build number is not 1024"; exit 1; }
+
+      - name: write them, remove this workflow, and push, in one commit
+        run: |
+          set -euo pipefail
+          git config user.name "land-src"
+          git config user.email "land-src@users.noreply.github.com"
+          cp /tmp/src1024/src/js/06-lifelines-undo-import.js src/js/06-lifelines-undo-import.js
+          cp /tmp/src1024/src/js/19-board-and-turns.js src/js/19-board-and-turns.js
+          cp /tmp/src1024/src/js/17-app-update.js src/js/17-app-update.js
+          cp /tmp/src1024/tests/t600.js tests/t600.js
+          git rm -q .github/workflows/land-src.yml
+          git add src/js/06-lifelines-undo-import.js src/js/19-board-and-turns.js src/js/17-app-update.js tests/t600.js
+          git commit -m "src 1024: the choices lifeline cannot be sold on a question with no options" \
+                     -m "A question whose options list is empty let a player spend half the points to reveal nothing: the tile was gated only on the lifeline count and on halved, and useCh charged on the same two. hasChoices() now gates the tile, askLf's confirm path and useCh itself, reading curItem() so the alternate question is honoured. The hint tile is untouched. APP_BUILD 1024. t600 proves it: green on this build, 3 FAIL on the 1023 build with the charge reproduced (ch 2 -> 1, halved true), and FQ_PLANT=oldgate reds it in CI."
+          git show --stat --oneline HEAD
+          git push origin HEAD:main
