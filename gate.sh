@@ -157,6 +157,16 @@ echo "$STAMP" > "$OUT/stamp"
 # 9.65: [0-9]+ not [0-9]*. The looser pattern matched its own source text ("want t" inside a pattern string) and
 # produced a phantom test named "t", which then failed every gate. The bracket after "t" is not a digit.
 ALL=$(grep -oE "want t[0-9]+" check.sh | sed 's/want //' | awk '!seen[$0]++')
+
+# FQ_GATE_ONLY="t570 t573" runs just those tests, in their own groups, and still prints the full verdict. It exists
+# because the only way to look at one red was to run the whole suite again: the diagnostics below are worth nothing if
+# reaching them costs forty minutes.
+if [ -n "${FQ_GATE_ONLY:-}" ]; then
+  keep=""
+  for t in $ALL; do case " $FQ_GATE_ONLY " in *" $t "*) keep="$keep $t";; esac; done
+  [ -z "$keep" ] && { echo "FQ_GATE_ONLY=$FQ_GATE_ONLY names no test check.sh knows about"; exit 2; }
+  ALL="$keep"
+fi
 if [ -z "$ALL" ]; then echo "GATE: no tests found in check.sh"; exit 1; fi
 
 okf() { grep -q "^ALL CHECKS PASSED" "$1"; }
@@ -220,7 +230,25 @@ run_group() { # $1 = group number, $2.. = tests
     fi
     return 0
   fi
-  if okf "$f"; then echo "G$g     passed  ($ids)"; else echo "G$g     FAILED  ($ids)"; grep "^FAIL" "$f" | head -5; fi
+  if okf "$f"; then echo "G$g     passed  ($ids)"; else
+    echo "G$g     FAILED  ($ids)"
+    grep "^FAIL" "$f" | head -5
+    # 1022: A RED THAT NAMES NOTHING COSTS AN HOUR. The group log already holds the test's exit code, whether the test
+    # printed a verdict line of its own, and the last of its output; this branch used to print only the ^FAIL lines, so
+    # a test that died before printing anything read exactly like a page that disagreed with an assertion. Both of
+    # tonight's reds (t570, t573) were unreadable for this reason, and one of them was the harness all along.
+    ex=$(grep '^  exit ' "$f" | tail -1 | sed 's/^  exit //')
+    if [ -n "$ex" ]; then echo "  exit code: $ex"; else echo "  exit code: NOT RECORDED - check.sh never reached a failure block for this test"; fi
+    if grep -qE "test's last line: .*(ALL PASSED|FAILED [0-9]+)" "$f"; then
+      echo "  verdict:   the test reached its own summary line, so it concluded something about the page"
+    elif grep -q "test's last line:" "$f"; then
+      echo "  verdict:   the test's last line is not a verdict - it died partway through, so this red is the instrument"
+    else
+      echo "  verdict:   the test produced nothing at all. This is the instrument, not the page"
+    fi
+    echo "  last 14 lines of $f:"
+    tail -14 "$f" | sed 's/^/    /'
+  fi
 }
 
 # A slice budget, so a gate run can stop BETWEEN groups instead of being killed inside one. A killed group leaves
