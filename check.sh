@@ -381,7 +381,11 @@ if [ -n "$FQ_ZIP" ]; then python3 zipcheck.py "$FQ_ZIP" || F=1; else echo "NOT R
 # describes and the bank inside those bytes are checked as one chain rather than as three files that happen to be
 # in the tree. pack_check.py prints its own PASS/FAIL lines and exits non-zero, so a broken chain is a red gate.
 # NOT RUN, said out loud, when the tree has no manifest: that is an older tag, not a pass.
-if [ -f content.json ]; then python3 pack_check.py || F=1; else echo "NOT RUN  content pack: no content.json in the tree"; fi
+# 2026-12-20: --remote, because the manifest now names a RELEASE ASSET rather than a zip committed beside it. The
+# old mode looked for the zip in the tree and could only pass while every pack was also a file in the repo, which is
+# what we stopped doing. This fetches the zip from the url the manifest names, which is the read a phone makes, so a
+# manifest naming something that is not there is a red gate here instead of a broken download on a phone.
+if [ -f content.json ]; then python3 pack_check.py --remote || F=1; else echo "NOT RUN  content pack: no content.json in the tree"; fi
 # 9.65 (H6): the count invariant. A test that was wanted and never reported is a failure, and so is a run that wanted
 # nothing at all - the only exception is an explicit prepare-only run, which says so on its own line.
 if [ "${FQ_ONLY:-}" = "__none__" ]; then

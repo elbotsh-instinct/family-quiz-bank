@@ -102,7 +102,12 @@ def load_manifest(args):
 def resolve_zip(man, args):
     """The zip to read: fetched when asked, otherwise the file beside the manifest."""
     if args.remote or args.site:
-        data = get('%s?cb=%d' % (man['url'], os.getpid()))
+        # A missing asset is the failure this mode exists to catch, so it has to come back as a named FAIL rather
+        # than as a traceback: the manifest naming a 404 is the one outcome that breaks every phone's download.
+        try:
+            data = get('%s?cb=%d' % (man['url'], os.getpid()))
+        except Exception as e:
+            raise Failed('could not fetch the zip the manifest names (%s): %s' % (man['url'], e))
         print('PASS  fetched %s (%d bytes)' % (man['url'], len(data)))
         return data, man['url']
     if args.zip:
