@@ -2,6 +2,15 @@
 # Everything check.sh needs is in the repo, so this file has no setup steps beyond the toolchain.
 # Not run here: the shot gate (tests/gate-shots.sh). It needs a browser and takes a 560-shot run, and
 # Linux font rendering would produce diffs that are not defects. Run it on a machine you can look at.
+#
+# 2026-12-20: split into two jobs. One job running everything could not finish inside its own budget - runs 848
+# and 849 on the bank publish both ended without a verdict (849 was killed by the job's 20 minute timeout during
+# the play suite), so the gate reported activity and never an answer. Now:
+#   fast  the cheap half: page drift, page guard, the pinned build, the bank triple, the release build, the
+#         content pack. Minutes, and it is what a push needs to know.
+#   play  the play suite, through gate.sh, which runs check.sh one group at a time and prints its own verdict.
+# Neither job can cancel the other: they have separate concurrency groups, and the play job never cancels an
+# in-flight run, because a play suite killed by the next push is a question nobody answered.
 name: check
 
 on:
@@ -9,18 +18,40 @@ on:
   pull_request:
   workflow_dispatch:
 
-concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  check:
+  fast:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    concurrency:
+      group: check-fast-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
       # check.sh is stored without the executable bit, so it is called through bash.
+      - name: python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      # FQ_ONLY=__none__ is the prepare-only run check.sh already understands: it runs the prepare block and
+      # wants no play tests, and its verdict counter says so on its own line instead of reading as a green gate.
+      - name: check
+        env:
+          FQ_ONLY: __none__
+        run: bash check.sh
+
+  play:
+    runs-on: ubuntu-latest
+    # Chosen by measurement, not by guess: see the run that measured it. A budget picked to look tidy is the
+    # same mistake as no budget at all.
+    timeout-minutes: 90
+    concurrency:
+      group: check-play-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
       - name: python
         uses: actions/setup-python@v5
         with:
@@ -39,7 +70,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq google-chrome-stable
 
-      - name: check
-        run: bash check.sh
-        # t66 (the final-copy export) skips when no bank file is present, because the family's questions
-        # are not published. If FQ_FINAL_BANK is ever set here, a skip is treated as a failure by check.sh.
+      # gate.sh runs the suite one group at a time, records every group's verdict and prints which groups ran,
+      # passed, failed or never ran - so a suite that is cut short says which tests never got an answer instead
+      # of reporting a pass it did not earn.
+      - name: play suite
+        run: bash gate.sh
