@@ -354,6 +354,20 @@ def _(b):
     it['a'] = 'البيت'
 
 
+@case('a choice of single letters ends on و (a root, not a cut sentence)', 'TRUNC', 'c03-0004', negate=True)
+def _(b):
+    it = item(b, 'الدخيل', 'easy', 3)
+    it['ch'] = ['ش ف و', 'ش ف ي', 'ش ي ف', 'س ش ف']
+    it['a'] = 'ش ف ي'
+
+
+@case('a choice cut off at a conjunction', 'TRUNC', 'c03-0005')
+def _(b):
+    it = item(b, 'الدخيل', 'easy', 4)
+    it['ch'] = ['ذهب الولد إلى المدرسة و', 'البيت', 'السوق', 'الحديقة']
+    it['a'] = 'البيت'
+
+
 def main():
     fails = 0
     base = clean_bank()

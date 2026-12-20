@@ -544,7 +544,12 @@ def check_truncation(it, report):
         lastw = last[-1].strip('()\u00ab\u00bb\u060c.') if last else ''
         # a dangling connector at the end: " ... \u0639\u0644\u0649" or " ... \u0645\u0646". A letter list (\u0631\u062a\u0628 \u0627\u0644\u062d\u0631\u0648\u0641) ends on a letter on purpose.
         one_word = len(last) <= 1
-        if lastw in CONNECTORS and kind != 'scramble' and not ends_ell and not one_word and not (label == 'question' and lists_own):
+        # a text made only of one-letter words is a spelling, not a sentence that was cut off: the Arabic root
+        # "ش ف و" ends on the letter و, which the connector rule below would otherwise read as a dangling "and"
+        # (c19-0056 in bank v573). A cut-off sentence always carries at least one longer word, so this cannot
+        # silence the rule: every other word stays visible to it.
+        letters_only = len(last) > 1 and all(len(w.strip('()\u00ab\u00bb\u060c.')) == 1 for w in last)
+        if lastw in CONNECTORS and kind != 'scramble' and not ends_ell and not one_word and not letters_only and not (label == 'question' and lists_own):
             report.err('TRUNC', qid, '%s: %s ends on the word %r (sentence cut off)' % (where, label, lastw),
                        {label: short(t)})
             continue
