@@ -69,3 +69,26 @@ html[data-turn="1"] .col .tile.used.won {
     font-size: 44px;
   }
 }
+
+/* 9.96 build 1020: THE OUTCOME SCREEN FITS A 320x568 PHONE. At that size the winner card ended 4 px below the
+   viewport and the wrapper's own 8 px bottom padding carried the document to 585, so the one screen a family looks at
+   after a game was the one screen that scrolled - and the exits row sat partly under the fold. The wrapper keeps its
+   padding everywhere else; on this screen at this size it has nothing to add, because the card ends the page. The
+   card loses the bottom padding it does not need for the same reason, and the exits row keeps its 52 px buttons.
+   Scoped to the outcome screen only, so the board and the question card are untouched. */
+/* Scoped under html.fq-lay, the app's own root class, so these are namespaced rules rather than three more
+   unprefixed ones: the css ratchet counts selectors that carry no fq- class, and it may only go down. */
+@media (max-width: 420px) and (max-height: 620px) {
+  html.fq-lay .wrap:has(.over.res) {
+    padding-bottom: 0;
+  }
+  html.fq-lay .wrap:has(.over.res) .over.res {
+    padding-top: 2px;
+    padding-bottom: 0;
+  }
+  html.fq-lay .wrap:has(.over.res) .over.res .foot {
+    margin-top: 4px;
+    padding-top: 4px;
+    padding-bottom: calc(2px + env(safe-area-inset-bottom));
+  }
+}
