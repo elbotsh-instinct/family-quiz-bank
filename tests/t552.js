@@ -85,17 +85,66 @@ if (unaccounted.length) console.log('   unaccounted: ' + unaccounted.join(', '))
 const OKLINE = {
   '10-topbar-teams-split.js': [/\.split\(\/\[/],   // the separator regex a pasted team list is split on
 };
+// Comments are stripped before anything is counted, and stripped by scanning rather than by dropping whole lines.
+// Dropping lines is wrong in both directions: a line of code with a trailing Arabic comment would be skipped whole
+// and its real literal missed, and a quoted Arabic string inside a comment would be counted as if it shipped. Both
+// halves below then judge the same text - the code - which is the rule the second half always stated.
+// Newlines are preserved so a reported line number still points at the file.
+function stripComments(src) {
+  let inBlock = false;
+  return src
+    .split('\n')
+    .map((line) => {
+      let out = '';
+      let q = null;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (inBlock) {
+          if (c === '*' && line[i + 1] === '/') {
+            inBlock = false;
+            i++;
+          }
+          continue;
+        }
+        if (q) {
+          out += c;
+          if (c === '\\') {
+            out += line[i + 1] || '';
+            i++;
+            continue;
+          }
+          if (c === q) q = null;
+          continue;
+        }
+        if (c === '/' && line[i + 1] === '/') break;
+        if (c === '/' && line[i + 1] === '*') {
+          inBlock = true;
+          i++;
+          continue;
+        }
+        if (c === "'" || c === '"' || c === '`') {
+          q = c;
+          out += c;
+          continue;
+        }
+        out += c;
+      }
+      return out;
+    })
+    .join('\n');
+}
+
 for (const [f, ceiling] of Object.entries(BUD)) {
   const raw = fs.readFileSync(path.join(SRC, f), 'utf8');
   const okRe = OKLINE[f] || [];
-  const body = raw.split('\n').filter((l) => !okRe.some((re) => re.test(l))).join('\n');
+  const body = stripComments(raw).split('\n').filter((l) => !okRe.some((re) => re.test(l))).join('\n');
   const lits = (body.match(/'[^'\n]*[\u0600-\u06FF][^'\n]*'/g) || []).length +
                (body.match(/"[^"\n]*[\u0600-\u06FF][^"\n]*"/g) || []).length;
   ok(f + ' is inside its Arabic literal ceiling (' + lits + ' of ' + ceiling + ')', lits <= ceiling);
   // A migrated file (ceiling zero) must carry no Arabic at all outside a comment. Counting only quoted literals
   // misses bare Arabic typed into a template literal, which is how a label gets put back by hand.
   if (ceiling === 0) {
-    const bare = raw.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => ARABIC.test(l) && !/^\s*\/\//.test(l) && !okRe.some((re) => re.test(l)));
+    const bare = stripComments(raw).split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => ARABIC.test(l) && !okRe.some((re) => re.test(l)));
     ok(f + ' carries no Arabic outside a comment (' + bare.length + ' lines)', bare.length === 0);
     bare.slice(0, 5).forEach(([n, l]) => console.log('   ' + n + ': ' + l.trim().slice(0, 90)));
   }
