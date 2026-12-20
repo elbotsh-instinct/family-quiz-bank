@@ -1,0 +1,90 @@
+# The content pack a phone downloads, built from THIS tree and published as a release asset.
+#
+# Why a workflow and not an upload: the zip is about 11 MB, and the browser upload page is not a route for a file
+# that a phone depends on. Why a release asset and not a file in the tree: every version adds ~11 MB to the site and
+# to git history forever (nine zips, 79 MB, are already there), and the manifest pack_content.py writes already names
+# the release URL, so the release is the shape the tool was written for.
+#
+# TWO STEPS ON PURPOSE. The asset is uploaded and then FETCHED BACK WITH NO CREDENTIALS and compared to the zip that
+# was built, before anything names it. A manifest pointing at a 404 fails every phone's download, which is worse than
+# a stale manifest - so the manifest commit is a separate input, off by default, and only runs after that comparison.
+name: pack-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Bank version to pack, e.g. v592. Must equal bank.json version.'
+        required: true
+        type: string
+      publish_manifest:
+        description: 'After the asset is verified, write and commit content.json naming it.'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: build the pack from this tree
+        run: |
+          set -euo pipefail
+          python3 pack_content.py --repo . --out dist --expect-version "${{ inputs.version }}"
+          ls -l dist
+
+      - name: create the release and upload the asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          V="${{ inputs.version }}"
+          gh release view "bank-$V" >/dev/null 2>&1 || gh release create "bank-$V" \
+            --title "bank $V" \
+            --notes "Content pack for bank $V, built from $GITHUB_SHA. content.json names this asset; nothing else does."
+          gh release upload "bank-$V" "dist/content-$V.zip" --clobber
+
+      - name: fetch the asset back with no credentials and compare it to the zip we built
+        run: |
+          set -euo pipefail
+          V="${{ inputs.version }}"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/bank-$V/content-$V.zip"
+          curl -sS -L -o /tmp/back.zip -w 'fetched: status %{http_code}, %{size_download} bytes\n' "$URL"
+          A=$(sha256sum "dist/content-$V.zip" | cut -d' ' -f1)
+          B=$(sha256sum /tmp/back.zip | cut -d' ' -f1)
+          echo "built:   $A"
+          echo "fetched: $B"
+          [ "$A" = "$B" ] || { echo "::error::the asset fetched back is not the zip that was uploaded"; exit 1; }
+          M_VER=$(python3 -c "import json;print(json.load(open('dist/content.json'))['version'])")
+          M_URL=$(python3 -c "import json;print(json.load(open('dist/content.json'))['archive']['url'])")
+          M_BYTES=$(python3 -c "import json;print(json.load(open('dist/content.json'))['archive']['bytes'])")
+          M_SHA=$(python3 -c "import json;print(json.load(open('dist/content.json'))['archive']['sha256'])")
+          F_BYTES=$(stat -c%s /tmp/back.zip)
+          [ "$M_VER" = "$V" ] || { echo "::error::the manifest says version $M_VER, this run packed $V"; exit 1; }
+          case "$M_URL" in *"bank-$V/content-$V.zip") ;; *) echo "::error::the manifest names $M_URL, not the asset this run uploaded"; exit 1;; esac
+          [ "$M_BYTES" = "$F_BYTES" ] || { echo "::error::the asset fetched back is $F_BYTES bytes, the manifest says $M_BYTES"; exit 1; }
+          [ "$M_SHA" = "$F_SHA" ] || { echo "::error::the asset fetched back hashes to $F_SHA, the manifest says $M_SHA"; exit 1; }
+          echo "manifest agrees with the fetched asset: $V, $F_BYTES bytes, $F_SHA"
+
+      - name: write and commit content.json
+        if: ${{ inputs.publish_manifest }}
+        run: |
+          set -euo pipefail
+          cp dist/content.json content.json
+          git config user.name "pack-publish"
+          git config user.email "pack-publish@users.noreply.github.com"
+          git add content.json
+          git commit -m "content.json: point at content-${{ inputs.version }}.zip, the release asset fetched back with no credentials and compared in run ${{ github.run_id }}"
+          git push
