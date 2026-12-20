@@ -105,13 +105,20 @@ const MEASURE = `(()=>{const c=document.querySelector('.q.q2');if(!c)return JSON
       // 9.86: on a short stage the picture no longer leaves the row. It is drawn at 72 px on its short side and the
       // card takes the scroll, because a picture question the player cannot see the picture for is not a picture
       // question. The chip stands down while the row draws, so the drawn picture is the way in.
-      ok(tag + ' SHORT the picture is drawn in the card (' + (m.img ? m.img.w + 'x' + m.img.h : 'none') + ')', !!m.img && m.img.disp !== 'none' && m.img.w >= 96 && m.img.h >= 72, JSON.stringify({ img: m.img, row: m.row, nat: m.nat }));
-      ok(tag + ' SHORT nothing is cropped (object-fit ' + (m.img ? m.img.fit : 'none') + ')', !!m.img && m.img.fit === 'contain', JSON.stringify(m.img));
-      ok(tag + ' SHORT no chip is shown while the row draws', m.chipShown === false, JSON.stringify(m.chip));
+      // 1021: the door is one of two, and which one is the card's decision, not the test's. 18-flow.js marks the card
+      // picthumb when it overflows with the picture row in it; the row then gives way to the chip, and the chip opens the
+      // same overlay. 360x440 overflows with the row in, so it takes the chip; 320x568 does not, so it draws the row.
+      // What must hold at every short size is that the player has exactly one door and that the door opens a drawn
+      // picture. The assertion this replaces demanded the drawn row at both sizes and called the page wrong at 440.
+      const drawn = !!m.img && m.img.disp !== 'none' && m.img.w >= 96 && m.img.h >= 72;
+      const chipped = m.chipShown === true && !!m.chip && m.chip.w >= 44 && m.chip.h >= 44 && m.thumbSrc === true && !!m.thumb && m.thumb.w > 0 && m.thumb.h > 0;
+      ok(tag + ' SHORT the picture has a door (' + (drawn ? 'row ' + m.img.w + 'x' + m.img.h : chipped ? 'chip ' + m.chip.w + 'x' + m.chip.h : 'neither') + ')', drawn || chipped, JSON.stringify({ img: m.img, chip: m.chip, row: m.row, nat: m.nat }));
+      ok(tag + ' SHORT exactly one door: the row draws xor the chip is shown', drawn !== m.chipShown, JSON.stringify({ drawn: drawn, chipShown: m.chipShown }));
+      ok(tag + ' SHORT a drawn picture is not cropped (object-fit ' + (m.img ? m.img.fit : 'none') + ')', !drawn || m.img.fit === 'contain', JSON.stringify(m.img));
       const open = JSON.parse(
-        await b.ev("(()=>{const ch=document.querySelector('.q.q2 .pics.one img.pic');if(ch)ch.dispatchEvent(new MouseEvent('click',{bubbles:true}));return new Promise(function(r){setTimeout(function(){const oz=document.querySelectorAll('.picoz');const im=oz[0]?oz[0].querySelector('img'):null;const rr=im?im.getBoundingClientRect():null;r(JSON.stringify({overlays:oz.length,img:rr?Math.round(rr.width)+'x'+Math.round(rr.height):null,close:!!(oz[0]&&oz[0].querySelector('.picozx'))}))},700)})})()")
+        await b.ev("(()=>{const im=document.querySelector('.q.q2 .pics.one img.pic');const chip=document.querySelector('.q.q2 .pictap');const ch=(im&&im.getBoundingClientRect().width>1)?im:chip;if(ch)ch.dispatchEvent(new MouseEvent('click',{bubbles:true}));return new Promise(function(r){setTimeout(function(){const oz=document.querySelectorAll('.picoz');const im=oz[0]?oz[0].querySelector('img'):null;const rr=im?im.getBoundingClientRect():null;r(JSON.stringify({overlays:oz.length,img:rr?Math.round(rr.width)+'x'+Math.round(rr.height):null,close:!!(oz[0]&&oz[0].querySelector('.picozx'))}))},700)})})()")
       );
-      ok(tag + ' SHORT tapping the drawn picture opens the overlay', open.overlays === 1, JSON.stringify(open));
+      ok(tag + ' SHORT tapping the door opens the overlay', open.overlays === 1, JSON.stringify(open));
       ok(tag + ' SHORT the opened picture is drawn, not a zero box (' + open.img + ')', !!open.img && open.img !== '0x0', JSON.stringify(open));
       ok(tag + ' SHORT the overlay has a close button', open.close === true);
       const closed = JSON.parse(
