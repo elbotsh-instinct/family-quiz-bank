@@ -1,4 +1,4 @@
-// build: 1017
+// build: 1018
 // Family quiz service worker. It opens the saved game offline AND is the main updater:
 // its bytes change every build, so the browser itself notices a new release even if the page code is broken.
 // 9.54: the question history is keyed by question id, so a question is never served again just because its text moved
