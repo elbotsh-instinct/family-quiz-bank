@@ -54,7 +54,7 @@ jobs:
           cp /tmp/src1024/src/js/19-board-and-turns.js src/js/19-board-and-turns.js
           cp /tmp/src1024/src/js/17-app-update.js src/js/17-app-update.js
           cp /tmp/src1024/tests/t600.js tests/t600.js
-          git rm -q .github/workflows/land-src.yml
+          git rm -q .github/workflows/land-src2.yml
           git add src/js/06-lifelines-undo-import.js src/js/19-board-and-turns.js src/js/17-app-update.js tests/t600.js
           git commit -m "src 1024: the choices lifeline cannot be sold on a question with no options" \
                      -m "A question whose options list is empty let a player spend half the points to reveal nothing: the tile was gated only on the lifeline count and on halved, and useCh charged on the same two. hasChoices() now gates the tile, askLf's confirm path and useCh itself, reading curItem() so the alternate question is honoured. The hint tile is untouched. APP_BUILD 1024. t600 proves it: green on this build, 3 FAIL on the 1023 build with the charge reproduced (ch 2 -> 1, halved true), and FQ_PLANT=oldgate reds it in CI."
