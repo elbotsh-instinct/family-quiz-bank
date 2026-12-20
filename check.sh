@@ -244,7 +244,11 @@ export FQ_PAGE_URL="$PAGE"
 # 9.75: the page every test is handed, and its md5, so a test can prove which page it measured. t564 to t569 used to
 # ignore the path they were given and open a hardcoded one; six tests that measured another file, or nothing.
 export FQ_PAGE_MD5=$(md5sum "$R/dist/index.html" | cut -d' ' -f1)
-run(){ wait_chrome_gone; r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1); RC=$?;  echo "$r"; }
+# 9.96: every test says how long it took and what its budget was, on its own line, whether it passed or failed. A
+# test that dies at its budget and a test that is merely slow look identical in a log without a number, and the only
+# way to tell a regression from a timeout is to watch the number move. Printed to stderr so the callers that capture
+# the test's output into a variable do not swallow it.
+run(){ wait_chrome_gone; local t0=$(date +%s); r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1); RC=$?; local t1=$(date +%s); echo "  DUR  $1  $((t1-t0))s  budget ${2:-110}s" >&2; echo "$r"; }
 # A failing test prints its own reason. This used to be `tail -3` (or -6, -8) on the failing branch, and twice today
 # that threw away the only line that named the cause. The first line that looks like an error, then the last twelve
 # lines, then the exit code: a test that dies before printing its verdict is a failure with its exit code, never a
@@ -323,12 +327,20 @@ if want t564; then o=$(run t564 200); echo "$o" | grep -q "HEADER OVERLAP ALL PA
 if want t565; then
   # one process per size through the seam (end screen reached by marking the board used and calling resume()), plus one
   # full play-through at 412x915 that proves the seam reaches the same screen; every size must print its verdict
-  o=""; allok=1
+  # 9.96: this test starts a fresh browser per size, so its cost is nine startups plus one full play-through, not one
+  # test's cost. It had 100 s per size, which is the same number as an ordinary test's whole budget, and it was the
+  # number that was killing it: a size that needed 105 s was killed and reported as a crash. The budget is now its
+  # own, and each size prints what it took, so the next slowdown shows as a rising number rather than as a kill.
+  T565_SIZE_BUDGET=240
+  o=""; allok=1; t565_t0=$(date +%s)
   for z in 412x915 412x934 390x844 360x640 320x568 820x1180 1920x1080 1056x660 915x412; do
-    r=$(timeout 100 node tests/t565.js "$R/dist/index.html" --size $z 2>&1); pkill -f /opt/google/chrome/chrome 2>/dev/null
+    s0=$(date +%s); r=$(timeout $T565_SIZE_BUDGET node tests/t565.js "$R/dist/index.html" --size $z 2>&1); rc=$?; pkill -f /opt/google/chrome/chrome 2>/dev/null
+    echo "  DUR  t565 $z  $(( $(date +%s) - s0 ))s  budget ${T565_SIZE_BUDGET}s  exit $rc" >&2
     echo "$r" | grep -q "END SCREENS ALL PASSED" || { allok=0; o="$o"$'\n'"$z: $(echo "$r" | grep '^FAIL' | head -3)"; }
   done
-  r=$(timeout 100 node tests/t565.js "$R/dist/index.html" --size 412x915 --full 2>&1); pkill -f /opt/google/chrome/chrome 2>/dev/null
+  s0=$(date +%s); r=$(timeout $T565_SIZE_BUDGET node tests/t565.js "$R/dist/index.html" --size 412x915 --full 2>&1); rc=$?; pkill -f /opt/google/chrome/chrome 2>/dev/null
+  echo "  DUR  t565 full play-through  $(( $(date +%s) - s0 ))s  budget ${T565_SIZE_BUDGET}s  exit $rc" >&2
+  echo "  DUR  t565 total  $(( $(date +%s) - t565_t0 ))s  budget $(( 10 * T565_SIZE_BUDGET ))s" >&2
   echo "$r" | grep -q "END SCREENS ALL PASSED" || { allok=0; o="$o"$'\n'"full play-through: $(echo "$r" | grep '^FAIL' | head -3)"; }
   [ $allok = 1 ] && ok "t565 end screens at nine sizes (one process each, seam) plus one full play-through: tie buttons on screen at full size, team colours, nothing scaled, winner title and best player name one line with a 24 character name" || { bad "t565 end screens"; echo "$o"; }
 fi
@@ -339,7 +351,7 @@ if want t568; then o=$(run t568 90); echo "$o" | grep -q "MINI GAMES ALL PASSED"
 # size, so 180-270 seconds of real work: the old 110 second limit killed it mid-run, and the kill is what closed the
 # browser and printed "Target page, context or browser has been closed". 300 is the work, not a number that made the
 # message stop. A timeout at 300 is a real regression and wants a cause, not a bigger number.
-if want t570; then o=$(run t570 300); echo "$o" | grep -q "TEXT FIT ALL PASSED" && ok "t570 a long question shrinks its own text before the card scrolls (never under 20 px) and the overflow is measured from the lowest child, not from scrollHeight, with a measured ceiling on the at-the-floor escape (35 px at 320x568, 20 px at 915x412, 0 elsewhere): all nine L checks fail on the 66fbe46 tree" || { bad "t570 text fit"; echo "$o" | tail -12; }; fi
+if want t570; then o=$(run t570 300); echo "$o" | grep -q "CUE AND REACH ALL PASSED" && ok "t570 the card's two promises: the ▾ cue is drawn iff real content sits below the visible area (on at rest, off at the end of the scroll, off on a card that fits), and at the end of the scroll the last real content sits fully above the footer so nothing is permanently under it. The verdict string is the one the test prints - this line looked for the old TEXT FIT ALL PASSED for as long as the test had been rewritten, so a passing test reported as a failure and the red was in the gate, not the page" || { bad "t570 text fit"; echo "$o" | tail -12; }; fi
 if want t569; then o=$(run t569 90); echo "$o" | grep -q "LAYERS ALL PASSED" && ok "t569 layers and wording: «الفايز» is the one spelling in every string, a dialog is above a toast, the action bar is above the confetti (all four fail on the 66fbe46 tree)" || { bad "t569 layers"; echo "$o" | tail -10; }; fi
 if want t549; then o=$(run t549); echo "$o" | grep -q "PICTURE REPEAT ALL PASSED" && ok "t549 picture repeats: 300 boards each for flags, landmarks and all three picture topics from the embedded bank, no picture twice on a board (main or alternate), boards still filled" || { bad "t549 picture repeats"; echo "$o"|grep -E "RESULT|FAIL"|head -10; }; fi
 if want t550; then o=$(python3 tests/t550.py 2>&1); echo "$o" | grep -q "BANK SW CACHE ALL PASSED" && ok "t550 sw cache name: carries the bank version, a bank-only change changes sw.js" || { bad "t550 sw cache name"; echo "$o"|grep FAIL|head; }; fi
