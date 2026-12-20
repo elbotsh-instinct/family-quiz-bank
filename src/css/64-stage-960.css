@@ -1232,7 +1232,7 @@ html.fq-lay[data-view='q'] .q.q2 > .pics[class][class][class] .pic.nopic {
    spare height: the question text keeps its size and the card stays inside 568. It lives at the end of this file
    because the rules it has to beat are here (40 px at the short-height block above), and at equal specificity the
    later rule wins. Scoped under html.fq-lay, so the css ratchet does not move. */
-@media (max-width: 420px) and (max-height: 620px) {
+@media (max-width: 420px) {
   html.fq-lay[data-view='q'] .q.q2 .lfp .lfk {
     min-height: 44px;
     height: 44px;
