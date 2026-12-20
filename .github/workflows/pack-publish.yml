@@ -39,6 +39,24 @@ jobs:
         with:
           python-version: '3.10'
 
+      - name: the repo's own bank validator decides - any error refuses the pack, warnings pass
+        run: |
+          set -euo pipefail
+          BV=$(python3 -c "import json;print(json.load(open('bank.json'))['version'])")
+          echo "bank.json is $BV, this run packs ${{ inputs.version }}"
+          [ "$BV" = "${{ inputs.version }}" ] || { echo "::error::bank.json is $BV, this run packs ${{ inputs.version }}. Nothing packed."; exit 1; }
+          set +e
+          out=$(python3 bank_validate.py --bank bank.json --img-dir img 2>&1)
+          rc=$?
+          set -e
+          echo "$out" | tail -4
+          if [ "$rc" != "0" ]; then
+            echo "::error::the bank validator rejected the bank this pack would ship (exit $rc). Nothing packed. Do not relax this gate to get a pack through it."
+            echo "$out" | grep -E "^(FAIL|BANK CHECK)" | head -20
+            exit 1
+          fi
+          echo "$out" | grep -E "^BANK CHECK"
+
       - name: build the pack from this tree
         run: |
           set -euo pipefail
