@@ -583,7 +583,12 @@ MF.fans = (p, a) => {
     mRender();
     M.to = setTimeout(mTfNext, 1500);
   } else {
-    t.s[p]--;
+    // 9.95 build 1022: a wrong answer costs a point where the team has one, and the running total floors at zero.
+    // The playtester ended a round on «النتيجة 6 : -2»: a team already at zero kept losing points it did not have, and
+    // a negative total is not a score anyone reads as a score. The winner rule is unchanged and now means what it
+    // says: when both teams floor at zero the round is a draw, so nobody wins by being less bad. Measured before the
+    // change on a real round: three wrong answers for team 0 left -3, and both teams three wrong left -3 : -3.
+    t.s[p] = Math.max(0, t.s[p] - 1);
     t.locked[p] = true;
     beep(180, 0.25, 'triangle', 0.6);
     if (t.locked[0] && t.locked[1]) {
