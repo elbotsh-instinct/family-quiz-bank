@@ -117,10 +117,10 @@ tree = json.load(open(sys.argv[2], encoding='utf-8')).get('version')
 def num(x):
     m2 = re.search(r'[0-9]+', str(x or ''))
     return int(m2.group(0)) if m2 else -1
-if num(v) > num(tree):
-    print('the page embeds %s, which is newer than bank.json %s: a page cannot be ahead of the bank it ships with' % (v, tree))
+if num(v) != num(tree):
+    print('the page embeds %s and bank.json is %s: the page must embed the bank it ships with, because a device with no network plays the embed and an online device plays the bank - two versions apart is two different games at the same build' % (v, tree))
     sys.exit(1)
-print('%s with %d items, not newer than bank.json %s' % (v, items, tree))
+print('%s with %d items, the same bank the tree ships' % (v, items))
 PYE
 ) && ok "page embed (the block 0a2 masks): $emb" || bad "page embed (the block 0a2 masks): $emb"
 # 0b the pinned bank: the file the gate tests against must be the file that was pinned
