@@ -46,6 +46,9 @@ const plant=PLANT==='picshrink'
   // a paint-only shift: no layout change, so the measured fit cannot compensate for it, and the bar is drawn outside
   // the card the way a fixed-height card or a stray absolute bar would leave it
   : PLANT==='barout' ? ".q.q2 > .btns.act{transform:translateY(120px)!important}"
+  // 9.95 build 1021: the 44 px floor on the four controls a player touches. The plant puts them back to the 36/40 the
+  // 1020 page shipped, which is the defect the assertion exists for.
+  : PLANT==='smalltarget' ? "html.fq-lay[data-view='q'] .q.q2 .lfp .lfk{min-height:36px!important;height:36px!important}html.fq-lay[data-view='q'] .q.q2 .btns.ansrow .ans2{min-height:36px!important;height:36px!important}"
   : '';
 (async()=>{
  for(const [W,H] of SIZES){
@@ -100,6 +103,14 @@ const plant=PLANT==='picshrink'
   // BAR: the action bar inside the card
   const B=JSON.parse(await J("(()=>{const c=document.querySelector('.q.q2'),a=document.querySelector('.q.q2 .btns.act');if(!c||!a)return JSON.stringify({n:0});const cr=c.getBoundingClientRect(),ar=a.getBoundingClientRect();return JSON.stringify({n:1,cardT:Math.round(cr.top),cardB:Math.round(cr.bottom),barT:Math.round(ar.top),barB:Math.round(ar.bottom)})})()"));
   ok(W+'x'+H+': the action bar sits inside the card ('+JSON.stringify(B)+')',B.n===1&&B.barB<=B.cardB+1&&B.barT>=B.cardT-1);
+  // TAP: the four controls a player touches on every question, at least 44 px on the sizes this game is played on
+  // with a thumb. Asserted only where the phone layout applies (<=420 wide, <=620 tall), because the desktop card
+  // is a different design and its own sizes are asserted above.
+  if(W<=420&&H<=620){
+   const T=JSON.parse(await J("(()=>{const a=document.querySelector('.q.q2 .btns.ansrow .ans2');const l=[...document.querySelectorAll('.q.q2 .lfp .lfk')];const h=e=>e?Math.round(e.getBoundingClientRect().height):0;return JSON.stringify({n:(a?1:0)+l.length,ans:h(a),lfk:l.map(h)})})()"));
+   const allT=[T.ans,...T.lfk];
+   ok(W+'x'+H+': the four controls are at least 44 px tall ('+JSON.stringify({ans:T.ans,lfk:T.lfk})+')',T.n===4&&allT.every(x=>x>=44));
+  }
   b.close();await sl(200);
  }
  // the winner screen: the page is exactly the viewport when both tiebreak cards are drawn. A log that renders one
