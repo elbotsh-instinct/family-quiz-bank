@@ -70,19 +70,59 @@ python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&
 # 0a2 the root page and the built page are the same file: the handover carries the root index.html and the site
 # serves dist/, so a tree where the two disagree ships one page and publishes another. build.py writes both from the
 # same string; this compares them on every run, because that is the only thing that proves it.
-# The page's own base64 source copy is masked in this comparison, the same way driftcheck.py and pageguard.py mask it:
-# it is written by the same build from the same source, so a difference inside it is a byte in the middle of base64 and
-# nothing else. 2026-12-20 is the case that made that concrete - the served page's copy was one build behind because
-# the build token was edited by hand after the build, and that single byte was the only thing this line disagreed on.
+# TWO BLOCKS ARE MASKED, and both for the same reason - they are written by the build itself, so comparing them byte
+# for byte would only say whether the tree's copy is the one this run just built:
+#   the page's own base64 source copy (const SRCB)  - 2026-12-20: the served copy was one build behind because the
+#     build token had been edited by hand after the build, and that single byte was all this line disagreed on;
+#   the embedded bank block (id="bbemb") - a BANK-ONLY PUBLISH moves bank.json and the worker and deliberately leaves
+#     the page alone, so the committed page is one bank behind by rule. The page is cached by BUILD, so a bank publish
+#     cannot refresh it without moving BUILD, and BUILD only moves with an app build. Until 2026-12-20 this line
+#     compared the block too and was red on every tree after a bank publish, which made the whole gate unreadable.
+# The block is NOT unchecked, though: 0a2b below reads it out of the committed page and asserts what it must be, so
+# masking it here cannot let a page ship with an embed nobody can read.
 cmp_page(){ python3 - "$1" "$2" <<'PYC'
 import re, sys
 def m(p):
     s = open(p, encoding='utf-8', newline='').read()
-    return re.sub(r"(const SRCB=')[^']*(';)", r"\1\2", s)
+    s = re.sub(r"(const SRCB=')[^']*(';)", r"\1\2", s)
+    return re.sub(r'(<script type="application/json" id="bbemb">).*?(</script>)', r'\1\2', s, flags=re.S)
 sys.exit(0 if m(sys.argv[1]) == m(sys.argv[2]) else 1)
 PYC
 }
-if cmp_page /tmp/chk_page_before.html dist/index.html; then ok "root index.html (as committed, before the build) is the same page as dist/index.html ($(wc -c < /tmp/chk_page_before.html) bytes, the page's own source copy masked)"; else bad "root index.html differs from dist/index.html: the handover would carry one page and the site would serve another"; fi
+if cmp_page /tmp/chk_page_before.html dist/index.html; then ok "root index.html (as committed, before the build) is the same page as dist/index.html ($(wc -c < /tmp/chk_page_before.html) bytes, the page's own source copy and the embedded bank block masked)"; else bad "root index.html differs from dist/index.html: the handover would carry one page and the site would serve another"; fi
+# 0a2b the block 0a2 masks is examined here, out of the COMMITTED page (the copy taken before build.py rewrote it -
+# banktriple.py reads index.html after the build, so on its own it can only ever agree with itself). What must hold:
+# the block parses, it carries a v<number> version, it carries questions, and it is not newer than the bank in the tree.
+emb=$(python3 - /tmp/chk_page_before.html "$BANK" <<'PYE'
+import json, re, sys
+page = open(sys.argv[1], encoding='utf-8').read()
+m = re.search(r'id="bbemb">(.*?)</script>', page, re.S)
+if not m:
+    print('the committed page has no embedded bank block')
+    sys.exit(1)
+try:
+    bank = json.loads(m.group(1))
+except Exception as e:
+    print('the embedded bank block is not JSON: %s' % e)
+    sys.exit(1)
+v = bank.get('version')
+if not isinstance(v, str) or not re.match(r'^v[0-9]+$', v):
+    print('the embedded bank version is %r, which is not a v<number> version' % (v,))
+    sys.exit(1)
+items = sum(len(c.get(t, [])) for c in bank.get('cats', []) for t in ('easy', 'medium', 'hard'))
+if items <= 0:
+    print('the embedded bank carries no questions')
+    sys.exit(1)
+tree = json.load(open(sys.argv[2], encoding='utf-8')).get('version')
+def num(x):
+    m2 = re.search(r'[0-9]+', str(x or ''))
+    return int(m2.group(0)) if m2 else -1
+if num(v) > num(tree):
+    print('the page embeds %s, which is newer than bank.json %s: a page cannot be ahead of the bank it ships with' % (v, tree))
+    sys.exit(1)
+print('%s with %d items, not newer than bank.json %s' % (v, items, tree))
+PYE
+) && ok "page embed (the block 0a2 masks): $emb" || bad "page embed (the block 0a2 masks): $emb"
 # 0b the pinned bank: the file the gate tests against must be the file that was pinned
 if [ -f "$PIN" ] && [ -f "$PINSHA" ]; then
   a=$(sha256sum "$PIN" | cut -d' ' -f1); b=$(head -1 "$PINSHA" | tr -d '[:space:]')
