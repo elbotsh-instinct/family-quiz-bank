@@ -103,10 +103,11 @@ const plant=PLANT==='picshrink'
   // BAR: the action bar inside the card
   const B=JSON.parse(await J("(()=>{const c=document.querySelector('.q.q2'),a=document.querySelector('.q.q2 .btns.act');if(!c||!a)return JSON.stringify({n:0});const cr=c.getBoundingClientRect(),ar=a.getBoundingClientRect();return JSON.stringify({n:1,cardT:Math.round(cr.top),cardB:Math.round(cr.bottom),barT:Math.round(ar.top),barB:Math.round(ar.bottom)})})()"));
   ok(W+'x'+H+': the action bar sits inside the card ('+JSON.stringify(B)+')',B.n===1&&B.barB<=B.cardB+1&&B.barT>=B.cardT-1);
-  // TAP: the four controls a player touches on every question, at least 44 px on the sizes this game is played on
-  // with a thumb. Asserted only where the phone layout applies (<=420 wide, <=620 tall), because the desktop card
-  // is a different design and its own sizes are asserted above.
-  if(W<=420&&H<=620){
+  // TAP: the four controls a player touches on every question, at least 44 px at every phone width (<=420), because a
+  // family leaning over a table misses a 36 px target on a 360 screen as easily as on a 320 one. The floor is the
+  // same at every height: measured at 320x568, 360x440, 360x640 and 390x844, all four controls are 44 and the page
+  // still ends at the viewport height in every case. The desktop card is a different design and is asserted above.
+  if(W<=420){
    const T=JSON.parse(await J("(()=>{const a=document.querySelector('.q.q2 .btns.ansrow .ans2');const l=[...document.querySelectorAll('.q.q2 .lfp .lfk')];const h=e=>e?Math.round(e.getBoundingClientRect().height):0;return JSON.stringify({n:(a?1:0)+l.length,ans:h(a),lfk:l.map(h)})})()"));
    const allT=[T.ans,...T.lfk];
    ok(W+'x'+H+': the four controls are at least 44 px tall ('+JSON.stringify({ans:T.ans,lfk:T.lfk})+')',T.n===4&&allT.every(x=>x>=44));
