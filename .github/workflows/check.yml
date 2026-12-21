@@ -73,5 +73,28 @@ jobs:
       # gate.sh runs the suite one group at a time, records every group's verdict and prints which groups ran,
       # passed, failed or never ran - so a suite that is cut short says which tests never got an answer instead
       # of reporting a pass it did not earn.
+      # The gate's own output is the only record of what each group said, and until now it existed only inside a
+      # log that automation cannot read: GitHub renders job logs in a virtual list with no text in the DOM, so every
+      # green release was being taken on faith. tee keeps the exit code honest (pipefail) and gives the summary step
+      # below something to read. gate.sh itself is untouched - not one line of its logic or its verdicts changes.
       - name: play suite
-        run: bash gate.sh
+        run: |
+          set -o pipefail
+          bash gate.sh 2>&1 | tee /tmp/gate.out
+
+      # Same two lines per group that gate.sh already prints on a pass (gate.sh:233), written where a person or an
+      # agent can actually read them. always() so a red or a timeout still publishes what the groups said before it.
+      - name: gate summary
+        if: always()
+        run: |
+          f=/tmp/gate.out
+          [ -f "$f" ] || { echo "no gate output to summarise"; exit 0; }
+          {
+            echo "## gate groups"
+            echo ''
+            echo '```'
+            awk '/^G[0-9]+ +(passed|FAILED)/{print; n=2; next} n>0 && /^    /{print; n--; next} {n=0}' "$f"
+            echo '```'
+            echo ''
+            grep -E '^(ALL CHECKS PASSED|SOME CHECKS FAILED|VERDICTS)' "$f" || true
+          } >> "$GITHUB_STEP_SUMMARY"
