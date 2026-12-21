@@ -41,7 +41,7 @@ self.addEventListener('activate',e=>{e.waitUntil((async()=>{
  // only the cache for this build survives; every other build's page and bank go
  try{const ks=await caches.keys();for(const k of ks){if(k!==C&&k!==P&&k.indexOf('fq-app-')===0)await caches.delete(k)}}catch(x){}
  await self.clients.claim();
- for(const cl of await self.clients.matchAll({type:'window'}))cl.postMessage({type:'UPDATE_READY',build:BUILD})})())});
+ for(const cl of await self.clients.matchAll({type:'window'}))cl.postMessage({type:'UPDATE_READY',build:BUILD,bank:BANKV})})())});
 // One background bank refresh per activation of the page, so a cached copy is replaced by a newer one next time.
 let bankBusy=false;
 async function bankRefresh(){

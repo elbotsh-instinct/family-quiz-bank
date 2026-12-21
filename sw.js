@@ -1,11 +1,11 @@
-// build: 1024
+// build: 1025
 // Family quiz service worker. It opens the saved game offline AND is the main updater:
 // its bytes change every build, so the browser itself notices a new release even if the page code is broken.
 // 9.54: the question history is keyed by question id, so a question is never served again just because its text moved
 // 9.55: the cache name also carries the bank version (fq-app-<BUILD>-<bank version>), so a bank-only publish changes it too.
 // 9.53: the page cache is keyed by build (fq-app-<BUILD>), so a half-finished update can never mix two builds,
 // and bank.json lives in that same cache so an offline player gets the newest bank this device ever saw.
-const BUILD=1024,BANKV='v612',C='fq-app-'+BUILD+'-'+BANKV,P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
+const BUILD=1025,BANKV='v612',C='fq-app-'+BUILD+'-'+BANKV,P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
 const done=t=>t.length>200000&&t.lastIndexOf('</html>')>t.length-40;
 const good=t=>{const m=/const APP_BUILD=(\d+)/.exec(t);return done(t)&&!!m&&+m[1]===BUILD};
 const whole=t=>!!t&&done(t)&&t.indexOf('id="bbemb"')>=0;
@@ -41,7 +41,7 @@ self.addEventListener('activate',e=>{e.waitUntil((async()=>{
  // only the cache for this build survives; every other build's page and bank go
  try{const ks=await caches.keys();for(const k of ks){if(k!==C&&k!==P&&k.indexOf('fq-app-')===0)await caches.delete(k)}}catch(x){}
  await self.clients.claim();
- for(const cl of await self.clients.matchAll({type:'window'}))cl.postMessage({type:'UPDATE_READY',build:BUILD})})())});
+ for(const cl of await self.clients.matchAll({type:'window'}))cl.postMessage({type:'UPDATE_READY',build:BUILD,bank:BANKV})})())});
 // One background bank refresh per activation of the page, so a cached copy is replaced by a newer one next time.
 let bankBusy=false;
 async function bankRefresh(){

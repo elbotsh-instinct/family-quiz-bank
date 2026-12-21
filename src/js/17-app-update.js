@@ -1,7 +1,26 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=1024;
+const APP_BUILD=1025;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
+// 9.96: THE BANK IS A VERSION TOO. A content publish moves the bank and leaves APP_BUILD alone, so the build-only
+// comparison below could not see it: the worker announced UPDATE_READY with the same build, the page dropped the
+// message, and a bank-only publish sat unnoticed until somebody reloaded by hand. That is the complaint the whole
+// update path exists for - a content publish that needs a cold start to land. myBank() is the bank this page embeds
+// (the bbemb script the build writes); a newer bank from the worker is an update exactly like a newer build.
+function myBank() {
+  try {
+    const el = document.getElementById('bbemb');
+    return el ? (JSON.parse(el.textContent) || {}).version || null : null;
+  } catch (e) {
+    return null;
+  }
+}
+function bankNo(v) {
+  return +String(v == null ? '' : v).replace(/[^0-9]/g, '') || 0;
+}
+function bankNewer(a, b) {
+  return !!a && !!b && bankNo(a) > bankNo(b);
+}
 const AU = {
   st: 'idle',
   latest: null,
@@ -167,7 +186,7 @@ function updBar() {
   const ready =
     AU.web &&
     !!AU.latest &&
-    +AU.latest.build > APP_BUILD &&
+    (+AU.latest.build > APP_BUILD || bankNewer(AU.latest.bank, myBank())) &&
     (AU.st === 'new' || AU.st === 'applying' || AU.st === 'done' || AU.st === 'offline');
   // 9.94: THE BAR DOES NOT LAND IN THE MIDDLE OF A ROUND. It used to appear whenever the check came back, and the
   // moment it appears is the moment a version is published, which is to say while the family is playing: the
@@ -219,6 +238,9 @@ function updBar() {
   else if (AU.st === 'applying') h = '<b>' + STR('update.bar.downloading', {version: v}) + '</b><span class="fq-updbar-p">' + (AU.pct || 0) + '%</span>';
   else if (AU.st === 'done') h = '<b>' + STR('update.bar.done', {version: v}) + '</b><span class="fq-updbar-p">100%</span>';
   else h = '<b>' + STR('update.bar.failed') + '</b><button type="button" class="fq-updbar-b">' + STR('update.try_again') + '</button>';
+  try {
+    e.setAttribute('data-bank', (AU.latest && AU.latest.bank) || '');
+  } catch (x) {}
   if (e.innerHTML !== h) e.innerHTML = h;
   const btn = e.querySelector('.fq-updbar-b');
   if (btn && btn.onclick !== appApply) btn.onclick = () => appApply();
@@ -338,9 +360,20 @@ function swState() {
 if (AU.web && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e) => {
     const d = e.data;
-    if (!d || d.type !== 'UPDATE_READY' || !(+d.build > APP_BUILD)) return;
+    if (!d || d.type !== 'UPDATE_READY') return;
+    const buildUp = +d.build > APP_BUILD;
+    const bankUp = bankNewer(d.bank, myBank());
+    if (!buildUp && !bankUp) return;
     AU.ready = true;
-    AU.latest = AU.latest && +AU.latest.build >= +d.build ? AU.latest : { version: STR('update.build_prefix') + d.build, build: +d.build, file: 'index.html' };
+    AU.latest =
+      buildUp && AU.latest && +AU.latest.build >= +d.build
+        ? AU.latest
+        : {
+            version: bankUp && !buildUp ? String(d.bank) : STR('update.build_prefix') + d.build,
+            build: +d.build,
+            bank: d.bank || null,
+            file: 'index.html',
+          };
     AU.st = 'new';
     try {
       toast(STR('update.toast.new_installed'));
