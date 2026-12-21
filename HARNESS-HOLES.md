@@ -156,3 +156,18 @@ anyone wrote it down.
 
 The signal, if a page-only change must reach devices, is a build bump: APP_BUILD, `sw.js`'s BUILD and `version.json`
 move together, the worker reinstalls, the cache is renamed, and the announcement the page already handles fires.
+
+## H10. A carrier left on main is a live landmine
+
+A carrier is a workflow whose job is to rewrite files and commit them. It runs on `workflow_dispatch`, so it sits
+there looking harmless - and its payload is still armed. `land-card-air2.yml` stayed on main after it landed, with a
+gzip blob for `src/js/18-flow.js`, `tests/t570.js`, `gate.sh` and `HARNESS-HOLES.md`: one dispatch and the tree goes
+back to a state nobody is measuring, with a green run to prove it happened.
+
+The rule: a carrier deletes itself in the same commit that lands its change (`git rm` of its own path works, even
+though creating or updating a workflow file does not - see H6), and any `land-*.yml` found on main is treated as
+armed until it is removed **and** the files its payload writes are checked against what is measured. Deleting the
+file alone is not enough: the question is whether the tree still matches what the tests were run on.
+
+`check.sh` enforces the first half: it fails if any `.github/workflows/land-*.yml` exists, so a carrier that forgets
+to remove itself turns the gate red on its own commit instead of waiting for someone to notice.

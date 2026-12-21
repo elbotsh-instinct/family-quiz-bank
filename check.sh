@@ -430,5 +430,13 @@ else
   [ "$LIST" -eq "$BLOCKS" ] || bad "verdict count: check.sh has $BLOCKS want blocks but the counter found $LIST names, so the list is not being read"
   if [ -z "${FQ_ONLY:-}" ] && [ "$WANTED" -ne "$LIST" ]; then bad "verdict count: a full run wanted $WANTED of the $LIST tests check.sh lists"; fi
 fi
+# H10: a carrier on main is armed, not harmless. Its payload can rewrite files nobody is measuring, and it only
+# takes one dispatch. A carrier must delete itself in the commit that lands it; this is the gate that notices when it
+# did not. Deliberately a file-existence test and not a parse: any land-*.yml is a carrier by construction.
+STRAY=$(ls .github/workflows/land-*.yml 2>/dev/null || true)
+if [ -n "$STRAY" ]; then
+  for f in $STRAY; do echo "STRAY CARRIER  $f - a carrier must remove itself in the commit that lands it (HARNESS-HOLES.md H10)"; done
+  bad "a carrier workflow is still on main, so its payload is still armed"
+fi
 rm -f "$VERDICTS"
 [ $F -eq 0 ] && echo "ALL CHECKS PASSED" || echo "SOME CHECKS FAILED"; exit $F
