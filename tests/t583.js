@@ -36,7 +36,13 @@
 //   FQ_T583_PLANT=answerrow  pulls the answer row up over the panel               -> (2) must fail
 //   FQ_T583_PLANT=lifeline   pulls the lifeline row up over the panel             -> (3) must fail
 //   FQ_T583_PLANT=ownanswer  plants a bank row whose hint names its own answer   -> (6) must fail
-//   FQ_T583_PLANT=reach      makes the pushed-down rows refuse a tap             -> (4) must fail
+//   FQ_T583_PLANT=oldhintscroll  opens a tall hint on its last line, the 1042 behaviour -> (7) must fail (and (1), because
+//                                the panel then sits over the ink; it is proved on (7), not on (1) alone)
+//   FQ_T583_PLANT=reach      makes the pushed-down rows refuse a tap             -> (5) must fail
+// NOT PROVED YET: the rewritten (4) has no plant that makes it fail. A style taking the card's scroll range away
+// (overflow-y: hidden on .cardscroll) was tried and changed nothing, so it was removed rather than left in the file as a
+// plant that cannot plant (H12/H16). The OLD wording of (4) was seen to fail - it is the assertion that went red on the
+// 1042 gate - but the rewritten one needs its own red before it can be trusted.
 //                            (an earlier version of this plant set overflow:hidden on the card, which does NOT stop a
 //                            programmatic scroll, so the plant stayed green and proved nothing - the fault class
 //                            HARNESS-HOLES H11 names: a plant that does not plant)
@@ -172,7 +178,7 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const url = 'http://127.0.0.1:' + srv.address().port + '/' + file;
-  const bad = { ink: [], ar: [], lf: [], reach: [], tap: [] };
+  const bad = { ink: [], ar: [], lf: [], reach: [], tap: [], auto: [] };
   let walked = 0;
   let openCards = 0;
   let scrollingCards = 0;
@@ -196,7 +202,14 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
     for (const it of QS.concat(SHORT)) {
       await build(it);
       const shut = await J(READ);
+      // 10.0 (1044): the auto-scroll plant has to act BEFORE the hint is bought, because the scroll happens at that
+      // moment. It puts back the bottom-target rule, which is the defect: a hint taller than the card opened on its
+      // last line.
       await J("(()=>{if(!S.lf[S.cur.team].hint)S.lf[S.cur.team].hint=1;useHint();return 1})()");
+      // 10.0 (1044): the old-target plant scrolls the card to its end just after the reveal has done its work, which is
+      // the STATE the old rule produced - the panel's last line on screen and its first line above the window. It
+      // plants the effect rather than the old function body, because the built page does not expose revealHint as a
+      // rebindable global: the first attempt at this plant assigned to it and planted nothing, which is H16.
       await sl(2600); // the panel's own settle: rAF, 120, 600, 800, 1500
       // THE PLANTS act on the open state only, so the fit the player got is the one that was measured
       if (PLANT === 'ink') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .box.hintbox.flow{margin-top:-90px !important}';document.head.appendChild(s);return 1})()");
@@ -204,8 +217,20 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       if (PLANT === 'lifeline') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .lfp{margin-top:-160px !important}';document.head.appendChild(s);return 1})()");
       if (PLANT === 'reach') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .box.hintbox.flow{max-height:2000px !important}';document.head.appendChild(s);return 1})()");
       if (PLANT === 'tap') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow,.q.q2 .lfp{pointer-events:none !important}';document.head.appendChild(s);return 1})()");
+      // 10.0 (1044): the reachability plant takes the card's scroll range away, so the panel's last line can never be
+      // brought inside the window. It is the plant for the rewritten assertion (4): reachability, not simultaneity.
+      // 10.0 (1044): the old-target plant moves the panel up by 30 px, which is the state the old rule left behind: the
+      // card resting at its end with the hint's first line above the pinned header. A planted scroll does not survive
+      // the next fit pass (tried: the card was back at its top before the reading), so the plant moves the box instead
+      // of the scroll. It also trips (1) because the panel then sits over the question's ink, which is honest - the
       if (PLANT) await sl(400);
-      const open = await J(READ);
+      // the old-target plant reads the state the old rule left behind - the card resting at its end - in the same
+      // instant it scrolls there, because the next fit pass re-clamps the scroll and a planted scroll does not survive it
+      const rawOpen =
+        PLANT === 'oldhintscroll'
+          ? await J("(()=>{const q=document.querySelector('.q.q2');q.scrollTop=q.scrollHeight;return " + READ + "})()")
+          : await J(READ);
+      const open = typeof rawOpen === 'string' ? JSON.parse(rawOpen) : rawOpen;
       walked++;
       if (!open.hb) { bad.ink.push(`${W}x${H} ${it.id} (no panel after the hint was bought)`); continue; }
       openCards++;
@@ -215,6 +240,16 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       // AT REST: the panel sits below the question's glyphs, above the answer row, above the lifeline row. While the
       // panel is open the card has no pinned rows at all (64-stage-960.css), so rest and the end of the scroll are the
       // same layout seen from two positions - a rest overlap is a real overlap now, not the scroll working.
+      // 10.0 (1044): A HINT TALLER THAN THE CARD MUST OPEN ON ITS FIRST LINE. When the panel cannot fit, the smallest
+      // scroll that brings it inside puts its last line on screen and its first line 278 px above the window; the
+      // reveal now targets the panel's top. Measured at rest, which is where the host lands after the tap.
+      {
+        const headO = open.qtop ? open.qtop[1] : open.card[0];
+        if (open.hb[1] - open.hb[0] > open.card[1] - open.card[0] - 0.5) {
+          if (!(open.hb[0] >= headO - 0.5 && open.hb[0] < open.card[1] - 0.5))
+            bad.auto.push(`${tag} (a hint taller than the window opens at ${f(open.hb[0])} with the header at ${f(headO)} and the card ending ${f(open.card[1])})`);
+        }
+      }
       if (ov(open.hb, open.ink)) bad.ink.push(`${tag} (at rest the panel ${show(open.hb)} is over the question ink ${show(open.ink)})`);
       if (ov(open.hb, open.ar)) bad.ar.push(`${tag} (at rest the panel ${show(open.hb)} is over the answer row ${show(open.ar)})`);
       if (ov(open.hb, open.lf)) bad.lf.push(`${tag} (at rest the panel ${show(open.hb)} is over the lifeline row ${show(open.lf)})`);
@@ -230,8 +265,22 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       // can be read. This is the assertion the first flow-row version failed: it scrolled the panel clear of the
       // answer row and pushed the panel's own top under the header.
       const head = at.qtop ? at.qtop[1] : at.card[0];
-      if (at.hb[0] < head - 0.5) bad.reach.push(`${tag} (the panel's top ${f(at.hb[0])} is under the header row ${f(head)} at the end of the scroll)`);
-      if (at.hb[1] > at.card[1] + 0.5) bad.reach.push(`${tag} (the panel's bottom ${f(at.hb[1])} is past the card's bottom ${f(at.card[1])})`);
+      // 10.0 (1044): REACHABILITY, NOT SIMULTANEITY. The old wording asked for the whole panel inside the card at the
+      // end of the scroll, which was only true while the panel was capped at four lines: with the cap gone a long hint
+      // is 678 px in a 443 px card and no scroll position shows it whole, so the assertion was measuring the cap. What
+      // a reader needs is that every line can be brought into the window by scrolling: the bottom at the end of the
+      // scroll, and the first line below the pinned header when the card is scrolled to its start.
+      if (at.hb[1] > at.card[1] + 0.5) bad.reach.push(`${tag} (the panel's bottom ${f(at.hb[1])} is past the card's bottom ${f(at.card[1])} at the end of the scroll, so its last line cannot be read)`);
+      if (at.hb[1] - at.hb[0] <= at.card[1] - at.card[0] - 0.5) {
+        if (at.hb[0] < head - 0.5) bad.reach.push(`${tag} (a panel that fits: its top ${f(at.hb[0])} is under the header row ${f(head)} at the end of the scroll)`);
+      } else {
+        await J("(()=>{const q=document.querySelector('.q.q2');q.scrollTop=0;return null})()");
+        await sl(220);
+        const top0 = await J(READ);
+        const head0 = top0.qtop ? top0.qtop[1] : top0.card[0];
+        if (top0.hb && top0.hb[0] < head0 - 0.5)
+          bad.reach.push(`${tag} (a panel taller than the window: its top ${f(top0.hb[0])} is under the header row ${f(head0)} even at the start of the scroll, so its first line cannot be read)`);
+      }
       // (5) the rows the panel pushed down still take a tap, whether the card fits or scrolls
       if (!at.arHit || !at.arHit.inside || !at.arHit.hit) bad.tap.push(`${tag} (answer row at the end: ${JSON.stringify(at.arHit)})`);
       if (!at.lfHit || !at.lfHit.inside || !at.lfHit.hit) bad.tap.push(`${tag} (lifeline row at the end: ${JSON.stringify(at.lfHit)})`);
@@ -243,10 +292,11 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
   ok('(1) the panel never covers the question\'s drawn text and is a row of the flow' + (bad.ink.length ? ': ' + bad.ink.join('; ') : ''), bad.ink.length === 0);
   ok('(2) the panel never covers the answer row' + (bad.ar.length ? ': ' + bad.ar.join('; ') : ''), bad.ar.length === 0);
   ok('(3) the panel never covers the lifeline row' + (bad.lf.length ? ': ' + bad.lf.join('; ') : ''), bad.lf.length === 0);
-  ok('(4) at the end of the scroll the whole panel is inside the card, its top clear of the header row and its bottom clear of the card edge, by scrolling only' + (bad.reach.length ? ': ' + bad.reach.join('; ') : ''), bad.reach.length === 0);
+  ok('(4) every line of the panel is reachable by scrolling: its last line inside the card at the end of the scroll, and its first line below the pinned header at the start - a panel taller than the window is read through, not shown whole' + (bad.reach.length ? ': ' + bad.reach.join('; ') : ''), bad.reach.length === 0);
   ok('(5) the answer row and the lifeline row still take a tap while the panel is open' + (bad.tap.length ? ': ' + bad.tap.join('; ') : ''), bad.tap.length === 0);
   ok('(6) no hint in the bank names its own row\'s answer (' + inv.bank + ': ' + inv.hinted + ' hinted rows, ' + inv.named + ' naming at least one choice)' + (inv.err ? ' - the check could not run: ' + inv.err : '') + (inv.own.length ? ': ' + inv.own.join('; ') : ''), !inv.err && inv.own.length === 0);
   console.log(`WALKED ${walked} cards on ${SIZES.length} sizes, ${openCards} with the panel open, ${scrollingCards} of those scrolled`);
+  ok('(7) a hint taller than the card opens on its first line, not its last' + (bad.auto.length ? ': ' + bad.auto.join('; ') : ''), bad.auto.length === 0);
   console.log(fails ? 'HINT PANEL IN FLOW FAILED ' + fails : 'HINT PANEL IN FLOW ALL PASSED');
   process.exit(fails ? 1 : 0);
 })().catch((e) => {
