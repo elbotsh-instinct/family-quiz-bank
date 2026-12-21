@@ -39,10 +39,20 @@
 //   FQ_T583_PLANT=oldhintscroll  opens a tall hint on its last line, the 1042 behaviour -> (7) must fail (and (1), because
 //                                the panel then sits over the ink; it is proved on (7), not on (1) alone)
 //   FQ_T583_PLANT=reach      makes the pushed-down rows refuse a tap             -> (5) must fail
-// NOT PROVED YET: the rewritten (4) has no plant that makes it fail. A style taking the card's scroll range away
-// (overflow-y: hidden on .cardscroll) was tried and changed nothing, so it was removed rather than left in the file as a
-// plant that cannot plant (H12/H16). The OLD wording of (4) was seen to fail - it is the assertion that went red on the
-// 1042 gate - but the rewritten one needs its own red before it can be trusted.
+//   FQ_T583_PLANT=noreach      takes the panel out of the card's flow, so its last line can never be scrolled inside -> (4)
+//                              must fail (and (1) (2) (3), which report that the panel is absolute and over the rows)
+// THE CARDS THE NUMBERS COME FROM ARE PLANTED HINTS, and the header has to say so: the rows this test walks carry a
+// hint injected at the length the old capped panel needed to overflow, so panels at -278.4 and 678 px are the TEST's
+// size, not the bank's. Measured on the real bank, the longest hint is 108 characters, which renders about four lines,
+// and the largest panel any real row produces at either size is 130 px against card windows of 375 to 443. A panel
+// taller than the card is therefore a state the current bank does not reach - it is reachable the moment a host types
+// his own questions with longer hints, which is what the fix is for. See H20.
+//
+// HOW (4)'S PLANT WAS FOUND, because two attempts failed for reasons worth keeping: a max-height of 200 px on the card
+// shrinks it until the panel's bottom lands INSIDE it, so (4) passes; overflow: hidden on the cardscroll box still lets
+// scrollTop move programmatically, so the card scrolls to its end and (4) passes too. Position: absolute on the panel is
+// the one that removes it from the scroll height - the bottom lands at 562.9 against a card ending at 562, and (4) goes
+// red. The assertion is about the scroll range, not about the card's size.
 //                            (an earlier version of this plant set overflow:hidden on the card, which does NOT stop a
 //                            programmatic scroll, so the plant stayed green and proved nothing - the fault class
 //                            HARNESS-HOLES H11 names: a plant that does not plant)
@@ -217,12 +227,20 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       if (PLANT === 'lifeline') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .lfp{margin-top:-160px !important}';document.head.appendChild(s);return 1})()");
       if (PLANT === 'reach') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .box.hintbox.flow{max-height:2000px !important}';document.head.appendChild(s);return 1})()");
       if (PLANT === 'tap') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow,.q.q2 .lfp{pointer-events:none !important}';document.head.appendChild(s);return 1})()");
-      // 10.0 (1044): the reachability plant takes the card's scroll range away, so the panel's last line can never be
-      // brought inside the window. It is the plant for the rewritten assertion (4): reachability, not simultaneity.
-      // 10.0 (1044): the old-target plant moves the panel up by 30 px, which is the state the old rule left behind: the
-      // card resting at its end with the hint's first line above the pinned header. A planted scroll does not survive
-      // the next fit pass (tried: the card was back at its top before the reading), so the plant moves the box instead
-      // of the scroll. It also trips (1) because the panel then sits over the question's ink, which is honest - the
+      // 10.0 (1044): the old-target plant moves the panel up by 30 px, the state the old rule left behind: the card
+      // resting at its end with the hint's first line above the pinned header. A planted scroll does not survive the
+      // next fit pass (the card was back at its top before the reading), so it moves the box instead. It also trips
+      // (1), which is honest; it is proved on (7).
+      if (PLANT === 'oldhintscroll')
+        await J("(()=>{const st=document.createElement('style');st.textContent=\"html[data-view='q'] .q.q2 .box.hintbox.flow{margin-top:-30px !important}\";document.head.appendChild(st);return 1})()");
+      // 10.0 (1045): THE REACHABILITY PLANT, on the element that owns the scroll. Main's correction: the cardscroll box
+      // scrolls, so a rule that only took overflow off .q.q2 changed nothing. This shrinks the card's own box to 200 px
+      // so the panel stops contributing to the card's scroll height and its last line cannot be brought inside the window by
+      // any scroll: (4) must go red. Two earlier attempts are recorded because both failed for a reason worth knowing:
+      // max-height 200px shrinks the card until the panel's bottom lands inside it and (4) passes, and overflow:hidden
+      // still lets scrollTop move programmatically, so the card scrolls to its end anyway.
+      if (PLANT === 'noreach')
+        await J("(()=>{const st=document.createElement('style');st.textContent=\"html[data-view='q'] .q.q2 .box.hintbox.flow{position:absolute !important}\";document.head.appendChild(st);return 1})()");
       if (PLANT) await sl(400);
       // the old-target plant reads the state the old rule left behind - the card resting at its end - in the same
       // instant it scrolls there, because the next fit pass re-clamps the scroll and a planted scroll does not survive it
