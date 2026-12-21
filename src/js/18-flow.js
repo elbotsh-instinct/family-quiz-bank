@@ -568,9 +568,20 @@ function revealHint() {
       // scrolls the card to its end and lands the host on the hint's LAST line with the first one 278 px above the
       // window. The smallest-scroll rule is right only for a panel that fits; a panel that cannot fit is scrolled to
       // its top, under the pinned header row, and the host reads down through it like any other long text.
-      if (h.height > b.height - 1) q.scrollTop += h.top - headBot - 6;
-      else if (h.bottom > b.bottom + 0.5) q.scrollTop += h.bottom - b.bottom + 6;
-      else if (h.top < b.top - 0.5) q.scrollTop -= b.top - h.top + 6;
+      // 10.0 (1046): READING STARTS AT THE TOP, AND A TALL PANEL IS THE CASE THAT SAYS SO. One rule: the panel is
+      // scrolled until its top sits just under the header. A panel that fits needs that only when it opens above the
+      // header, and otherwise the smallest scroll that brings its bottom inside is enough; a panel TALLER than the
+      // window is always top-aligned, because its bottom can never be inside at the same time and aligning the bottom
+      // is what made a host read a hint from its second line. The earlier version of this fix dropped the tall case and
+      // let a later pass fall through to the bottom branch: at 320x568 c09-0200 opened at -122.4 instead of 211.6,
+      // 334 px out, because the pass after the scroll saw the top already aligned and scrolled to the bottom instead.
+      // Each branch is idempotent once its target is met, so a second pass computes zero and leaves the scroll alone.
+      const winTop = headBot,
+        winBot = b.bottom,
+        fits = h.height <= winBot - winTop - 0.5;
+      if (!fits) q.scrollTop += h.top - winTop - 6;
+      else if (h.top < winTop - 0.5) q.scrollTop += h.top - winTop - 6;
+      else if (h.bottom > winBot + 0.5) q.scrollTop += h.bottom - winBot + 6;
     } catch (e) {}
   };
   go();

@@ -263,15 +263,11 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       // reveal now targets the panel's top. Measured at rest, which is where the host lands after the tap.
       {
         const headO = open.qtop ? open.qtop[1] : open.card[0];
-        // THE TALL-PANEL CASE ONLY, for now, and that limit is deliberate: at 390x844 a panel that FITS also opens with
-        // its first line 49 px under the header, and the uniform rule that would fix it (scroll until the top is under
-        // the header, whether or not the panel fits) fixed 390 and broke c09-0200 at 320 - the panel opened at -122.4
-        // instead of 211.6 - so it was reverted rather than shipped half-working. When that rule lands, this condition
-        // goes away and every panel is judged here.
-        if (open.hb[1] - open.hb[0] > open.card[1] - open.card[0] - 0.5) {
-          if (!(open.hb[0] >= headO - 0.5 && open.hb[0] < open.card[1] - 0.5))
-            bad.auto.push(`${tag} (a hint taller than the window opens at ${f(open.hb[0])} with the header at ${f(headO)} and the card ending ${f(open.card[1])})`);
-        }
+        // EVERY PANEL, because the reveal is one rule now: a hint opens with its first line under the header, whether
+        // or not it fits in the window. A panel that fits and landed at the end of the scroll - 49 px under the header
+        // at 390x844 - was the phone defect this assertion was extended to catch.
+        if (!(open.hb[0] >= headO - 0.5 && open.hb[0] < open.card[1] - 0.5))
+          bad.auto.push(`${tag} (the hint opens at ${f(open.hb[0])} with the header bottom at ${f(headO)} and the card ending ${f(open.card[1])})`);
       }
       if (ov(open.hb, open.ink)) bad.ink.push(`${tag} (at rest the panel ${show(open.hb)} is over the question ink ${show(open.ink)})`);
       if (ov(open.hb, open.ar)) bad.ar.push(`${tag} (at rest the panel ${show(open.hb)} is over the answer row ${show(open.ar)})`);
@@ -332,7 +328,7 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
   ok('(5) the answer row and the lifeline row still take a tap while the panel is open' + (bad.tap.length ? ': ' + bad.tap.join('; ') : ''), bad.tap.length === 0);
   ok('(6) no hint in the bank names its own row\'s answer (' + inv.bank + ': ' + inv.hinted + ' hinted rows, ' + inv.named + ' naming at least one choice)' + (inv.err ? ' - the check could not run: ' + inv.err : '') + (inv.own.length ? ': ' + inv.own.join('; ') : ''), !inv.err && inv.own.length === 0);
   console.log(`WALKED ${walked} cards on ${SIZES.length} sizes, ${openCards} with the panel open, ${scrollingCards} of those scrolled`);
-  ok('(7) a hint taller than the card opens on its first line, not its last' + (bad.auto.length ? ': ' + bad.auto.join('; ') : ''), bad.auto.length === 0);
+  ok('(7) a hint opens with its first line under the header, whether or not it fits the card' + (bad.auto.length ? ': ' + bad.auto.join('; ') : ''), bad.auto.length === 0);
   console.log(fails ? 'HINT PANEL IN FLOW FAILED ' + fails : 'HINT PANEL IN FLOW ALL PASSED');
   process.exit(fails ? 1 : 0);
 })().catch((e) => {

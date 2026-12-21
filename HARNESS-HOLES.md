@@ -319,3 +319,17 @@ players meet, and it has to be described that way from now on.
 The rule, and it is the same one as H19 from the other end: a measurement carries the population it was taken from. Every
 number in a commit message should say whether the card was dealt from the bank or built by the test, because a reader six
 hours later cannot tell, and a fix described as player-facing when it is not is how a queue fills with work nobody needed.
+
+## H21. A push is the ancestry, not the commit you are thinking of (found 2026-12-22, after a four-commit push that was meant to be one)
+
+The lane meant to push one commit — a test wording fix — and pushed four: a plant commit, a docs correction, the
+action-row pin build and the wording fix, because the branch had been reset onto a later commit and its ancestors came
+with it. Nothing was wrong with the code and the gate covered all four, but the attribution was gone: a red in the pin
+could no longer be told apart from a red in a test, which is the one thing a one-commit-per-push rule exists to protect.
+
+`git push origin <sha>:main` reads as "push this commit". What it does is "make main this commit, and everything it
+stands on". A single-commit diff hides that completely.
+
+The rule: before every push, run `git log --oneline origin/main..HEAD` and read the list, not the tip. If the list is not
+exactly what was intended, stop. It is the same class as a plant that plants nothing: the action looked like one thing and
+was four, and only the list would have said so.
