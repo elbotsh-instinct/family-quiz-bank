@@ -132,6 +132,24 @@ html.fq-lay[data-view='q'] .q.q2.cardscroll > .btns.ansrow {
   background: var(--card);
   box-shadow: 0 8px 0 var(--card);
 }
+/* 10.0 (1029): WHILE THE HINT PANEL IS OPEN, THE FOOTER STOPS BEING A FOOTER. The panel is a row of the card's own
+   flow (19-board-and-turns.js), and the three pinned rows below it are what made that row impossible to settle: at
+   320x568 on a card already at its 443 ceiling the panel came to rest at 389.6-468.6 while the answer row pinned at
+   418, so the panel's lower half was under it. Scrolling the panel clear of the pin only moved the fault: the scroll
+   needed 51px, which clipped the question's first line under the header and the panel's first line under the card's
+   top fade. A pinned row and a row in the flow cannot share the same pixels at any scroll position, so while the
+   panel is open the pin is removed and the card is simply a long card that the player scrolls. All three rows go
+   static, not only the answer row: the lifeline row pins at --lfpin and the action row at 0, so leaving either one
+   pinned would keep the same fight at the bottom edge and the panel could still never be brought fully into view.
+   The :has() selector is the same one 51-pictures.css already uses, and it keys on the panel being in the flow, so a
+   card without a hint keeps every pin exactly as it was. */
+html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.ansrow,
+html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .lfp,
+html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.act {
+  position: static;
+  bottom: auto;
+  box-shadow: none;
+}
 /* the three footer rows are sticky, so they keep their own place in the flow: scrolled to the end, the last
    choice ends above them with no reserved band needed. A padding reserve here was tried and it lifted the whole
    footer off the card's bottom edge by its own height, because a sticky box is held inside its container's content

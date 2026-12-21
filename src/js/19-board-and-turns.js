@@ -409,19 +409,11 @@ function hintDock() {
   if (hb && hb.classList.contains('flow')) {
     q.style.removeProperty('--hinttop');
     if (q.__fqTail) { q.__fqTail.style.marginBottom = q.__fqTailPrev || ''; q.__fqTail = null; }
-    // AND IF THE ROW LANDS BELOW THE FOLD, THE CARD SCROLLS TO IT. On a card that already fills its ceiling the row
-    // pushes the card past it, and the answer row is sticky there (64-stage-960.css, bottom: var(--anspin)) - so at
-    // rest the panel's lower half sat under the answer row at 320x568 on the longest questions (measured: panel
-    // 389.6-468.6 against the answer row at 418). Scrolling the row into view is not placement: the row is where the
-    // flow put it, and this only moves the card so the player can see what they just paid for. It only ever scrolls
-    // down, never back up, so it cannot fight the player's own drag or a later re-fit.
-    try {
-      const ar = q.querySelector('.btns.ansrow');
-      const sticky = ar && getComputedStyle(ar).position === 'sticky';
-      const limit = sticky ? ar.getBoundingClientRect().top : q.getBoundingClientRect().bottom;
-      const over = hb.getBoundingClientRect().bottom - limit + 8;
-      if (over > 1) q.scrollTop = q.scrollTop + over;
-    } catch (e) {}
+    // AND THE CARD IS NOT SCROLLED TO IT. A first version scrolled the row clear of the sticky answer row, and that
+    // was worse than the overlap: on a card already at its ceiling the scroll needed 51px, so the question's first
+    // line was clipped under the header and the panel's own first line sat under the card's top fade - the row was
+    // made visible by hiding the thing it was scrolling to. Main's ruling: while the panel is open the footer stops
+    // being a footer (64-stage-960.css makes the three pinned rows static), so there is nothing to scroll away from.
     return;
   }
   if (!hb || !hb.offsetHeight) {

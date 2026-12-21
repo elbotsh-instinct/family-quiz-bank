@@ -107,6 +107,7 @@ const READ = `(()=>{
     }
     if (b > -1e9) ink = [t, b];
   }
+  const qtop = q.querySelector('.qtop');
   const qb = q.getBoundingClientRect();
   const hit = (e) => {
     if (!e) return null;
@@ -117,6 +118,8 @@ const READ = `(()=>{
     return { inside: r.bottom <= qb.bottom + 0.5 && r.top >= qb.top - 0.5, hit: !!el && (e === el || e.contains(el)) };
   };
   return {
+    qtop: rect(qtop),
+    card: [qb.top, qb.bottom],
     cardH: q.clientHeight,
     maxScroll: Math.max(0, q.scrollHeight - q.clientHeight),
     scrollTop: q.scrollTop,
@@ -136,7 +139,7 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const url = 'http://127.0.0.1:' + srv.address().port + '/' + file;
-  const bad = { ink: [], ar: [], lf: [], reach: [] };
+  const bad = { ink: [], ar: [], lf: [], reach: [], tap: [] };
   let walked = 0;
   let openCards = 0;
   let scrollingCards = 0;
@@ -166,7 +169,8 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       if (PLANT === 'ink') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .box.hintbox.flow{margin-top:-90px !important}';document.head.appendChild(s);return 1})()");
       if (PLANT === 'answerrow') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow{margin-top:-60px !important}';document.head.appendChild(s);return 1})()");
       if (PLANT === 'lifeline') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .lfp{margin-top:-160px !important}';document.head.appendChild(s);return 1})()");
-      if (PLANT === 'reach') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow,.q.q2 .lfp{pointer-events:none !important}';document.head.appendChild(s);return 1})()");
+      if (PLANT === 'reach') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .box.hintbox.flow{max-height:2000px !important}';document.head.appendChild(s);return 1})()");
+      if (PLANT === 'tap') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow,.q.q2 .lfp{pointer-events:none !important}';document.head.appendChild(s);return 1})()");
       if (PLANT) await sl(400);
       const open = await J(READ);
       walked++;
@@ -175,22 +179,30 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       if (open.maxScroll > 6) scrollingCards++;
       const tag = `${W}x${H} ${it.id}`;
       if (open.pos !== 'static') bad.ink.push(`${tag} (panel is ${open.pos}, not a row of the flow)`);
-      // AT REST the panel sits below the question: the question's glyphs must never be under it, whatever the card does
+      // AT REST: the panel sits below the question's glyphs, above the answer row, above the lifeline row. While the
+      // panel is open the card has no pinned rows at all (64-stage-960.css), so rest and the end of the scroll are the
+      // same layout seen from two positions - a rest overlap is a real overlap now, not the scroll working.
       if (ov(open.hb, open.ink)) bad.ink.push(`${tag} (at rest the panel ${show(open.hb)} is over the question ink ${show(open.ink)})`);
-      // AND AT THE END OF THE SCROLL, where the panel has to be readable: the card's answer row is sticky on a card
-      // that scrolls (64-stage-960.css, bottom: var(--anspin)), so content legitimately passes under it on the way
-      // down - what must not happen is the panel coming to rest under it. The end of the scroll is the one position
-      // where every row is where the player can see it, so it is the position all three box assertions are made at.
+      if (ov(open.hb, open.ar)) bad.ar.push(`${tag} (at rest the panel ${show(open.hb)} is over the answer row ${show(open.ar)})`);
+      if (ov(open.hb, open.lf)) bad.lf.push(`${tag} (at rest the panel ${show(open.hb)} is over the lifeline row ${show(open.lf)})`);
+      // AND AT THE END OF THE SCROLL, which is where a card that does not fit has to be read
       await J("(()=>{const q=document.querySelector('.q.q2');q.scrollTop=q.scrollHeight;return null})()");
       await sl(300);
       const at = await J(READ);
       if (ov(at.hb, at.ink)) bad.ink.push(`${tag} (at the end the panel ${show(at.hb)} is over the question ink ${show(at.ink)})`);
       if (ov(at.hb, at.ar)) bad.ar.push(`${tag} (at the end the panel ${show(at.hb)} is over the answer row ${show(at.ar)})`);
       if (ov(at.hb, at.lf)) bad.lf.push(`${tag} (at the end the panel ${show(at.hb)} is over the lifeline row ${show(at.lf)})`);
-      // (4) reachable at the end of the scroll
-      if (!at.arHit || !at.arHit.inside || !at.arHit.hit) bad.reach.push(`${tag} (answer row at the end: ${JSON.stringify(at.arHit)})`);
-      if (!at.lfHit || !at.lfHit.inside || !at.lfHit.hit) bad.reach.push(`${tag} (lifeline row at the end: ${JSON.stringify(at.lfHit)})`);
-      console.log(`CARD ${tag}: closed ${shut.cardH}px, open ${open.cardH}px (+${open.cardH - shut.cardH}), scroll ${at.maxScroll}px, at rest panel ${show(open.hb)} vs ink ${show(open.ink)} answer ${show(open.ar)}; at the end panel ${show(at.hb)} vs ink ${show(at.ink)} answer ${show(at.ar)} lifeline ${show(at.lf)}`);
+      // (4) THE WHOLE PANEL IS REACHABLE BY SCROLLING ONLY: at the end of the scroll its top is below the card's
+      // pinned header row and its bottom is above the card's bottom edge, so every line of what the player paid for
+      // can be read. This is the assertion the first flow-row version failed: it scrolled the panel clear of the
+      // answer row and pushed the panel's own top under the header.
+      const head = at.qtop ? at.qtop[1] : at.card[0];
+      if (at.hb[0] < head - 0.5) bad.reach.push(`${tag} (the panel's top ${f(at.hb[0])} is under the header row ${f(head)} at the end of the scroll)`);
+      if (at.hb[1] > at.card[1] + 0.5) bad.reach.push(`${tag} (the panel's bottom ${f(at.hb[1])} is past the card's bottom ${f(at.card[1])})`);
+      // (5) the rows the panel pushed down still take a tap, whether the card fits or scrolls
+      if (!at.arHit || !at.arHit.inside || !at.arHit.hit) bad.tap.push(`${tag} (answer row at the end: ${JSON.stringify(at.arHit)})`);
+      if (!at.lfHit || !at.lfHit.inside || !at.lfHit.hit) bad.tap.push(`${tag} (lifeline row at the end: ${JSON.stringify(at.lfHit)})`);
+      console.log(`CARD ${tag}: closed ${shut.cardH}px, open ${open.cardH}px (+${open.cardH - shut.cardH}), scroll ${at.maxScroll}px, at rest panel ${show(open.hb)} vs ink ${show(open.ink)} answer ${show(open.ar)} lifeline ${show(open.lf)}; at the end panel ${show(at.hb)} in card ${f(at.card[0])}-${f(at.card[1])} under header ${f(head)}`);
     }
     await b.close();
   }
@@ -198,7 +210,8 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
   ok('(1) the panel never covers the question\'s drawn text and is a row of the flow' + (bad.ink.length ? ': ' + bad.ink.join('; ') : ''), bad.ink.length === 0);
   ok('(2) the panel never covers the answer row' + (bad.ar.length ? ': ' + bad.ar.join('; ') : ''), bad.ar.length === 0);
   ok('(3) the panel never covers the lifeline row' + (bad.lf.length ? ': ' + bad.lf.join('; ') : ''), bad.lf.length === 0);
-  ok('(4) at the end of the scroll the answer row and the lifeline row are inside the card and take a tap' + (bad.reach.length ? ': ' + bad.reach.join('; ') : ''), bad.reach.length === 0);
+  ok('(4) at the end of the scroll the whole panel is inside the card, its top clear of the header row and its bottom clear of the card edge, by scrolling only' + (bad.reach.length ? ': ' + bad.reach.join('; ') : ''), bad.reach.length === 0);
+  ok('(5) the answer row and the lifeline row still take a tap while the panel is open' + (bad.tap.length ? ': ' + bad.tap.join('; ') : ''), bad.tap.length === 0);
   console.log(`WALKED ${walked} cards on ${SIZES.length} sizes, ${openCards} with the panel open, ${scrollingCards} of those scrolled`);
   console.log(fails ? 'HINT PANEL IN FLOW FAILED ' + fails : 'HINT PANEL IN FLOW ALL PASSED');
   process.exit(fails ? 1 : 0);

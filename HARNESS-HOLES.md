@@ -191,3 +191,16 @@ A plant that does not plant belongs here too (found 2026-12-21, t583): the "reac
 card expecting the answer row to become unreachable, but `overflow: hidden` still allows a programmatic `scrollTop`, so
 the plant stayed green and proved nothing. A plant is only evidence once it has been seen to turn its own assertion
 red; run it and read the verdict, do not reason about what it should have done.
+
+## H12. A plant that cannot fail is a check that cannot fail, one level up (found 2026-12-21, t583's first "reach" plant)
+
+t583's fourth assertion is that the rows the panel pushed down can still be tapped. The plant for it set `overflow: hidden`
+on the card, expecting the answer row to become unreachable. It stayed green: `overflow: hidden` stops the player's
+scroll gesture, not `scrollTop` set from script, so the plant scrolled the card anyway and the assertion passed on a
+card that was, in the plant's own terms, broken. Had it gone unnoticed the assertion would have been reported as proved
+when nothing had proved it.
+
+The rule: a plant is evidence only once it has been run and seen to turn its own assertion red, with the verdict line
+to show it. Reasoning about what a plant should do is not a run. The replacement plant - `pointer-events: none` on the
+two rows - fails the assertion directly, because it removes the very thing the assertion is about, and the rule for
+choosing a plant follows from that: make the plant remove the property, not the surrounding condition.
