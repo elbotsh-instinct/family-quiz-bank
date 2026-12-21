@@ -39,9 +39,22 @@ const PANEL = `(()=>{
   const pr=p.getBoundingClientRect();
   const chips=[...p.querySelectorAll('.hintx s')].map(s=>{const r=s.getBoundingClientRect();return {t:s.textContent.trim().slice(0,12),top:+r.top.toFixed(1),bot:+r.bottom.toFixed(1)}});
   const card=document.querySelector('.q.q2')||document.querySelector('.q');
-  const foot=[...document.querySelectorAll('.q .btns.ansrow, .q .lfp, .q .btns.act')].map(e=>{const r=e.getBoundingClientRect();return {c:String(e.className).slice(0,16),top:+r.top.toFixed(1)}});
+  const foot=[...document.querySelectorAll('.q .btns.ansrow, .q .lfp, .q .btns.act')].map(e=>{const r=e.getBoundingClientRect();return {c:String(e.className).slice(0,16),top:+r.top.toFixed(1),pos:getComputedStyle(e).position,bot:+r.bottom.toFixed(1)}});
   return JSON.stringify({box:+pr.height.toFixed(1),client:p.clientHeight,scroll:p.scrollHeight,bottom:+pr.bottom.toFixed(1),
     innerScroll:p.scrollHeight>p.clientHeight+1,chips:chips,foot:foot,cardH:+card.getBoundingClientRect().height.toFixed(1)});
+})()`;
+// 10.0 (1043): THE ACTION ROW MUST BE UNDER THE THUMB, NOT BELOW THE FOLD. A tap at the centre of its own first
+// button, at rest, with the panel open - the auditor measured 5 of 40 cards at 320 where that tap landed on nothing.
+const HIT = `(()=>{
+  const a=document.querySelector('.q .btns.act'); if(!a) return JSON.stringify({none:true});
+  const ar=a.getBoundingClientRect();
+  const b=a.querySelector('button'); if(!b) return JSON.stringify({none:'nobutton',pos:getComputedStyle(a).position,top:+ar.top.toFixed(1)});
+  const br=b.getBoundingClientRect();
+  const x=br.left+br.width/2, y=br.top+br.height/2;
+  const el=document.elementFromPoint(x,y);
+  return JSON.stringify({pos:getComputedStyle(a).position,top:+ar.top.toFixed(1),bot:+ar.bottom.toFixed(1),
+    btnTop:+br.top.toFixed(1),btnBot:+br.bottom.toFixed(1),vh:innerHeight,
+    hit: el ? (a.contains(el) ? 'in-act' : String(el.className||el.tagName).slice(0,24)) : null});
 })()`;
 const PAGE = path.resolve(process.argv[2] || 'index.html');
 const dir = path.dirname(PAGE);
@@ -70,11 +83,19 @@ const srv = http.createServer((q, s) => {
       "S.cur.hint=true;render();return 0})()",
   );
   await sl(600);
+  if (PLANT === 'nopin') {
+    await J("(()=>{const st=document.createElement('style');st.textContent=\"html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.act{position:static !important;bottom:auto !important}\";document.head.appendChild(st);return 1})()");
+    await sl(300);
+  }
   if (PLANT === 'cap3lh') {
     await J("(()=>{const st=document.createElement('style');st.textContent=\"html.fq-lay[data-view='q'] .q.q2 .box.hintbox{max-height:3lh !important;overflow-y:auto !important;box-sizing:content-box !important}\";document.head.appendChild(st);return 1})()");
     await sl(300);
   }
   const before = JSON.parse(await J(PANEL));
+  // AT REST, before the clearance probe below scrolls the card to its end: a hit test after a scroll proves nothing
+  // about the state the host is looking at when the panel opens.
+  const hit = JSON.parse(await J(HIT));
+  ok('a tap on the action row at rest lands on it (' + JSON.stringify(hit) + ')', hit.hit === 'in-act');
   ok('the panel draws (' + JSON.stringify({box: before.box, client: before.client, scroll: before.scroll}) + ')', !!before && before.box > 0);
   ok('the panel does not scroll inside itself (client ' + before.client + ', scroll ' + before.scroll + ')', before.innerScroll === false);
   const hidden = before.chips.filter((c) => c.bot > before.bottom + 0.5).map((c) => c.t + '@' + c.bot);
@@ -91,11 +112,28 @@ const srv = http.createServer((q, s) => {
     const ansTop=ans.length?Math.min(...ans):Infinity;
     const above=blocks.filter(b=>b.top<ansTop&&b.bot>b.top);
     const last=above.length?Math.max(...above.map(b=>b.bot)):null;
-    return JSON.stringify({ansTop:+ansTop.toFixed(1),last:last===null?null:+last.toFixed(1),clear:last===null?null:+(ansTop-last).toFixed(1),scrolls:card.scrollHeight-card.clientHeight})})()`);
+    const pb=document.querySelector('.q .box.hintbox');
+    const at=document.querySelector('.q .btns.act');
+    return JSON.stringify({ansTop:+ansTop.toFixed(1),last:last===null?null:+last.toFixed(1),clear:last===null?null:+(ansTop-last).toFixed(1),scrolls:card.scrollHeight-card.clientHeight,
+      panelBot:pb?+pb.getBoundingClientRect().bottom.toFixed(1):null,actTop:at?+at.getBoundingClientRect().top.toFixed(1):null})})()`);
   const cl = JSON.parse(clear);
   ok('the card still clears the answer row at its scroll end (' + JSON.stringify(cl) + ')', cl.clear === null || cl.clear >= 12);
-  const foot = before.foot.map((f) => f.c + '@' + f.top).join(' ');
-  ok('the footer rows are static while the panel is open (' + foot + ')', before.foot.length >= 2);
+  // 10.0 (1043): the pinned bar must never permanently hide the panel's own bottom. The middle scrolls, so the panel
+  // must come clear of the bar at the card's scroll end - that is the property the pin could break and the reason the
+  // answer row is allowed to be one scroll away.
+  ok(
+    'the panel scrolls clear of the pinned bar (' + JSON.stringify({panelBot: cl.panelBot, actTop: cl.actTop}) + ')',
+    cl.panelBot !== null && cl.actTop !== null && cl.panelBot <= cl.actTop,
+  );
+  const foot = before.foot.map((f) => f.c + '@' + f.top + '/' + f.pos).join(' ');
+  // 10.0 (1043): THE ACTION ROW IS PINNED WHILE THE PANEL IS OPEN, AND THE OTHER TWO ARE IN FLOW. Before this, all
+  // three were static and the bar could sit below the card's viewport at rest, which is a control the host has to
+  // hunt for. The assertion is on the hit test as well as on the position, because a class name is not a thumb.
+  const act = before.foot.find((f) => /act/.test(f.c));
+  const ans = before.foot.find((f) => /ansrow/.test(f.c));
+  const lfp = before.foot.find((f) => /lfp/.test(f.c));
+  ok('the action row is pinned while the panel is open (' + JSON.stringify(act) + ')', !!act && act.pos === 'sticky');
+  ok('the answer and lifeline rows are in flow while the panel is open (' + JSON.stringify([ans, lfp]) + ')', !!ans && !!lfp && ans.pos === 'static' && lfp.pos === 'static');
   console.log((PLANT ? 'PLANT ' + PLANT + ': ' : '') + (fails ? 'HINT PANEL FAILED ' + fails : 'HINT PANEL ALL PASSED'));
   srv.close();
   process.exit(fails ? 1 : 0);

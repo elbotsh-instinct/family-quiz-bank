@@ -144,11 +144,28 @@ html.fq-lay[data-view='q'] .q.q2.cardscroll > .btns.ansrow {
    The :has() selector is the same one 51-pictures.css already uses, and it keys on the panel being in the flow, so a
    card without a hint keeps every pin exactly as it was. */
 html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.ansrow,
-html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .lfp,
-html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.act {
+html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .lfp {
   position: static;
   bottom: auto;
   box-shadow: none;
+}
+/* 10.0 (1043): THE ACTION ROW KEEPS ITS PIN, AND ONLY IT. 1029 unpinned all three rows while the hint panel is open,
+   which is right for the two rows that sit above the bar and wrong for the bar itself: with the panel showing its whole
+   content more cards scroll, and the auditor measured 5 of 40 at 320 where a tap on the action row at rest landed on
+   nothing because the row was below the fold. صح and غلط are the one control the game cannot ask a host to hunt for,
+   and the bar is the row at the very bottom with nothing under it, so the 1029 collision cannot come back: the panel
+   and the bar never compete for the same pixels because the panel is above the bar in the flow and the card's scroll
+   carries it clear. The answer row and the lifeline row stay in flow, which is the trade 1029 made and this keeps:
+   revealing the answer is a deliberate act, one short scroll above a row that is always there.
+   THE SHADOW IS THE AIR GAP, not a band: the bar carries 6 px of margin above it, and content scrolling under the bar
+   would otherwise show through that strip as a sliver of a line. 8 px of --bg, the same colour the other pins fill
+   with, so a line passing under the bar reads as passing under it. */
+html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.act {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  background: var(--bg);
+  box-shadow: 0 -8px 0 var(--bg);
 }
 /* the three footer rows are sticky, so they keep their own place in the flow: scrolled to the end, the last
    choice ends above them with no reserved band needed. A padding reserve here was tried and it lifted the whole
