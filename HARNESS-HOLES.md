@@ -303,3 +303,19 @@ time, and then to stop reading the summary at all. The summary now repeats every
 own heading, and the awk that selects it was run against a synthetic gate.out with a failed group between two passing
 ones before it was committed — the same rule as a plant: read what the report prints when the thing it reports on is
 broken, before believing what it printed when it was not.
+
+## H20. A planted card was reported as a player-facing defect (found 2026-12-22, by the playtester, after the fix shipped)
+
+1044's commit message calls the tall hint a defect a host meets: "a host who taps «تلميح» on that card lands reading the
+end of the hint". That card was the TEST's, not the bank's. The row's real hint is 16 characters; the 678 px panel came
+from a hint injected at the length the old capped panel needed to overflow. Measured on the real bank by the playtester:
+the longest hint is 108 characters, which renders about four lines, and the largest panel any real row produces at
+either size is 130 px against card windows of 375 to 443. No real row reaches a panel taller than its card.
+
+The fix stays - it is correct, it leaves a panel that fits on the untouched smallest-scroll path, and it becomes reachable
+the moment the host types his own questions with longer hints - but it is ROBUSTNESS FOR LONGER HINTS, not a defect
+players meet, and it has to be described that way from now on.
+
+The rule, and it is the same one as H19 from the other end: a measurement carries the population it was taken from. Every
+number in a commit message should say whether the card was dealt from the bank or built by the test, because a reader six
+hours later cannot tell, and a fix described as player-facing when it is not is how a queue fills with work nobody needed.
