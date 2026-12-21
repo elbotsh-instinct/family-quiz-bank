@@ -204,3 +204,17 @@ The rule: a plant is evidence only once it has been run and seen to turn its own
 to show it. Reasoning about what a plant should do is not a run. The replacement plant - `pointer-events: none` on the
 two rows - fails the assertion directly, because it removes the very thing the assertion is about, and the rule for
 choosing a plant follows from that: make the plant remove the property, not the surrounding condition.
+
+## H13. A same-length edit can be invisible to git, so the tree looks clean and the commit drops the change (found 2026-12-21, twice in one night)
+
+`const APP_BUILD=1028;` and `const APP_BUILD=1031;` are the same number of bytes. When the file's size and its
+index-recorded mtime are unchanged, git trusts its stat cache and never reads the content: `git status` says the tree is
+clean, `git add -A` stages nothing for that path, and the commit goes out with the old blob. Measured here: the worktree
+blob was 900cf82 and HEAD's was 8f0d286 - different contents - while git reported a clean tree, and a `touch` followed
+by `git add` staged it at once. Two commits (1029, 1030) shipped a page at 1030 over a source at 1028 because of it, and
+the gate caught what the working tree had been telling me was fine.
+
+The rule: a build bump is verified out of the commit, not out of the working tree - `git show HEAD:src/js/17-app-update.js`
+and `git show HEAD:index.html` - and the four numbers (source, page, sw.js, version.json) are read from there before the
+push. `python3 driftcheck.py && python3 pageguard.py` reads the same thing and takes two seconds; it now runs before
+every push, and it is what would have caught this one before the gate did.
