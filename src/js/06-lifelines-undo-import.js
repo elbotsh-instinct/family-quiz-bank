@@ -312,6 +312,14 @@ function exp() {
   a.download = 'quiz-questions.json';
   a.click();
 }
+// A bank the app can actually play: at least one row carrying question text. `normBank` indexes its input positionally
+// as b[team][cat][row], so a file whose rows are in another shape - the online bank.json's {name,easy,medium,hard}
+// rows are the ones a host is most likely to hand it, wrapped in the {names,pl,bank} envelope this importer asks for -
+// normalises to a full grid of empty rows without complaint. Measured on the served page before this check: the card
+// it dealt had no question on it, nothing was said, and a reload did not bring the questions back, because the
+// imported bank is what gets saved. The refusal therefore has to land before anything is written, not after.
+const impHasText = (b) =>
+  !!b && b.some((team) => (team || []).some((col) => (col || []).some((q) => String((q && q.q) || '').trim())));
 function imp(f) {
   if (!f) return;
   const r = new FileReader();
@@ -319,14 +327,17 @@ function imp(f) {
     try {
       const j = JSON.parse(r.result);
       if (!j || !j.bank || !Array.isArray(j.bank) || j.bank.length !== 2) throw 0;
+      const nb = normBank(j.bank);
+      if (!impHasText(nb)) throw 0;
       S.names = [0, 1].map((i) => String((j.names || [])[i] || S.names[i]));
       S.pl = [0, 1].map((t) => {
         const a = ((j.pl || [])[t] || []).slice(0, 12).map(String);
         return a.length ? a : S.pl[t];
       });
-      S.bank = normBank(j.bank);
+      S.bank = nb;
       save();
       render();
+      toast(STR('life.toast.imported'));
     } catch (e) {
       toast(STR('life.toast.not_questions'));
     }

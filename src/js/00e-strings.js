@@ -731,6 +731,7 @@
     'life.button.back': 'رجوع',
     'life.confirm.wipe': 'تمسح كل حاجة (الأسماء والأسئلة والنقط)؟',
     'life.toast.not_questions': 'ده مش ملف أسئلة',
+    'life.toast.imported': 'الأسئلة اتحملت',
     'life.skip_mark': '؟',
     'life.point_word': 'نقطة',
 
