@@ -235,3 +235,17 @@ on the same tree produced the red that meant something: "HINT PANEL IN FLOW FAIL
 The rule: a red is evidence only when it names the assertion it failed. A crash, a timeout or a missing verdict is an
 unanswered question and has to be re-run before it is counted as either colour - which is what the gate already does for
 groups, and what a person reading one line at the end of a run will not do unless the line tells them to.
+
+## H15. A test given a relative page path navigates to nothing and dies with "X is not defined" (found 2026-12-21, by the lane's own hands)
+
+Preparing the 1035 commit, `node t552.js ../dist/index.html` from tests/ died every time with
+`ReferenceError: openHome is not defined`. Two runs, deterministic, on a page that `t585` played happily in the same
+minute and that a probe found fully booted (`typeof openHome === 'function'`, readyState complete). The cause is in
+`launch()`: it does `file.startsWith('http') ? file : 'file://' + file`, so a relative path becomes
+`file://../dist/index.html`, which is not a URL the browser can open - the tab stays on about:blank and every name is
+undefined. `check.sh` never hits it because `run()` passes `$R/dist/index.html`, an absolute path.
+
+The rule: pass tests an absolute page path by hand, the way `run()` does, and read a "X is not defined" as a suspect
+instrument before calling it a broken build - the page's own bytes and a `typeof` probe answer it in one run. Control
+that proved it: the same test on the same bytes in another directory (absolute path) passed twice, and on the
+committed HEAD page it passed twice as well.

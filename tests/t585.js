@@ -12,10 +12,18 @@
 //       toggle, which is a third state and reads as one.)
 //   (3) THE ROW DOES NOT MOVE: the hint tile keeps its slot, so its drawn box on a hintless row and on a hinted one is
 //       the same width and the same height. Only the word changes.
+//   (4) A ROW WITH NO OPTIONS: the choices tile is disabled and its corner says «مش متاح», never «اتستخدم». No row in
+//       v612 reaches this state - all 325 rows with an empty `ch` sit in «من أنا», where the tile is not drawn - so the
+//       row is made by emptying `ch` on a row in another category, the way (2) writes a hint into one. The state is
+//       reachable in the code (a typed row with no options draws the tile) and that is what this holds.
+//   (5) A SPENT CHOICES LIFELINE on a row that does have options still says «اتستخدم» - the honest case again.
+//   (6) THE CHOICES TILE DOES NOT MOVE between those two states: same width, same height, same x.
 //
 //   node t585.js <index.html>
 //   FQ_T585_PLANT=twostates  puts the two-state expression back (no 'na'), which is the tree the defect was on
-//                            -> (1) must fail
+//                            -> (1) and (4) must fail
+//   FQ_T585_PLANT=choicesoff puts back the choices tile's own two-state expression, which is the tree (4) exists for
+//                            -> (4) must fail, (1), (2), (3), (5) and (6) stay green
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -36,6 +44,17 @@ if (PLANT === 'twostates') {
   fs.writeFileSync(path.join(dir, file), src.split(from).join(''));
   console.log('PLANT twostates: the corner can only say «اتستخدم» again');
 }
+if (PLANT === 'choicesoff') {
+  // The choices tile's own state expression, put back to the two states it had before 1035. This is the plant that
+  // proves (4) is measuring the choices tile and not the hint tile: the shared corner renderer is untouched.
+  const src = fs.readFileSync(PAGE, 'utf8');
+  const from = "c.halved ? 'act' : l.ch < 1 ? 'off' : !hasChoices() ? 'na' : 'on'";
+  const to = "c.halved ? 'act' : l.ch < 1 || !hasChoices() ? 'off' : 'on'";
+  if (src.indexOf(from) < 0) { console.log('FAIL t585: the plant could not find the choices three-state expression, so it planted nothing'); process.exit(1); }
+  file = 't585-plant-choices.html';
+  fs.writeFileSync(path.join(dir, file), src.split(from).join(to));
+  console.log('PLANT choicesoff: the choices tile can only say «اتستخدم» again');
+}
 const srv = http.createServer((q, s) => {
   const w = path.basename(decodeURIComponent(q.url.split('?')[0])) || file;
   const p = path.join(dir, w);
@@ -45,6 +64,16 @@ const srv = http.createServer((q, s) => {
 let fails = 0;
 const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++; };
 const TILE = `(()=>{const t=[...document.querySelectorAll('.lfp .lfk')].find(b=>/تلميح/.test(b.textContent));if(!t)return 'null';const r=t.getBoundingClientRect();const em=t.querySelector('em');return JSON.stringify({dis:t.disabled,cls:t.className,em:em?em.textContent.trim():null,w:+r.width.toFixed(1),h:+r.height.toFixed(1),x:+r.x.toFixed(1)})})()`;
+// The same reading for the choices tile. Its name is «اختيارات» and its subtitle «النقط تنزل للنص», so the tile is
+// found by the name and never by the subtitle.
+const CTILE = `(()=>{const t=[...document.querySelectorAll('.lfp .lfk')].find(b=>{const nm=b.querySelector('b');return nm&&/اختيارات/.test(nm.textContent)});if(!t)return 'null';const r=t.getBoundingClientRect();const em=t.querySelector('em');return JSON.stringify({dis:t.disabled,cls:t.className,em:em?em.textContent.trim():null,w:+r.width.toFixed(1),h:+r.height.toFixed(1),x:+r.x.toFixed(1)})})()`;
+// The first row in a category that is not «من أنا» with real options and no alternate, so curItem() and the tile are
+// both looking at the row this script edits. `post` runs AFTER pick(), because pick() rebuilds the turn's lifeline
+// state (05-turn-flow.js resets S.lf to {ch:2, chg:1, hint:1}) and anything set before it is thrown away - the first
+// version of this script set the counter before pick() and measured a full tile twice. The bank row pick() returns is
+// the same object the card reads, so emptying its options here is what the next render sees (H8: the embedded bank is
+// not the served one, but it is what this page plays).
+const ROW = (post) => `(()=>{for(let cat=0;cat<S.bank[0].length;cat++){if(cat===WHO)continue;for(let d=0;d<7;d++){const row=S.bank[0][cat]&&S.bank[0][cat][d];if(row&&!row.ty&&!row.alt&&row.ch&&row.ch.length>=2){S.turn=0;S.used[0][cat][d]=false;pick(cat,d);${post};return JSON.stringify({cat:cat,d:d})}}}return 'null'})()`;
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const b = await launch(320, 568, 'http://127.0.0.1:' + srv.address().port + '/' + file, false);
@@ -66,8 +95,19 @@ const TILE = `(()=>{const t=[...document.querySelectorAll('.lfp .lfk')].find(b=>
   ok('(2) a hint that was actually spent still says it was used - corner «' + (spent && spent.em) + '»', !!spent && spent.em === 'اتستخدم');
   // (3) the slot does not move
   ok('(3) the tile keeps its slot: ' + (a && a.w + 'x' + a.h + ' at x=' + a.x) + ' on a hintless row against ' + (spent && spent.w + 'x' + spent.h + ' at x=' + spent.x) + ' on a hinted one', !!a && !!spent && Math.abs(a.w - spent.w) < 0.6 && Math.abs(a.h - spent.h) < 0.6 && Math.abs(a.x - spent.x) < 0.6);
+  // (5) and (4) in this order: (4) empties a row's options, and the bank row is the object pick() returns, so the
+  // row it empties must be measured before it is emptied.
+  const sold = await J(ROW('S.lf[S.cur.team].ch=0;render()'));
+  await sl(2200);
+  const cspent = JSON.parse(await J(CTILE));
+  ok('(5) a choices lifeline that was actually spent still says it was used - corner «' + (cspent && cspent.em) + '», row ' + sold, !!cspent && cspent.em === 'اتستخدم');
+  const noopt = await J(ROW('S.bank[0][cat][d].ch=[];S.lf[S.cur.team].ch=2;render()'));
+  await sl(2200);
+  const cna = JSON.parse(await J(CTILE));
+  ok('(4) a row with no options says the choices lifeline is not available, not that it was used - corner «' + (cna && cna.em) + '», disabled ' + (cna && cna.dis) + ', row ' + noopt + (PLANT ? ' (plant ' + PLANT + ')' : ''), !!cna && cna.dis === true && cna.em === 'مش متاح');
+  ok('(6) the choices tile keeps its slot: ' + (cna && cna.w + 'x' + cna.h + ' at x=' + cna.x) + ' on a row with no options against ' + (cspent && cspent.w + 'x' + cspent.h + ' at x=' + cspent.x) + ' on one it can sell', !!cna && !!cspent && Math.abs(cna.w - cspent.w) < 0.6 && Math.abs(cna.h - cspent.h) < 0.6 && Math.abs(cna.x - cspent.x) < 0.6);
   await b.close();
   srv.close();
-  console.log(fails ? 'HINT TILE LABEL FAILED ' + fails : 'HINT TILE LABEL ALL PASSED');
+  console.log(fails ? 'LIFELINE TILE LABELS FAILED ' + fails : 'LIFELINE TILE LABELS ALL PASSED');
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('FAIL t585 crashed: ' + ((e && e.message) || e)); try { srv.close(); } catch (e2) {} process.exit(1); });

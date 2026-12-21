@@ -5,12 +5,17 @@
 // let a player spend half the points to reveal nothing. The auditor checked v564 and v592 and found no such row, so
 // this was latent rather than live - the kind that bites the first time new content lands with an empty list.
 //
-// The rule now, and it is the hint tile's rule applied to options: the tile reads off when the question has nothing to
-// reveal, and the charge cannot happen even if the tap path is reached anyway.
+// The rule now, and it is the hint tile's rule applied to options: the tile says «مش متاح» and is disabled when the
+// question has nothing to reveal, and the charge cannot happen even if the tap path is reached anyway.
 //
-// What it proves: on a normal question the tile reads on and is enabled; with the options emptied it reads off and is
-// disabled; calling useCh() directly charges nothing and does not mark the card halved; putting the options back makes
-// the tile live again, so the gate follows the question and not some one-way state.
+// What it proves: on a normal question the tile reads on and is enabled; with the options emptied it says «مش متاح» and
+// is disabled; calling useCh() directly charges nothing and does not mark the card halved; putting the options back
+// makes the tile live again, so the gate follows the question and not some one-way state.
+//
+// 10.0 (1035): the assertion asks for what the player sees - disabled, and the corner reading «مش متاح» - and not for
+// the class 'off'. 1035 gave "this row has nothing to sell" its own state ('na'), and a test that pins a class name
+// goes stale every time the internals improve; this one did, during 1035's own preparation, and was caught before
+// the push rather than by the gate after it.
 // What it cannot prove: a real player's tap (this calls useCh() directly), or a row the bank itself ships with an empty
 // list - there are none in v607.
 //
@@ -22,7 +27,7 @@ const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const PLANT=process.env.FQ_PLANT||'';
 let fails=0;
 const ok=(n,c,extra)=>{console.log((c?'PASS ':'FAIL ')+n+(extra?' :: '+extra:''));if(!c)fails++};
-const TILE="(()=>{const t=document.querySelector('.lfp .lfk');return JSON.stringify({cls:t?t.className:null,dis:t?t.disabled:null})})()";
+const TILE="(()=>{const t=document.querySelector('.lfp .lfk');const em=t?t.querySelector('em'):null;return JSON.stringify({cls:t?t.className:null,dis:t?t.disabled:null,em:em?em.textContent.trim():null})})()";
 (async()=>{
   const b=await launch(390,844,require('path').resolve(process.argv[2]||'index.html'),false);const J=b.ev;await sl(1800);
   await J("window.__skipCount=1;S.names=['فريق النجوم','فريق الصقور'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();0");
@@ -40,7 +45,7 @@ const TILE="(()=>{const t=document.querySelector('.lfp .lfk');return JSON.string
     await sl(100);
   }
   const off=JSON.parse(await J(TILE));
-  ok('a question with no options reads off ('+JSON.stringify(off)+')',!!off.cls&&/\boff\b/.test(off.cls)&&off.dis===true);
+  ok('a question with no options says the choices lifeline is not available ('+JSON.stringify(off)+')',off.dis===true&&off.em==='مش متاح');
   const before=JSON.parse(await J("JSON.stringify({ch:S.lf[S.cur.team].ch,halved:!!S.cur.halved})"));
   await J("useCh();0");
   await sl(200);

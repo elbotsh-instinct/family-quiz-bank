@@ -180,7 +180,11 @@ function qView() {
             STR('lf.choice'),
             STR('board.lf.choices_sub'),
             l.ch,
-            c.halved ? 'act' : l.ch < 1 || !hasChoices() ? 'off' : 'on',
+            // 10.0 (1035): the three states the hint tile got in 1034, in the same order and for the same reason. 'off'
+            // is a lifeline this team spent and is honest about it; 'na' is a row with nothing to sell, which used to
+            // claim «اتستخدم» on a player who had never had it. Spent is checked before unsellable on purpose: when
+            // both are true the corner describes what happened to the team, not what the row could offer.
+            c.halved ? 'act' : l.ch < 1 ? 'off' : !hasChoices() ? 'na' : 'on',
           )) +
       (who || !!q.ty
         ? ''
