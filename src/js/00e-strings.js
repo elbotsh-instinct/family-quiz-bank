@@ -660,6 +660,9 @@
     'board.challenge_team': 'تحدي {team}',
     'board.no_challenge': 'من غير تحدي',
     'board.right_points': 'صح +{n}',
+    // 10.0 (1033): the safety net for a correct answer worth nothing. It should be unreachable - cardValue floors at 1 -
+    // but the handler must never leave a card unadvanceable, and a silent nothing was exactly what a zero award did.
+    'board.zero_points_note': 'الإجابة صح، والسؤال ده مالوش نقاط',
     'board.next_clue': ' (معلومة تالية)',
     'board.best_player': 'أفضل لاعب',
     'board.fastest_answer': 'أسرع إجابة',

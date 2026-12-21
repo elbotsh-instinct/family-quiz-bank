@@ -8,11 +8,25 @@ const rem = (t) => {
   return n;
 };
 const done = (t) => TOT() - rem(t);
+// ONE EXPRESSION FOR WHAT A RIGHT ANSWER IS WORTH, and both the price shown and the points paid come through it.
+// 10.0 (1033): THE SECOND SOURCE OF TRUTH. The hint's -5 used to be taken off AFTER the choices halved the card, so a
+// 10-point card with both lifelines read «صح +0» - and the preview the player was shown before buying the choices said
+// 2, because that expression in askLf (06-lifelines-undo-edit.js) subtracted the 5 first and floored at 1. Two
+// expressions for one price, disagreeing by the whole value of the card, is the same fault as four build numbers that
+// do not agree. There is now one: the 5 comes off the base, then the halving, and neither step can take a right answer
+// below 1. Order cannot matter because neither flag is applied by this function, only read.
+const cardValue = (c, o) => {
+  const hint = o && o.hint !== undefined ? o.hint : !!c.hint;
+  const halved = o && o.halved !== undefined ? o.halved : !!c.halved;
+  let v = BASE[c.d];
+  if (hint) v = Math.max(1, v - 5);
+  if (halved) v = Math.max(1, Math.floor(v / 2));
+  return v;
+};
 const pts = () => {
   const c = S.cur;
   if (c.cat === WHO) return WP[c.d][c.stage];
-  let v = c.halved ? Math.floor(BASE[c.d] / 2) : BASE[c.d];
-  return c.hint ? Math.max(0, v - 5) : v;
+  return cardValue(c, {});
 };
 const player = (t) => pn(t, done(t) % Math.max(1, S.pl[t].length));
 let SPL = 0;
@@ -23,8 +37,20 @@ function scoreAdd(t, n, why) {
   t = +t;
   n = Math.round(+n);
   if ((t !== 0 && t !== 1) || !isFinite(n) || n === 0) {
+    // 10.0 (1033): THE MESSAGE NAMES THE VALUE AND THE FLAGS. A zero award is refused on purpose - it is the guard that
+    // turned a pricing mistake into a visible contradiction instead of a silent nothing on the board - and the floor of
+    // 1 in cardValue makes a card value of 0 unreachable, so this should never fire again. When it did, the line said
+    // only "refused {t, n}" and the reader had to infer the card, so it now carries the difficulty, the flags and the
+    // base the value came from.
     try {
-      diag('05-turn-flow.js: scoreAdd refused', { t: t, n: n });
+      const c = typeof S !== 'undefined' && S ? S.cur : null;
+      diag('05-turn-flow.js: scoreAdd refused', {
+        t: t,
+        n: n,
+        card: c ? { d: c.d, cat: c.cat, hint: !!c.hint, halved: !!c.halved } : null,
+        base: c && typeof BASE !== 'undefined' && BASE[c.d] !== undefined ? BASE[c.d] : null,
+        why: String(why || ''),
+      });
     } catch (e) {}
     return false;
   }
@@ -249,7 +275,18 @@ function award() {
   if (countLocked() || !inQ() || S.cur.chal) return;
   const t = S.cur.team,
     p = pts();
-  if (!scoreAdd(t, p, 'question')) return;
+  // 10.0 (1033): A PRESS ON THIS BUTTON ALWAYS MOVES THE CARD ON. scoreAdd refuses n === 0 on purpose - it is the guard
+  // that made a pricing mistake visible instead of silent - but this line used to `return` on that refusal, and the
+  // player was left on a card whose answer was already revealed: no score, no advance, no message, and «غلط» was the
+  // only way off it (measured on 1032 at 320x568, three presses, +2.0/+2.5/+3.5 s). A correct answer worth nothing is
+  // still a correct answer, so it books the question and says what it paid. A value that is not a number at all is the
+  // one case that still refuses, and it refuses out loud.
+  if (!isFinite(p) || p < 0) {
+    try { toast(STR('board.zero_points_note')); } catch (e) {}
+    return;
+  }
+  if (p === 0) { try { toast(STR('board.zero_points_note')); } catch (e) {} }
+  scoreAdd(t, p, 'question');
   // the points badge disappears when the next screen renders, so its rectangle is taken now (see 07)
   __flyRect = flyFromQ();
   finish(true, p);

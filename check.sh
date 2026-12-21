@@ -366,6 +366,12 @@ if want t570; then o=$(run t570 300); echo "$o" | grep -q "CUE AND REACH ALL PAS
 # plants that nothing ran, so the panel work of 1028-1031 was unguarded the moment nobody remembered to run it by hand.
 # 16 cards at 320x568, 360x640, 390x844 and 412x915 with the panel open, about 100 s; FQ_T583_COUNT and FQ_T583_SIZES
 # trim it, and FQ_T583_PLANT=ink|answerrow|lifeline|reach|tap turns one assertion red on purpose.
+# t584 what a right answer is worth: one expression (cardValue in 05-turn-flow.js) decides the value, the answer
+# button, both lifeline previews and the award. It exists because a 10-point card with both lifelines read «صح +0» and
+# scoreAdd silently refused the award while the dialog had promised 2 - two expressions for one price. About 15 s.
+# FQ_T584_PLANT=oldpts puts the old value back (1)(2)(3)(5) red; FQ_T584_PLANT=oldpair restores both old expressions
+# and turns all five red, including (4) with the historical "preview 2 vs value 0".
+if want t584; then o=$(run t584 120); echo "$o" | grep -q "LIFELINE PRICE ALL PASSED" && ok "t584 lifeline pricing: the value table across all seven difficulties and four purchase states, order independence, the answer button carrying the value, each dialog preview equalling the value after its purchase, and the award paying it - one expression, and a zero can no longer be paid silently" || { bad "t584 lifeline price"; showfail "$o"; }; fi
 if want t583; then o=$(run t583 240); echo "$o" | grep -q "HINT PANEL IN FLOW ALL PASSED" && ok "t583 the hint panel is a row of the card and covers nothing: never across the question's ink, the answer row or the lifeline row, at rest and at the end of the scroll; the whole panel reachable by scrolling only; both rows still take a tap - five assertions, each proved red on its own by a plant" || { bad "t583 hint panel in flow"; showfail "$o"; }; fi
 if want t569; then o=$(run t569 90); echo "$o" | grep -q "LAYERS ALL PASSED" && ok "t569 layers and wording: «الفايز» is the one spelling in every string, a dialog is above a toast, the action bar is above the confetti (all four fail on the 66fbe46 tree)" || { bad "t569 layers"; echo "$o" | tail -10; }; fi
 if want t549; then o=$(run t549); echo "$o" | grep -q "PICTURE REPEAT ALL PASSED" && ok "t549 picture repeats: 300 boards each for flags, landmarks and all three picture topics from the embedded bank, no picture twice on a board (main or alternate), boards still filled" || { bad "t549 picture repeats"; echo "$o"|grep -E "RESULT|FAIL"|head -10; }; fi

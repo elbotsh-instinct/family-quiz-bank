@@ -57,7 +57,10 @@ function askLf(k) {
     // the flat 5 came off an already-halved base. Pricing the choices on the base the hint has already
     // reduced keeps the order from eating the gain (10 with a hint is 2, not 0), and the floor of 1 means
     // buying both can never leave a right answer worth nothing.
-    a = Math.max(1, Math.floor((BASE[c.d] - (c.hint ? 5 : 0)) / 2));
+    // 10.0 (1033): THE PREVIEW IS THE SAME EXPRESSION AS THE PAYOUT. cardValue lives in 05-turn-flow.js and pts() reads
+    // it, so what this dialog promises and what the card is worth after the purchase cannot drift apart again - on a
+    // 10-point card with a hint the old pair said 2 here and paid 0 there.
+    a = cardValue(c, { halved: true });
     ttl = STR('life.use_choices_title');
     msg = STR('life.use_choices_msg');
   } else {
@@ -66,7 +69,7 @@ function askLf(k) {
       toast(NOHINT_MSG);
       return;
     }
-    a = Math.max(0, b - 5);
+    a = cardValue(c, { hint: true });
     ttl = STR('life.use_hint_title');
     msg = STR('life.use_hint_msg');
   }
