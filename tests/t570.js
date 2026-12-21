@@ -32,6 +32,8 @@
 //   node t570.js <index.html> [bank.json]
 //   FQ_T570_SIZES=320x568 node t570.js <index.html>        (a subset, for a quick look)
 //   FQ_T570_COUNT=24 node t570.js <index.html>             (how many of the longest questions to walk)
+//   FQ_T570_PLANT=noreserve  takes the reserve back off the card, which is what every scrolling card looked like
+//                             before 9.97 (1.2-1.9 px of air); the design-minimum assertion must fail, with a verdict
 //   FQ_T570_PLANT=nocue       takes the .qmore class off a card that scrolls, the way the page behaved before the cue
 //                             existed; the cue assertion must fail, with a verdict
 //   FQ_T570_PLANT=overlap     pulls the answer row 70 px up over the card's content; the reach assertion must fail,
@@ -50,6 +52,8 @@ const SIZES = (process.env.FQ_T570_SIZES || '320x568,360x640,390x844,412x915,820
   .map((s) => s.trim().split('x').map(Number));
 const COUNT = +(process.env.FQ_T570_COUNT || 12);
 const PLANT = process.env.FQ_T570_PLANT || '';
+// the air a scrolling card must keep between its last line and the answer row, in px (fitCard writes the reserve)
+const MIN_AIR = +(process.env.FQ_T570_MIN_AIR || 12);
 const MD5 = crypto.createHash('md5').update(fs.readFileSync(PAGE)).digest('hex');
 console.log('page ' + MD5 + ' bank ' + path.basename(BANK) + (PLANT ? ' PLANT ' + PLANT : ''));
 
@@ -116,7 +120,7 @@ const READ = `(()=>{
   const per = {};
   for (const [W, H] of SIZES) {
     const b = await launch(W, H, url, false);
-    const st = { cards: 0, scroll: 0, maxScroll: 0, worstOver: -999, cueMiss: 0, cueFit: 0, stranded: 0, stale: 0 };
+    const st = { cards: 0, scroll: 0, maxScroll: 0, worstOver: -999, worstFit: -999, tightestFit: -999, cueMiss: 0, cueFit: 0, stranded: 0, stale: 0 };
     const J = b.ev;
     await sl(1400);
     await J("window.__skipCount=1;window.__beat=1;S.names=['فريق النجوم','الصقور'];sample();start();0");
@@ -146,13 +150,25 @@ const READ = `(()=>{
         bad.cueMissing.push(`${W}x${H} ${it.id} (scrolls ${rest.maxScroll}px, qmore ${rest.qmore}, cue ${rest.cue})`);
       if (!rest.scrollable && rest.qmore) { cueOnFitting.push(`${W}x${H} ${it.id} (fits, cue on)`); st.cueFit++; }(`${W}x${H} ${it.id} (fits, cue on)`);
       // (c) at the end of the scroll: the last real content must sit at or above the footer's top
+      if (PLANT === 'noreserve') await J("(()=>{const q=document.querySelector('.q.q2');for(const el of q.children)el.style.marginBlockEnd='0px';return 1})()");
       if (PLANT === 'overlap') await J("(()=>{const s=document.createElement('style');s.id='fqplant';s.textContent='.q.q2 .btns.ansrow{margin-top:-70px !important}';document.head.appendChild(s);return 1})()");
       await J("(()=>{const q=document.querySelector('.q.q2');q.scrollTop=q.scrollHeight;return null})()");
       await sl(120);
       const at = await J(READ);
       const over = +(at.lastBot - at.footerTop).toFixed(1);
       st.worstOver = Math.max(st.worstOver, over);
-      if (over > 0.5) { st.stranded++; bad.stranded.push(`${W}x${H} ${it.id} (${over}px under the footer at full scroll)`); }
+      // THE DESIGN MINIMUM: a scrolling card keeps at least MIN_AIR px between its last line and the answer row.
+      // 12 is the value the card's own reserve was changed to land (fitCard, 9.97), and asserting it rather than
+      // "not overlapping" is the difference between a test that catches a cramped card and one that only catches a
+      // card that is already broken. Before 9.97 every scrolling card sat at 1.2-1.9 px and passed.
+      // The design minimum is about a card whose content has to be scrolled under the footer. A card that fits has
+      // nothing under the footer at all, and its last line's distance is a different question (recorded below as
+      // INFO, not asserted here) - a fitting card at 4 px is tight, not stranded, and giving it a 12 px reserve would
+      // change cards that need no change.
+      if (rest.scrollable) {
+        st.worstFit = Math.max(st.worstFit, over);
+        if (over > -MIN_AIR) { st.stranded++; bad.stranded.push(`${W}x${H} ${it.id} (${-over}px of air, the design minimum is ${MIN_AIR}px)`); }
+      } else if (over > st.tightestFit) st.tightestFit = over;
       // (b) at the end: nothing is below, so the cue must be off
       if (at.qmore) { st.stale++; bad.cueStale.push(`${W}x${H} ${it.id} (cue still on at the end)`); }
     }
@@ -162,14 +178,14 @@ const READ = `(()=>{
       if (r.qmore && !r.scrollable) cueOnFitting.push(`${W}x${H} ${it.id} (short question, cue on)`);
     }
     if (st.cueMiss === 0) st.cueMiss = bad.cueMissing.length;
-    console.log(`MEASURED ${W}x${H}: ${st.cards} cards, ${st.scroll} of them scroll, max scroll ${st.maxScroll}px, worst content-under-footer at full scroll ${st.worstOver === -999 ? 'n/a' : st.worstOver + 'px'}, cue missing ${bad.cueMissing.length}, cue on a card that fits ${st.cueFit}, stranded ${st.stranded}, cue stale ${st.stale}`);
+    console.log(`MEASURED ${W}x${H}: ${st.cards} cards, ${st.scroll} of them scroll, max scroll ${st.maxScroll}px, worst content-under-footer at full scroll ${st.worstOver === -999 ? 'n/a' : st.worstOver + 'px'}, cue missing ${bad.cueMissing.length}, cue on a card that fits ${st.cueFit}, stranded ${st.stranded}, cue stale ${st.stale}; INFO tightest card that fits: ${st.tightestFit === -999 ? 'n/a' : (-st.tightestFit) + 'px of air'}`);
     console.log(`INFO ${W}x${H}: ${QS.length} longest questions + ${SHORT.length} short ones walked`);
     await b.close();
   }
   srv.close();
   ok('every card that scrolls shows its ▾ cue at rest, and every card that fits does not' + (bad.cueMissing.length ? ': ' + bad.cueMissing.join('; ') : '') + (cueOnFitting.length ? '; cue on a card that fits: ' + cueOnFitting.join('; ') : ''), bad.cueMissing.length === 0 && cueOnFitting.length === 0);
   ok('the cue is off at the end of the scroll, where nothing is below' + (bad.cueStale.length ? ': ' + bad.cueStale.join('; ') : ''), bad.cueStale.length === 0);
-  ok('at the end of the scroll the last real content sits fully above the footer' + (bad.stranded.length ? ': ' + bad.stranded.join('; ') : ''), bad.stranded.length === 0);
+  ok('at the end of the scroll a scrolling card keeps at least ' + MIN_AIR + 'px of air between its last line and the answer row (the design minimum)' + (bad.stranded.length ? ': ' + bad.stranded.join('; ') : ''), bad.stranded.length === 0);
   console.log('WALKED ' + walked + ' cards on ' + SIZES.length + ' sizes');
   console.log(fails ? 'CUE AND REACH FAILED ' + fails : 'CUE AND REACH ALL PASSED');
   process.exit(fails ? 1 : 0);

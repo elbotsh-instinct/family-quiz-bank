@@ -230,7 +230,7 @@ run_group() { # $1 = group number, $2.. = tests
     fi
     return 0
   fi
-  if okf "$f"; then echo "G$g     passed  ($ids)"; else
+  if okf "$f"; then echo "G$g     passed  ($ids)"; head -2 "$f" | sed 's/^/    /'; else
     echo "G$g     FAILED  ($ids)"
     grep "^FAIL" "$f" | head -5
     # 1022: A RED THAT NAMES NOTHING COSTS AN HOUR. The group log already holds the test's exit code, whether the test

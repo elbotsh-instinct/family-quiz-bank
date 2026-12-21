@@ -642,6 +642,14 @@ function fitCardPass(q) {
     // rung decision in a pass is taken against the same box: the card as the stage lays it out.
     q.classList.remove('qshort');
     q.classList.remove('qc');
+    // 9.97: the air a scrolling card keeps above its footer is written here, on the last content block, and cleared
+    // at the top of every pass with the other pass-local state. Why here and not in the stylesheet: the last block of
+    // a card is not always the choices row (some cards end in .chcnt), and a rule keyed on one block left those cards
+    // with 1.25 px of air while the rest got 12. A reserve written from the drawn children covers every shape, once.
+    {
+      const foot = ['.btns.ansrow', '.lfp', '.btns.act', '.qspacer'];
+      for (const el of q.children) if (!foot.some((s) => el.matches(s))) el.style.removeProperty('margin-block-end');
+    }
     hintMore(q.querySelector('.hintbox'));
     const qn = q.querySelector('.qn2');
     if (qn) {
@@ -697,6 +705,23 @@ function fitCardPass(q) {
     if (laid && over()) shrinkText(chBoxes, overPx, 20);
     if (over()) chScroll(chEl, chBoxes, chCnt, overPx);
     if (over()) q.classList.add('cardscroll');
+    // 9.97: a card that scrolls keeps 12 px of air between its last line and the answer row, so the last thing a
+    // player reads is not touching the row it is about to press. Measured before this: 1.25-1.94 px, systematically,
+    // because the footer rows are sticky and keep their own flow place. The reserve is written on whichever block is
+    // last and drawn, so it does not depend on the card's shape, and it is scoped to cards that already scroll, so a
+    // card that fits neither grows nor starts scrolling.
+    // the test is the measured overflow, not the class: a card can take the scroll rung later in the ladder (or on a
+    // later pass), and a reserve keyed on the class alone left those cards at 4 px of air while the rest got 13.
+    if (q.scrollHeight - q.clientHeight > 6) {
+      const foot2 = ['.btns.ansrow', '.lfp', '.btns.act', '.qspacer'];
+      let lastEl = null;
+      for (const el of q.children) {
+        if (foot2.some((s) => el.matches(s))) continue;
+        if (!el.offsetHeight) continue;
+        lastEl = el;
+      }
+      if (lastEl) lastEl.style.marginBlockEnd = '12px';
+    }
     // 9.82: a scrolling card pins the lifeline row above the act row and moves the overflow cue to the row's top
     // edge (see 64-stage-960.css and 42-question-r4.css). Both offsets are read from the drawn boxes, not guessed:
     // --lfpin is the bar's height plus 8 px of air, --cueb is that plus the row's own height. The card's padding

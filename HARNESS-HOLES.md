@@ -95,3 +95,64 @@ rediscovering this. The corollary that cost the most: a test that needs a packag
 be fixed by editing check.yml from a workflow — fix the test. t570 used playwright-core, which the play job never
 installs, so on the runner it died at its first require and the gate reported "the test's last line is not a verdict".
 It now runs on tests/cdp.js like every other test here.
+
+### Which shell forms actually abort a GitHub step, proved side by side (2026-12-21)
+
+| form, under `set -e`                                        | aborts the step? | why                                       |
+|-------------------------------------------------------------|------------------|-------------------------------------------|
+| `grep -q MISSING file`                                       | yes              | a bare failing command                    |
+| `grep -q MISSING file \|\| { echo ::error::..; exit 1; }`      | yes              | the list's last command fails             |
+| `grep -q A file \|\| grep -q B file` (both missing)           | yes              | same: the final command in the list fails |
+| `! grep -q X file`                                           | NO               | POSIX: a `!`-inverted command is exempt from errexit |
+
+A negated check cannot fail a step, however it reads. If a step must refuse when something is present, write
+`if grep -q X file; then echo "::error::..."; exit 1; fi`. `|| true` swallows a failure the same way, and a grep whose
+exit code is not the step's last command is decoration.
+
+## H7. No measurement without a settle condition (found 2026-12-21, five times in one night)
+
+Every fault of that night was the same shape: a measurement that reported on a state the thing was not yet in, and
+reported in the direction that looks like a finding.
+
+- a clearance sweep waited 120 ms where the test waits 1200, and invented a different set of "flipped" cards each run
+  with the same +76 px delta - a layout change does not pick new victims;
+- the gate was handed the pinned bank fixture instead of the tree's own bank, so it compared the page against v452;
+- t600 was handed a relative page path, so it loaded a different document and died on `normCfg is not defined`;
+- cdp.js gave a cold browser 10 s to answer its debugging port;
+- a carrier's guard was written `! grep -q ...`, which cannot abort.
+
+The rule: poll until the geometry stops moving (`scrollHeight`, `clientHeight` and the class list unchanged on two
+consecutive reads), wait for `document.fonts.ready` before any text metric, and where a settle condition is impossible,
+print that the measurement is unsettled instead of the number alone. A fixed sleep is a guess, and a guess that fails
+produces a number rather than an error.
+
+## H8. The app's bank comes from a third-party URL, not the site's own `/bank.json` (found 2026-12-21, open question)
+
+`src/js/16-bank-sync.js:3` sets `BANK_URL` to `https://raw.githubusercontent.com/elbotsh-instinct/family-quiz-bank/main/bank.json`,
+and `bankSync` fetches that with `?v=APP_BUILD` and `cache:'no-store'`, then writes `fqebank` and `fqebankmeta` with no
+version comparison (`16-bank-sync.js:164` runs it at boot). `src/static/sw.js:55` returns early for any request whose
+origin is not the page's own, so that fetch bypasses the worker entirely - and the worker's same-origin `/bank.json`
+handling (`sw.js:57`) serves and refreshes a file the app's bank path never asks for.
+
+Two consequences worth deciding in daylight, not at night:
+
+1. The file the site serves and the file the app reads can disagree without anything noticing. A harness that rewrites
+   the origin's `/bank.json` and expects the app to adopt it is testing a file the app does not read.
+2. The update prompt and the adoption are independent mechanisms: the prompt says something changed, and the adoption
+   happens on the next boot because `bankSync` takes whatever the remote has. Adding a version comparison there to
+   "fix" the adoption would refuse a bank the remote has legitimately moved past.
+
+## H9. A page-only change never reaches an installed device while `sw.js` stays byte-identical (found 2026-12-21)
+
+The worker's cache is `fq-app-<BUILD>-<BANKV>` and its install step is what replaces the cached `index.html`
+(`src/static/sw.js:28-38`). A build that changes only the page and keeps both BUILD and BANKV leaves the built `sw.js`
+byte-for-byte identical, so the browser sees no new worker, no install runs, and the navigation handler keeps serving the
+cached page (`sw.js:73-74`: the cache wins whenever it has a whole copy; the network is only consulted when it has none).
+
+So a twelve-pixel reserve shipped without a build bump reaches new visitors immediately and existing devices never -
+not late, never - until something else changes BUILD or BANKV. That is fine as a decision for a padding change (a
+family should not be interrupted mid-game to receive one) and wrong as a side effect, and the difference is whether
+anyone wrote it down.
+
+The signal, if a page-only change must reach devices, is a build bump: APP_BUILD, `sw.js`'s BUILD and `version.json`
+move together, the worker reinstalls, the cache is renamed, and the announcement the page already handles fires.
