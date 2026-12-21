@@ -249,3 +249,14 @@ The rule: pass tests an absolute page path by hand, the way `run()` does, and re
 instrument before calling it a broken build - the page's own bytes and a `typeof` probe answer it in one run. Control
 that proved it: the same test on the same bytes in another directory (absolute path) passed twice, and on the
 committed HEAD page it passed twice as well.
+
+## H16. A plant aimed at a string the file does not contain plants nothing, and the check goes green (found 2026-12-21, the second time today)
+
+Proving the new t552 scanner red, the first battery planted `const hasChoices` into 19-board-and-turns.js. That line is in
+06-lifelines-undo-import.js; the replace matched nothing, the file was never touched, and all four "must FAIL" cases came
+back PASS - a check that could not fail, reported as a check that passed. Same class as H12's `overflow:hidden` plant: a
+plant is evidence only after it has been seen to turn its own assertion red, and the way to know it was planted at all is
+to assert the file changed (`assert add in text`) inside the planting step, which is what the second battery did.
+
+The rule: the planting step asserts that its edit landed, and the battery prints the planted line, before any verdict is
+read. A green from a plant you cannot see in the file is not a pass, it is a missing test.

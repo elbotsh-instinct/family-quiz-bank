@@ -90,48 +90,96 @@ const OKLINE = {
 // and its real literal missed, and a quoted Arabic string inside a comment would be counted as if it shipped. Both
 // halves below then judge the same text - the code - which is the rule the second half always stated.
 // Newlines are preserved so a reported line number still points at the file.
+// 2026-12-21 (1036): THE SCAN HAS TO KNOW A REGEX FROM A DIVISION. t552's reason is that wording lives in the strings
+// table, so Arabic typed into 19-board-and-turns.js must fail. 1027 needed a character class of two Arabic letters,
+// wrote it as the two letters inside a class, and satisfied the letter of the rule while dodging its reason; escaping
+// it to \u form satisfied the letter too. The rule was the wrong shape: a regex is code, not wording, and a scan that
+// cannot tell the two apart pushes the next author to escape code until it looks like not-code.
+// So comments AND regex literals are blanked; strings and template literals are kept, because that is where wording
+// would hide. Telling a regex from a division cannot be done with a regex - a slash is a literal or an operator
+// depending on the token before it - so this is a scanner over the whole file: the state, the previous significant
+// character, and the identifier that ends there. A template's ${...} is code again, which is why the state is a stack:
+// the first version of this scanner treated a nested template as the outer one's end and read the rest of the line as
+// code, and it reported five Arabic comment lines that were inside block comments.
+// Blanking preserves the character count and every newline, so a reported line number still points at the file.
+const REGEX_AFTER_CHAR = new Set(['(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '<', '>', '~', '^']);
+const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'case', 'do', 'else', 'yield', 'await']);
 function stripComments(src) {
-  let inBlock = false;
-  return src
-    .split('\n')
-    .map((line) => {
-      let out = '';
-      let q = null;
-      for (let i = 0; i < line.length; i++) {
-        const c = line[i];
-        if (inBlock) {
-          if (c === '*' && line[i + 1] === '/') {
-            inBlock = false;
-            i++;
-          }
-          continue;
-        }
-        if (q) {
-          out += c;
-          if (c === '\\') {
-            out += line[i + 1] || '';
-            i++;
-            continue;
-          }
-          if (c === q) q = null;
-          continue;
-        }
-        if (c === '/' && line[i + 1] === '/') break;
-        if (c === '/' && line[i + 1] === '*') {
-          inBlock = true;
-          i++;
-          continue;
-        }
-        if (c === "'" || c === '"' || c === '`') {
-          q = c;
-          out += c;
-          continue;
-        }
-        out += c;
+  const out = [];
+  const put = (c) => out.push(c);
+  const blank = (c) => out.push(c === '\n' ? '\n' : ' ');
+  const n = src.length;
+  let i = 0;
+  let prev = '';  // the last significant character of code
+  let prev2 = ''; // the one before it, so ++ and -- are not read as "a regex may start here"
+  let word = '';  // the identifier that ends at prev, when prev is a word character
+  // frames: 'code' is JavaScript; 'tpl' is inside a template literal. A template that opens ${ pushes a code frame,
+  // and the brace that closes it pops back into the template.
+  const stack = [{ type: 'code', braces: 0 }];
+  const top = () => stack[stack.length - 1];
+  while (i < n) {
+    const f = top();
+    const c = src[i];
+    const d = src[i + 1];
+    if (f.type === 'tpl') {
+      put(c); i++;
+      if (c === '\\') { if (i < n) { put(src[i]); i++; } continue; }
+      if (c === '`') { stack.pop(); prev2 = prev; prev = '`'; word = ''; continue; }
+      if (c === '$' && d === '{') { put(d); i++; stack.push({ type: 'code', braces: 0, fromTpl: true }); prev = '{'; prev2 = '$'; word = ''; }
+      continue;
+    }
+    if (c === '/' && d === '/') { while (i < n && src[i] !== '\n') blank(src[i++]); continue; }
+    if (c === '/' && d === '*') {
+      blank(src[i++]); blank(src[i++]);
+      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) blank(src[i++]);
+      if (i < n) { blank(src[i++]); blank(src[i++]); }
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      const q = c;
+      put(src[i++]);
+      while (i < n) {
+        const e = src[i];
+        put(e); i++;
+        if (e === '\\') { if (i < n) { put(src[i]); i++; } continue; }
+        if (e === q || e === '\n') break;
       }
-      return out;
-    })
-    .join('\n');
+      prev2 = prev; prev = q; word = '';
+      continue;
+    }
+    if (c === '`') { put(c); i++; stack.push({ type: 'tpl' }); prev2 = prev; prev = '`'; word = ''; continue; }
+    const afterWord = /[\w$]/.test(prev) && REGEX_AFTER_WORD.has(word);
+    const afterOp = REGEX_AFTER_CHAR.has(prev) && !((prev === '+' && prev2 === '+') || (prev === '-' && prev2 === '-'));
+    if (c === '/' && (prev === '' || afterWord || afterOp)) {
+      blank(src[i++]);
+      let inClass = false;
+      while (i < n) {
+        const e = src[i];
+        if (e === '\n') { blank(src[i++]); break; }
+        blank(src[i++]);
+        if (e === '\\') { if (i < n) blank(src[i++]); continue; }
+        if (e === '[') { inClass = true; continue; }
+        if (e === ']') { inClass = false; continue; }
+        if (e === '/' && !inClass) break;
+      }
+      prev2 = prev; prev = '/'; word = '';
+      continue;
+    }
+    if (c === '{') f.braces++;
+    if (c === '}') {
+      if (f.fromTpl && f.braces === 0) { stack.pop(); put(c); i++; prev2 = prev; prev = '}'; word = ''; continue; }
+      f.braces--;
+    }
+    put(c);
+    if (!/\s/.test(c)) {
+      const isWord = /[\w$]/.test(c);
+      word = isWord ? (/[\w$]/.test(prev) ? word : '') + c : '';
+      prev2 = prev;
+      prev = c;
+    }
+    i++;
+  }
+  return out.join('');
 }
 
 for (const [f, ceiling] of Object.entries(BUD)) {
