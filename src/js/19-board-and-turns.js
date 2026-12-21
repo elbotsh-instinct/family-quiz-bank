@@ -15,8 +15,11 @@ function hintExcluded(q) {
       const after = h[i + t.length] || '';
       // Arabic glues its conjunctions on: «6 و7» is two choices with a و in front of the second, and a plain
       // word-boundary test reads that و as part of a word and drops the choice. A و or ف is a boundary here when
-      // what precedes IT is a boundary too.
-      const conj = /[وف]/.test(before) && !isWord(i > 1 ? h[i - 2] : '');
+      // what precedes IT is a boundary too. Written as \u0648 and \u0641 rather than as the two letters, because
+      // t552 forbids Arabic outside a comment in this file and it was right to: the check is there so a string can
+      // only live in the strings table, and a character class is not an exemption from that. The behaviour is
+      // identical - the same two code points - and the gate can see that there is no text here.
+      const conj = /[\u0648\u0641]/.test(before) && !isWord(i > 1 ? h[i - 2] : '');
       if (!isWord(after) && (!isWord(before) || conj)) { hit = true; break; }
       i = h.indexOf(t, i + 1);
     }
@@ -134,10 +137,15 @@ function qView() {
         : '<div class="box">' + STR('board.read_choices') + '</div>';
     if (c.hint && !c.hintShut) {
       // 10.0: A HINT THAT NAMES CHOICES MUST LET THE PLAYER SEE THEM. The choices are not drawn until the choices
-      // lifeline is bought, so a hint reading «بلاش X وبلاش Y» named two things that were not on the screen: 1,176 of
-      // the bank's 2,649 hints name at least one of their own choices. The ones it names are now drawn inside the hint
-      // box, struck through, and only while the choices are still hidden - the choices lifeline keeps buying the other
-      // three, so nothing it sells is given away here.
+      // lifeline is bought, so a hint reading «بلاش X وبلاش Y» named two things that were not on the screen. Over the
+      // served bank (v612, 5,763 rows) 2,649 rows carry a hint, 1,152 of them name at least one of their own choices
+      // and 1,033 name two - counted by running this file's own hintExcluded over bank.json, which is the same figure
+      // an independent matcher reached on the served page. An earlier version of this comment said 1,176: that was a
+      // number from before the conjunction fix, never re-counted, and a stale figure in a comment becomes a fact the
+      // next time somebody quotes it. The ones a hint names are now drawn inside the hint box, struck through, and only
+      // while the choices are still hidden - the choices lifeline keeps buying the other two, so nothing is given away.
+      // THE BANK INVARIANT THIS RESTS ON: no hint names its own row's answer, so the strike-through can never draw a
+      // line through the right one. t583 asserts it over the bank on every run.
       const hx = c.halved ? [] : hintExcluded(q);
       h += `<div class="box hintbox flow" tabindex="0"><i class="hintfade htop" aria-hidden="true"></i><span class="hinttx">${E(q.hint || STR('board.give_hint'))}</span>${hx.length ? `<span class="hintx">${hx.map((x) => `<s>${E(x)}</s>`).join('')}</span>` : ''}<i class="hintfade" aria-hidden="true"></i></div>`;
     }

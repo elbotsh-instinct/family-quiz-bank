@@ -148,6 +148,15 @@ PYTREE
 )"
   STAMP="nogit-$TH-$(sha1sum "$BANK" 2>/dev/null | cut -d' ' -f1)"
 fi
+# 1032: THE TRIM IS PART OF THE CACHE KEY. A group is cached by the tree and the bank, so a trimmed run
+# (FQ_T583_SIZES=320x568 FQ_T583_COUNT=1, say) passed, wrote its log under the tree's stamp, and then satisfied an
+# untrimmed call on the same tree - "G1 cached" for a group that had never run at full size. That is a green on work
+# the gate did not do, which is the same fault this morning was spent killing in the tests, one level up. Every
+# variable that changes what a group actually runs now enters the stamp, so a trimmed pass can only ever satisfy a
+# trimmed call and the untrimmed one re-runs.
+TRIMVARS="FQ_T583_SIZES FQ_T583_COUNT FQ_T583_PLANT FQ_T570_SIZES FQ_T570_COUNT FQ_T570_PLANT FQ_T570_MIN_AIR FQ_GROUP_SIZE FQ_ONLY"
+TRIMFP=$(for v in $TRIMVARS; do eval "x=\${$v:-}"; [ -n "$x" ] && printf '%s=%s;' "$v" "$x"; done | sha1sum | cut -c1-8)
+[ -n "$TRIMFP" ] && [ "$TRIMFP" != "$(printf '' | sha1sum | cut -c1-8)" ] && STAMP="$STAMP-trim$TRIMFP"
 if [ -f "$OUT/stamp" ] && [ "$(cat "$OUT/stamp")" != "$STAMP" ]; then
   rm -f "$OUT"/group*.txt "$OUT"/prep.txt
 fi

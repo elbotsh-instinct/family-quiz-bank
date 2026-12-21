@@ -218,3 +218,20 @@ The rule: a build bump is verified out of the commit, not out of the working tre
 and `git show HEAD:index.html` - and the four numbers (source, page, sw.js, version.json) are read from there before the
 push. `python3 driftcheck.py && python3 pageguard.py` reads the same thing and takes two seconds; it now runs before
 every push, and it is what would have caught this one before the gate did.
+
+AND WHEN A NUMBER LIVES IN FOUR PLACES, THE CHECK COMPARES THE FOUR TO EACH OTHER AND TO THE COMMIT. Four agreeing
+locally is exactly what 1029 and 1030 looked like from the disk: source 1031, page 1031, sw.js 1031, version.json 1031,
+all four read off a working tree that git called clean while the commit carried 1028. So the reading that counts is
+`git show HEAD:<path>` for each of the four, and the comparison is between those four strings, not between four files
+on a disk that may not be the tree being pushed.
+
+## H14. A crash is not a red, and a red you did not read is not a proof (found 2026-12-21, proving the t583 gate group)
+
+Proving the new t583 group red, the first two attempts died with "cdp timeout 45000ms on Runtime.evaluate ... could not
+open a blank tab (fetch failed)" - a browser that never started. The gate said FAILED, and a FAILED that names no
+assertion would have been accepted as "the group goes red" by anyone reading the verdict line alone. The third attempt
+on the same tree produced the red that meant something: "HINT PANEL IN FLOW FAILED 2", the two box assertions, by name.
+
+The rule: a red is evidence only when it names the assertion it failed. A crash, a timeout or a missing verdict is an
+unanswered question and has to be re-run before it is counted as either colour - which is what the gate already does for
+groups, and what a person reading one line at the end of a run will not do unless the line tells them to.

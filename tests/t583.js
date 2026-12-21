@@ -21,6 +21,11 @@
 //       sticky (64-stage-960.css) and content is meant to pass under it, so a rest-position overlap is the scroll
 //       working, while a panel that cannot be scrolled clear of it is the defect. A card that fits has one position
 //       and the two are the same measurement.
+//   (6) THE BANK INVARIANT THE DISPLAY RESTS ON: no hint names its own row's answer, so the strike-through can never
+//       draw a line through the right choice. This is checked over the bank the site serves (bank.json when the tree
+//       has one, else the pinned fixture) with the matcher taken out of the BUILT page, so the test and the page cannot
+//       drift apart - two hand-written matchers disagreeing is exactly how a comment came to say 1,176 where the bank
+//       says 1,152. The same pass prints the counts the code comment quotes, so that number is checked on every run.
 //   (4) NOTHING THE PANEL PUSHED DOWN IS UNREACHABLE: at the end of the card's scroll, the answer row and the
 //       lifeline row are both fully inside the card's visible box and a hit test at their centre returns them (or a
 //       child of them). A card that grows past its ceiling must scroll to them, and a row that cannot be tapped is
@@ -30,6 +35,7 @@
 //   FQ_T583_PLANT=ink        pulls the panel up over the question's glyphs        -> (1) must fail
 //   FQ_T583_PLANT=answerrow  pulls the answer row up over the panel               -> (2) must fail
 //   FQ_T583_PLANT=lifeline   pulls the lifeline row up over the panel             -> (3) must fail
+//   FQ_T583_PLANT=ownanswer  plants a bank row whose hint names its own answer   -> (6) must fail
 //   FQ_T583_PLANT=reach      makes the pushed-down rows refuse a tap             -> (4) must fail
 //                            (an earlier version of this plant set overflow:hidden on the card, which does NOT stop a
 //                            programmatic scroll, so the plant stayed green and proved nothing - the fault class
@@ -68,6 +74,33 @@ for (const c of bank.cats)
 items.sort((a, b) => b.q.length - a.q.length);
 const QS = items.slice(0, COUNT);
 const SHORT = items.filter((x) => x.q.length < 45).slice(0, 1);
+
+// THE BANK INVARIANT, with the page's own matcher. The function is lifted out of the built page rather than copied:
+// a copy is a second matcher, and a second matcher is how a comment ended up quoting a number the bank does not say.
+const LIVE = path.join(__dirname, '..', 'bank.json');
+const INVBANK = fs.existsSync(LIVE) ? LIVE : BANK;
+const inv = { bank: path.basename(INVBANK), hinted: 0, named: 0, own: [], err: null };
+try {
+  const pageText = fs.readFileSync(PAGE, 'utf8');
+  const m = pageText.match(/function hintExcluded\(q\) \{[\s\S]*?\n\}/);
+  if (!m) throw new Error('hintExcluded is not in the built page');
+  const hintExcluded = new Function('return (' + m[0] + ')')();
+  const ib = JSON.parse(fs.readFileSync(INVBANK, 'utf8'));
+  if (process.env.FQ_T583_PLANT === 'ownanswer') {
+    // a row whose hint names its own answer, which is the thing the assertion exists to forbid
+    ib.cats[0].easy = (ib.cats[0].easy || []).concat([{ id: 'plant-own-answer', q: 'سؤال مزروع', ch: ['أ', 'ب', 'ج', 'د'], a: 'أ', hint: 'بلاش أ خالص' }]);
+  }
+  for (const c of ib.cats) for (const lvl of ['easy', 'medium', 'hard']) for (const it of c[lvl] || []) {
+    if (!it || !it.q || !it.ch || !it.ch.length) continue;
+    if (!(it.hint || '').trim()) continue;
+    inv.hinted++;
+    const ex = hintExcluded(it);
+    if (ex.length) inv.named++;
+    const a = (it.a || '').trim();
+    if (a && ex.indexOf(a) >= 0) inv.own.push(it.id + ' names «' + a + '»');
+  }
+} catch (e) { inv.err = (e && e.message) || String(e); }
+console.log('BANK ' + inv.bank + ': ' + inv.hinted + ' hinted rows, ' + inv.named + ' name at least one of their own choices' + (inv.err ? ' (ERROR: ' + inv.err + ')' : ''));
 
 const dir = path.dirname(path.resolve(PAGE));
 const file = path.basename(PAGE);
@@ -212,6 +245,7 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
   ok('(3) the panel never covers the lifeline row' + (bad.lf.length ? ': ' + bad.lf.join('; ') : ''), bad.lf.length === 0);
   ok('(4) at the end of the scroll the whole panel is inside the card, its top clear of the header row and its bottom clear of the card edge, by scrolling only' + (bad.reach.length ? ': ' + bad.reach.join('; ') : ''), bad.reach.length === 0);
   ok('(5) the answer row and the lifeline row still take a tap while the panel is open' + (bad.tap.length ? ': ' + bad.tap.join('; ') : ''), bad.tap.length === 0);
+  ok('(6) no hint in the bank names its own row\'s answer (' + inv.bank + ': ' + inv.hinted + ' hinted rows, ' + inv.named + ' naming at least one choice)' + (inv.err ? ' - the check could not run: ' + inv.err : '') + (inv.own.length ? ': ' + inv.own.join('; ') : ''), !inv.err && inv.own.length === 0);
   console.log(`WALKED ${walked} cards on ${SIZES.length} sizes, ${openCards} with the panel open, ${scrollingCards} of those scrolled`);
   console.log(fails ? 'HINT PANEL IN FLOW FAILED ' + fails : 'HINT PANEL IN FLOW ALL PASSED');
   process.exit(fails ? 1 : 0);
