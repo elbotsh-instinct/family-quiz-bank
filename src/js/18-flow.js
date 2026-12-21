@@ -777,36 +777,16 @@ function fitCardPass(q) {
         // box stays above the band at rest and every line is still reachable by the box's own scroll.
         const hb = q.querySelector('.hintbox');
         if (hb) {
-          // 9.95: THE CAP IS NOT REMOVED UNLESS THIS PASS IS GOING TO SET ONE. hintDock (19-board-and-turns.js) owns
-          // the panel's line cap - 3lh/4lh from the stylesheet, snapped to whole lines - and this branch removed that
-          // inline cap on EVERY pass before deciding whether it needed to. On a card that fits, the overflow test below
-          // breaks out immediately, so the pass left the panel with no cap at all: measured on 9.95 at 820x1180, the
-          // first hint pass read the panel at its natural content height, 178.4 px, while the dock's 140 px arrived
-          // afterwards - so the fit measured a panel 38 px taller than the one the player sees, and fitpasses is right
-          // to call that a pass measuring something the resting page never has. The removal is now inside the
-          // overflow branch: a card that fits keeps the dock's cap, and every pass in one open sees the same panel.
-          if (q.scrollHeight - q.clientHeight > 1) hb.style.removeProperty('max-height');
-          // the card's overflow is measured, then given back out of the hint's cap, and measured again: shrinking
-          // the box changes the overflow it was measured from, so one pass is not enough. Three passes, and the
-          // loop stops the moment the card no longer overflows.
-          const lh = parseFloat(getComputedStyle(hb).lineHeight) || 20;
-          // two full lines plus the box's own padding: below this the hint stops being useful. In landscape there is
-          // not the room for two, and a phone held sideways has the width to read a scrolling line, so the floor is
-          // one line there. Portrait keeps two, which is the case the player actually reads the hint on.
-          const portrait = window.innerHeight >= window.innerWidth;
-          const floor = Math.round(lh * (portrait ? 2 : 1) + (portrait ? 7 : 0));
-          for (let pass = 0; pass < 3; pass++) {
-            const over = q.scrollHeight - q.clientHeight;
-            if (over <= 1) break;
-            const hh = Math.round(hb.getBoundingClientRect().height);
-            const cap = Math.max(floor, hh - over - 16);
-            if (cap >= hh) break;
-            hb.style.maxHeight = cap + 'px';
-          }
-          // the last rung: the band's air, and only when the card still overflows with the hint at its floor.
-          // 9.86: it gives back 2 px of the 8, not all 8. At 0 the lifeline row sat flush on the act row at rest
-          // and 3.3 px above it at the end of the scroll, under the 6 px floor the playtester holds, on a card that
-          // scrolls with no cue. 6 is the floor, so 6 is what the rung may spend.
+          // 10.0 (1041): THE PANEL KEEPS ITS WHOLE CONTENT AND THE CARD SCROLLS INSTEAD. The ladder below used to shrink
+          // the panel by the card's own overflow, on a card where the panel was a fixed object painted over the footer:
+          // measured then, a long hint's last lines sat behind «اظهر الإجابة» by 31.1 px at 320x568. Since 10.1 the
+          // panel is a FLOW row of the card - the browser does the arithmetic and the card scrolls past it - so the
+          // shrink no longer protects anything, and it clips the panel's own content: measured on the served 1038 with
+          // the hint open at 320x568, the panel's client height was 63 px against 307 px of content, and on the bank's
+          // worst row both struck chips sat entirely below its bottom edge, invisible until someone scrolled inside a
+          // 63 px box that nothing tells them scrolls. Any inline cap left from an earlier pass is removed here so the
+          // panel always draws at its natural height; the band's air still gives back what it gave before.
+          hb.style.removeProperty('max-height');
           if (q.scrollHeight - q.clientHeight > 1) setBand(6);
         }
       }

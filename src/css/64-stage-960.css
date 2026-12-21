@@ -983,30 +983,16 @@ html.fq-lay .over.res .wlab {
     margin-top: 2px;
   }
 }
-/* 9.80: the hint box holds at most 4 lines (3 below 640 px of height) and scrolls inside itself past that, so the
-   card's height no longer depends on how long the hint is. content-box so the cap counts lines only, whatever the
-   padding is. Without the lh unit the box is as it was. overscroll-behavior keeps the swipe inside the box, and the
-   card's own scroll does not take it. The fade on the last line (class hmore, set by fitCard) says there is more. */
-@supports (height: 1lh) {
-  html.fq-lay[data-view='q'] .q.q2 .box.hintbox {
-    box-sizing: content-box;
-    max-height: 4lh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-  }
-  html.fq-lay[data-view='q'] .q.q2 .box.hintbox.hmore {
-    -webkit-mask-image: linear-gradient(black calc(100% - 1lh), transparent);
-    mask-image: linear-gradient(black calc(100% - 1lh), transparent);
-  }
-}
-@supports (height: 1lh) {
-  @media (max-height: 639px) {
-    html.fq-lay[data-view='q'] .q.q2 .box.hintbox {
-      max-height: 3lh;
-    }
-  }
-}
+/* 10.0 (1041): THE HINT PANEL NO LONGER SCROLLS INSIDE ITSELF. 9.80 capped it at 4 lines (3 below 640 px of height)
+   with overflow-y: auto so the card's height would not depend on how long the hint is - a second scroll region nested
+   inside a card that already scrolls honestly, and the only cue that it scrolled was a fade and a small arrow that
+   nothing scrolls for the player. Measured by the bank auditor on the served 1038 with the hint open at 320x568: border
+   box 79 px, client 77, scroll 95; a chip's ink bottom sat 10.7 px BELOW the panel's bottom edge, and on the worst row
+   both chips sat entirely below the fold at rest. At 360x640 the 4lh cap never engaged, which is why only the short
+   phone showed it.
+   The cap and the inner scroll are removed: the panel draws its whole content and the card scrolls, which is the one
+   scroll a player already understands. Nothing replaces them - no new fixed height - and the hmore fade goes with them,
+   because there is no longer a clipped line for it to announce. */
 /* 9.80: the lifeline row is 40 px tall at every phone width, in every label state and at every screen height: the icon
    sits beside the word, the word never wraps, and nothing about the card's own room changes it. It used to be 55 px
    above 640 px of height and 40 px below, so a taller screen could be worse than a shorter one by 15 px. */
