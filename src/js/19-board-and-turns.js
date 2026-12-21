@@ -156,7 +156,7 @@ function qView() {
   if (ch);
   else {
     const LK = (dis, fn, ic, nm, sub, left, st) =>
-      `<button type="button" class="lfk ${st}" ${dis ? 'disabled' : ''} onclick="${fn}"><i>${ic}</i><b>${nm}</b><small>${sub}</small><em>${st === 'on' ? (left > 1 ? '×' + left : '') : st === 'act' ? STR('board.lf.running') : STR('board.lf.used')}</em></button>`;
+      `<button type="button" class="lfk ${st}" ${dis ? 'disabled' : ''} onclick="${fn}"><i>${ic}</i><b>${nm}</b><small>${sub}</small><em>${st === 'on' ? (left > 1 ? '×' + left : '') : st === 'act' ? STR('board.lf.running') : st === 'na' ? STR('board.lf.na') : STR('board.lf.used')}</em></button>`;
     const I1 =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
       I2 =
@@ -197,7 +197,18 @@ function qView() {
             STR('lf.hint'),
             STR('board.lf.hint_sub'),
             l.hint,
-            c.hint ? (c.hintShut ? 'on' : 'act') : l.hint < 1 || !hasHint() || noHintCat(c) ? 'off' : 'on',
+            // 10.0 (1034): THREE STATES, NOT TWO. 'off' means the player spent this lifeline and is honest; 'na' means
+            // this row has nothing to sell and says «مش متاح» rather than «اتستخدم». The tile keeps its slot, its size
+            // and its position - the row is muscle memory by now - and only the word in the corner changes.
+            c.hint
+              ? c.hintShut
+                ? 'on'
+                : 'act'
+              : l.hint < 1
+                ? 'off'
+                : !hasHint() || noHintCat(c)
+                  ? 'na'
+                  : 'on',
           )) +
       LK(
         !canChange(),

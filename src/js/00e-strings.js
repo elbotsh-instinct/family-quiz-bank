@@ -379,6 +379,10 @@
     'lf.change_question': 'غيّر السؤال',
     'lf.hint': 'تلميح',
     'lf.used': 'خلصت',
+    // 10.0 (1034): a lifeline that this row cannot sell says so. «اتستخدم» was the state for both "you already spent it"
+    // and "this row has nothing to sell", and on the 3,114 hintless rows of v612 it told the player they had used
+    // something they had never had.
+    'board.lf.na': 'مش متاح',
     'lf.explain': 'شرح',
     'lf.choice_desc': 'بتظهر 4 اختيارات للسؤال، بس النقط بتتنصّف (النص). كل فريق معاه مرتين. مش شغالة في "من أنا".',
     'lf.change_desc': 'بيتبدل السؤال الحالي بسؤال بديل. كل فريق معاه مرة واحدة.',
