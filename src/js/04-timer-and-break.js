@@ -132,7 +132,13 @@ function paintTimer() {
   // up" is the same fault as a live-looking button: the control looks like it has a value when it is done.
   // The word is sized from the ring it sits in, not from the digits' type size: the ring is 46 px inside the question
   // card at 320x568 and up to 150 px on a wide screen, and one font size cannot fit both. The ring's width already
-  // drives the digits through --rw; --nf is the factor, 0.4 for digits and 0.26 for the word, measured at both sizes.
+  // drives the digits through --rw; --nf is the factor, 0.4 for digits and 0.22 for the word, measured at both sizes.
+  // 10.0 (1040): THE COMMENT NOW SAYS WHAT THE CODE DOES. It said 0.26 while the code shipped 0.22, and 0.26 was tried
+  // on 21 Dec: at 0.26 the word renders 11.96 px and its ink box's furthest corner lands 17.9 px from the centre against
+  // a 16.2 px inner radius - 1.7 px outside the circle the stroke draws, at 320x568 and 360x640 alike - so the word
+  // touches the ring. t603 asserts the face lives inside the ring and it is right to. The correction went to the record,
+  // not the pixels. The word is small because the RING is small (46 px at both phone sizes), not because the factor was
+  // chosen badly: a larger word needs a larger ring or a different treatment, not a larger factor.
   t.textContent = tmr.left === 0 ? STR('board.time_zero') : String(tmr.left);
   if (tmr.left === 0) t.style.setProperty('--nf', '0.22');
   else t.style.removeProperty('--nf');

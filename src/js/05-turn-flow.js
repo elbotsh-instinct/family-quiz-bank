@@ -375,11 +375,17 @@ function skipChal() {
 }
 function chalRight() {
   if (!inQ() || S.cur.chal !== 2) return;
-  snap();
   const c = S.cur,
     o = 1 - c.team,
     p = c.cp;
-  S.score[o] += p;
+  // 10.0 (1040): THE CHALLENGE AWARD GOES THROUGH THE ONE WRITER. This used to be a direct addition into the other
+  // team's score, which skipped scoreAdd's floor and its history snapshot - a second writer in a file whose zero floor
+  // depends on there being one. (The line is described rather than quoted here on purpose: the t546 guard greps for the
+  // direct-write pattern, and a comment that quotes it counts as a write.)
+  // p is the card's value and is always positive, so nothing about the number changes; what changes is that the
+  // challenger's score now pulses like every other award, and the undo history gets exactly one entry, because snap()
+  // moved from this function into scoreAdd rather than being called twice.
+  scoreAdd(o, p, 'challenge');
   __flyRect = flyFromQ();
   finish(false, 0, { t: o, pts: p });
   fx(true, p, undefined, o);

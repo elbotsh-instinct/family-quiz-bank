@@ -270,7 +270,7 @@ function mBidView() {
     const a = t.turn === p;
     return mSide(
       p,
-      `<div class="mbs v"><button type="button" class="mbtn" aria-label="${STR('mini.bid.up_aria', {n: 1})}" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},1)">+1</button><button type="button" class="mbtn" aria-label="${STR('mini.bid.up_aria', {n: 2})}" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},2)">+2</button><button type="button" class="mbtn" aria-label="${STR('mini.bid.up_aria', {n: 5})}" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},5)">+5</button><button type="button" class="mbtn no" ${a && t.bid > 0 ? '' : 'disabled'} onpointerdown="MA(event,'bidpass',${p})">${STR('mini.bid.stop')}</button></div>`,
+      `<div class="mbs v"><button type="button" class="mbtn" aria-label="${STR('mini.bid.up1_aria')}" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},1)">${STR('mini.bid.up1')}</button><button type="button" class="mbtn" aria-label="${STR('mini.bid.up2_aria')}" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},2)">${STR('mini.bid.up2')}</button><button type="button" class="mbtn" aria-label="${STR('mini.bid.up5_aria')}" ${a ? '' : 'disabled'} onpointerdown="MA(event,'bidup',${p},5)">${STR('mini.bid.up5')}</button><button type="button" class="mbtn no" ${a && t.bid > 0 ? '' : 'disabled'} onpointerdown="MA(event,'bidpass',${p})">${STR('mini.bid.stop')}</button></div>`,
       a,
     );
   };

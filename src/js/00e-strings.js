@@ -123,10 +123,21 @@
     'mini.bid.judge_hint': 'الحكم يسمع ويعدّ',
     'mini.bid.success': 'نجح',
     'mini.bid.fail': 'فشل',
-    'mini.bid.up_aria': 'زوّد {n}',
+    // 10.0 (1040): THE BID BUTTONS CARRY THE UNIT, NOT A PLUS. They read «+1» «+2» «+5» and a host at a family table
+    // reads that as points; the number is how many recitations the team is promising, and a won round pays 1 point
+    // whatever the bid. «مرة» and «مرتين» are what the language says for one and two, and «٥ مرات» carries the numeral
+    // only where Arabic needs it - the row holds four buttons at 320 and «خمس مرات» is the one that costs width.
+    'mini.bid.up1': 'مرة',
+    'mini.bid.up2': 'مرتين',
+    'mini.bid.up5': '٥ مرات',
+    'mini.bid.up1_aria': 'زوّد مرة واحدة',
+    'mini.bid.up2_aria': 'زوّد مرتين',
+    'mini.bid.up5_aria': 'زوّد ٥ مرات',
     'mini.bid.stop': 'أوقف',
     'mini.bid.result_win': '{player} ذكر {count} وكسب',
-    'mini.bid.result_lose': '{player} معرفش يذكر {count}، النقطة لـ {other}',
+    // 10.0 (1040): the lose line promised a point nothing records. The bid result path calls mWin and nothing else, and
+    // the only scoreboard write in the hub is the session win count - so the round is won or lost, not a point awarded.
+    'mini.bid.result_lose': '{player} معرفش يذكر {count}، والجولة لـ {other}',
     'mini.chain.turn_hint': '{player} يبدأ. كل دور 10 ثواني.',
     'mini.button.start': 'ابدأ',
     'mini.chain.new_letter': 'حرف تاني',

@@ -2783,7 +2783,7 @@ button:active:not(:disabled) {
 }
 .q .tw2 .ring .num {
   /* 10.0 (1037): the number's size is a factor of the ring's own width, so the face can also carry the word «خلص» at
-     zero at a factor that fits the word inside the same circle: paintTimer sets --nf to 0.26 in the zero state and
+     zero at a factor that fits the word inside the same circle: paintTimer sets --nf to 0.22 in the zero state and
      removes it otherwise. A second selector for the zero state would have moved the unprefixed-selector ratchet, and
      the factor is one variable in one rule instead. */
   font-size: calc(var(--rw, 84px) * var(--nf, 0.4)) !important;

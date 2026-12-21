@@ -56,7 +56,10 @@ const srv = http.createServer((q, s) => {
     await sl(1200);
     // the first screen is the difficulty picker; the answer options come after it
     await J("(()=>{const b=[...document.querySelectorAll('#roadhost button,.fq-road button')].find(x=>/سهل/.test(x.textContent||''));if(b)b.click();return 0})()");
-    await sl(1200);
+    // The question is drawn at random, so its length changes the card's height between runs and two runs cannot be
+    // compared. The stem is pinned to the same text before every measurement.
+    await J("(()=>{const q=document.querySelector('.fq-road-q');if(q)q.textContent='سؤال تجريبي ثابت لقياس ارتفاع الكارت والأربع اختيارات تحته';return 0})()");
+    await sl(400);
     let m = await J(MEASURE);
     let d = JSON.parse(m);
     if (!d.count) {
