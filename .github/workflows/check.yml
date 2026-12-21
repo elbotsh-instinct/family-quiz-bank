@@ -96,5 +96,20 @@ jobs:
             awk '/^G[0-9]+ +(passed|FAILED)/{print; n=2; next} n>0 && /^    /{print; n--; next} {n=0}' "$f"
             echo '```'
             echo ''
+            # 10.0: A RED GROUP MUST SAY WHY, IN THE SUMMARY A PERSON OPENS. The block above keeps two indented lines per
+            # group, which is what a passing group prints (its sweep note and its DUR); a failing group prints its reason
+            # through showfail() at two spaces of indent, so none of it reached the summary. Two reds tonight - G25 t604
+            # and G62 t583 - read as "FAILED (tNNN)" and nothing else, and the reason had to be dug out of the raw log.
+            # A gate that can go red without saying where is the same class of defect as a test that cannot fail, so every
+            # failed group now repeats its whole block here: the exit code, the test's last line, the failing assertions by
+            # name, and the context around the first one.
+            if grep -q '^G[0-9]\+ \+FAILED' "$f"; then
+              echo '## failed groups, with their reasons'
+              echo ''
+              echo '```'
+              awk '/^G[0-9]+ +FAILED/{p=1} /^G[0-9]+ +passed/{p=0} p{print}' "$f"
+              echo '```'
+              echo ''
+            fi
             grep -E '^(ALL CHECKS PASSED|SOME CHECKS FAILED|VERDICTS)' "$f" || true
           } >> "$GITHUB_STEP_SUMMARY"

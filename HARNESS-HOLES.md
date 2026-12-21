@@ -271,3 +271,35 @@ existing `if want t601` line, which made the duplicate visible.
 The rule: before naming a test, `grep -n "want tNNN" check.sh` - the number must be free in BOTH places, and check.sh
 is the one that knows. And when adding a group, insert it and then read the neighbouring lines, because that is where a
 duplicate announces itself. Restored from git, and the new test is t602.
+
+## H18. A measurement read a surface the thing under test does not write to, and reported data loss that was not there (found 2026-12-21, seventh of the day)
+
+Investigating the questions importer for Main, the first measurement of "did the import empty the bank" counted rows
+carrying question text in `S.bank`. It read 0 on the imported page, which looked like a wiped bank. It also reads 0 on a
+healthy page: the app fills `S.bank`'s rows from the bank it loaded, so at rest the grid is empty of text whether the
+bank is fine or not. Two conclusions came out of that number - one of them wrong - and the wrong one went to Main
+before the same surface, read after a real deal, showed the card. A second instrument fault in the same hour had the
+same shape from the other side: the test called `pick()` without putting `S.view` back to `board`, so `pick()` returned
+early and the card it read was the previous card, and the "the bank survived" assertions passed on a tree where it did
+not.
+
+The rule, and it is the one 1034's stale tests taught in a different form: measure what a player sees. The card's own
+question text (`.q .text.qtext`) after a real deal is the surface the feature writes to; a variable that ought to mirror
+it is a guess about the implementation, and it is wrong exactly when the implementation is the thing under test. And
+when a check can pass on a broken tree - a row count that is zero either way, a `grep -c` NUL test that counts lines -
+it is not a check; read what it would print if the file were broken before believing what it printed when it was not.
+
+## H19. The gate can go red without saying why, and the summary is where a reader stops (found 2026-12-21, twice in one evening)
+
+Two runs went red tonight and both times the step summary carried one line: `G25 FAILED (t604)`, later `G62 FAILED (t583)`.
+The reason existed the whole time — `showfail()` prints the exit code, the test's own last line, the failing assertions by
+name and the context around the first one — but it prints at two spaces of indent, and the summary's block keeps only
+lines indented by four, which is what a *passing* group prints (its sweep note and its DUR). So the summary was shaped
+around the passing case and silently dropped the failing one, and each red cost a dig through the raw job log to find a
+line the gate already had.
+
+The class is the same as a test that cannot fail: a report that cannot say where trains a reader to open the log every
+time, and then to stop reading the summary at all. The summary now repeats every failed group's whole block under its
+own heading, and the awk that selects it was run against a synthetic gate.out with a failed group between two passing
+ones before it was committed — the same rule as a plant: read what the report prints when the thing it reports on is
+broken, before believing what it printed when it was not.
