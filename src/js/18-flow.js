@@ -560,7 +560,16 @@ function revealHint() {
       if (!q || !hb || q.scrollHeight <= q.clientHeight + 1) return;
       const b = q.getBoundingClientRect(),
         h = hb.getBoundingClientRect();
-      if (h.bottom > b.bottom + 0.5) q.scrollTop += h.bottom - b.bottom + 6;
+      const head = q.querySelector('.qtop');
+      const headBot = head ? Math.max(b.top, head.getBoundingClientRect().bottom) : b.top;
+      // 10.0 (1044): A HINT TALLER THAN THE CARD IS READ FROM ITS FIRST LINE. With the panel uncapped (1042) a long
+      // hint is taller than the card window - 678 px in a 443 px card on c05-0276 at 320x568 - and this function was
+      // still doing what it was written for when the panel was capped at four lines: bring its BOTTOM inside, which
+      // scrolls the card to its end and lands the host on the hint's LAST line with the first one 278 px above the
+      // window. The smallest-scroll rule is right only for a panel that fits; a panel that cannot fit is scrolled to
+      // its top, under the pinned header row, and the host reads down through it like any other long text.
+      if (h.height > b.height - 1) q.scrollTop += h.top - headBot - 6;
+      else if (h.bottom > b.bottom + 0.5) q.scrollTop += h.bottom - b.bottom + 6;
       else if (h.top < b.top - 0.5) q.scrollTop -= b.top - h.top + 6;
     } catch (e) {}
   };
