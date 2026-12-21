@@ -17,7 +17,7 @@ jobs:
         with: {python-version: '3.11'}
       - name: write payload and remove carrier
         run: |
-          python3 -c "import base64,os;d=base64.b64decode(open('payload.b64').read().strip());open('src/js/17-app-update.js','wb').write(d);print('payload bytes',len(d))"
+          python3 -c "import base64,gzip;d=gzip.decompress(base64.b64decode(open('payload.b64').read().strip()));open('src/js/17-app-update.js','wb').write(d);print('payload bytes',len(d))"
           rm -f payload.b64 .github/workflows/land-build-bump.yml
           git rm -q --ignore-unmatch payload.b64 .github/workflows/land-build-bump.yml
       - name: build
