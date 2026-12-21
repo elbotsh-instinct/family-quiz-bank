@@ -30,10 +30,17 @@ const {launch}=require('./cdp.js');
  await J("askLf(1);0");await sl(500);
  // 9.92: this assertion pinned a toast the page removed on purpose (19-board-and-turns.js:148: it spent a tap to say
  // nothing on 72.9% of the bank). The page is right and the test was stale, so the expectation moves to what the code
- // does now: the hint chip reads as off, and pressing it opens no dialog, moves no points and spends no charge.
- const afterEmpty=JSON.parse(await J("JSON.stringify({pts:pts(),hint:!!S.cur.hint,lf:S.lf[S.cur.team].hint,md:!!document.getElementById('md'),msg:document.body.innerText.indexOf('مفيش تلميح على السؤال ده')>=0,chipOff:(()=>{const b=[...document.querySelectorAll('.lfk')].find(x=>/askLf\\(1\\)/.test(x.getAttribute('onclick')||''));return !!b&&/\\boff\\b/.test(b.className)})()})"));
+ // does now: pressing it opens no dialog, moves no points and spends no charge.
+ // 10.0 (1034): and the chip's own word moved too. 'off' used to mean both "you spent this" and "this row has nothing
+ // to sell"; 1034 gave the second case its own state, 'na', so the chip reads «مش متاح» and is disabled. This
+ // assertion asked for 'off' and went red on 1034's own gate - the test was stale again, not the page.
+ // It now asserts what the player sees rather than an internal class name: disabled, and the corner reading «مش متاح».
+ // The class was the thing that went stale - 'off' meant two things and the test kept describing the first one - and a
+ // test that pins a class goes stale every time the internals improve. The press behaviour is covered by the four
+ // assertions below it.
+ const afterEmpty=JSON.parse(await J("JSON.stringify({pts:pts(),hint:!!S.cur.hint,lf:S.lf[S.cur.team].hint,md:!!document.getElementById('md'),msg:document.body.innerText.indexOf('مفيش تلميح على السؤال ده')>=0,chipNa:(()=>{const b=[...document.querySelectorAll('.lfk')].find(x=>/askLf\\(1\\)/.test(x.getAttribute('onclick')||''));if(!b)return false;const em=b.querySelector('em');return b.disabled===true&&!!em&&em.textContent.trim()==='مش متاح'})()})"));
  ok('no confirm dialog is opened for a question with no hint',afterEmpty.md===false);
- ok('the hint chip reads off on a question with no hint',afterEmpty.chipOff===true);
+ ok('the hint chip says the hint is not available on a question with no hint',afterEmpty.chipNa===true);
  ok('the removed toast stays removed',afterEmpty.msg===false);
  ok('the points do not move',afterEmpty.pts===before.pts&&afterEmpty.hint===false);
  ok('the lifeline charge is not spent',afterEmpty.lf===before.lf);
