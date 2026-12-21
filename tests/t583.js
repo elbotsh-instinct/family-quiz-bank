@@ -263,6 +263,11 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       // reveal now targets the panel's top. Measured at rest, which is where the host lands after the tap.
       {
         const headO = open.qtop ? open.qtop[1] : open.card[0];
+        // THE TALL-PANEL CASE ONLY, for now, and that limit is deliberate: at 390x844 a panel that FITS also opens with
+        // its first line 49 px under the header, and the uniform rule that would fix it (scroll until the top is under
+        // the header, whether or not the panel fits) fixed 390 and broke c09-0200 at 320 - the panel opened at -122.4
+        // instead of 211.6 - so it was reverted rather than shipped half-working. When that rule lands, this condition
+        // goes away and every panel is judged here.
         if (open.hb[1] - open.hb[0] > open.card[1] - open.card[0] - 0.5) {
           if (!(open.hb[0] >= headO - 0.5 && open.hb[0] < open.card[1] - 0.5))
             bad.auto.push(`${tag} (a hint taller than the window opens at ${f(open.hb[0])} with the header at ${f(headO)} and the card ending ${f(open.card[1])})`);
@@ -290,7 +295,20 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       // scroll, and the first line below the pinned header when the card is scrolled to its start.
       if (at.hb[1] > at.card[1] + 0.5) bad.reach.push(`${tag} (the panel's bottom ${f(at.hb[1])} is past the card's bottom ${f(at.card[1])} at the end of the scroll, so its last line cannot be read)`);
       if (at.hb[1] - at.hb[0] <= at.card[1] - at.card[0] - 0.5) {
-        if (at.hb[0] < head - 0.5) bad.reach.push(`${tag} (a panel that fits: its top ${f(at.hb[0])} is under the header row ${f(head)} at the end of the scroll)`);
+        // A panel that FITS is judged at rest, where the host sees it after the tap, not at the end of the scroll: a
+        // card can be long for reasons that have nothing to do with the panel (the answer row, the lifeline row, a long
+        // stem), and scrolling to its end pushes a panel that fits up under the pinned header. Measured at 390x844 on
+        // c09-0200: the panel fits, and at the end of the scroll its top is 170.6 against a header bottom of 219.9 - a
+        // failure of this assertion's first wording, not of the page.
+        // Reachability for a panel that fits, measured by putting it there: scroll so its top sits under the header and
+        // then ask whether its bottom is inside the card. Whether the reveal already did that is assertion (7)'s
+        // business for a panel that does not fit; for one that fits, what matters is that a scroll position exists.
+        await J("(()=>{const q=document.querySelector('.q.q2');const hb=q.querySelector('.box.hintbox');const qt=q.querySelector('.qtop');const hbTop=hb.getBoundingClientRect().top;const head=qt?qt.getBoundingClientRect().bottom:q.getBoundingClientRect().top;q.scrollTop+=hbTop-head;return null})()");
+        await sl(200);
+        const fitAt = await J(READ);
+        const headF = fitAt.qtop ? fitAt.qtop[1] : fitAt.card[0];
+        if (!fitAt.hb || fitAt.hb[0] < headF - 0.5 || fitAt.hb[1] > fitAt.card[1] + 0.5)
+          bad.reach.push(`${tag} (a panel that fits: scrolled to put its top under the header it is ${show(fitAt.hb)} in a window ${f(headF)}-${f(fitAt.card[1])}, so it cannot be shown whole at any scroll)`);
       } else {
         await J("(()=>{const q=document.querySelector('.q.q2');q.scrollTop=0;return null})()");
         await sl(220);

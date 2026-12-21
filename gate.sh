@@ -255,6 +255,12 @@ run_group() { # $1 = group number, $2.. = tests
     else
       echo "  verdict:   the test produced nothing at all. This is the instrument, not the page"
     fi
+    # 10.0: THE FAILING LINE ITSELF, NOT ONLY THE TAIL. The ^FAIL grep above runs on the group log, and a test whose
+    # assertions are printed as "FAIL (4) ..." reaches this block with the line already there - but the summary that a
+    # reader opens only kept lines indented by four spaces, so a red could arrive with its block and still not its line.
+    # The FAIL lines are repeated here with their own label, matched anywhere in the line, and the tail follows.
+    echo "  FAIL lines in the log:"
+    grep -E "FAIL" "$f" | head -10 | sed 's/^/    /' || true
     echo "  last 14 lines of $f:"
     tail -14 "$f" | sed 's/^/    /'
   fi
