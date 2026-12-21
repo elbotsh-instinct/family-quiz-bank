@@ -5,19 +5,37 @@
 let shown = [0, 0],
   enter = false,
   cfShown = false;
+// 10.0 (1041): THE CONFIRMATION HAS TO SURVIVE A REDRAW, AND LAST LONG ENOUGH TO READ.
+// islandMsg() wrote the words into #ist and started an 1800 ms timer that put the menu label back. But the toolbar is
+// rebuilt from a template on every render, and that template hardcoded the menu label into #ist - so any redraw
+// between the message and the player's eye erased it, and the 1800 ms timer then found a fresh element and reset it
+// again. Measured on 1040: the import confirmation sat on the island for 1804 ms with no redraw, and the gate caught
+// a redraw wiping it inside 700 ms of the import. The import path is the host's own path - he loads his own typed
+// questions before a family night - so a confirmation he can miss is the first defect he would meet.
+// The message now lives in state that the template asks for, so a redraw paints the same words back, and the hold is
+// 3000 ms: Main's floor is 2.5 s after a successful import, or until the next action that changes the island, and the
+// assertion reads at 2.5 s measured from the first sighting rather than from the call, so 3000 leaves it 500 ms of air.
+const ISLAND_MS = 3000;
+let ISLAND = {m: '', until: 0};
+function islandLive() {
+  return ISLAND.m && Date.now() < ISLAND.until ? ISLAND.m : '';
+}
 function islandMsg(m) {
-  const t = document.getElementById('ist');
-  if (!t) return;
-  t.textContent = m;
-  t.parentNode.classList.add('flash');
+  ISLAND = {m: m, until: Date.now() + ISLAND_MS};
   clearTimeout(window.__ist);
+  const t = document.getElementById('ist');
+  if (t) {
+    t.textContent = m;
+    t.parentNode.classList.add('flash');
+  }
   window.__ist = setTimeout(() => {
+    ISLAND = {m: '', until: 0};
     const u = document.getElementById('ist');
     if (u) {
       u.textContent = STR('mini.header.menu');
       u.parentNode.classList.remove('flash');
     }
-  }, 1800);
+  }, ISLAND_MS);
 }
 function toast(m) {
   // 9.81: one message, one place. The island in the toolbar sits above the card and is the copy a player reads; the

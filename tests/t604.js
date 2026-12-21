@@ -21,12 +21,14 @@
 // text on the dealt card - the same question before and after the refused import - plus the words the host is shown.
 //
 // What it proves: the refused import leaves the page dealing the same question, it is still the same question after a
-// reload, the refusal is spoken, and a readable file imports and is confirmed.
+// reload, the refusal is spoken, a readable file imports, and the confirmation is still readable 2.5 s after it
+// appears - the lifetime, not one instant, because 1040 held it 1804 ms and a redraw erased it sooner.
 // What it cannot prove: the real file picker (this constructs the File and calls imp() with it, the same entry point
 // the input's onchange reaches), a host's own set arriving in some third shape, or the served v612 bank specifically -
 // the page loads the bank its own directory holds, which under the gate is dist/bank.json.
 //
 //   node t604.js <index.html>
+//   FQ_PLANT=shortisland  puts back the 1800 ms hold that a redraw cannot survive, and the lifetime assertion fails.
 //   FQ_PLANT=oldimp   reproduces the pre-fix effect - the bad bank is normalised and saved without the check - and the
 //                     "same question" assertions and the reload one fail. It plants the effect, not the old function
 //                     body, because the old body is what the commit removed.
@@ -64,6 +66,8 @@ const OLDIMP =
   "(()=>{const bad={bank:[" +
   "[{cats:[" + ONLINE_ROWS + "]}],[{cats:[" + ONLINE_ROWS + "]}]" +
   "]};S.bank=normBank(bad.bank);save();render();return 0})()";
+const OLDISLAND =
+  "(()=>{islandMsg=function(m){const t=document.getElementById('ist');if(t){t.textContent=m;t.parentNode.classList.add('flash');}clearTimeout(window.__ist);window.__ist=setTimeout(()=>{const u=document.getElementById('ist');if(u){u.textContent=STR('mini.header.menu');u.parentNode.classList.remove('flash');}},1800);};return 0})()";
 const GOODFILE =
   "(()=>{const g={names:S.names,pl:S.pl,bank:S.bank};imp(new File([JSON.stringify(g)],'quiz-questions.json',{type:'application/json'}));return 0})()";
 // Served over http, the way t585 serves it: the built page fetches bank.json from its own directory and a file://
@@ -129,12 +133,56 @@ const srv = http.createServer((q, s) => {
     'the same question is dealt after a reload (' + JSON.stringify(reloaded) + ')',
     reloaded.ok === true && reloaded.txt === base.txt,
   );
+  if (PLANT === 'shortisland') {
+    // the 1040 behaviour: a fixed 1800 ms hold, and nothing a redraw can bring back
+    await J(OLDISLAND);
+    await sl(200);
+  }
   await J(GOODFILE);
-  await sl(700);
-  const msg2 = JSON.parse(await J(MSG));
+  // 10.0 (1041): POLL TO A DEADLINE, AND REQUIRE THE WORDS TO STILL BE THERE 2.5 s AFTER THEY APPEAR. The old read was
+  // one shot at 700 ms: it passed six times out of six locally and failed in the gate, where the island had already
+  // gone back to «القائمة». Neither version said anything about how long a player can read the confirmation, which is
+  // the property the fix is about, so the measure is now the lifetime and not the instant.
+  let first = null,
+    atFirst = 0;
+  for (let i = 0; i < 40; i++) {
+    const m = JSON.parse(await J(MSG));
+    if (said(m, IMPORTED)) {
+      first = m;
+      atFirst = Date.now();
+      break;
+    }
+    await sl(100);
+  }
+  ok('a successful import says so (' + JSON.stringify(first) + ')', !!first);
+  // THE TOOLBAR IS REBUILT FROM A TEMPLATE ON EVERY RENDER, and that template used to hardcode the menu label into
+  // #ist, so any redraw during the hold erased the confirmation. That is what the gate caught: the words were gone at
+  // 700 ms with no timer expired. Asserted here as a redraw and not as an elapsed time, because the redraw is the
+  // mechanism and a second of waiting proves nothing about it.
+  await J("(()=>{render();return 1})()");
+  await sl(200);
+  const afterRedraw = JSON.parse(await J(MSG));
+  ok('the confirmation survives a redraw (' + JSON.stringify(afterRedraw) + ')', said(afterRedraw, IMPORTED));
+  let held = null,
+    went = null;
+  for (let i = 0; i < 40; i++) {
+    const m = JSON.parse(await J(MSG));
+    if (!said(m, IMPORTED)) {
+      went = m;
+      break;
+    }
+    if (Date.now() - atFirst >= 2500) {
+      held = m;
+      break;
+    }
+    await sl(100);
+  }
   const good = JSON.parse(await J(PICKQ));
   ok('a file the app can read still imports (' + JSON.stringify(good) + ')', good.ok === true);
-  ok('a successful import says so (' + JSON.stringify(msg2) + ')', said(msg2, IMPORTED));
+  ok(
+    'the confirmation is still on the island 2.5 s after it appeared (' + JSON.stringify(held || went) + ')',
+    !!held,
+  );
   console.log((PLANT ? 'PLANT ' + PLANT + ': ' : '') + (fails ? 'IMPORT REFUSAL FAILED ' + fails : 'IMPORT REFUSAL ALL PASSED'));
   srv.close();
   process.exit(fails ? 1 : 0);
