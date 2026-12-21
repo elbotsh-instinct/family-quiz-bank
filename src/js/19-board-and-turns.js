@@ -139,7 +139,7 @@ function qView() {
       // box, struck through, and only while the choices are still hidden - the choices lifeline keeps buying the other
       // three, so nothing it sells is given away here.
       const hx = c.halved ? [] : hintExcluded(q);
-      h += `<div class="box hintbox" tabindex="0"><i class="hintfade htop" aria-hidden="true"></i><span class="hinttx">${E(q.hint || STR('board.give_hint'))}</span>${hx.length ? `<span class="hintx">${hx.map((x) => `<s>${E(x)}</s>`).join('')}</span>` : ''}<i class="hintfade" aria-hidden="true"></i></div>`;
+      h += `<div class="box hintbox flow" tabindex="0"><i class="hintfade htop" aria-hidden="true"></i><span class="hinttx">${E(q.hint || STR('board.give_hint'))}</span>${hx.length ? `<span class="hintx">${hx.map((x) => `<s>${E(x)}</s>`).join('')}</span>` : ''}<i class="hintfade" aria-hidden="true"></i></div>`;
     }
   }
   h += ch
@@ -402,6 +402,28 @@ function hintDock() {
   const q = document.querySelector('html[data-view="q"] .q.q2');
   if (!q) return;
   const hb = q.querySelector('.box.hintbox');
+  // 10.1: A FLOW PANEL IS NOT PLACED, AND NOTHING IS RESERVED FOR IT. It is a row of the card between the question and
+  // the answer row, so the browser does the arithmetic: the rows below it move down, the card grows to its ceiling and
+  // scrolls past it. Every number this function used to write was an attempt to predict that, and the three placements
+  // tried this morning each produced a different answer because the panel was also part of the layout it measured.
+  if (hb && hb.classList.contains('flow')) {
+    q.style.removeProperty('--hinttop');
+    if (q.__fqTail) { q.__fqTail.style.marginBottom = q.__fqTailPrev || ''; q.__fqTail = null; }
+    // AND IF THE ROW LANDS BELOW THE FOLD, THE CARD SCROLLS TO IT. On a card that already fills its ceiling the row
+    // pushes the card past it, and the answer row is sticky there (64-stage-960.css, bottom: var(--anspin)) - so at
+    // rest the panel's lower half sat under the answer row at 320x568 on the longest questions (measured: panel
+    // 389.6-468.6 against the answer row at 418). Scrolling the row into view is not placement: the row is where the
+    // flow put it, and this only moves the card so the player can see what they just paid for. It only ever scrolls
+    // down, never back up, so it cannot fight the player's own drag or a later re-fit.
+    try {
+      const ar = q.querySelector('.btns.ansrow');
+      const sticky = ar && getComputedStyle(ar).position === 'sticky';
+      const limit = sticky ? ar.getBoundingClientRect().top : q.getBoundingClientRect().bottom;
+      const over = hb.getBoundingClientRect().bottom - limit + 8;
+      if (over > 1) q.scrollTop = q.scrollTop + over;
+    } catch (e) {}
+    return;
+  }
   if (!hb || !hb.offsetHeight) {
     q.style.removeProperty('--hinttop');
     return;

@@ -171,3 +171,23 @@ file alone is not enough: the question is whether the tree still matches what th
 
 `check.sh` enforces the first half: it fails if any `.github/workflows/land-*.yml` exists, so a carrier that forgets
 to remove itself turns the gate red on its own commit instead of waiting for someone to notice.
+
+## H11. A measurement taken from the build being tested, quoted as if it described the shipped page (found 2026-12-21, three attempts)
+
+The hint panel was measured on a working copy that already carried a fix attempt, and the number was reported to Main
+as if it described the page players had. Main's reply is the rule: "The question's box ends at 291 and its glyphs end
+at 314.56. The question's text is overflowing its own box by 23px." That 314.56 came from my modified build. On the
+shipped tree the question's glyphs end 5px inside their box, which is ordinary padding. A number is a claim about a
+particular tree, and quoting it without naming the tree turns a measurement into a false statement about production.
+
+The rule: measure on the tree that is being described. Before a number goes into a report, a commit message or a test
+threshold, name the tree it came from - a commit hash, or the built page's md5 as the tests here print it - and if the
+tree is a working copy with an attempt in it, say so in the same sentence as the number.
+
+The same fault in the other direction is H7's: a number taken before the layout settled. Both are the same question -
+what was actually on screen when the instrument read it - and neither is answered by the instrument's own confidence.
+
+A plant that does not plant belongs here too (found 2026-12-21, t583): the "reach" plant set `overflow: hidden` on the
+card expecting the answer row to become unreachable, but `overflow: hidden` still allows a programmatic `scrollTop`, so
+the plant stayed green and proved nothing. A plant is only evidence once it has been seen to turn its own assertion
+red; run it and read the verdict, do not reason about what it should have done.

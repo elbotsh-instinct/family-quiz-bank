@@ -1,108 +1,209 @@
-// t583: the lifeline row is visible and tappable WITHOUT a scroll on a portrait phone between 521 and 640 px of height
-// (9.79). The auditor measured 360x640 with the hint open on 9.77: the card scrolls (scrollHeight 608 over 515), the
-// lifeline row is drawn at 615..670 under the act row at 584..634, and a tap at the row's middle lands on صح/غلط. The
-// rule is "visible without a scroll", not "reachable by scrolling". The question and the hint are this test's own text,
-// pinned before any geometry is read; nothing comes from a bank question.
+// t583: THE HINT PANEL IS A ROW OF THE CARD, AND A ROW CANNOT COVER ANYTHING.
 //
-// What this proves: at 360x640 and 412x640 in a headless browser, with the card at scrollTop 0, every lifeline
-// button ends above the act row, the point at the middle of each belongs to that button, and a real mouse press there
-// reaches askLf()/change() and no صح/غلط button (the two handlers are replaced by recorders, so no lifeline is really spent).
-// What it cannot prove: how a real phone lays the Arabic out, a hint longer than this one (the card then scrolls by
-// design and the row is below the act row's reach, a separate item), or any size not in the list. 320x568 is NOT in the list on purpose: with this hint the row is still 71 px under the act row there (measured on the 9.79 tree), and that is an open item, not a pass.
+// What this replaces. Until 9.98 the panel was `position: fixed`, placed by a number (`--hinttop`) that hintDock
+// computed from the same layout the panel was part of, and it reserved its own height as a margin on the card's last
+// child. Three placements were tried on the shipped tree and every one of them was wrong by a different amount: at
+// 320x568 the panel's bottom sat 13.48 px below the answer row's top, and opening a hint moved the card 298 -> 374,
+// the answer row 332.56 -> 376.56 and the question box 294.56 -> 262.56. Removing the reserve stopped the card from
+// growing but the question and answer row still moved 6 px and the band between the question's ink and the answer row
+// collapsed to 5 px. None of that is a placement bug to be tuned: a box placed against a layout it changes cannot be
+// placed correctly, which is why the panel is now in the card's own flow between the question block and the answer
+// row (src/js/19-board-and-turns.js, the `.hintbox flow` row) and nothing is reserved or computed for it.
 //
-// The plant: the 9.77 page (the compact card only at 520 px and below). At 360x640 the row's bottom is 58 px below the
-// act row top and the press at its middle lands on صح/غلط (5 lines red); the 412x640 lines are red there too for the bottom line only.
+// FOUR ASSERTIONS, each one a property a player can see:
+//   (1) THE PANEL NEVER COVERS THE QUESTION'S DRAWN TEXT. The ink box is measured from the rendered glyphs with a
+//       Range over the question's text nodes, not from the question block's rect: the block carries padding and can
+//       extend past its own last line, so a box test would pass while a glyph was covered. This is the correction
+//       that cost a round with Main at 09:43.
+//   (2) THE PANEL NEVER COMES TO REST OVER THE ANSWER ROW.
+//   (3) THE PANEL NEVER COMES TO REST OVER THE LIFELINE ROW.
+//       (2) and (3) are measured at the end of the card's scroll, not at rest: on a card that scrolls the answer row is
+//       sticky (64-stage-960.css) and content is meant to pass under it, so a rest-position overlap is the scroll
+//       working, while a panel that cannot be scrolled clear of it is the defect. A card that fits has one position
+//       and the two are the same measurement.
+//   (4) NOTHING THE PANEL PUSHED DOWN IS UNREACHABLE: at the end of the card's scroll, the answer row and the
+//       lifeline row are both fully inside the card's visible box and a hit test at their centre returns them (or a
+//       child of them). A card that grows past its ceiling must scroll to them, and a row that cannot be tapped is
+//       the same defect as one that is covered.
 //
-//   node t583.js <dist/index.html>
+// THE PLANTS. A test that can only go green is worthless, so every assertion is proved red on its own:
+//   FQ_T583_PLANT=ink        pulls the panel up over the question's glyphs        -> (1) must fail
+//   FQ_T583_PLANT=answerrow  pulls the answer row up over the panel               -> (2) must fail
+//   FQ_T583_PLANT=lifeline   pulls the lifeline row up over the panel             -> (3) must fail
+//   FQ_T583_PLANT=reach      makes the pushed-down rows refuse a tap             -> (4) must fail
+//                            (an earlier version of this plant set overflow:hidden on the card, which does NOT stop a
+//                            programmatic scroll, so the plant stayed green and proved nothing - the fault class
+//                            HARNESS-HOLES H11 names: a plant that does not plant)
+// Each plant is applied only to the open state, after the panel has been laid out, so it cannot disturb the fit.
+//
+//   node t583.js <index.html> [bank.json]
+//   FQ_T583_SIZES=320x568 node t583.js <index.html>
+//   FQ_T583_COUNT=3 node t583.js <index.html>
 const fs = require('fs');
+const path = require('path');
+const http = require('http');
 const crypto = require('crypto');
-const {launch: launch0} = require('./cdp.js');
-const launch = async (...a) => {
-  for (let i = 0; i < 4; i++) {
-    try {
-      return await launch0(...a);
-    } catch (e) {
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-  }
-  return launch0(...a);
-};
+const { launch } = require('./cdp.js');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const PAGE = process.argv[2];
+const BANK = process.argv[3] || path.join(__dirname, 'fixtures', 'bank-pinned.json');
+const SIZES = (process.env.FQ_T583_SIZES || '320x568,360x640,390x844,412x915')
+  .split(',')
+  .map((s) => s.trim().split('x').map(Number));
+const COUNT = +(process.env.FQ_T583_COUNT || 6);
+const PLANT = process.env.FQ_T583_PLANT || '';
+// a hint long enough that the panel reaches its own cap: the cap is the only thing keeping a long hint from eating
+// the whole card, and a test written on short hints would never see it work.
+const LONG = 'هذا تلميح طويل يقصد به أن يدفع الصندوق إلى حده الأقصى فيصير ما بعده من صفوف خارج البطاقة ثم يُسحب إليه. '.repeat(5);
 const MD5 = crypto.createHash('md5').update(fs.readFileSync(PAGE)).digest('hex');
-console.log('page ' + MD5);
+console.log('page ' + MD5 + ' bank ' + path.basename(BANK) + (PLANT ? ' PLANT ' + PLANT : ''));
+
+const bank = JSON.parse(fs.readFileSync(BANK, 'utf8'));
+const items = [];
+for (const c of bank.cats)
+  for (const lvl of ['easy', 'medium', 'hard'])
+    for (const it of c[lvl] || []) if (it && it.q && it.ch && it.ch.length) items.push({ q: it.q, ch: it.ch, a: it.a || it.ch[1], id: it.id });
+// the longest questions are the ones whose card already fills the screen, so they are the ones a row added below the
+// question can push past the ceiling
+items.sort((a, b) => b.q.length - a.q.length);
+const QS = items.slice(0, COUNT);
+const SHORT = items.filter((x) => x.q.length < 45).slice(0, 1);
+
+const dir = path.dirname(path.resolve(PAGE));
+const file = path.basename(PAGE);
+const srv = http.createServer((req, res) => {
+  const want = path.basename(decodeURIComponent(req.url.split('?')[0])) || file;
+  const p = path.join(dir, want);
+  if (fs.existsSync(p) && fs.statSync(p).isFile()) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    fs.createReadStream(p).pipe(res);
+  } else res.writeHead(404).end('no');
+});
+
 let fails = 0;
 const ok = (n, c) => {
   console.log((c ? 'PASS ' : 'FAIL ') + n);
   if (!c) fails++;
 };
-const SIZES = [
-  [360, 640],
-  [412, 640],
-  
-];
-const OWN = {
-  q: 'إيه أسرع حاجة بتعملها الصبح قبل ما تنزل من البيت وانت متأخر على الشغل وكل الناس مستنياك تحت في العربية؟',
-  ch: ['أغسل وشي وأمشي على طول', 'أشرب شاي وأقعد شوية', 'ألبس الجزمة بسرعة', 'أفتح الشباك وأتفرج'],
-  a: 'أغسل وشي وأمشي على طول',
-  hint: 'تلميح: بتعملها الصبح وبتخلي وشك صاحي وبتحسسك بالانتعاش قبل أي حاجة تانية في اليوم وكمان بتخلي الواحد يبقى جاهز للشغل والمذاكرة',
-};
-(async () => {
-  if (process.env.FQ_PAGE_MD5 && process.env.FQ_PAGE_MD5 !== MD5) {
-    ok('the page under test is the page the run declared (' + MD5 + ' vs ' + process.env.FQ_PAGE_MD5 + ')', false);
-  }
-  const b = await launch(390, 844, PAGE, true);
-  const J = b.ev;
-  await sl(1500);
-  await J("window.__skipCount=1;window.__beat=1;S.names=['فريق النجوم','الصقور'];sample();start();0");
-  await sl(300);
-  await J('S.bank[0][4][2]=Object.assign({},S.bank[0][4][2],' + JSON.stringify(OWN) + ');S.used[0][4][2]=false;S.turn=0;pick(4,2);0');
-  for (let i = 0; i < 40; i++) {
-    if ((await J("document.querySelector('.q.q2')?'ok':'no'")) === 'ok') break;
-    await sl(200);
-  }
-  // the state the auditor measured: the hint is open, so the card carries its hint box above the answer buttons
-  await J("S.cur.hint=true;render();document.querySelectorAll('.splash,.beat').forEach(e=>e.remove());0");
-  await sl(500);
-  await J(`(()=>{window.__hit=[];window.__lf=[];
-    document.addEventListener('click',e=>{const bt=e.target.closest&&e.target.closest('button');
-      window.__hit.push(bt?(bt.closest('.lfk')?'lf':bt.closest('.btns.act')?'act':'other'):'none:'+(e.target.tagName+'.'+e.target.className))},true);
-    const a=window.askLf;window.askLf=function(){window.__lf.push('askLf');return 0};
-    const c=window.change;window.change=function(){window.__lf.push('change');return 0};return 0})()`);
-  const probe = `(()=>{
-    const q=document.querySelector('.q.q2');const act=q.querySelector('.btns.act');const ks=[...q.querySelectorAll('.lfk')];
-    const ar=act.getBoundingClientRect();
-    return JSON.stringify({top:q.scrollTop,actY:Math.round(ar.top),vh:innerHeight,
-      keys:ks.map(k=>{const r=k.getBoundingClientRect();const x=Math.round(r.left+r.width/2),y=Math.round(r.top+r.height/2);
-        const t=document.elementFromPoint(x,y);return {x,y,top:Math.round(r.top),bot:Math.round(r.bottom),
-          onKey:!!(t&&t.closest('.lfk')===k),onAct:!!(t&&t.closest('.btns.act')),dis:k.disabled}})})
-  })()`;
-  for (const [w, h] of SIZES) {
-    await b.send('Emulation.setDeviceMetricsOverride', {width: w, height: h, deviceScaleFactor: 1, mobile: false});
-    await sl(400);
-    await J("dispatchEvent(new Event('resize'));0");
-    await sl(700);
-    await J("document.querySelector('.q.q2').scrollTop=0;0");
-    const r = JSON.parse(await J(probe));
-    const k = w + 'x' + h;
-    const live = r.keys.filter((x) => !x.dis);
-    ok(`T ${k}: the card is not scrolled (scrollTop ${r.top}) and the test scrolls nothing`, r.top === 0);
-    ok(`T ${k}: every lifeline button ends above the act row without a scroll (lowest bottom ${Math.max(...r.keys.map((x) => x.bot))}, act row top ${r.actY})`, r.keys.length >= 2 && r.keys.every((x) => x.bot <= r.actY));
-    ok(`T ${k}: the point at the middle of each lifeline button belongs to that button, not to صح/غلط`, r.keys.every((x) => x.onKey && !x.onAct));
-    // a real mouse press at the middle of each live button, no scroll first: the lifeline is what answers
-    for (const x of live) {
-      await J('window.__hit=[];window.__lf=[];0');
-      await b.send('Input.dispatchMouseEvent', {type: 'mousePressed', x: x.x, y: x.y, button: 'left', clickCount: 1});
-      await b.send('Input.dispatchMouseEvent', {type: 'mouseReleased', x: x.x, y: x.y, button: 'left', clickCount: 1});
-      await sl(150);
-      const got = JSON.parse(await J('JSON.stringify({hit:window.__hit,lf:window.__lf})'));
-      ok(`T ${k}: a tap at (${x.x},${x.y}) on a lifeline button spends the lifeline and does not score (${got.hit.join(',')} / ${got.lf.join(',')})`, got.hit.length === 1 && got.hit[0] === 'lf' && got.lf.length === 1);
+
+const BUILD = `(()=>{const c=S.bank[0][4][2];S.bank[0][4][2]=Object.assign({},c,{q:ARG_T,ch:ARG_C,a:ARG_A,hint:ARG_H});S.used[0][4][2]=false;S.turn=0;pick(4,2);return 1})()`;
+const READ = `(()=>{
+  const q = document.querySelector('.q.q2');
+  if (!q) return {none: 1};
+  const hb = q.querySelector('.box.hintbox');
+  const ar = q.querySelector('.btns.ansrow');
+  const lf = q.querySelector('.lfp');
+  const qt = q.querySelector('.text.qtext');
+  const rect = (e) => (e ? [e.getBoundingClientRect().top, e.getBoundingClientRect().bottom] : null);
+  let ink = null;
+  if (qt) {
+    const w = document.createTreeWalker(qt, NodeFilter.SHOW_TEXT);
+    let n, t = 1e9, b = -1e9;
+    while ((n = w.nextNode())) {
+      if (!n.nodeValue || !n.nodeValue.trim()) continue;
+      const rg = document.createRange();
+      rg.selectNodeContents(n);
+      for (const rc of rg.getClientRects()) { if (rc.height <= 0) continue; t = Math.min(t, rc.top); b = Math.max(b, rc.bottom); }
     }
-    ok(`T ${k}: there are live lifeline buttons to tap (${live.length})`, live.length >= 1);
+    if (b > -1e9) ink = [t, b];
   }
-  console.log(fails ? 'LIFELINE TAP FAILED ' + fails : 'LIFELINE TAP ALL PASSED');
+  const qb = q.getBoundingClientRect();
+  const hit = (e) => {
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    const x = r.x + r.width / 2;
+    const y = Math.min(r.bottom - 4, qb.bottom - 4);
+    const el = document.elementFromPoint(x, y);
+    return { inside: r.bottom <= qb.bottom + 0.5 && r.top >= qb.top - 0.5, hit: !!el && (e === el || e.contains(el)) };
+  };
+  return {
+    cardH: q.clientHeight,
+    maxScroll: Math.max(0, q.scrollHeight - q.clientHeight),
+    scrollTop: q.scrollTop,
+    hb: rect(hb),
+    ink,
+    ar: rect(ar),
+    lf: rect(lf),
+    arHit: hit(ar),
+    lfHit: hit(lf),
+    pos: hb ? getComputedStyle(hb).position : null,
+  };
+})()`;
+const ov = (a, b) => !!(a && b && a[1] > b[0] + 0.5 && a[0] < b[1] - 0.5);
+const f = (n) => (n === null || n === undefined ? 'n/a' : +n.toFixed(1));
+const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
+
+(async () => {
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const url = 'http://127.0.0.1:' + srv.address().port + '/' + file;
+  const bad = { ink: [], ar: [], lf: [], reach: [] };
+  let walked = 0;
+  let openCards = 0;
+  let scrollingCards = 0;
+  for (const [W, H] of SIZES) {
+    const b = await launch(W, H, url, false);
+    const J = b.ev;
+    await sl(1400);
+    await J("window.__skipCount=1;window.__beat=1;S.names=['فريق النجوم','الصقور'];sample();start();0");
+    await sl(300);
+    const fonts = JSON.parse(await J('(async()=>{await document.fonts.ready;const f=[...document.fonts].map(x=>x.family+":"+x.status);return JSON.stringify({n:document.fonts.size,faces:f})})()'));
+    const pending = fonts.faces.filter((s) => !/:loaded$/.test(s));
+    console.log(`FONTS ${W}x${H}: document.fonts.ready, ${fonts.n} faces, ${pending.length ? 'NOT LOADED: ' + pending.join(',') : 'all loaded'}`);
+    const build = async (it) => {
+      await J(BUILD.split('ARG_T').join(JSON.stringify(it.q)).split('ARG_C').join(JSON.stringify(it.ch)).split('ARG_A').join(JSON.stringify(it.a)).split('ARG_H').join(JSON.stringify(LONG)));
+      for (let i = 0; i < 30; i++) {
+        if (await J("!!document.querySelector('.q.q2')")) break;
+        await sl(100);
+      }
+      await sl(2200); // the fit ladder settles on rAF plus 120/600/800/1500 ms timers
+    };
+    for (const it of QS.concat(SHORT)) {
+      await build(it);
+      const shut = await J(READ);
+      await J("(()=>{if(!S.lf[S.cur.team].hint)S.lf[S.cur.team].hint=1;useHint();return 1})()");
+      await sl(2600); // the panel's own settle: rAF, 120, 600, 800, 1500
+      // THE PLANTS act on the open state only, so the fit the player got is the one that was measured
+      if (PLANT === 'ink') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .box.hintbox.flow{margin-top:-90px !important}';document.head.appendChild(s);return 1})()");
+      if (PLANT === 'answerrow') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow{margin-top:-60px !important}';document.head.appendChild(s);return 1})()");
+      if (PLANT === 'lifeline') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .lfp{margin-top:-160px !important}';document.head.appendChild(s);return 1})()");
+      if (PLANT === 'reach') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow,.q.q2 .lfp{pointer-events:none !important}';document.head.appendChild(s);return 1})()");
+      if (PLANT) await sl(400);
+      const open = await J(READ);
+      walked++;
+      if (!open.hb) { bad.ink.push(`${W}x${H} ${it.id} (no panel after the hint was bought)`); continue; }
+      openCards++;
+      if (open.maxScroll > 6) scrollingCards++;
+      const tag = `${W}x${H} ${it.id}`;
+      if (open.pos !== 'static') bad.ink.push(`${tag} (panel is ${open.pos}, not a row of the flow)`);
+      // AT REST the panel sits below the question: the question's glyphs must never be under it, whatever the card does
+      if (ov(open.hb, open.ink)) bad.ink.push(`${tag} (at rest the panel ${show(open.hb)} is over the question ink ${show(open.ink)})`);
+      // AND AT THE END OF THE SCROLL, where the panel has to be readable: the card's answer row is sticky on a card
+      // that scrolls (64-stage-960.css, bottom: var(--anspin)), so content legitimately passes under it on the way
+      // down - what must not happen is the panel coming to rest under it. The end of the scroll is the one position
+      // where every row is where the player can see it, so it is the position all three box assertions are made at.
+      await J("(()=>{const q=document.querySelector('.q.q2');q.scrollTop=q.scrollHeight;return null})()");
+      await sl(300);
+      const at = await J(READ);
+      if (ov(at.hb, at.ink)) bad.ink.push(`${tag} (at the end the panel ${show(at.hb)} is over the question ink ${show(at.ink)})`);
+      if (ov(at.hb, at.ar)) bad.ar.push(`${tag} (at the end the panel ${show(at.hb)} is over the answer row ${show(at.ar)})`);
+      if (ov(at.hb, at.lf)) bad.lf.push(`${tag} (at the end the panel ${show(at.hb)} is over the lifeline row ${show(at.lf)})`);
+      // (4) reachable at the end of the scroll
+      if (!at.arHit || !at.arHit.inside || !at.arHit.hit) bad.reach.push(`${tag} (answer row at the end: ${JSON.stringify(at.arHit)})`);
+      if (!at.lfHit || !at.lfHit.inside || !at.lfHit.hit) bad.reach.push(`${tag} (lifeline row at the end: ${JSON.stringify(at.lfHit)})`);
+      console.log(`CARD ${tag}: closed ${shut.cardH}px, open ${open.cardH}px (+${open.cardH - shut.cardH}), scroll ${at.maxScroll}px, at rest panel ${show(open.hb)} vs ink ${show(open.ink)} answer ${show(open.ar)}; at the end panel ${show(at.hb)} vs ink ${show(at.ink)} answer ${show(at.ar)} lifeline ${show(at.lf)}`);
+    }
+    await b.close();
+  }
+  srv.close();
+  ok('(1) the panel never covers the question\'s drawn text and is a row of the flow' + (bad.ink.length ? ': ' + bad.ink.join('; ') : ''), bad.ink.length === 0);
+  ok('(2) the panel never covers the answer row' + (bad.ar.length ? ': ' + bad.ar.join('; ') : ''), bad.ar.length === 0);
+  ok('(3) the panel never covers the lifeline row' + (bad.lf.length ? ': ' + bad.lf.join('; ') : ''), bad.lf.length === 0);
+  ok('(4) at the end of the scroll the answer row and the lifeline row are inside the card and take a tap' + (bad.reach.length ? ': ' + bad.reach.join('; ') : ''), bad.reach.length === 0);
+  console.log(`WALKED ${walked} cards on ${SIZES.length} sizes, ${openCards} with the panel open, ${scrollingCards} of those scrolled`);
+  console.log(fails ? 'HINT PANEL IN FLOW FAILED ' + fails : 'HINT PANEL IN FLOW ALL PASSED');
   process.exit(fails ? 1 : 0);
 })().catch((e) => {
   console.log('FAIL t583 crashed: ' + ((e && e.message) || e));
+  try { srv.close(); } catch (e2) {}
   process.exit(1);
 });

@@ -168,3 +168,19 @@ html .q .lfk.act {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* 10.1: the hint panel is a row of the card, not an overlay. It sits between the question and the answer row in the
+   card's own flow, so the rows below it move down by its height and the card grows to its ceiling and scrolls past it.
+   Nothing is placed and nothing is reserved: the browser does the arithmetic, and a panel that cannot overlap anything
+   cannot be measured wrongly. The cap stays in line units so the panel still says how much more it has to show. */
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox.flow {
+  position: static;
+  top: auto;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  margin: 8px auto;
+  max-width: calc(min(92vw, 760px) - 56px);
+  z-index: auto;
+  flex: 0 0 auto;
+}
