@@ -150,3 +150,21 @@ html .q .lfk.act {
   padding: 8px 14px;
   min-height: 0;
 }
+
+/* 10.0: the choices a hint rules out, drawn inside the hint box while the choices themselves are still hidden.
+   Struck through and muted so they read as "not these", never as answers; each chip is a box so a long choice
+   wraps inside its own row instead of stretching the card. */
+.hintx { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 2px 0 0; }
+.hintx s {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  font-weight: 800;
+  font-size: .85em;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--fq-w08);
+  color: var(--mut);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

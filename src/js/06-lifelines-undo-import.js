@@ -52,7 +52,12 @@ function askLf(k) {
   let a, ttl, msg;
   if (k === 0) {
     if (!(S.lf[t].ch > 0 && !c.halved) || !hasChoices()) return;
-    a = Math.max(0, Math.floor(BASE[c.d] / 2) - (c.hint ? 5 : 0));
+    // 10.0: THE TWO LIFELINES ARE PRICED ON THE SAME STARTING VALUE, IN EITHER ORDER. This used to be
+    // half(base) - 5, so a player who took the hint first and then bought the choices went from +10 to 0:
+    // the flat 5 came off an already-halved base. Pricing the choices on the base the hint has already
+    // reduced keeps the order from eating the gain (10 with a hint is 2, not 0), and the floor of 1 means
+    // buying both can never leave a right answer worth nothing.
+    a = Math.max(1, Math.floor((BASE[c.d] - (c.hint ? 5 : 0)) / 2));
     ttl = STR('life.use_choices_title');
     msg = STR('life.use_choices_msg');
   } else {

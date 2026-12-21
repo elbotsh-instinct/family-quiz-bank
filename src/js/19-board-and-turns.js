@@ -1,3 +1,29 @@
+// Which of a card's own choices its hint names, matched whole-word so that a choice "1" does not match the "1" in
+// "10". Used by the card render below to draw the choices a hint rules out while the choices themselves are hidden.
+function hintExcluded(q) {
+  const h = ((q && q.hint) || '').trim();
+  if (!h || !q || !q.ch || !q.ch.length) return [];
+  const isWord = (ch) => /[0-9A-Za-z\u0621-\u064A\u0660-\u0669]/.test(ch || '');
+  const out = [];
+  for (const raw of q.ch) {
+    const t = (raw || '').trim();
+    if (!t || out.indexOf(t) >= 0) continue;
+    let i = h.indexOf(t);
+    let hit = false;
+    while (i >= 0) {
+      const before = i > 0 ? h[i - 1] : '';
+      const after = h[i + t.length] || '';
+      // Arabic glues its conjunctions on: «6 و7» is two choices with a و in front of the second, and a plain
+      // word-boundary test reads that و as part of a word and drops the choice. A و or ف is a boundary here when
+      // what precedes IT is a boundary too.
+      const conj = /[وف]/.test(before) && !isWord(i > 1 ? h[i - 2] : '');
+      if (!isWord(after) && (!isWord(before) || conj)) { hit = true; break; }
+      i = h.indexOf(t, i + 1);
+    }
+    if (hit) out.push(t);
+  }
+  return out;
+}
 function setupView() {
   return PRE === null ? flowView() : hiddenSetup();
 }
@@ -106,8 +132,15 @@ function qView() {
       h += q.ch.length
         ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div><div class="chcnt"></div>`
         : '<div class="box">' + STR('board.read_choices') + '</div>';
-    if (c.hint && !c.hintShut)
-      h += `<div class="box hintbox" tabindex="0"><i class="hintfade htop" aria-hidden="true"></i><span class="hinttx">${E(q.hint || STR('board.give_hint'))}</span><i class="hintfade" aria-hidden="true"></i></div>`;
+    if (c.hint && !c.hintShut) {
+      // 10.0: A HINT THAT NAMES CHOICES MUST LET THE PLAYER SEE THEM. The choices are not drawn until the choices
+      // lifeline is bought, so a hint reading «بلاش X وبلاش Y» named two things that were not on the screen: 1,176 of
+      // the bank's 2,649 hints name at least one of their own choices. The ones it names are now drawn inside the hint
+      // box, struck through, and only while the choices are still hidden - the choices lifeline keeps buying the other
+      // three, so nothing it sells is given away here.
+      const hx = c.halved ? [] : hintExcluded(q);
+      h += `<div class="box hintbox" tabindex="0"><i class="hintfade htop" aria-hidden="true"></i><span class="hinttx">${E(q.hint || STR('board.give_hint'))}</span>${hx.length ? `<span class="hintx">${hx.map((x) => `<s>${E(x)}</s>`).join('')}</span>` : ''}<i class="hintfade" aria-hidden="true"></i></div>`;
+    }
   }
   h += ch
     ? ''
