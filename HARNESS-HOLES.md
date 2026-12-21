@@ -260,3 +260,14 @@ to assert the file changed (`assert add in text`) inside the planting step, whic
 
 The rule: the planting step asserts that its edit landed, and the battery prints the planted line, before any verdict is
 read. A green from a plant you cannot see in the file is not a pass, it is a missing test.
+
+## H17. A test file named without checking check.sh overwrites a real test (found 2026-12-21, caught by the group list)
+
+Writing t601 for the card-lock work, the number was free in `tests/` and taken in `check.sh`: tests/t601.js already
+existed (the bank-update-signal test, 9,403 bytes) and was overwritten. Nothing warned - a new file and a replaced file
+look identical to `git status` - and the only reason it was caught is that the new group was inserted next to an
+existing `if want t601` line, which made the duplicate visible.
+
+The rule: before naming a test, `grep -n "want tNNN" check.sh` - the number must be free in BOTH places, and check.sh
+is the one that knows. And when adding a group, insert it and then read the neighbouring lines, because that is where a
+duplicate announces itself. Restored from git, and the new test is t602.
