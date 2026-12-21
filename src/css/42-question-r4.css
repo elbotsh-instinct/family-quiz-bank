@@ -908,3 +908,14 @@ html.fq-lay[data-view='q'] .q.q2 .text.qtext {
   animation: qfade 0.26s both;
 }
 
+
+/* 10.0 (1039) EXPERIMENT: the stem's lines are given room. Measured on 1038 at 320x568 the stem is 20px on a 26px box
+   (1.30) and the lines' ink overlaps on 3,090 of 4,717 multi-line stems, worst -35.8 px; the ﷺ glyph's descender is
+   what closes the gap on its rows (-4 px) and the long vocalised rows are worse. A 32 px box (1.6) is the smallest that
+   makes the ordinary two-line row and the ﷺ row positive without moving the type scale. */
+html.fq-lay[data-view='q'] .q.q2 .text.qtext {
+  line-height: 1.6;
+}
+html.fq-lay[data-view='q'] .q.q2 .text.qtext.tld {
+  line-height: 1.8;
+}

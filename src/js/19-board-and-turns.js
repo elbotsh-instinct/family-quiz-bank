@@ -91,6 +91,14 @@ function optOrder(c, q) {
   if (!c.ord || c.ord.k !== k) c.ord = { k: k, v: optPerm(ch.length) };
   return c.ord.v;
 }
+// 10.0 (1039): DENSE INK GETS ITS OWN LEADING. A stem carrying Arabic combining marks (the tashkeel range), the
+// superscript alef or the ﷺ mark stacks glyph ink far above and below a 20 px em, so at the bank-wide 1.6 leading those
+// rows still closed their line gap - measured whole-bank at 320x568, eight rows stayed negative, worst -3.8 px, six of
+// them history stems carrying «أُعدم / أُغتيل / أُطيح» and two vocalised grammar stems. Length already has its classes
+// (tl1 above 90 characters, tl2 above 140); this is density, and it is chosen from the stem's own characters at render
+// time, not measured. A host's own questions get the same treatment, which is the point: a medical stem carries tashkeel
+// exactly where the ink is tallest.
+const denseStem = (s) => /[\u064B-\u065F\u0670\u06D6-\u06ED\uFDFA]/.test(String(s || ''));
 function qView() {
   const c = S.cur,
     q0 = S.bank[c.team][c.cat][c.d],
@@ -126,7 +134,7 @@ function qView() {
   } else {
     h +=
       (q.ty ? `<div class="tyb">${TYL[q.ty]}</div>` : '') +
-      `<div class="text qtext tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}">${q.q.trim() ? E(q.q) : ''}</div>` +
+      `<div class="text qtext tl${q.q.length > 140 ? 2 : q.q.length > 90 ? 1 : 0}${denseStem(q.q) ? ' tld' : ''}">${q.q.trim() ? E(q.q) : ''}</div>` +
       (typeof qPics === 'function' ? qPics(q) : '') +
       (q.it && q.it.length
         ? `<div class="its">${q.it.map((x, i) => `<span>${q.ty === 'ord' ? '' : ''}${E(x)}</span>`).join('')}</div>`
