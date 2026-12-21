@@ -78,6 +78,38 @@ const inQ = () => S.view === 'q' && S.cur && !S.changing && !SPL;
 // overlay stops the mouse by itself; this lock stops the keyboard shortcuts and any other path into judging, so an
 // answer pressed early is never recorded. t563 pins it. Tests that skip the count set __skipCount and never see it.
 const countLocked = () => SPL > 0 || !!window.__beat; // SPL is the splash, __beat the count; the elements linger after they finish, so the state, not the DOM
+// 10.0 (1036): THE CARD'S OWN BUTTONS SAY WHEN THEY CANNOT BE PRESSED. The splash and the 3-2-1 count are the only
+// stretch where a card is on screen but not yet playable, and the lock above silently ate every press inside it:
+// measured on 1034 at 320x568, the award button was topmost, opacity 1, pointer-events auto and NOT disabled from about
+// 0.47 s, the click was received and the press animation played, and nothing happened until about 2.87 s. The overlay
+// was supposed to stop the mouse by itself, and it does not once it has faded while the lock is still up. A control
+// that looks live and ignores a press reads as a broken game, so the action row is drawn disabled while the card is
+// locked and enabled again the moment the lock clears - the state is on the control instead of hidden behind it.
+// 10.0 (1036): ONE AUTHORITY, AND A NET UNDER IT. The authority is countLocked() - the disabled state is a pure read
+// of it, at render and in lockCard(), so there is one thing to be right about rather than a second flag that can drift.
+// Every place that clears the lock calls lockCard(): the splash's callback, the end of the 3-2-1 count, and the reveal
+// count in 06. The net is for the day one of those is dropped - an exception in a callback, a new path added later: a
+// locked row arms a one-shot that enables it after 6 s regardless, because the longest honest lock is the splash
+// (1.02 s) plus the count (3.0 s). A stuck-but-enabled row costs a swallowed press, which is the old bug; a row stuck
+// disabled costs the round, which is worse than the bug this fixes.
+let LOCKT = 0;
+const lockCard = () => {
+  try {
+    const on = countLocked();
+    document.querySelectorAll('.btns.act button').forEach((b) => {
+      b.disabled = on;
+    });
+    clearTimeout(LOCKT);
+    LOCKT = 0;
+    if (on)
+      LOCKT = setTimeout(() => {
+        LOCKT = 0;
+        document.querySelectorAll('.btns.act button').forEach((b) => {
+          b.disabled = false;
+        });
+      }, 6000);
+  } catch (e) {}
+};
 const snap = () => {
   S.hist.push(
     JSON.stringify({
@@ -190,12 +222,14 @@ function pick(c, d) {
     render();
     const cu = S.cur;
     SPL = 1;
+    lockCard();
     catSplash(c, d, () => {
       SPL = 0;
       if (S.view === 'q' && S.cur === cu) {
         tStart();
         render();
       }
+      lockCard();
     });
   } else {
     tStart();

@@ -301,6 +301,9 @@ function startCount() {
     if (i >= seq.length) {
       d.remove();
       window.__beat = 0;
+      // 10.0 (1036): the count is the other half of the lock, so the action row is enabled here too - the card may
+      // have been drawn during the count and its buttons disabled by the lock at that moment.
+      if (typeof lockCard === 'function') lockCard();
       return;
     }
     d.innerHTML =

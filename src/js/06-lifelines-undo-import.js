@@ -208,6 +208,10 @@ function toggleAns() {
     } else {
       d.remove();
       window.__beat = 0;
+      // 10.0 (1036): this is the SECOND count - the reveal's - and it clears the same lock as the 3-2-1. A card drawn
+      // while it runs is drawn with a disabled action row, so the row is enabled here too; without this line the row
+      // stayed dead after the reveal and nothing on screen could fix it.
+      if (typeof lockCard === 'function') lockCard();
       if (inQ()) {
         S.cur.ans = true;
         S.cur.rev = 1;

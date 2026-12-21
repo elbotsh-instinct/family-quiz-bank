@@ -230,7 +230,7 @@ function qView() {
       ? `<div class="box" style="margin:0">${STR('board.challenge_note', {n: c.cp})}</div><div class="btns act"><button class="ok" onclick="startChal()">${STR('board.challenge_team', {team: bn(1 - at)})}</button><button class="no" onclick="skipChal()">${STR('board.no_challenge')}</button></div></div>`
       : ch === 2
         ? `<div class="btns act"><button class="ok" onclick="chalRight()">${STR('board.right_points', {n: c.cp})}</button><button class="no" onclick="chalWrong()">${STR('mini.answer.wrong')}</button></div></div>`
-        : `<div class="btns act"><button class="ok" onclick="award()">${STR('board.right_points', {n: pts()})}</button><button class="no" onclick="wrong()">${STR('mini.answer.wrong')}${who && c.stage < 2 ? STR('board.next_clue') : ''}</button></div></div>`;
+        : `<div class="btns act"><button class="ok" onclick="award()"${countLocked() ? ' disabled' : ''}>${STR('board.right_points', {n: pts()})}</button><button class="no" onclick="wrong()"${countLocked() ? ' disabled' : ''}>${STR('mini.answer.wrong')}${who && c.stage < 2 ? STR('board.next_clue') : ''}</button></div></div>`;
   return h;
 }
 function statsHTML(w) {
