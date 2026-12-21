@@ -885,6 +885,12 @@ body::before {
 }
 .ring.zero .num {
   color: var(--fq-bad);
+  /* 10.0 (1037): the face carries the word «خلص» at zero. Its size is set from the ring's own width in paintTimer - the
+     ring is 46 px in the question card at 320x568 and up to 150 px on a wide screen, and no single font size fits both -
+     so this rule only keeps the word on one line and untracked. Written into this rule rather than a new one because
+     the unprefixed-selector ratchet is at its ceiling. */
+  letter-spacing: 0;
+  line-height: 1;
 }
 .tz {
   display: none;

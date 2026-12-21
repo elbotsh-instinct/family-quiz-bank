@@ -127,8 +127,15 @@ function paintTimer() {
   );
   const t = document.getElementById('tm');
   if (!t) return;
-  t.textContent = String(tmr.left);
   const w = document.getElementById('tw');
+  // 10.0 (1037): at zero the face says what the zero means. A «0» there is a reading, and a reading that means "time is
+  // up" is the same fault as a live-looking button: the control looks like it has a value when it is done.
+  // The word is sized from the ring it sits in, not from the digits' type size: the ring is 46 px inside the question
+  // card at 320x568 and up to 150 px on a wide screen, and one font size cannot fit both. The ring's width already
+  // drives the digits through --rw; --nf is the factor, 0.4 for digits and 0.26 for the word, measured at both sizes.
+  t.textContent = tmr.left === 0 ? STR('board.time_zero') : String(tmr.left);
+  if (tmr.left === 0) t.style.setProperty('--nf', '0.22');
+  else t.style.removeProperty('--nf');
   if (w)
     w.className =
       'ring' + (tmr.left === 0 ? ' zero' : tmr.left <= 10 ? ' low' : tmr.left <= 20 ? ' mid' : '');

@@ -679,6 +679,10 @@
     'board.new_round_yes': 'ابدأ من جديد',
     'board.restart_timer': 'إعادة الوقت',
     'board.time_up': 'خلص الوقت!',
+    // 10.0 (1037): THE FACE CARRIES THE EXPIRY. At zero the face read «0» - a number, which reads as a measurement
+    // rather than as "this is over" - while the only sentence that said so sat in the flow under the counter. The
+    // face takes the word and the flow line keeps the full sentence.
+    'board.time_zero': 'خلص',
     'board.reveal_answer': 'اظهر الإجابة',
     // 9.86: the Millionaire mode's own words. Additive only: nothing here is read until the mode registers, and the
     // board, the home screen and the release path never look at an ml key.
