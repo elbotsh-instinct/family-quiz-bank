@@ -154,8 +154,8 @@ html .q .lfk.act {
 /* 10.0: the choices a hint rules out, drawn inside the hint box while the choices themselves are still hidden.
    Struck through and muted so they read as "not these", never as answers; each chip is a box so a long choice
    wraps inside its own row instead of stretching the card. */
-.hintx { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 2px 0 0; }
-.hintx s {
+html.fq-lay[data-view='q'] .q.q2 .hintx { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 2px 0 0; }
+html.fq-lay[data-view='q'] .q.q2 .hintx s {
   text-decoration: line-through;
   text-decoration-thickness: 2px;
   font-weight: 800;
