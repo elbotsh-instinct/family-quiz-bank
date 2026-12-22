@@ -152,11 +152,25 @@ html.fq-lay[data-view='q'] .q.q2.cardscroll > .btns.ansrow {
    pinned would keep the same fight at the bottom edge and the panel could still never be brought fully into view.
    The :has() selector is the same one 51-pictures.css already uses, and it keys on the panel being in the flow, so a
    card without a hint keeps every pin exactly as it was. */
+/* 10.0 (1049): THE FOOTER IS A FOOTER IN THIS STATE TOO - 1029 REVERSED. 1029 unpinned the answer row and the lifeline
+   row while the hint panel was open, because an uncapped panel taller than the band would have been covered by them.
+   1048 capped the panel to its own window, which removes that reason: the panel can no longer reach the rows. What the
+   unpinning left behind is worse than what it fixed. The two rows flow inside the card's scrollport while the action bar
+   stays pinned over the card's last 52 px, so on a card that overflows the footer comes to rest below the card's edge,
+   and where the lifeline row lands is a function of how far the card overflows: measured on 1048 at 320x568 with the
+   hint and the choices both bought, a 60 px overflow put the row's centre inside the bar's band and a tap on «اختيارات»
+   hit «صح» and awarded the question, and a 120 px overflow pushed the row off the viewport where the taps hit nothing.
+   The reveal's scroll is fixed when the hint is tapped and nothing re-runs it when the content grows, so no clamp can
+   hold this. Pinned, the row is where it is in every other state - 52 px above the bar, whole, and routed to itself. */
 html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.ansrow,
 html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .lfp {
-  position: static;
-  bottom: auto;
-  box-shadow: none;
+  position: sticky;
+  z-index: 4;
+  background: var(--card);
+  box-shadow: 0 8px 0 var(--card);
+}
+html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .lfp {
+  z-index: 3;
 }
 /* 10.0 (1043): THE ACTION ROW KEEPS ITS PIN, AND ONLY IT. 1029 unpinned all three rows while the hint panel is open,
    which is right for the two rows that sit above the bar and wrong for the bar itself: with the panel showing its whole

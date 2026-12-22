@@ -667,9 +667,15 @@ function capHintPanel(q) {
     const lfBot = lfpEl ? lfpEl.getBoundingClientRect().bottom : ansTop;
     const headEl = q.querySelector('.qtop');
     const headBot = headEl ? headEl.getBoundingClientRect().bottom : q.getBoundingClientRect().top;
+    // 10.0 (1049): THE ROOM COMES FROM THE PINNED FOOTER, NOT FROM WHERE THE PANEL HAPPENS TO BE. With the footer pinned
+    // (1049) the answer row's top is a fixed edge, so the room is that edge minus the panel-to-answer gap minus the
+    // header band. Measuring the gap from the panel's own current bottom is what made the cap too generous when the
+    // panel was already overlapping the row: the gap read 0 and the cap kept a panel 52 px too tall.
     const stack = lfBot - ansTop;
-    const gap = Math.max(0, ansTop - hbEl.getBoundingClientRect().bottom);
-    const room = Math.round(barTop - 8 - stack - gap - (headBot + 6));
+    // the room is the drawn distance from where the panel starts to the edge it must not cross: the answer row's top
+    // minus the 14 px gap. The panel's own top does not depend on its height, so this is stable across passes.
+    const room = Math.round(ansTop - 14 - hbEl.getBoundingClientRect().top);
+    void stack; void headBot;
     const content = hbEl.scrollHeight;
     if (room < content - 0.5) hbEl.style.maxHeight = Math.max(72, Math.min(room, content)) + 'px';
     if (typeof hintMore === 'function') hintMore(hbEl);

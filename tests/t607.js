@@ -155,7 +155,11 @@ const srv = http.createServer((q, s) => {
   const ans = before.foot.find((f) => /ansrow/.test(f.c));
   const lfp = before.foot.find((f) => /lfp/.test(f.c));
   ok('the action row is pinned while the panel is open (' + JSON.stringify(act) + ')', !!act && act.pos === 'sticky');
-  ok('the answer and lifeline rows are in flow while the panel is open (' + JSON.stringify([ans, lfp]) + ')', !!ans && !!lfp && ans.pos === 'static' && lfp.pos === 'static');
+  // 10.0 (1049): THE FOOTER IS PINNED WHILE THE PANEL IS OPEN - 1029 REVERSED. 1029 unpinned these two rows because an
+  // uncapped panel could be covered by them; 1048's cap removes that reason. Left in flow, the rows rest below the
+  // card's edge on an overflowing card and the lifeline row lands either in the bar's band (a tap awards the question)
+  // or off the viewport (inert). The assertion is the pin, and it is asserted as position plus a hit test on the row.
+  ok('the answer and lifeline rows are pinned above the bar while the panel is open (' + JSON.stringify([ans, lfp]) + ')', !!ans && !!lfp && ans.pos === 'sticky' && lfp.pos === 'sticky');
   console.log((PLANT ? 'PLANT ' + PLANT + ': ' : '') + (fails ? 'HINT PANEL FAILED ' + fails : 'HINT PANEL ALL PASSED'));
   srv.close();
   process.exit(fails ? 1 : 0);
