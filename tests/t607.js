@@ -40,8 +40,12 @@ const PANEL = `(()=>{
   const chips=[...p.querySelectorAll('.hintx s')].map(s=>{const r=s.getBoundingClientRect();return {t:s.textContent.trim().slice(0,12),top:+r.top.toFixed(1),bot:+r.bottom.toFixed(1)}});
   const card=document.querySelector('.q.q2')||document.querySelector('.q');
   const foot=[...document.querySelectorAll('.q .btns.ansrow, .q .lfp, .q .btns.act')].map(e=>{const r=e.getBoundingClientRect();return {c:String(e.className).slice(0,16),top:+r.top.toFixed(1),pos:getComputedStyle(e).position,bot:+r.bottom.toFixed(1)}});
+  const cm=getComputedStyle(p).maxHeight;const cap=(cm&&cm!=='none')?cm:'';
+  const ans=document.querySelector('.q .btns.ansrow'), bar=document.querySelector('.q .btns.act');
+  const ansTop=ans?+ans.getBoundingClientRect().top.toFixed(1):null;
+  const barTop=bar?+bar.getBoundingClientRect().top.toFixed(1):null;
   return JSON.stringify({box:+pr.height.toFixed(1),client:p.clientHeight,scroll:p.scrollHeight,bottom:+pr.bottom.toFixed(1),
-    innerScroll:p.scrollHeight>p.clientHeight+1,chips:chips,foot:foot,cardH:+card.getBoundingClientRect().height.toFixed(1)});
+    innerScroll:p.scrollHeight>p.clientHeight+1,cap:cap,ansTop:ansTop,barTop:barTop,chips:chips,foot:foot,cardH:+card.getBoundingClientRect().height.toFixed(1)});
 })()`;
 // 10.0 (1043): THE ACTION ROW MUST BE UNDER THE THUMB, NOT BELOW THE FOLD. A tap at the centre of its own first
 // button, at rest, with the panel open - the auditor measured 5 of 40 cards at 320 where that tap landed on nothing.
@@ -87,6 +91,12 @@ const srv = http.createServer((q, s) => {
     await J("(()=>{const st=document.createElement('style');st.textContent=\"html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.act{position:static !important;bottom:auto !important}\";document.head.appendChild(st);return 1})()");
     await sl(300);
   }
+  if (PLANT === 'nocap') {
+    // 1048's plant: the cap taken away while the panel keeps a fixed 176 px box, so it scrolls inside itself with no cap
+    // at all - the state 1048 exists to forbid. The assertion must go red; a plant that cannot fail is not a plant.
+    await J("(()=>{const st=document.createElement('style');st.textContent=\"html.fq-lay[data-view='q'] .q.q2 .box.hintbox{max-height:none !important;height:176px !important;overflow-y:auto !important}\";document.head.appendChild(st);return 1})()");
+    await sl(400);
+  }
   if (PLANT === 'cap3lh') {
     await J("(()=>{const st=document.createElement('style');st.textContent=\"html.fq-lay[data-view='q'] .q.q2 .box.hintbox{max-height:3lh !important;overflow-y:auto !important;box-sizing:content-box !important}\";document.head.appendChild(st);return 1})()");
     await sl(300);
@@ -97,10 +107,22 @@ const srv = http.createServer((q, s) => {
   const hit = JSON.parse(await J(HIT));
   ok('a tap on the action row at rest lands on it (' + JSON.stringify(hit) + ')', hit.hit === 'in-act');
   ok('the panel draws (' + JSON.stringify({box: before.box, client: before.client, scroll: before.scroll}) + ')', !!before && before.box > 0);
-  ok('the panel does not scroll inside itself (client ' + before.client + ', scroll ' + before.scroll + ')', before.innerScroll === false);
-  const hidden = before.chips.filter((c) => c.bot > before.bottom + 0.5).map((c) => c.t + '@' + c.bot);
+  // 10.0 (1048): THE PANEL SCROLLS INSIDE ITSELF ONLY WHEN IT CANNOT FIT ITS WINDOW. 1042 removed the old fixed 3-4
+  // line cap because it clipped panels that would have fitted; the cap is back as the window itself (1048), derived
+  // from the drawn header, footer and bar, so it can only engage on a panel that genuinely cannot fit. The assertion
+  // is the property, not the absence: a panel that scrolls inside itself must carry the cap AND end above the answer
+  // row, so nothing the footer holds can be pushed under the bar by it.
+  const cappedOk = !before.innerScroll || (!!before.cap && before.ansTop !== null && before.bottom <= before.ansTop + 0.5);
+  ok('the panel scrolls inside itself only when it cannot fit its window (client ' + before.client + ', scroll ' + before.scroll + ', cap ' + (before.cap || 'none') + ', panel bottom ' + before.bottom + ' vs answer row ' + before.ansTop + ')', cappedOk);
+  // 10.0 (1048): A CAPPED PANEL IS READ BY SCROLLING INSIDE IT, so a chip below its visible bottom is not hidden - it is
+  // one scroll away inside the box the cap drew. The chip must be in the panel's content either way: above the drawn
+  // bottom when the panel is not capped, and inside the panel's own scroll range when it is.
+  const hidden = before.chips
+    .filter((c) => (before.cap ? c.bot - (before.bottom - before.box) > before.scroll + 0.5 : c.bot > before.bottom + 0.5))
+    .map((c) => c.t + '@' + c.bot);
   ok(
-    'every chip is above the panel’s bottom edge (' + before.chips.length + ' chips, panel bottom ' + before.bottom + ', hidden ' + JSON.stringify(hidden) + ')',
+    'every chip is inside the panel’s content, above its drawn bottom or within its own scroll (' +
+      before.chips.length + ' chips, panel bottom ' + before.bottom + ', cap ' + (before.cap || 'none') + ', scroll ' + before.scroll + ', hidden ' + JSON.stringify(hidden) + ')',
     before.chips.length === 2 && hidden.length === 0,
   );
   // the card's own scroll, scrolled to its end: the last drawn block against the answer row

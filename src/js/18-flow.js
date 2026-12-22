@@ -594,6 +594,7 @@ function revealHint() {
         const anspin = parseFloat(getComputedStyle(q).getPropertyValue('--anspin'));
         if (anspin > 0) footBand = Math.round(anspin + ansEl.getBoundingClientRect().height);
       }
+      capHintPanel(q);
       const winTop = headBot,
         winBot = footBand > 0 && footBand < b.height - 60 ? b.bottom - footBand : b.bottom,
         fits = h.height <= winBot - winTop - 0.5;
@@ -643,6 +644,37 @@ function revealHint() {
 // asked again until the class set and the band both stop changing, three passes at most. A card that still hides
 // content behind its own edge is not settled however its classes read, and the last resort is the scroll rung the
 // ladder already owns.
+// 10.0 (1048): THE PANEL NEVER PUSHES A CONTROL OFF THE CARD. 1047 ends the reveal at the footer, which is right for
+// every panel that fits the window; c19-0115's panel is 248.6 px in a 212.2 px window, so 1046's top-align rule left
+// the lifeline row below the card's edge and inside the action bar's band at rest - a tap at y=550 across that row
+// returns «صح» and scores the question. The cap is the window itself: room is what is left between the header's bottom
+// plus 6 and the bar's drawn top minus 8, after the footer's own stack and the panel-to-answer gap are taken out. It
+// engages only when the panel's content is taller than that room, so a panel that fits is never clipped (1042's
+// complaint about the old fixed 3-4 line cap), and it is derived from the drawn boxes, never from the panel's own
+// capped position - the cap is removed before the gap is measured, or the pass would compute a bigger room on its
+// second run and remove the cap it had just written.
+function capHintPanel(q) {
+  try {
+    const hbEl = q.querySelector('.box.hintbox.flow');
+    if (!hbEl) return;
+    hbEl.style.removeProperty('max-height');
+    const actEl = q.querySelector('.btns.act'),
+      ansEl = q.querySelector('.btns.ansrow'),
+      lfpEl = q.querySelector('.lfp');
+    if (!actEl) return;
+    const barTop = actEl.getBoundingClientRect().top;
+    const ansTop = ansEl ? ansEl.getBoundingClientRect().top : barTop;
+    const lfBot = lfpEl ? lfpEl.getBoundingClientRect().bottom : ansTop;
+    const headEl = q.querySelector('.qtop');
+    const headBot = headEl ? headEl.getBoundingClientRect().bottom : q.getBoundingClientRect().top;
+    const stack = lfBot - ansTop;
+    const gap = Math.max(0, ansTop - hbEl.getBoundingClientRect().bottom);
+    const room = Math.round(barTop - 8 - stack - gap - (headBot + 6));
+    const content = hbEl.scrollHeight;
+    if (room < content - 0.5) hbEl.style.maxHeight = Math.max(72, Math.min(room, content)) + 'px';
+    if (typeof hintMore === 'function') hintMore(hbEl);
+  } catch (e) {}
+}
 function fitCard() {
   const q = document.querySelector("html[data-view='q'] .q.q2");
   if (!q) return;
@@ -813,6 +845,15 @@ function fitCardPass(q) {
         };
         setBand(8);
         q.style.removeProperty('--footpad');
+        // 10.0 (1048): THE PANEL NEVER PUSHES A CONTROL OFF THE CARD. 1047 ends the reveal at the footer, which is right
+        // for every panel that fits the window; c19-0115's panel is 248.6 px in a 212.2 px window, so 1046's top-align
+        // rule left the lifeline row below the card's edge and inside the action bar's band at rest - a tap at y=550
+        // across that row returns «صح» and scores the question. The cap is the window itself: room is what is left
+        // between the header's bottom plus 6 and the bar's drawn top minus 8, after the footer's own stack and the
+        // panel-to-answer gap are taken out. It engages only when the panel's content is taller than that room, so a
+        // panel that fits is never clipped (1042's complaint about the old fixed 3-4 line cap), and it is derived from
+        // the drawn boxes, never from the panel's own capped position - the cap is removed before the gap is measured,
+        // or the pass would compute a bigger room on its second run and remove the cap it had just written.
         // 9.84: the revealed answer is a fixed bottom sheet with a fixed 96 px reserve, but the act row it has to clear
         // rides at the bottom of the card and moves with the card's height. On a picture question at 393x867 the sheet
         // was drawn 96 to 161 px above the screen bottom while the act row sat at 143 to 212, so صح and غلط were
@@ -851,6 +892,9 @@ function fitCardPass(q) {
           hb.style.removeProperty('max-height');
           if (q.scrollHeight - q.clientHeight > 1) setBand(6);
         }
+        // 1048's cap goes LAST, after 1041's line above has removed any inline cap: the window is measured from the
+        // rows as they are drawn on this pass, so the cap and the band agree on the same frame.
+        capHintPanel(q);
       }
     }
     // 9.61: when the stage is taller than the card, the leftover goes into the four choice boxes first, up to a
