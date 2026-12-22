@@ -609,6 +609,25 @@ function revealHint() {
       // the reveal does is put the lifeline row's bottom 8 px above the drawn bar's top, by however much it is out.
       // Idempotent - a second pass measures zero - and it never runs for a panel that cannot fit, because there the
       // footer is below the fold by design and scrolling to it would push the panel's first line under the header.
+      // 10.0 (1051): THE HINT'S OWN TEXT IS NOT READ THROUGH THE PINNED ANSWER ROW. A capped panel is top-aligned, and
+      // the scroll that top-aligns it is whatever the card's range allows: at content 252 with the cap at 192 the card
+      // stopped at 59 of its 151 and the panel's lower 66 px sat behind the pinned answer row, so a host who paid 5
+      // points for a hint saw a green sliver and the cue. Measured on the served 1050 and reachable from the bank
+      // (category 17 فلك, content 543 in a 443 window: 26 px of the panel visible at rest). The panel is not
+      // mis-positioned - its document-space top is right - the card simply under-scrolls. The rule now: while a cap is
+      // written and the panel fits the band, its bottom sits above the answer row's top by the same 14 px clearance the
+      // scroll end achieves, by whatever scroll that takes, clamped to the card's own range. A panel taller than the
+      // band is still read from its first line, and this clamp does not run for it. The playtester's row shows the
+      // same failure with an UNCAPPED 100 px panel (outer box 392-492 against an answer row at 418), so the clamp is
+      // not conditional on a cap being written: it applies to any panel that fits the band and whose box ends below
+      // the answer row's top, capped or not.
+      if (ansEl) {
+        const ansTop2 = ansEl.getBoundingClientRect().top;
+        if (h.height <= ansTop2 - winTop - 0.5) {
+          const over2 = h.bottom - (ansTop2 - 14);
+          if (over2 > 0.5) q.scrollTop = Math.min(q.scrollTop + over2, q.scrollHeight - q.clientHeight);
+        }
+      }
       if (fits) {
         const act2 = q.querySelector('.btns.act'),
           lf2 = q.querySelector('.lfp');
