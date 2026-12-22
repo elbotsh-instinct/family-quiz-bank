@@ -385,3 +385,14 @@ file, because the working file is exactly what misled here.
 
 Until it exists, the manual rule: after any commit that touches src, run `git show HEAD:index.html | md5sum` against the
 built page's md5 before pushing. That is one command and it would have caught all three.
+
+## H25. A push cancels the gate that is running on the branch, so the push that "obviously" should win still needs asking
+
+22 Dec 2026, twice in one morning. check.yml sets `concurrency: check-play-${{ github.ref }}` with cancel-in-progress, so
+pushing to a branch cancels the run already going on that branch. The first time it was a fix for a red tree and there was
+nothing to lose; the second time a run had just started on the commit before the gate existed, and pushing the gate
+cancelled it - defensible, because that run would have judged a tree without the gate, and still not mine to decide.
+
+The rule: a push never cancels a running gate without the owner's word, even when the newer tree is plainly the one that
+matters. Ask first; the cost of asking is a minute and the cost of the habit is a commit nobody verified. The one
+exception is a tree that cannot build at all, and even that gets said out loud in the same message.
