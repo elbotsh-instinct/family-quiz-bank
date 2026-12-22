@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=1052;
+const APP_BUILD=1054;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
 // 9.96: THE BANK IS A VERSION TOO. A content publish moves the bank and leaves APP_BUILD alone, so the build-only
@@ -21,8 +21,17 @@ function bankNo(v) {
 function bankNewer(a, b) {
   return !!a && !!b && bankNo(a) > bankNo(b);
 }
+// 10.0 (1054): HOW LONG A WORKER MAY STAY BEHIND THE SERVED BUILD BEFORE THE PAGE RECOVERS BY ITSELF. A browser that
+// stops re-checking its worker script never installs a new one, and then a normal reload keeps serving the old page from
+// the old cache - measured on 22 Dec, a page sat on 1050 while the site served 1052, and only unregistering the worker
+// and deleting the caches by hand moved it. Eight seconds is longer than any healthy worker swap here (a local swap
+// measured 4 s) and short enough that a player never notices more than a pause.
+const STALE_WAIT = 8000;
 const AU = {
   st: 'idle',
+  wbuild: null,
+  staleT: 0,
+  staleAt: 0,
   latest: null,
   at: 0,
   web: /^https?:/.test(location.protocol),
@@ -132,6 +141,8 @@ function appCheck(manual) {
         else updBar();
         swKick(first);
         swRetry();
+        clearTimeout(AU.staleT);
+        AU.staleT = setTimeout(() => checkStale(+j.build), STALE_WAIT);
       } else AU.st = 'ok';
       appRender();
     })
@@ -333,6 +344,61 @@ async function appApply() {
 // Kick = ask the browser to look for a new sw.js. At most once a minute. Retry steps while a newer build is announced
 // but not delivered yet: 15 s, 45 s, 120 s, 300 s, then only on return to the page or when the network comes back.
 const SW_RETRY = [15, 45, 120, 300];
+// The worker's own build, asked directly. Resolves null when there is no controller or no answer in time - a worker that
+// does not answer is treated as unknown rather than as current, because guessing "current" is how the page lied before.
+function swBuild(ms) {
+  return new Promise((res) => {
+    try {
+      const c = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (!c) return res(null);
+      const tm = setTimeout(() => res(null), ms || 2500);
+      const on = (e) => {
+        const d = e.data || {};
+        if (d.type !== 'BUILD') return;
+        clearTimeout(tm);
+        navigator.serviceWorker.removeEventListener('message', on);
+        AU.wbuild = +d.build;
+        res(+d.build);
+      };
+      navigator.serviceWorker.addEventListener('message', on);
+      c.postMessage({ type: 'BUILD?' });
+    } catch (e) { res(null); }
+  });
+}
+// 10.0 (1054): THE RECOVERY, AND IT ONLY EVER RUNS WHEN NOBODY IS PLAYING. Unregister, drop this app's caches, reload
+// once. A reload mid-question would be worse than an old build, so a round in progress defers it; and a stamp in
+// localStorage stops it becoming a reload loop if the cause is something else entirely.
+function recoverStale(target) {
+  try {
+    if (!updIdle()) { setTimeout(() => recoverStale(target), 10000); return; }
+    let last = 0;
+    try { last = +localStorage.getItem('fqstalerec') || 0; } catch (e) {}
+    if (Date.now() - last < 600000) return;
+    try { localStorage.setItem('fqstalerec', String(Date.now())); } catch (e) {}
+    AU.st = 'stale';
+    appRender();
+    const purge = () => caches.keys().then((ks) => Promise.all(ks.filter((k) => k.indexOf('fq-app-') === 0 || k === 'fq-prev').map((k) => caches.delete(k)))).catch(() => {});
+    const reg = navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration() : Promise.resolve(AU.reg);
+    Promise.resolve(reg)
+      .then((r) => (r ? r.unregister() : null))
+      .then(purge)
+      .then(() => { location.reload(); })
+      .catch(() => { try { location.reload(); } catch (e) {} });
+  } catch (e) { diag('17-app-update.js:stale', e); }
+}
+// Is the worker behind the build the site serves? Asked once per check, after the kick has had its moment.
+function checkStale(target) {
+  if (!AU.web || !target) return;
+  if (+APP_BUILD >= +target) return;                    // the page is already there
+  // 'applying' is NOT a reason to skip: a page stuck mid-apply is the most common shape of this defect - it fetched the
+  // new page, waited for a worker that never arrives, and sat there. Only a recovery already under way is a reason.
+  if (AU.st === 'stale') return;
+  swBuild(2500).then((wb) => {
+    if (wb !== null && wb >= +target) return;           // the worker is current; the swap is just in flight
+    if (+APP_BUILD >= +target) return;
+    recoverStale(target);
+  });
+}
 function swKick(force) {
   if (!AU.reg || !AU.web) return;
   if (!force && Date.now() - (AU.kickAt || 0) < 60000) return;
@@ -361,6 +427,7 @@ if (AU.web && 'serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (e) => {
     const d = e.data;
     if (!d || d.type !== 'UPDATE_READY') return;
+    AU.wbuild = +d.build || AU.wbuild;
     const buildUp = +d.build > APP_BUILD;
     const bankUp = bankNewer(d.bank, myBank());
     if (!buildUp && !bankUp) return;

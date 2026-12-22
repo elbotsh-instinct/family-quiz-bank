@@ -37,6 +37,10 @@ self.addEventListener('install',e=>{e.waitUntil((async()=>{
  if(b)await putText(c,BANK,b,'application/json; charset=utf-8');
  for(const f of ['manifest.webmanifest','icon-192.png','icon-512.png']){try{const r=await fetch(SCOPE+f,{cache:'reload'});if(r.ok)await c.put(SCOPE+f,r)}catch(x){}}
  self.skipWaiting()})())});
+// 10.0 (1054): THE PAGE CAN ASK THE WORKER WHAT BUILD IT IS. Without this the page could see that the site serves a
+// newer build and had no way to tell whether the worker it is running is the new one, the old one, or on its way - which
+// is how a browser sat on 1051 while the site served 1052 with nothing telling the player.
+self.addEventListener('message',e=>{const d=e.data||{};if(d.type==='BUILD?'&&e.source)e.source.postMessage({type:'BUILD',build:BUILD,bank:BANKV});});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{
  // only the cache for this build survives; every other build's page and bank go
  try{const ks=await caches.keys();for(const k of ks){if(k!==C&&k!==P&&k.indexOf('fq-app-')===0)await caches.delete(k)}}catch(x){}
