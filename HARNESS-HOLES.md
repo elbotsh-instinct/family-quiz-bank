@@ -334,23 +334,30 @@ The rule: before every push, run `git log --oneline origin/main..HEAD` and read 
 exactly what was intended, stop. It is the same class as a plant that plants nothing: the action looked like one thing and
 was four, and only the list would have said so.
 
-## H22. The gate summary cannot be read from outside, so the verdict line cannot be checked
+## H22. The gate summary is readable from outside, but only through a real browser session (corrected 22 Dec 2026)
 
-Read on 22 Dec 2026, while shipping 1047. The workflow writes a gate summary and the lane tried to read its verdict
-lines from the run page. The run page carries the job names, their conclusions and the duration, but not the job
-summary's text: the summary is rendered on the job page, and the public REST API does not carry it either
-(`/actions/runs/<id>/jobs` returns job and step status, no summary). So the verdict was read from the job conclusions
-instead - `play` completed success plus the run page's own Status line - which is enough to ship and is not the same
-thing as reading the line the gate is supposed to end with.
+Read on 22 Dec 2026 while shipping 1047, and CORRECTED the same day while shipping 1050. The first version said the gate
+summary could not be read from outside at all. That was too strong, and it cost an hour: a red gate was known only as
+"play failed", and the group that failed had to be found before anything could be decided.
 
-The rule the summary was built for is that a gate ends in one of three explicit lines. If nothing outside the job page
-can read that line, the rule is unenforced: a summary that is missing its verdict, or that says PASSED while a group
-failed, looks identical from outside.
+What is true:
 
-The fix is one of two, and it is not built yet: either the workflow writes the verdict line somewhere the API does
-carry (a job annotation, a file committed to the run's artifacts, or the check-run output title/summary field), or the
-check step itself fails when the summary lacks one of the three lines. Until then, "the gate read green" means the
-job conclusions were read, and that is what to say.
+- The public REST API still does not carry it. `/actions/runs/<id>/jobs` returns job and step status with no summary
+  text, and the job's `/logs` endpoint answers 404 to a fetch, same-origin or not.
+- The job page DOES carry it, in the log view, and a real browser session can read it. The log is virtualised: a single
+  page read only ever shows the window the viewer is anchored on, so a plain read shows the last screen and the summary
+  looks absent. Scrolling the document in roughly 0.3-screen steps and collecting `document.body.innerText` at each step
+  collects every rendered line, and the summary block and the failing group's lines are in it.
+- On a FAILED job the failing group's block is reachable this way too: the group line (`G23     FAILED  (t608)`), the
+  test's own output, check.sh's verdict line, and the last lines of the group file. That is how the 1050 red was
+  identified: t608 crashed on `SyntaxError: Unexpected token 'o', "no" is not valid JSON`, which was its own static
+  server's 404 body reaching a `.json()` call.
+- On a PASSED job the summary block sits behind the expanded step and the `gate summary` step itself renders nothing
+  (0s), so a green gate is still read from the job conclusions - `play` succeeded plus the run's Status line - which is
+  sound because check.sh exits non-zero unless it prints GATE: PASSED.
+
+The improvement worth building, unchanged from the first version: have the workflow put the verdict line where the API
+carries it - the check-run output title or summary field - so a machine, not a person with a browser, can read it.
 
 ## H23. A page that changes bytes must change its build number, because the service worker decides by number
 
@@ -396,3 +403,59 @@ cancelled it - defensible, because that run would have judged a tree without the
 The rule: a push never cancels a running gate without the owner's word, even when the newer tree is plainly the one that
 matters. Ask first; the cost of asking is a minute and the cost of the habit is a commit nobody verified. The one
 exception is a tree that cannot build at all, and even that gets said out loud in the same message.
+
+## H26. The instruments failed silently, and every one of them failed in the direction of passing
+
+22 Dec 2026. Five separate instruments produced a green reading of something that was not true, and none announced it.
+Each was a measurement that could only err one way. This is the day's most useful pattern.
+
+1. The tap probe read `DIV.splash` at every centre on every build: the start splash was still over the card, so the
+   probe measured the splash, not the lifeline row. It reported clean routing on a build where a tap on the lifeline row
+   awarded the question.
+2. "Covered" was defined as the row intersecting the action bar's band - a geometry question. On 1048 the row came to
+   rest inside the band, where a tap on اختيارات hit «صح» and scored the question, and geometry alone could not see it.
+3. The cap count asked the wrong question. "One row capped" measured the panel's drawn height against an assumed room;
+   the right question was whether an inline max-height was actually written, and that answer is nine.
+4. t608 died on a 404 body before printing an assertion, and passed on this machine only because a stale
+   `dist/bank.json` was lying in a build directory that `build.py` never writes.
+5. The flag-set harness - `S.cur.hint = true; S.cur.halved = true; render(); revealHint()` - measured 1,011 overflowing
+   rows and found the panel under the answer row on ZERO of them, while the pressed state had it 193 px under on a real
+   row. The flags ran the reveal LAST, so the state they built was always the order that works; the defect lives in the
+   order a player performs - hint, then choices - because the choices purchase rebuilds the card subtree and the scroll
+   the reveal wrote dies with the old node.
+
+THE RULE THAT FOLLOWS, and it is worth more than any single test: a check is not evidence until it has been seen to turn
+its own assertion RED on the build that has the defect. Four of these five were green on defective builds; the fifth was
+green because of a file that should not have been there. A green that has never been red means nothing.
+
+AND THE COROLLARY, learned the hard way over an afternoon: measure the state the app produces, not the state your
+harness can inject. The pressed-state instrument - real tiles, `button.lfk` controls, the «تمام، استخدمها» confirmation,
+the ~3 s card lock honoured, CDP mouse events at the control's centre - reproduced the defect on its first run after
+three harnesses had failed, and the mechanics it needed were not written down anywhere until the playtester handed them
+over. Those mechanics are now in `probe-pressed.js`, and they are part of the record because the next person will need
+them for the next render-order bug.
+
+## H27. The cap stays, and the chip clipping on nine rows is its accepted price (settled 22 Dec 2026)
+
+Asked whether the cap could come out now that the footer is pinned, since the pinning keeps the footer clear and the cap
+was the other candidate for that job. Measured on a no-cap build at 320x568, one row, the panel grown in steps, card at
+rest:
+
+    content  99, no cap:   panel 321.1-421.7   bottom 3.7 px into the answer row, nothing else touched
+    content 272:           panel 292.1-566.1   bottom 148 px below the answer row's top, under the lifeline row and into the bar's band
+    content 416:           panel 129.1-547.5   top above the header's bottom, bottom under the answer row, the lifeline row and the bar
+    content 619:           panel -25.9-594.8   from above the viewport to below the bar
+
+At the scroll end each one comes clear, because the card can scroll to it. So without the cap a tall panel is one long
+text running beneath four pinned controls - the header, the answer row, the lifeline row and the action bar - which is the
+reading model 1042 replaced with the cap and the case the reveal's clamp exempts by design.
+
+The trade, settled: the cap keeps the panel's box ending above the pinned answer row, scrolling inside itself, and it
+costs partial chip visibility on nine rows of the 1,152 chip rows at 320 (depths 19.7 px on four, 38.7 px on five, in the
+hint-open state). The nine rows are the smaller cost, because a player can still scroll the card to read the chips, and a
+tall panel without the cap puts the hint's own text under four controls.
+
+The lesson worth keeping is not the number: the auditor had measured that removing the cap leaves the FOOTER where the
+pinning puts it, and that measurement was correct. The cap's remaining job was never the footer - it was the panel - and
+nobody had asked the panel question until the footer answer made the cap look like pure cost. A question that is right
+about one control can still be the wrong question about the feature.
