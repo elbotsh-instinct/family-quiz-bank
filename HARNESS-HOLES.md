@@ -333,3 +333,55 @@ stands on". A single-commit diff hides that completely.
 The rule: before every push, run `git log --oneline origin/main..HEAD` and read the list, not the tip. If the list is not
 exactly what was intended, stop. It is the same class as a plant that plants nothing: the action looked like one thing and
 was four, and only the list would have said so.
+
+## H22. The gate summary cannot be read from outside, so the verdict line cannot be checked
+
+Read on 22 Dec 2026, while shipping 1047. The workflow writes a gate summary and the lane tried to read its verdict
+lines from the run page. The run page carries the job names, their conclusions and the duration, but not the job
+summary's text: the summary is rendered on the job page, and the public REST API does not carry it either
+(`/actions/runs/<id>/jobs` returns job and step status, no summary). So the verdict was read from the job conclusions
+instead - `play` completed success plus the run page's own Status line - which is enough to ship and is not the same
+thing as reading the line the gate is supposed to end with.
+
+The rule the summary was built for is that a gate ends in one of three explicit lines. If nothing outside the job page
+can read that line, the rule is unenforced: a summary that is missing its verdict, or that says PASSED while a group
+failed, looks identical from outside.
+
+The fix is one of two, and it is not built yet: either the workflow writes the verdict line somewhere the API does
+carry (a job annotation, a file committed to the run's artifacts, or the check-run output title/summary field), or the
+check step itself fails when the summary lacks one of the three lines. Until then, "the gate read green" means the
+job conclusions were read, and that is what to say.
+
+## H23. A page that changes bytes must change its build number, because the service worker decides by number
+
+Read on 22 Dec 2026, building the 1048 panel cap. The cap commit carried a page whose `APP_BUILD` was still 1047 - the
+same number as the page then on main, with different bytes (4,410,973 against 4,403,113). The gate did not catch it as a
+number problem; it caught it as a stale-file problem, and the number collision was found by reading the two files.
+
+The service worker's update check compares `APP_BUILD`, not bytes (`good()` in sw.js reads the number out of the fetched
+page and matches it against `BUILD`). So a page that changes and keeps its predecessor's number is a page players are
+never offered: their browser sees the number it already has and keeps the old bytes. That is worse than a red gate,
+because nothing fails - the fix simply never arrives.
+
+The rule: a commit that changes the built page changes `APP_BUILD` with it, and the new number is greater than the
+number on main at the time of the push. The build already refuses to write a page whose number disagrees with
+version.json and sw.js; what is missing is the comparison against main.
+
+The check that would catch it, in pageguard.py, not built yet: fetch the served `version.json` (or read `origin/main`'s
+page) and fail when the committed page's `APP_BUILD` is not greater than the published one. The existing byte comparison
+between the committed page and a build of src stays as it is - it catches the stale file, and this catches the stale
+number.
+
+## H24. Three stale-file incidents in one day is a missing step, not bad luck
+
+22 Dec 2026, third time: `git commit --amend` staged only the source files, so the rebuilt page stayed out of the commit
+and the committed blob was a page its own src no longer built (0e7a243 was a stat-cache illusion, 517a844 a NUL blob,
+this one a partial stage). Each time the diff looked right and the tree held something else, and each time CI was what
+said so - after a 35-minute wait.
+
+Owed, not built: a step that refuses the commit when the staged page differs from a build of the staged src - a
+pre-commit hook, or a wrapper script that every commit goes through. It has to compare the STAGED blob, not the working
+file, because the working file is exactly what misled here.
+
+Until it exists, the manual rule: after any commit that touches src, run `git show HEAD:index.html | md5sum` against the
+built page's md5 before pushing. That is one command and it would have caught all three.
