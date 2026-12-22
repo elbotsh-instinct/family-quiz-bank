@@ -89,6 +89,14 @@ function useCh() {
     save();
     render();
     toast(STR('life.toast.choices'));
+    // 10.0 (1052): THE CHOICES GROW THE CARD UNDER AN OPEN HINT. The hint's reveal scrolls the card so the panel ends
+    // above the pinned answer row, and buying the choices afterwards re-renders the card taller, which moves the panel
+    // down by the height the choices row adds and leaves the clamp behind. Measured on the served 1051 at 320x568,
+    // pressed through the UI: hint only, content 432, panel 338-406 against an answer top of 416 - whole; after the
+    // choices, content 477, panel 383-426 against an answer top of 418 - 8 px under. On a taller row, 37 px and then
+    // 81 px under, the panel entirely hidden. So the same fit runs here, from the same function the hint path calls,
+    // because a second scroll formula in a second place is how this comes back the next time a control grows the card.
+    if (typeof revealHint === 'function') revealHint();
   }
 }
 function useHint() {
