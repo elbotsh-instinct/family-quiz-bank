@@ -117,6 +117,15 @@ html.fq-lay[data-view='q'] .q.q2 > .qspacer {
 html.fq-lay[data-view='q'] .q.q2.cardscroll > .qspacer {
   height: 8px;
 }
+/* 10.0 (1047): WHILE THE HINT PANEL IS OPEN THE CARD KEEPS 8 MORE PX OF RANGE. The action bar keeps its pin (1043) and
+   the two rows above it are rows of the card's flow (1029), so the reveal has to be able to put the lifeline row above
+   the bar. The card's own cue pass (qmore, on scroll) rewrites the content on the frame after the reveal's scroll and
+   takes exactly 8 px of range back with it: c03-0008 at 320x568 came to rest at scroll 13 of a range that had been 21,
+   with the row's bottom 4.4 px inside the bar's band. 8 px of reserve is that 8 px, and it is the last element in the
+   card with nothing drawn in it, only while the panel is open. */
+html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .qspacer {
+  height: 16px;
+}
 /* 9.83: the answer row joins the footer. 9.82 pinned the lifeline row above the sticky act row and the row then
    covered «أظهر الإجابة» on 99 real questions at 320x568 (the auditor's sweep on 52aa0cab, worst 138.3 px on
    c09-0200): the content needs 588 px at the 20 px floor and the whole card is 450, so no arrangement that leaves

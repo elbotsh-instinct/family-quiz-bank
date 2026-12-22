@@ -576,12 +576,47 @@ function revealHint() {
       // let a later pass fall through to the bottom branch: at 320x568 c09-0200 opened at -122.4 instead of 211.6,
       // 334 px out, because the pass after the scroll saw the top already aligned and scrolled to the bottom instead.
       // Each branch is idempotent once its target is met, so a second pass computes zero and leaves the scroll alone.
+      // 10.0 (1047): THE WINDOW ENDS AT THE FOOTER, NOT AT THE CARD'S EDGE. While the hint panel is open the answer
+      // row and the lifeline row are rows of the card's flow (1029) and the action bar keeps its pin (1043), so the
+      // bar's 52 px band sits over the last 52 px of the card's own content. The reveal was still bringing the panel's
+      // bottom to the card's bottom, which parked the lifeline row 520.3-564.3 behind the bar at 518-562 on 183 of the
+      // bank's 1,152 hinted rows at 320x568: a tap on تلميح landed on «صح» and the row read as gone. The panel's
+      // window now ends where the footer begins, measured as the room from the answer row's top to the end of the
+      // card's content, so the smallest scroll that brings the panel's bottom inside also brings the whole footer
+      // inside, above the bar. Nothing is pinned that was not pinned before: the footer is still a row of the flow and
+      // the panel can still never be covered by it. A panel taller than this window is still read from its first line;
+      // the branch below is unchanged.
+      const ansEl = q.querySelector('.btns.ansrow');
+      let footBand = 0;
+      if (ansEl) {
+        // the answer row's own pinned offset (fitCard writes it as the bar plus air plus the lifeline row) plus the
+        // row's height is exactly the stack the footer takes above the card's bottom edge. Read, never guessed.
+        const anspin = parseFloat(getComputedStyle(q).getPropertyValue('--anspin'));
+        if (anspin > 0) footBand = Math.round(anspin + ansEl.getBoundingClientRect().height);
+      }
       const winTop = headBot,
-        winBot = b.bottom,
+        winBot = footBand > 0 && footBand < b.height - 60 ? b.bottom - footBand : b.bottom,
         fits = h.height <= winBot - winTop - 0.5;
       if (!fits) q.scrollTop += h.top - winTop - 6;
       else if (h.top < winTop - 0.5) q.scrollTop += h.top - winTop - 6;
       else if (h.bottom > winBot + 0.5) q.scrollTop += h.bottom - winBot + 6;
+      // 10.0 (1047): AND THE FOOTER RESTS ABOVE THE BAR. The band arithmetic above is a target computed from offsets the
+      // fit pass rewrites on the next frame, and it landed the row 2.4-8.4 px inside the bar's band on 51 of 576 rows.
+      // This is the guarantee instead of the target: when the panel and the footer both fit the window, the last thing
+      // the reveal does is put the lifeline row's bottom 8 px above the drawn bar's top, by however much it is out.
+      // Idempotent - a second pass measures zero - and it never runs for a panel that cannot fit, because there the
+      // footer is below the fold by design and scrolling to it would push the panel's first line under the header.
+      if (fits) {
+        const act2 = q.querySelector('.btns.act'),
+          lf2 = q.querySelector('.lfp');
+        if (act2 && lf2) {
+          // 16 px, not 8: the fit ladder's last rung rewrites the card's content height on the frame after this scroll
+          // and takes 8 px of range back with it (measured: the card rests exactly 8 px short of its own scroll end on
+          // every affected row), so the request has to be twice the air the row needs.
+          const over = lf2.getBoundingClientRect().bottom - (act2.getBoundingClientRect().top - 16);
+          if (over > 0.5) q.scrollTop += over;
+        }
+      }
     } catch (e) {}
   };
   go();
@@ -590,6 +625,13 @@ function revealHint() {
       go();
       requestAnimationFrame(go);
     });
+    // 10.0 (1047): AND ONCE AFTER THE FIT PASS. The ladder rewrites the card's content on the frame after the scroll
+    // above - it took 8 px of range back on every row that had a hint open at 320x568 - and the three passes here
+    // finish before that, so the last drift was invisible to them and the lifeline row rested 4.4 px inside the bar's
+    // band on 25 of 576 rows. This pass measures the page as the player gets it and applies the same footer clamp.
+    setTimeout(go, 60);
+    setTimeout(go, 180);
+    setTimeout(go, 360);
   } catch (e) {}
 }
 // 9.89: THE LADDER RUNS TO A FIXED POINT. A pass writes three things that change what the next pass measures - the
