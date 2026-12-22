@@ -597,7 +597,9 @@ function revealHint() {
       capHintPanel(q);
       const winTop = headBot,
         winBot = footBand > 0 && footBand < b.height - 60 ? b.bottom - footBand : b.bottom,
-        fits = h.height <= winBot - winTop - 0.5;
+        // a capped panel is read from its first line, so it is treated as not fitting: the reveal top-aligns it under
+        // the header, which is where the band the cap was computed from begins
+        fits = !hb.style.maxHeight && h.height <= winBot - winTop - 0.5;
       if (!fits) q.scrollTop += h.top - winTop - 6;
       else if (h.top < winTop - 0.5) q.scrollTop += h.top - winTop - 6;
       else if (h.bottom > winBot + 0.5) q.scrollTop += h.bottom - winBot + 6;
@@ -674,8 +676,12 @@ function capHintPanel(q) {
     const stack = lfBot - ansTop;
     // the room is the drawn distance from where the panel starts to the edge it must not cross: the answer row's top
     // minus the 14 px gap. The panel's own top does not depend on its height, so this is stable across passes.
-    const room = Math.round(ansTop - 14 - hbEl.getBoundingClientRect().top);
-    void stack; void headBot;
+    // THE ROOM IS THE BAND, NOT THE DISTANCE FROM WHERE THE PANEL HAPPENS TO SIT. The band is what the panel has once
+    // the reveal scrolls its top under the header: from the header's bottom plus 6 to the answer row's top minus the
+    // 14 px gap. Measuring from the panel's drawn top instead under-allocated by the question text above it and capped
+    // 865 of the 1,152 rows by a few px each, cutting the hint's own last line on hundreds of them.
+    const room = Math.round(ansTop - 14 - (headBot + 6));
+    void stack;
     const content = hbEl.scrollHeight;
     if (room < content - 0.5) hbEl.style.maxHeight = Math.max(72, Math.min(room, content)) + 'px';
     if (typeof hintMore === 'function') hintMore(hbEl);

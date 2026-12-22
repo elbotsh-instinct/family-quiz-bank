@@ -84,7 +84,10 @@ const srv = http.createServer((q, s) => {
     "(()=>{S.turn=0;S.used[0][0][0]=false;S.view='board';S.cur=null;pick(0,0);tStop();" +
       "const q=curItem();q.hint=" + JSON.stringify(HINT) + ";" +
       "window.hintExcluded=()=>[" + JSON.stringify(CHIP30) + "," + JSON.stringify(CHIP42) + "];" +
-      "S.cur.hint=true;render();return 0})()",
+      // 10.0 (1049): the app's own path calls revealHint when the hint is bought (06-lifelines-undo-import.js). The test
+      // used to skip it and still passed because the footer was in flow and the panel cleared it by 14 px; with the
+      // footer pinned the panel must be top-aligned into its band, which is the reveal's job.
+      "S.cur.hint=true;render();if(typeof revealHint==='function')revealHint();return 0})()",
   );
   await sl(600);
   if (PLANT === 'nopin') {
