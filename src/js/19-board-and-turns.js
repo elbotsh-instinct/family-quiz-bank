@@ -2,7 +2,8 @@
 // "10". Used by the card render below to draw the choices a hint rules out while the choices themselves are hidden.
 // 10.0 (1057): A HINT THAT NAMES A CHOICE BY ONE OF ITS WORDS. Whole-string matching only saw a choice when the hint wrote
 // it out exactly, so «بلاش ميسي» struck nothing against «ليونيل ميسي» and 1,152 of the 2,649 hinted rows drew a chip while
-// 236 more should have. The rule, settled with the bank auditor against v612, has five clauses and the numbers below were
+// 248 more should have (1,400 - the figure moved from 1,388 when numeric tokens stopped being refused, which is the last
+// thing that changed in this rule; if you change the rule, change this number with it). The rule, settled with the bank auditor against v612, has five clauses and the numbers below were
 // counted over the served bank rather than quoted: normalise; drop closed-class words and clitics; require the word to be
 // rare across the whole bank; require it to belong to one choice of this row; and never strike the answer.
 var HINT_DF = null;  // word -> how many bank rows carry it in a choice; built once from the embedded bank

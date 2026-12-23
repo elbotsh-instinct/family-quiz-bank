@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=1058;
+const APP_BUILD=1059;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
 // 9.96: THE BANK IS A VERSION TOO. A content publish moves the bank and leaves APP_BUILD alone, so the build-only
@@ -94,8 +94,25 @@ function appStatusHTML() {
   const info = `<small class="fbld" dir="rtl">${STR('update.build_line', {build: APP_BUILD, at: last, sw: swState()})}</small>`;
   return `<div class="fsync" id="fupd"><i class="sdot ${cls}"></i><span>${txt}${info}</span>${btn}</div>`;
 }
+var mustWait = 0;
 function mustBanner() {
   if (document.getElementById('fqmust')) return;
+  // 10.0 (1059): THE BANNER WAITS FOR AN IDLE SCREEN, the way the update bar does. A required update is the one notice
+  // that may not wait forever, but it may still not land over a live question: the playtester measured it painting at
+  // y 12-79 with a card on screen at 320x568. It is unreachable today (minVersion is 0), which is exactly why it is worth
+  // gating before somebody publishes a minVersion and finds out mid-round.
+  if (typeof updIdle === 'function' && !updIdle()) {
+    if (mustWait) return;
+    let n = 0;
+    mustWait = setInterval(() => {
+      if (++n > 240 || (typeof updIdle === 'function' && updIdle())) {
+        clearInterval(mustWait);
+        mustWait = 0;
+        if (typeof updIdle === 'function' && updIdle()) mustBanner();
+      }
+    }, 1000);
+    return;
+  }
   const d = document.createElement('div');
   d.id = 'fqmust';
   d.className = 'fqmust';
