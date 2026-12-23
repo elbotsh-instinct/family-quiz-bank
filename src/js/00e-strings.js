@@ -615,6 +615,9 @@
     'update.apply_now': 'حدّث اللعبة دلوقتي',
     'update.latest_suffix': ' · آخر إصدار',
     'update.slow_suffix': ' · النت بطيء، ما قدرناش نتأكد من التحديث',
+    // 10.0 (1055): a page whose worker is holding an old copy. This is not the network: it is the app's own cache, and
+    // the row says so instead of blaming the player's signal.
+    'update.stale_suffix': ' · النسخة اللي عندك قديمة، بنحدّثها',
     'update.offline_suffix': ' · مفيش نت دلوقتي',
     'update.open_web': 'افتح نسخة الإنترنت',
     'update.check_button': 'شوف فيه تحديث؟',

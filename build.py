@@ -142,7 +142,13 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     # day be corrected wrongly. One string, two files, and no way for them to disagree.
     mv = os.path.join(HERE, 'minversion.txt')  # lowest build that must update; 0 = none
     minv = int(read(mv).strip() or 0) if os.path.exists(mv) else 0
-    vj = json.dumps({'version': ver, 'build': build_no, 'minVersion': minv, 'file': 'index.html'}, separators=(',', ':'))
+    # 10.0 (1055): ONE VERSION DOCUMENT. The bank is a version too, and until now it was only visible to the service
+    # worker: version.json carried the build, so a content-only publish was invisible to the page's own check and arrived
+    # only through the worker's UPDATE_READY message. That is why app updates and content updates behaved differently.
+    # The content version now lives in the same document, from the same string the worker's cache name is built from, so
+    # the page, the site and the protocol cannot disagree about it.
+    cbv = re.sub(r'[^A-Za-z0-9._-]', '', str(json.load(open(bank_path, encoding='utf-8')).get('version', 'nov')))[:24] or 'nov'
+    vj = json.dumps({'version': ver, 'build': build_no, 'minVersion': minv, 'file': 'index.html', 'content': cbv}, separators=(',', ':'))
     with open(os.path.join(out_dir, 'version.json'), 'w', encoding='utf-8', newline='') as f:
         f.write(vj)
     if os.path.abspath(out_dir) != os.path.abspath(HERE) and not a.no_root:

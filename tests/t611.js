@@ -17,8 +17,29 @@ const fs = require('fs');
 const path = require('path');
 const { launch } = require('./cdp.js');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
-const A_DIR = path.resolve(process.argv[2] || 'dist');
-const B_DIR = path.resolve(process.argv[3] || process.env.FQ_B_DIR || '/tmp/distB');
+// check.sh hands tests the page path; a directory is what this needs, so both are accepted
+const argA = path.resolve(process.argv[2] || 'dist');
+const A_DIR = fs.existsSync(argA) && fs.statSync(argA).isFile() ? path.dirname(argA) : argA;
+const os = require('os');
+// B is made from A when it is not given: the same page with APP_BUILD and the worker's BUILD raised, which is what a new
+// release looks like to a browser. Self-contained so the gate can run it against dist/ and nothing else.
+const makeB = (a) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fq-t611-b-'));
+  for (const f of fs.readdirSync(a)) { const p = path.join(a, f); if (fs.statSync(p).isFile()) fs.copyFileSync(p, path.join(d, f)); }
+  const ip = path.join(d, 'index.html');
+  fs.writeFileSync(ip, fs.readFileSync(ip, 'utf8').replace(/const APP_BUILD=\d+/, 'const APP_BUILD=999999'));
+  // a release moves version.json too - that is what the page reads to learn a build exists
+  const vp = path.join(d, 'version.json');
+  if (fs.existsSync(vp)) {
+    const j = JSON.parse(fs.readFileSync(vp, 'utf8'));
+    j.build = 999999;
+    fs.writeFileSync(vp, JSON.stringify(j));
+  }
+  const sp = path.join(d, 'sw.js');
+  if (fs.existsSync(sp)) fs.writeFileSync(sp, fs.readFileSync(sp, 'utf8').replace(/const BUILD=\d+/, 'const BUILD=999999'));
+  return d;
+};
+const B_DIR = process.argv[3] ? path.resolve(process.argv[3]) : makeB(A_DIR);
 const BUDGET = +(process.env.FQ_CONVERGE_MS || 45000);
 let fails = 0;
 const ok = (msg, cond) => { if (!cond) fails++; console.log((cond ? 'PASS ' : 'FAIL ') + msg); };
@@ -77,7 +98,7 @@ const VERSION = `(()=>{const m=/const APP_BUILD=(\\d+)/.exec(document.documentEl
     try { seen = JSON.parse(await J(VERSION)); } catch (e) { continue; }
     if (seen.build === B) { converged = true; break; }
     try {
-      const d = JSON.parse(await J(`(()=>{const a=(typeof AU!=='undefined')?AU:{};return JSON.stringify({st:a.st,wb:a.wbuild,staleAt:a.staleAt,rec:(localStorage.getItem('fqstalerec')||''),idle:(typeof updIdle==='function')?updIdle():'?',n:performance.getEntriesByType('navigation').length});})()`));
+      const d = JSON.parse(await J(`(()=>{const a=(typeof AU!=='undefined')?AU:{};return JSON.stringify({st:a.st,wb:a.wbuild,staleAt:a.staleAt,rec:(localStorage.getItem('fqstalerec')||''),idle:(typeof updIdle==='function')?updIdle():'?',vis:document.visibilityState,why:a.why,reg:!!a.reg,lat:a.latest?{b:a.latest.build,c:a.latest.content}:'-',web:(typeof AU!=='undefined')?AU.web:null,next:(typeof AU!=='undefined')?Math.max(0,(AU.nextAt||0)-Date.now()):null,n:performance.getEntriesByType('navigation').length});})()`));
       console.log('  diag ' + ((Date.now() - t0) / 1000).toFixed(0) + 's ' + JSON.stringify(d));
     } catch (e) {}
   }

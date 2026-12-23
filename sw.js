@@ -1,11 +1,11 @@
-// build: 1052
+// build: 1055
 // Family quiz service worker. It opens the saved game offline AND is the main updater:
 // its bytes change every build, so the browser itself notices a new release even if the page code is broken.
 // 9.54: the question history is keyed by question id, so a question is never served again just because its text moved
 // 9.55: the cache name also carries the bank version (fq-app-<BUILD>-<bank version>), so a bank-only publish changes it too.
 // 9.53: the page cache is keyed by build (fq-app-<BUILD>), so a half-finished update can never mix two builds,
 // and bank.json lives in that same cache so an offline player gets the newest bank this device ever saw.
-const BUILD=1052,BANKV='v612',C='fq-app-'+BUILD+'-'+BANKV,P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
+const BUILD=1055,BANKV='v612',C='fq-app-'+BUILD+'-'+BANKV,P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
 const done=t=>t.length>200000&&t.lastIndexOf('</html>')>t.length-40;
 const good=t=>{const m=/const APP_BUILD=(\d+)/.exec(t);return done(t)&&!!m&&+m[1]===BUILD};
 const whole=t=>!!t&&done(t)&&t.indexOf('id="bbemb"')>=0;
@@ -37,6 +37,10 @@ self.addEventListener('install',e=>{e.waitUntil((async()=>{
  if(b)await putText(c,BANK,b,'application/json; charset=utf-8');
  for(const f of ['manifest.webmanifest','icon-192.png','icon-512.png']){try{const r=await fetch(SCOPE+f,{cache:'reload'});if(r.ok)await c.put(SCOPE+f,r)}catch(x){}}
  self.skipWaiting()})())});
+// 10.0 (1054): THE PAGE CAN ASK THE WORKER WHAT BUILD IT IS. Without this the page could see that the site serves a
+// newer build and had no way to tell whether the worker it is running is the new one, the old one, or on its way - which
+// is how a browser sat on 1051 while the site served 1052 with nothing telling the player.
+self.addEventListener('message',e=>{const d=e.data||{};if(d.type==='BUILD?'&&e.source)e.source.postMessage({type:'BUILD',build:BUILD,bank:BANKV});});
 self.addEventListener('activate',e=>{e.waitUntil((async()=>{
  // only the cache for this build survives; every other build's page and bank go
  try{const ks=await caches.keys();for(const k of ks){if(k!==C&&k!==P&&k.indexOf('fq-app-')===0)await caches.delete(k)}}catch(x){}

@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=1054;
+const APP_BUILD=1055;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
 // 9.96: THE BANK IS A VERSION TOO. A content publish moves the bank and leaves APP_BUILD alone, so the build-only
@@ -27,6 +27,9 @@ function bankNewer(a, b) {
 // and deleting the caches by hand moved it. Eight seconds is longer than any healthy worker swap here (a local swap
 // measured 4 s) and short enough that a player never notices more than a pause.
 const STALE_WAIT = 8000;
+// 10.0 (1055): THE CHECK POLICY. A failure backs off instead of hammering a link that is already struggling: 1, 2, 5 and
+// then 15 minutes, and every success puts it back to the front. The interval check skips a cycle while a backoff is live.
+const AU_BACKOFF = [60000, 120000, 300000, 900000];
 const AU = {
   st: 'idle',
   wbuild: null,
@@ -62,6 +65,16 @@ function appStatusHTML() {
   } else if (AU.st === 'ok') {
     cls = 'ok';
     txt = v + STR('update.latest_suffix');
+  } else if (AU.st === 'stale') {
+    cls = 'wait';
+    txt = v + STR('update.stale_suffix');
+  } else if (AU.st === 'failed') {
+    cls = 'off';
+    // A failure the player can see, in the same row as everything else, and only after it has happened twice: a flaky
+    // mobile link should not nag, but a second failure in a row is information, not noise. And the row says which kind of
+    // failure it was: a worker holding an old copy is not the player's network.
+    const own = AU.why === 'worker' || AU.why === 'bytes' || AU.why === 'bank';
+    txt = v + (own ? STR('update.stale_suffix') : AU.why === 'slow' ? STR('update.slow_suffix') : STR('update.offline_suffix'));
   } else if (AU.st === 'slow') {
     txt = v + STR('update.slow_suffix');
   } else if (AU.st === 'offline') {
@@ -119,6 +132,8 @@ function appCheck(manual) {
   return attempt(0)
     .then((j) => {
       chkStamp();
+      AU.tries = 0;
+      AU.nextAt = 0;
       if (j && +j.build > APP_BUILD) {
         const first = !AU.latest || +AU.latest.build !== +j.build;
         AU.st = 'new';
@@ -143,13 +158,29 @@ function appCheck(manual) {
         swRetry();
         clearTimeout(AU.staleT);
         AU.staleT = setTimeout(() => checkStale(+j.build), STALE_WAIT);
+      } else if (j && bankNewer(j.content, myBank())) {
+        // ONE DOCUMENT, TWO ANSWERS: the same fetch that says the build is current says the bank is newer. Before this,
+        // a content publish was invisible here and arrived only through the worker's message.
+        const first2 = !AU.latest || String(AU.latest.bank) !== String(j.content);
+        AU.st = 'new';
+        AU.latest = { version: String(j.content), build: +j.build || APP_BUILD, bank: j.content, file: 'index.html', bankOnly: true };
+        if (first2) {
+          AU.rt = 0;
+          try { toast(STR('update.toast.new')); } catch (e) {}
+        }
+        if (!AU.must && !AU.ready && updIdle()) appApply();
+        else updBar();
       } else AU.st = 'ok';
       appRender();
     })
     .catch((e) => {
       // the attempt finished, so the time is known even when the answer is not
       chkStamp();
-      AU.st = e && e.slow ? 'slow' : 'offline';
+      AU.tries = (AU.tries || 0) + 1;
+      AU.nextAt = Date.now() + (AU_BACKOFF[Math.min(AU.tries, AU_BACKOFF.length) - 1] || 900000);
+      // the first failure stays quiet ('slow'/'offline' in the row); the second in a row is shown as a failure, because
+      // two in a row is a pattern rather than a moment of bad signal
+      AU.st = AU.tries >= 2 ? 'failed' : e && e.slow ? 'slow' : 'offline';
       appRender();
     });
 }
@@ -271,6 +302,32 @@ async function appApply() {
   appRender();
   updBar();
   try {
+    if (AU.latest && AU.latest.bankOnly) {
+      // A CONTENT PUBLISH IS NOT A PAGE SWAP. The page it is running is current; what moved is the bank, and the page
+      // embeds its own copy, so the honest apply is: fetch the new bank once, check it is whole, then reload into it.
+      const rb = await fetch(appBase() + 'bank.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!rb.ok) throw 0;
+      const jb = await rb.json();
+      if (!jb || !jb.cats || !jb.cats.length) throw 0;
+      // 10.0 (1055): THE BANK HAS TO BE THE ONE THAT WAS ANNOUNCED. A worker holding an old cache answers this fetch with
+      // the bank it already has, so a check that only asked "is it whole" would reload into the same old content and call
+      // it done - the content-side shape of the same defect. A bank that did not move is a stale worker, not a success.
+      if (bankNo(jb.version) < bankNo(AU.latest.bank)) {
+        AU.st = 'failed';
+        AU.why = 'bank';
+        AU.pct = 0;
+        appRender();
+        updBar();
+        recoverStale(0);
+        return;
+      }
+      AU.pct = 100;
+      updBar();
+      AU.st = 'done';
+      appRender();
+      setTimeout(() => { location.reload(); }, 900);
+      return;
+    }
     const u = appBase() + (AU.latest.file || 'index.html');
     const r = await fetch(u + '?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw 0;
@@ -296,7 +353,19 @@ async function appApply() {
       t = await r.text();
     }
     const bm = /const APP_BUILD=(\d+)/.exec(t);
-    if (t.length < 200000 || !bm || +bm[1] !== +AU.latest.build || t.lastIndexOf('</html>') < t.length - 40) throw 0;
+    if (t.length < 200000 || !bm || t.lastIndexOf('</html>') < t.length - 40) throw 0;
+    // 10.0 (1055): APPLYING THAT DELIVERS THE OLD PAGE IS A FAILURE, NOT A SLOW SUCCESS. The download goes through the
+    // worker, so a worker holding the old build answers with the old build; before this, those bytes failed the build
+    // check and the row said 'offline' - the wrong name for it, and no recovery. It is the stale worker, and it recovers.
+    if (+bm[1] !== +AU.latest.build) {
+      AU.st = 'failed';
+      AU.why = 'bytes';
+      AU.pct = 0;
+      appRender();
+      updBar();
+      checkStale(+AU.latest.build);
+      return;
+    }
     AU.pct = 100;
     updBar();
     if (AU.reg) {
@@ -319,7 +388,20 @@ async function appApply() {
       try {
         await AU.reg.update();
       } catch (e) {}
-      await took;
+      const swapped = await took;
+      // 10.0 (1055): APPLYING IS NOT PROGRESS BY ITSELF. A page that fetched the new build and then waited for a worker
+      // that never arrived used to sit here and reload into the same old build - which is exactly how a browser stayed on
+      // an old release while the site served a new one. Twelve seconds with no controller change is a failure with a
+      // name, and it hands straight over to the stale-worker recovery.
+      if (!swapped) {
+        AU.st = 'failed';
+        AU.why = 'worker';
+        AU.pct = 0;
+        appRender();
+        updBar();
+        checkStale(+AU.latest.build);
+        return;
+      }
     }
     AU.st = 'done';
     try {
@@ -478,6 +560,8 @@ setTimeout(() => {
 }, 2500);
 setInterval(() => {
   try {
+    // a live backoff means the last attempt failed: skip this cycle rather than hammer a link that is already struggling
+    if (AU.nextAt && Date.now() < AU.nextAt) return;
     if (document.visibilityState === 'visible' && navigator.onLine !== false) appCheck(false);
   } catch (e) { diag('17-app-update.js:interval', e); }
 }, 900000);
