@@ -459,3 +459,18 @@ The lesson worth keeping is not the number: the auditor had measured that removi
 pinning puts it, and that measurement was correct. The cap's remaining job was never the footer - it was the panel - and
 nobody had asked the panel question until the footer answer made the cap look like pure cost. A question that is right
 about one control can still be the wrong question about the feature.
+
+## H28. A change to a served page that does not bump the build never reaches a device that has the build
+
+662e0be fixed two update-path defects and left APP_BUILD at 1055, with version.json still reading build 1055. Every
+device already holding 1055 was unreachable by all four routes at once: sw.js bytes did not change, so no new worker
+installs and no cache is rebuilt; navigations are answered cache-first, so the worker returns the cached index.html
+before the network is asked; version.json says "no update"; and the stale-worker recovery returns early when APP_BUILD
+is at or above the served build, which it is. Only a fresh profile, a bypass-cache load, or a manual unregister gets
+the fix. Nothing was broken for the player by it - the two defects were update-path only - but the claim "1055 is live
+with those fixes" was false for exactly the devices most likely to hold them.
+
+The rule: ANY change to a served page bumps the build, even when the bank does not move. The build number is not a
+version label, it is the delivery mechanism. A content hash in version.json would close the same class from the other
+side; the bump is the cheap one and it is the one we use. A commit that touches index.html and does not move APP_BUILD
+is the shape to look for in review.
