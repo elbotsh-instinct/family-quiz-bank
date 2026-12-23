@@ -98,19 +98,34 @@ const INVBANK = fs.existsSync(LIVE) ? LIVE : BANK;
 const inv = { bank: path.basename(INVBANK), hinted: 0, named: 0, own: [], err: null };
 try {
   const pageText = fs.readFileSync(PAGE, 'utf8');
-  const m = pageText.match(/function hintExcluded\(q\) \{[\s\S]*?\n\}/);
+  // the signature carries the guard switch now, so the pattern accepts any parameter list
+  const m = pageText.match(/function hintExcluded\(q[^)]*\) \{[\s\S]*?\n\}/);
   if (!m) throw new Error('hintExcluded is not in the built page');
   const hintExcluded = new Function('return (' + m[0] + ')')();
+  // 10.0 (1057): the matcher now needs the bank-wide word frequency, and it has a key guard that would hide exactly what
+  // this check exists to find. The map is built here from the bank and the guard is turned off, so the invariant is
+  // measured on the rule rather than on the mask.
+  const hintNorm = (w) => String(w == null ? '' : w).replace(/[\u064B-\u0652\u0640]/g, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647').toLowerCase();
+  const hintBare = (w) => { let x = w; if (x.length >= 3 && /^[\u0648\u0641]/.test(x)) x = x.slice(1); if (x.length >= 4 && x.slice(0, 2) === '\u0627\u0644') x = x.slice(2); return x; };
+  const hintToks = (s) => hintNorm(s).split(/[^0-9a-z\u0621-\u064A\u0660-\u0669]+/).filter(Boolean).map(hintBare);
   const ib = JSON.parse(fs.readFileSync(INVBANK, 'utf8'));
   if (process.env.FQ_T583_PLANT === 'ownanswer') {
     // a row whose hint names its own answer, which is the thing the assertion exists to forbid
     ib.cats[0].easy = (ib.cats[0].easy || []).concat([{ id: 'plant-own-answer', q: 'سؤال مزروع', ch: ['أ', 'ب', 'ج', 'د'], a: 'أ', hint: 'بلاش أ خالص' }]);
   }
+  const DF = Object.create(null);
+  for (const c of ib.cats) for (const lvl of ['easy', 'medium', 'hard']) for (const it of c[lvl] || []) {
+    if (!it || !it.ch) continue;
+    const seen = {};
+    for (const ch of it.ch) for (const w of hintToks(ch)) seen[w] = 1;
+    for (const w in seen) DF[w] = (DF[w] || 0) + 1;
+  }
+  globalThis.HINT_DF = DF;
   for (const c of ib.cats) for (const lvl of ['easy', 'medium', 'hard']) for (const it of c[lvl] || []) {
     if (!it || !it.q || !it.ch || !it.ch.length) continue;
     if (!(it.hint || '').trim()) continue;
     inv.hinted++;
-    const ex = hintExcluded(it);
+    const ex = hintExcluded(it, true);
     if (ex.length) inv.named++;
     const a = (it.a || '').trim();
     if (a && ex.indexOf(a) >= 0) inv.own.push(it.id + ' names «' + a + '»');

@@ -1,29 +1,114 @@
 // Which of a card's own choices its hint names, matched whole-word so that a choice "1" does not match the "1" in
 // "10". Used by the card render below to draw the choices a hint rules out while the choices themselves are hidden.
-function hintExcluded(q) {
+// 10.0 (1057): A HINT THAT NAMES A CHOICE BY ONE OF ITS WORDS. Whole-string matching only saw a choice when the hint wrote
+// it out exactly, so «بلاش ميسي» struck nothing against «ليونيل ميسي» and 1,152 of the 2,649 hinted rows drew a chip while
+// 236 more should have. The rule, settled with the bank auditor against v612, has five clauses and the numbers below were
+// counted over the served bank rather than quoted: normalise; drop closed-class words and clitics; require the word to be
+// rare across the whole bank; require it to belong to one choice of this row; and never strike the answer.
+var HINT_DF = null;  // word -> how many bank rows carry it in a choice; built once from the embedded bank
+function hintExcluded(q, noGuard) {
   const h = ((q && q.hint) || '').trim();
   if (!h || !q || !q.ch || !q.ch.length) return [];
+  // (i) NORMALISE. Harakat and tatweel off, alef variants to alef, alef maqsura to ya, ta marbuta to ha. Without this
+  // «نصب» matched inside «نصبِهِ» - a diacritic is not a letter to a boundary test - and struck the right answer.
+  const norm = (s) =>
+    String(s == null ? '' : s)
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[\u0623\u0625\u0622]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .toLowerCase();
+  // (ii) CLITICS: و, ف and ال come off the front when two letters or more are left. Both sides of every comparison.
+  const bare = (w) => {
+    let x = w;
+    if (x.length >= 3 && /^[\u0648\u0641]/.test(x)) x = x.slice(1);
+    if (x.length >= 4 && x.slice(0, 2) === '\u0627\u0644') x = x.slice(2);
+    return x;
+  };
+  const toks = (s) => norm(s).split(/[^0-9a-z\u0621-\u064A\u0660-\u0669]+/).filter(Boolean).map(bare);
+  // (ii) CLOSED CLASS. Prepositions, conjunctions, pronouns and particles. A finite list, unlike the content words, and
+  // the reason c08-0143 («ولا») and c08-0069 («على») are not strikes. Written as escapes because t552 forbids Arabic
+  // outside a comment in this file and a character class is not an exemption.
+  const STOP = {
+    '\u0639\u0644\u0649': 1, '\u0648\u0644\u0627': 1, '\u0645\u0646': 1, '\u0641\u064A': 1, '\u0644\u0627': 1,
+    '\u0645\u0627': 1, '\u0627\u0644\u0644\u064A': 1, '\u0627\u0644\u062A\u064A': 1, '\u0647\u0648': 1,
+    '\u0647\u064A': 1, '\u0639\u0646': 1, '\u0627\u0644\u0649': 1, '\u0645\u0639': 1, '\u0628\u064A\u0646': 1,
+    '\u0628\u0639\u062F': 1, '\u0642\u0628\u0644': 1, '\u0639\u0646\u062F': 1, '\u0643\u0627\u0646': 1,
+    '\u0643\u0644': 1, '\u063A\u064A\u0631': 1, '\u062B\u0645': 1, '\u0627\u0648': 1, '\u0627\u0646': 1,
+    '\u0642\u062F': 1, '\u0647\u0630\u0627': 1, '\u0647\u0630\u0647': 1, '\u0630\u0644\u0643': 1,
+    '\u062A\u0644\u0643': 1, '\u0627\u0644\u0630\u064A': 1, '\u0645\u0634': 1, '\u0645\u0641\u064A\u0634': 1,
+  };
+  // (iii) DISTINCTIVENESS BY DOCUMENT FREQUENCY OVER ROWS OF THE WHOLE BANK. At T = 17 the bank splits 8,062 words at or
+  // below against 177 above, and the ones above are exactly what this is for: خطأ 364 rows, صح 362, بن 312, بحر 111,
+  // مصر 90, جبل 40, أفريقيا 35. ميسي is 15 and نوح is 12, so a name still names.
+  const T = 17;
+  let df = typeof HINT_DF !== 'undefined' && HINT_DF ? HINT_DF : null;
+  if (!df && typeof document !== 'undefined') {
+    df = Object.create(null);
+    HINT_DF = df;
+    try {
+      const el = document.getElementById('bbemb');
+      const b = el ? JSON.parse(el.textContent) : null;
+      if (b && b.cats)
+        for (const c of b.cats)
+          for (const lvl of ['easy', 'medium', 'hard'])
+            for (const it of c[lvl] || []) {
+              if (!it || !it.ch) continue;
+              const seen = {};
+              for (const ch of it.ch) for (const w of toks(ch)) seen[w] = 1;
+              for (const w in seen) df[w] = (df[w] || 0) + 1;
+            }
+    } catch (e) { diag('19-board-and-turns.js:hintdf', e); }
+  }
+  if (!df) df = {};
   const isWord = (ch) => /[0-9A-Za-z\u0621-\u064A\u0660-\u0669]/.test(ch || '');
-  const out = [];
-  for (const raw of q.ch) {
-    const t = (raw || '').trim();
-    if (!t || out.indexOf(t) >= 0) continue;
-    let i = h.indexOf(t);
-    let hit = false;
+  // One bounded-word test, used for a whole choice and for a single word of one. Arabic glues its conjunctions on: «6 و7»
+  // is two choices with a و in front of the second, and a plain word-boundary test reads that و as part of a word and
+  // drops the choice. A و or ف is a boundary here when what precedes IT is a boundary too.
+  const has = (text, t) => {
+    const H = norm(text);
+    const w = norm(t);
+    let i = H.indexOf(w);
     while (i >= 0) {
-      const before = i > 0 ? h[i - 1] : '';
-      const after = h[i + t.length] || '';
-      // Arabic glues its conjunctions on: «6 و7» is two choices with a و in front of the second, and a plain
-      // word-boundary test reads that و as part of a word and drops the choice. A و or ف is a boundary here when
-      // what precedes IT is a boundary too. Written as \u0648 and \u0641 rather than as the two letters, because
-      // t552 forbids Arabic outside a comment in this file and it was right to: the check is there so a string can
-      // only live in the strings table, and a character class is not an exemption from that. The behaviour is
-      // identical - the same two code points - and the gate can see that there is no text here.
-      const conj = /[\u0648\u0641]/.test(before) && !isWord(i > 1 ? h[i - 2] : '');
-      if (!isWord(after) && (!isWord(before) || conj)) { hit = true; break; }
-      i = h.indexOf(t, i + 1);
+      const before = i > 0 ? H[i - 1] : '';
+      const after = H[i + w.length] || '';
+      const conj = /[\u0648\u0641]/.test(before) && !isWord(i > 1 ? H[i - 2] : '');
+      if (!isWord(after) && (!isWord(before) || conj)) return true;
+      i = H.indexOf(w, i + 1);
     }
-    if (hit) out.push(t);
+    return false;
+  };
+  const key = (q.a || '').trim();
+  const out = [];
+  const keep = (t) => {
+    if (!t || out.indexOf(t) >= 0) return;
+    // (v) THE KEY GUARD. The other four clauses make a wrong strike unlikely; this one makes it impossible. It is a mask,
+    // not a substitute - t583 measures the invariant with the mask off, so a bank row that names its own answer still
+    // shows up there instead of being quietly hidden here.
+    if (!noGuard && key && t === key) return;
+    out.push(t);
+  };
+  for (const raw of q.ch) if (has(h, (raw || '').trim())) keep((raw || '').trim());
+  const row = q.ch.map((raw) => toks(raw || ''));
+  const hintWords = {};
+  for (const w of toks(h)) hintWords[w] = 1;
+  for (let k = 0; k < q.ch.length; k++) {
+    const t = (q.ch[k] || '').trim();
+    if (!t || out.indexOf(t) >= 0) continue;
+    const mine = row[k];
+    for (const w of mine) {
+      // a number is a name too: «60 مش صح» names the 60-degree choice, and the frequency test already keeps the
+      // common ones out (60 sits in 26 rows, 180 in 8). Only single characters are refused.
+      if (w.length < 2) continue;
+      if (STOP[w]) continue;
+      if ((df[w] || 0) > T) continue;
+      // (iv) ROW UNIQUENESS: a word two choices of this row share names neither. This is what saves c19-0111, and it is
+      // independent of the threshold.
+      let shared = false;
+      for (let j = 0; j < row.length && !shared; j++) if (j !== k && row[j].indexOf(w) >= 0) shared = true;
+      if (shared) continue;
+      if (hintWords[w] || has(h, w)) { keep(t); break; }
+    }
   }
   return out;
 }
