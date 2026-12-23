@@ -47,8 +47,14 @@ function hintExcluded(q, noGuard) {
     df = Object.create(null);
     HINT_DF = df;
     try {
-      const el = document.getElementById('bbemb');
-      const b = el ? JSON.parse(el.textContent) : null;
+      // the bank the app has ALREADY parsed, not a second parse of the embedded text: re-parsing ~10 MB of JSON inside a
+      // render is what delayed the first board's picture preload on 1057 and turned t551 red (dup 8: the default board's
+      // pictures arrived after the recorder was installed). BB.snap is that parsed bank.
+      let b = typeof BB !== 'undefined' && BB && BB.snap ? BB.snap : null;
+      if (!b) {
+        const el = document.getElementById('bbemb');
+        b = el ? JSON.parse(el.textContent) : null;
+      }
       if (b && b.cats)
         for (const c of b.cats)
           for (const lvl of ['easy', 'medium', 'hard'])
