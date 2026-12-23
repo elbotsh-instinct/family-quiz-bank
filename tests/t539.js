@@ -64,7 +64,9 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.joi
  // C) a download that does not carry the announced build never shows done. The server serves this build's page as
  // the announced 9.96, so the file fails its own build check inside appApply.
  const bad=await b.ev("(async()=>{try{await appApply();return AU.st}catch(e){return 'ERR'}})()");
- ok('a page that does not carry the announced build never reaches done ('+bad+')',bad==='offline');
+ // 10.0 (1055): the state for a download that is not the announced build is named 'failed' with why 'bytes', because
+ // it is a failure with a cause, not the network being away. The label on this line said 'failed' all along.
+ ok('a page that does not carry the announced build never reaches done ('+bad+')',bad==='failed');
  const stillBar=await b.ev("(()=>{const e=document.getElementById('fqupdb');return JSON.stringify({bar:!!e,done:AU.st==='done',txt:e?(e.textContent||''):''})})()");
  const S=JSON.parse(stillBar);
  ok('and the bar is still there in its failed state, not a done state ('+stillBar+')',S.bar===true&&S.done===false&&S.txt.indexOf('100%')<0);

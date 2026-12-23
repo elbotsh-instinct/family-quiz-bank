@@ -168,8 +168,14 @@ function appCheck(manual) {
           AU.rt = 0;
           try { toast(STR('update.toast.new')); } catch (e) {}
         }
-        if (!AU.must && !AU.ready && updIdle()) appApply();
-        else updBar();
+        // 10.0 (1055): A BANK PUBLISH IS ANNOUNCED, NOT APPLIED. The build path may apply itself on a setup screen that
+        // nothing is happening on; a bank publish changes the questions under the player, so it waits in the bar until
+        // somebody presses it. t601 asserts exactly that, and it is the safer of the two.
+        updBar();
+        // ...but the announcement still has to reach the worker, or the next navigation serves the old bank out of a cache
+        // nobody asked to refresh. One fetch of bank.json is what makes the worker's own bankRefresh run; the page throws
+        // the body away and applies nothing.
+        try { fetch(appBase() + 'bank.json?t=' + Date.now(), { cache: 'no-store' }).catch(() => {}); } catch (e) {}
       } else AU.st = 'ok';
       appRender();
     })
@@ -229,7 +235,8 @@ function updBar() {
     AU.web &&
     !!AU.latest &&
     (+AU.latest.build > APP_BUILD || bankNewer(AU.latest.bank, myBank())) &&
-    (AU.st === 'new' || AU.st === 'applying' || AU.st === 'done' || AU.st === 'offline');
+    (AU.st === 'new' || AU.st === 'applying' || AU.st === 'done' || AU.st === 'offline' ||
+      AU.st === 'failed' || AU.st === 'stale');
   // 9.94: THE BAR DOES NOT LAND IN THE MIDDLE OF A ROUND. It used to appear whenever the check came back, and the
   // moment it appears is the moment a version is published, which is to say while the family is playing: the
   // playtester's frame is a player mid-question with the hint open and a failed-update bar across the top. A message
