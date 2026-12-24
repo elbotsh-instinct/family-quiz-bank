@@ -702,7 +702,16 @@ function capHintPanel(q) {
     const room = Math.round(ansTop - 14 - (headBot + 6));
     void stack;
     const content = hbEl.scrollHeight;
-    if (room < content - 0.5) hbEl.style.maxHeight = Math.max(72, Math.min(room, content)) + 'px';
+    // 10.2 (1067): NO CAP IS WRITTEN, SO NO HINT IS EVER CUT. The room above is the band between the header and the
+    // answer row's edge, and on a row whose hint needs more than that it used to be written as a max-height: the panel
+    // then stood on its cap with 18-20px of its own text scrolled out of sight and a chip below its content box, a state
+    // no player discovers because the cue says "more" and the row is inside a card that already scrolls. Measured on the
+    // served 1066 at 320x568 through render, fitCard and revealHint: c08-0146 and c18-0117 at 181px against a 171px
+    // room, c08-0191 at 191px, each failing the gate's rest assertions. With no cap the panel draws its full height, the
+    // rows below it move down and the card scrolls, which is what a flow row is for. The room is kept and unused on
+    // purpose: it is the number a future regression report will want, and the guard below reads the absence of a cap.
+    void room;
+    void content;
     if (typeof hintMore === 'function') hintMore(hbEl);
   } catch (e) {}
 }
