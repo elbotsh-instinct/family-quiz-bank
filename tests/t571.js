@@ -33,6 +33,8 @@ const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 const SIZES=process.argv[3]?JSON.parse(process.argv[3]):[[320,568],[360,440],[360,640],[390,844],[412,915],[820,1180],[1056,660],[915,412],[1920,1080]];
 const PLANT=process.env.FQ_PLANT||'';
+const PG=require('./plantguard.js');
+PG.guardEnv('FQ_PLANT',PLANT);
 const TXT='ما هي عاصمة الدولة التي فيها نهر النيل وما اسمها القديم عند المصريين القدامى؟';
 // 151 characters: long enough that fitCard's shrinkText() engages at the short sizes, which is the only way to reach
 // the 16 px floor that the CSS floor cannot hold (shrinkText writes an inline !important).
@@ -61,7 +63,26 @@ const plant=PLANT==='picshrink'
   for(let i=0;i<40;i++){if(!(await J("!!document.querySelector('.splash')"))){splashGone=true;break}await sl(100)}
   ok(W+'x'+H+': the turn splash leaves the screen',splashGone);
   await J("S.turn=0;S.view='board';S.cur=null;pick(0,0);tStop();render();0");await sl(600);
-  if(plant){await J("(()=>{const st=document.createElement('style');st.id='plant';st.textContent="+JSON.stringify(plant)+";document.head.appendChild(st);return 0})()");await sl(300)}
+  if(plant){
+    // 10.3 (1068): the plant proves it landed before any assertion reads the card - each names the element it must reach
+    // and the computed value it must now produce. A CSS plant that applies to nothing reports ALL PASSED.
+    const P=JSON.stringify(PLANT);
+    const got=await J("(()=>{const st=document.createElement('style');st.id='plant';st.textContent="+JSON.stringify(plant)+";document.head.appendChild(st);"
+      +"const pick=(s)=>document.querySelector(s);"
+      +"if("+P+"==='picshrink'){const e=pick('.q.q2 .pics .pic')||pick('.q.q2 .pics');return e?Math.round(e.getBoundingClientRect().height):-1}"
+      +"if("+P+"==='fs15'||"+P+"==='fs12'){const e=pick('.q.q2 .qtext');return e?String(getComputedStyle(e).fontSize):'no qtext'}"
+      +"if("+P+"==='barout'){const e=pick('.q.q2 > .btns.act');return e?String(getComputedStyle(e).transform):'no act'}"
+      +"if("+P+"==='smalltarget'){const e=pick('.q.q2 .lfp .lfk')||pick('.q.q2 .btns.ansrow .ans2');return e?Math.round(e.getBoundingClientRect().height):-1}"
+      +"return 'unknown plant'})()");
+    await sl(300);
+    const okp = PLANT==='barout' ? /matrix|translate/.test(String(got))
+      : PLANT==='picshrink' ? (got===48||got===-1)
+      : PLANT==='smalltarget' ? got===36
+      : PLANT==='fs15' ? String(got)==='15px'
+      : PLANT==='fs12' ? String(got)==='12px'
+      : false;
+    PG.assertApplied(okp, PLANT, {probe: got});
+  }
   // TEXT: a plain question, the text at its computed size
   const T=JSON.parse(await J("(()=>{const t=document.querySelector('.q.q2 .qtext');if(!t)return JSON.stringify({n:0});const cs=getComputedStyle(t);return JSON.stringify({n:1,fs:parseFloat(cs.fontSize),txt:(t.textContent||'').trim().length})})()"));
   // this reads the size the CSS drives, which is what the 20 px floor protects. It is not a promise that every
@@ -124,7 +145,12 @@ const plant=PLANT==='picshrink'
   for(let i=0;i<40;i++){if(!(await J("!!document.querySelector('.splash')"))){splashGone=true;break}await sl(100)}
   ok(W+'x'+H+': the turn splash leaves the screen',splashGone);
   await J("S.score=[5,2];S.log=[{t:0,p:'أحمد',c:0,d:0,ok:true,pts:12,x:null,s:9},{t:1,p:'سارة',c:1,d:1,ok:true,pts:0,x:null,s:4}];S.view='over';render();0");await sl(700);
-  if(PLANT==='onecard'){await J("(()=>{const st=document.createElement('style');st.textContent='.over.res .hl > div:nth-child(2){display:none!important}';document.head.appendChild(st);return 0})()");await sl(300)}
+  if(PLANT==='onecard'){
+    // 10.3 (1068): this plant is applied on the winner screen, so its guard belongs here and not with the CSS block above
+    const hid=await J("(()=>{const st=document.createElement('style');st.id='fqplant-onecard';st.textContent='.over.res .hl > div:nth-child(2){display:none!important}';document.head.appendChild(st);const e=document.querySelector('.over.res .hl > div:nth-child(2)');return e?String(getComputedStyle(e).display):'no card'})()");
+    await sl(300);
+    PG.assertApplied(String(hid)==='none','onecard',{cardDisplay:hid});
+  }
   const R=JSON.parse(await J(`(()=>{const o=document.querySelector('.over.res');if(!o)return JSON.stringify({n:0});
     // only cards that are actually drawn: querySelectorAll still returns a card hidden with display:none, and a card
     // that is hidden makes the page fit, so counting hidden ones let a plant that drops a card pass (it did, first run)
