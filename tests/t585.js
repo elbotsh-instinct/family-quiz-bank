@@ -27,10 +27,14 @@
 //       «من أنا» has always drawn.
 //
 //   node t585.js <index.html>
-//   FQ_T585_PLANT=twostates  puts the two-state expression back (no 'na'), which is the tree the defect was on
-//                            -> (1) and (4) must fail
-//   FQ_T585_PLANT=choicesoff puts back the choices tile's own two-state expression, which is the tree (4) exists for
-//                            -> (4) must fail, (1), (2), (3), (5) and (6) stay green
+//   FQ_T585_PLANT=twostates  puts the shared corner's two-state expression back (no 'na'), which is the tree the hint
+//                            defect was on -> (1) must fail. It cannot reach (4) or (4b) any more, and that is the point:
+//                            a row with two options or fewer no longer draws a corner to read.
+//   FQ_T585_PLANT=tileback   draws the choices tile again on every row that is not «من أنا», which is the tree (4) and
+//                            (4b) exist for -> (4), (4b) and (6) must fail and (1), (2), (3) and (5) stay green. Until
+//                            1068 this slot held a plant that patched the choices tile's two-state corner; once the tile
+//                            stopped being drawn on those rows the plant patched a branch nothing reached, and the test
+//                            went green with the plant on - a plant that does not plant, which is worse than none.
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -51,16 +55,16 @@ if (PLANT === 'twostates') {
   fs.writeFileSync(path.join(dir, file), src.split(from).join(''));
   console.log('PLANT twostates: the corner can only say «اتستخدم» again');
 }
-if (PLANT === 'choicesoff') {
-  // The choices tile's own state expression, put back to the two states it had before 1035. This is the plant that
-  // proves (4) is measuring the choices tile and not the hint tile: the shared corner renderer is untouched.
+if (PLANT === 'tileback') {
+  // 10.3 (1068): the tile is drawn again on every row that is not «من أنا» - the tree (4) and (4b) exist for. This
+  // patches the render condition itself, because the state expression it used to patch is now only reached by rows that
+  // can still sell the lifeline.
   const src = fs.readFileSync(PAGE, 'utf8');
-  const from = "c.halved ? 'act' : l.ch < 1 ? 'off' : !hasChoices() ? 'na' : 'on'";
-  const to = "c.halved ? 'act' : l.ch < 1 || !hasChoices() ? 'off' : 'on'";
-  if (src.indexOf(from) < 0) { console.log('FAIL t585: the plant could not find the choices three-state expression, so it planted nothing'); process.exit(1); }
-  file = 't585-plant-choices.html';
-  fs.writeFileSync(path.join(dir, file), src.split(from).join(to));
-  console.log('PLANT choicesoff: the choices tile can only say «اتستخدم» again');
+  const from = "who || !(Array.isArray(q.ch) && q.ch.length > 2)";
+  if (src.indexOf(from) < 0) { console.log('FAIL t585: the plant could not find the render condition, so it planted nothing'); process.exit(1); }
+  file = 't585-plant-tileback.html';
+  fs.writeFileSync(path.join(dir, file), src.split(from).join('who'));
+  console.log('PLANT tileback: the choices tile is drawn again on every row that is not «من أنا»');
 }
 const srv = http.createServer((q, s) => {
   const w = path.basename(decodeURIComponent(q.url.split('?')[0])) || file;
