@@ -39,6 +39,8 @@ const fs = require('fs');
 const path = require('path');
 const {launch} = require('./cdp.js');
 const PLANT = process.env.FQ_PLANT || '';
+const PG = require('./plantguard.js');
+PG.guardEnv('FQ_PLANT', PLANT);
 let fails = 0;
 const ok = (n, c, extra) => {
   console.log((c ? 'PASS ' : 'FAIL ') + n + (extra ? ' :: ' + extra : ''));
@@ -157,8 +159,18 @@ const srv = http.createServer((q, s) => {
     if (!inst) { console.log('FAIL the card did not render at ' + W + 'x' + H); await b.close(); srv.close(); process.exit(1); }
     if (PLANT === 'oldleading') {
       // the leading before this commit: a 1.3 line box on the stem, which is what the bank was measured at on 1038
-      await J("(()=>{const st=document.createElement('style');st.textContent=\"html.fq-lay[data-view='q'] .q.q2 .text.qtext{line-height:1.3 !important}\";document.head.appendChild(st);return 1})()");
+      // 10.3 (1068): the plant must be shown to reach the element the measurement actually reads. __gap measures a
+      // stem-shaped div it makes and hangs on the real stem's parent, not the card's own stem, so the probe reads a
+      // div built the same way - same class list, same parent - and compares its line box before and after the plant.
+      // A plant whose selector misses that element would otherwise leave every assertion green and prove nothing.
+      const lead = JSON.parse(await J(`(()=>{const real=document.querySelector('.q .text.qtext');if(!real)return JSON.stringify({found:false});
+        const host=real.parentNode;const d=document.createElement('div');d.className='text qtext tld';d.textContent='اختبار';host.appendChild(d);
+        const before=getComputedStyle(d).lineHeight;
+        const st=document.createElement('style');st.id='fqplant-oldleading';st.textContent="html.fq-lay[data-view='q'] .q.q2 .text.qtext{line-height:1.3 !important}";document.head.appendChild(st);
+        const after=getComputedStyle(d).lineHeight;d.remove();
+        return JSON.stringify({found:true,host:(host.className||host.tagName),before:before,after:after})})()`));
       await sl(300);
+      PG.assertApplied(lead.found === true && parseFloat(lead.after) < parseFloat(lead.before), 'oldleading', lead);
     }
     const batch = [];
     for (const r of rows) batch.push([r.id, r.q]);
