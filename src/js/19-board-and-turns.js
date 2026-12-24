@@ -146,7 +146,7 @@ function boardView() {
               ? '<span class="mk okm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.500l5 5L20 6.500"/></svg></span>'
               : '<span class="mk nom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>'
             : '';
-          return `<button class="tile d${d} ${u ? 'used' : ''}${lg ? (lg.ok ? ' won' : ' lost') : ''}" style="--i:${ACT().indexOf(c) + d * 3 + 2}" ${u || dis ? 'disabled' : ''} onclick="pick(${c},${d})">${u ? mk + (lg && lg.p != null ? '<small class="pn">' + E(String(lg.p)) + '</small>' : '') : BASE[d]}</button>`;
+          return `<button class="tile d${d} ${u ? 'used' : ''}${lg ? (lg.ok ? ' won' : ' lost') : ''}" style="--i:${ACT().indexOf(c) + d * 3 + 2}" ${u || dis ? 'disabled' : ''} onclick="tileTap(${c},${d})">${u ? mk + (lg && lg.p != null ? '<small class="pn">' + E(String(lg.p)) + '</small>' : '') : BASE[d]}</button>`;
         })
         .join('') +
       '</div>';
@@ -199,6 +199,16 @@ function qView() {
     who = c.cat === WHO,
     l = S.lf[c.team];
   const ch = c.chal;
+  // 10.3 (1068): TWO OPTIONS OR FEWER ARE THE QUESTION, NOT A LIFELINE'S PRIZE. A «صح أم خطأ» row carries its two
+  // options in its own stem («عاصمة مصر هي القاهرة») and a «من أنا» row carries none, so the choices lifeline on those
+  // rows sold the player back what the card already said and halved the card for it: measured on the served 1067 at
+  // 320x568, c10-0001 drew a live choices tile, took 10 points to 5, and «revealed» «أ) صح  ب) خطأ» under a question that
+  // had just read «صح أم خطأ؟». 682 of the bank's 5,698 rows are two options or fewer (357 with two, 325 with none), so
+  // this is a fifth of the game. On those rows the options are now drawn free with the question and the choices tile is
+  // not drawn at all - absent, not greyed, the way «من أنا» already omits it, because the bar is where a team reads its
+  // budget and a dead tile there buys an argument at the table. The row keeps its other two tiles, so the bar still
+  // holds its shape and the hint's «مش متاح» on the same row still says what it said.
+  const freeCh = !who && Array.isArray(q.ch) && q.ch.length > 0 && q.ch.length <= 2;
   let h = toolbar() + topbarSlim();
   const dots = Array.from({ length: NR() }, (_, i) => `<i class="${i <= c.d ? 'on' : ''}"></i>`).join('');
   const whoTxt =
@@ -231,7 +241,7 @@ function qView() {
       (q.it && q.it.length
         ? `<div class="its">${q.it.map((x, i) => `<span>${q.ty === 'ord' ? '' : ''}${E(x)}</span>`).join('')}</div>`
         : '');
-    if (c.halved)
+    if (c.halved || freeCh)
       h += q.ch.length
         ? `<div class="ch">${optOrder(c, q).map((j, i) => `<div style="--k:${i}">${STR('board.alphabet')[i] || ''}) ${E(q.ch[j])}</div>`).join('')}</div><div class="chcnt"></div>`
         : '<div class="box">' + STR('board.read_choices') + '</div>';
@@ -246,7 +256,7 @@ function qView() {
       // while the choices are still hidden - the choices lifeline keeps buying the other two, so nothing is given away.
       // THE BANK INVARIANT THIS RESTS ON: no hint names its own row's answer, so the strike-through can never draw a
       // line through the right one. t583 asserts it over the bank on every run.
-      const hx = c.halved ? [] : hintExcluded(q);
+      const hx = c.halved || freeCh ? [] : hintExcluded(q);
       h += `<div class="box hintbox flow" tabindex="0"><i class="hintfade htop" aria-hidden="true"></i><span class="hinttx">${E(q.hint || STR('board.give_hint'))}</span>${hx.length ? `<span class="hintx">${hx.map((x) => `<s>${E(x)}</s>`).join('')}</span>` : ''}<i class="hintfade" aria-hidden="true"></i></div>`;
     }
   }
@@ -270,7 +280,7 @@ function qView() {
       // child at its painted place), so the room has to be a real element in the flow. Zero height unless the card
       // scrolls; see 64-stage-960.css.
       '<div class="qspacer"></div><div class="lfp"><div class="lfrow">' +
-      (who
+      (who || !(Array.isArray(q.ch) && q.ch.length > 2)
         ? ''
         : LK(
             // 1024: off when the question has no options to reveal, the way the hint tile is off when it has no text.

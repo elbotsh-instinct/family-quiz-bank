@@ -103,9 +103,15 @@ const ROW = (post) => `(()=>{for(let cat=0;cat<S.bank[0].length;cat++){if(cat===
   ok('(5) a choices lifeline that was actually spent still says it was used - corner «' + (cspent && cspent.em) + '», row ' + sold, !!cspent && cspent.em === 'اتستخدم');
   const noopt = await J(ROW('S.bank[0][cat][d].ch=[];S.lf[S.cur.team].ch=2;render()'));
   await sl(2200);
+  // 10.3 (1068): A ROW WITH NO OPTIONS NO LONGER DRAWS THE TILE AT ALL. (4) used to hold the tile to a third state, «مش
+  // متاح» and disabled, which was right while the tile was on every bar; the ruling of Dec 24 is that a row the choices
+  // lifeline cannot help does not offer it - absent, not greyed - because the bar is where a team reads its budget. So
+  // (4) is now the absence, and (6) is that the row keeps the tiles it does have (the hint and the change), which is what
+  // «من أنا» has always done with two tiles instead of three.
   const cna = JSON.parse(await J(CTILE));
-  ok('(4) a row with no options says the choices lifeline is not available, not that it was used - corner «' + (cna && cna.em) + '», disabled ' + (cna && cna.dis) + ', row ' + noopt + (PLANT ? ' (plant ' + PLANT + ')' : ''), !!cna && cna.dis === true && cna.em === 'مش متاح');
-  ok('(6) the choices tile keeps its slot: ' + (cna && cna.w + 'x' + cna.h + ' at x=' + cna.x) + ' on a row with no options against ' + (cspent && cspent.w + 'x' + cspent.h + ' at x=' + cspent.x) + ' on one it can sell', !!cna && !!cspent && Math.abs(cna.w - cspent.w) < 0.6 && Math.abs(cna.h - cspent.h) < 0.6 && Math.abs(cna.x - cspent.x) < 0.6);
+  ok('(4) a row with no options does not draw the choices tile at all - absent, not greyed - row ' + noopt + (PLANT ? ' (plant ' + PLANT + ')' : ''), cna === null);
+  const ctiles = JSON.parse(await J(`(()=>JSON.stringify({n:document.querySelectorAll('.lfp .lfk').length,names:[...document.querySelectorAll('.lfp .lfk')].map((b)=>{const nm=b.querySelector('b');return nm?nm.textContent.trim():''})}))()`));
+  ok('(6) and the row keeps the tiles it does have: ' + ctiles.n + ' lifeline tiles left (' + ctiles.names.join(' / ') + ') with no choices among them', ctiles.n === 2 && !ctiles.names.some((n) => /اختيارات/.test(n)));
   await b.close();
   srv.close();
   console.log(fails ? 'LIFELINE TILE LABELS FAILED ' + fails : 'LIFELINE TILE LABELS ALL PASSED');

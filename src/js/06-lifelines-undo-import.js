@@ -25,6 +25,14 @@ const hasChoices = () => {
   const q = curItem();
   return !!q && Array.isArray(q.ch) && q.ch.length > 0;
 };
+// 10.3 (1068): AND A ROW WHOSE OPTIONS ARE ALREADY ON THE CARD CANNOT SELL THEM. Two options or fewer are drawn with the
+// question (19-board-and-turns.js, freeCh) because they are the question, not a prize - so the choices lifeline has
+// nothing to sell there and its tile is not drawn. This is the code-level half of that rule: the tile is gone, and the
+// purchase refuses too, so a saved game or a route added later cannot take half a card for nothing.
+const chSellable = () => {
+  const q = curItem();
+  return !!q && Array.isArray(q.ch) && q.ch.length > 2;
+};
 const NOHINT_MSG = STR('life.no_hint');
 function openSplash() {
   if (DISPLAY || document.getElementById('osp')) return;
@@ -51,7 +59,7 @@ function askLf(k) {
   const b = pts();
   let a, ttl, msg;
   if (k === 0) {
-    if (!(S.lf[t].ch > 0 && !c.halved) || !hasChoices()) return;
+    if (!(S.lf[t].ch > 0 && !c.halved) || !chSellable()) return;
     // 10.0: THE TWO LIFELINES ARE PRICED ON THE SAME STARTING VALUE, IN EITHER ORDER. This used to be
     // half(base) - 5, so a player who took the hint first and then bought the choices went from +10 to 0:
     // the flat 5 came off an already-halved base. Pricing the choices on the base the hint has already
@@ -81,7 +89,7 @@ function useCh() {
   if (!inQ() || S.cur.chal) return;
   const c = S.cur,
     t = c.team;
-  if (S.lf[t].ch > 0 && !c.halved && c.cat !== WHO && hasChoices()) {
+  if (S.lf[t].ch > 0 && !c.halved && c.cat !== WHO && chSellable()) {
     snap();
     S.lf[t].ch--;
     c.halved = true;
@@ -203,6 +211,9 @@ function toggleAns() {
   }
   if (window.__beat) return;
   window.__beat = 1;
+  // 10.3 (1068): the reveal's count is a cover too, so it takes the clock with it. The answer is set at the end of the
+  // count, so beatRelease there finds ans already true and leaves the clock stopped - see beatHold in 05-turn-flow.js.
+  if (typeof beatHold === 'function') beatHold();
   const d = document.createElement('div');
   d.className = 'beat';
   document.body.appendChild(d);
@@ -236,6 +247,7 @@ function toggleAns() {
         setTimeout(() => beep(1175, 0.3, 'triangle', 0.8), 150);
         burst(24);
       }
+      if (typeof beatRelease === 'function') beatRelease();
     }
   };
   step();

@@ -310,6 +310,8 @@ function splash() {
 function startCount() {
   if (window.__beat) return;
   window.__beat = 1;
+  // 10.3 (1068): the cover takes the clock with it. See beatHold in 05-turn-flow.js.
+  if (typeof beatHold === 'function') beatHold();
   const d = document.createElement('div');
   d.className = 'beat';
   document.body.appendChild(d);
@@ -322,6 +324,8 @@ function startCount() {
       // 10.0 (1036): the count is the other half of the lock, so the action row is enabled here too - the card may
       // have been drawn during the count and its buttons disabled by the lock at that moment.
       if (typeof lockCard === 'function') lockCard();
+      // 10.3 (1068): and the question held under the count gets its clock now, at the full sixty.
+      if (typeof beatRelease === 'function') beatRelease();
       return;
     }
     d.innerHTML =

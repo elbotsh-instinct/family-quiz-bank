@@ -78,6 +78,22 @@ const inQ = () => S.view === 'q' && S.cur && !S.changing && !SPL;
 // overlay stops the mouse by itself; this lock stops the keyboard shortcuts and any other path into judging, so an
 // answer pressed early is never recorded. t563 pins it. Tests that skip the count set __skipCount and never see it.
 const countLocked = () => SPL > 0 || !!window.__beat; // SPL is the splash, __beat the count; the elements linger after they finish, so the state, not the DOM
+// 10.3 (1068): A COUNT IS A COVER, AND A COVER MUST NOT COST THE CLOCK. The 3-2-1 at game start is a scrim tied to no
+// question, and the reveal runs a second count of the same kind. A question open under either of them kept its timer
+// running: measured on the served 1067 at 320x568, a cell tapped during the «3» dealt the first question through the
+// scrim, the ring read 60 when it opened and 58 when the scrim cleared, and countLocked refused both verdict buttons
+// for the whole of it - two seconds of sixty spent on a question that was covered and unanswerable. So a beat stops the
+// clock when it starts and gives it back when it ends, and pick() refuses a cell tap while __beat is set. beatRelease
+// deliberately does not restart a clock for a question whose answer is already up: the answer ends that question's
+// scoring, and a clock restarted there is a clock nobody is racing.
+function beatHold() {
+  if (inQ()) tStop();
+}
+function beatRelease() {
+  // Resumed, not restarted: tResume keeps tmr.left, so a question held under a cover gets back the seconds it had, not a
+  // fresh sixty. At game start the left is already TIME, so the two paths agree there.
+  if (inQ() && S.cur && !S.cur.ans && !tmr.run) tResume();
+}
 // 10.0 (1036): THE CARD'S OWN BUTTONS SAY WHEN THEY CANNOT BE PRESSED. The splash and the 3-2-1 count are the only
 // stretch where a card is on screen but not yet playable, and the lock above silently ate every press inside it:
 // measured on 1034 at 320x568, the award button was topmost, opacity 1, pointer-events auto and NOT disabled from about
@@ -192,6 +208,18 @@ function resume() {
   save();
   render();
 }
+// 10.3 (1068): A CELL TAP UNDER THE COUNT IS IGNORED, NOT TAKEN. The beat's scrim does not stop the finger -
+// elementFromPoint at a tile's centre returns the tile itself while the «3» is up - so a tap inside the count dealt the
+// first question underneath the cover, with the verdicts refused by countLocked and the ring already running. This is the
+// tile's own entry point rather than a guard inside pick(): the thing being refused is the FINGER, and pick() is also the
+// route a test harness and a resume take to deal a card with no finger involved. The count is 1.7 s and the board is the
+// only thing on the screen a tap could have meant, so the tap is dropped rather than queued: the player is one tap away
+// from the same tile the moment the count clears, and a question dealt by a remembered tap would open under a hand that
+// had moved on.
+function tileTap(c, d) {
+  if (window.__beat) return;
+  pick(c, d);
+}
 function pick(c, d) {
   if (S.view !== 'board' || S.used[S.turn][c][d]) return;
   if (S.changing) {
@@ -225,14 +253,16 @@ function pick(c, d) {
     lockCard();
     catSplash(c, d, () => {
       SPL = 0;
+      // 10.3 (1068): the clock is started here only when nothing is covering the card. If a count is up, the question
+      // waits with a full sixty and beatRelease starts it when the cover clears.
       if (S.view === 'q' && S.cur === cu) {
-        tStart();
+        if (!countLocked()) tStart();
         render();
       }
       lockCard();
     });
   } else {
-    tStart();
+    if (!countLocked()) tStart();
     render();
   }
 }

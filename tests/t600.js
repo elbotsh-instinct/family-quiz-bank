@@ -41,11 +41,15 @@ const TILE="(()=>{const t=document.querySelector('.lfp .lfk');const em=t?t.query
   await J("(()=>{const q=curItem();q.__ch=q.ch;q.ch=[];render();return 0})()");
   await sl(300);
   if(PLANT==='oldgate'){
-    await J("(()=>{const t=document.querySelector('.lfp .lfk');if(t){t.className='lfk on';t.disabled=false}return 0})()");
+    // the tile the page drew before 1068: back on the bar, live, on a row with nothing to sell
+    await J("(()=>{const r=document.querySelector('.lfp .lfrow');if(!r)return 0;const b=document.createElement('button');b.type='button';b.className='lfk on';b.innerHTML='<b>اختيارات</b><em>×1</em>';r.insertBefore(b,r.firstChild);return 1})()");
     await sl(100);
   }
-  const off=JSON.parse(await J(TILE));
-  ok('a question with no options says the choices lifeline is not available ('+JSON.stringify(off)+')',off.dis===true&&off.em==='مش متاح');
+  // 10.3 (1068): the ruling of Dec 24 is that a row the choices lifeline cannot help does not offer it at all - absent,
+  // not greyed - so this reads the tile BY NAME and holds it to being gone. The old assertion held it to a disabled
+  // «مش متاح» corner, which was right while every row drew the tile.
+  const off=await J("(()=>{const t=[...document.querySelectorAll('.lfp .lfk')].find((b)=>{const nm=b.querySelector('b');return nm&&/اختيارات/.test(nm.textContent)});return t?'present':'absent'})()");
+  ok('a question with no options does not draw the choices tile at all ('+off+')',off==='absent');
   const before=JSON.parse(await J("JSON.stringify({ch:S.lf[S.cur.team].ch,halved:!!S.cur.halved})"));
   await J("useCh();0");
   await sl(200);
