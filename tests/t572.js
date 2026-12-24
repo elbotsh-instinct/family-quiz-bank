@@ -58,6 +58,7 @@ const ok = (n, c, extra) => {
   if (!c) fails++;
 };
 const { sizes } = require('./sizes.js'); // the shared list, see tests/sizes.js
+const PG = require('./plantguard.js');
 const SIZES = sizes(process.argv);
 const PLANT = process.env.FQ_PLANT || '';
 const page = process.argv[2];
@@ -71,9 +72,9 @@ const PRE = `window.__errs=[];
 var __oe=console.error;
 console.error=function(){try{window.__errs.push([].join.call(arguments,' '))}catch(e){};__oe.apply(console,arguments)};
 addEventListener('error',function(e){try{window.__errs.push('onerror: '+e.message)}catch(x){}});
-${PLANT === 'center' ? "addEventListener('DOMContentLoaded',function(){var s=document.createElement('style');s.textContent='#home .hside{justify-content:center !important}';document.head.appendChild(s)});" : ''}
-${PLANT === 'nohome' ? "addEventListener('DOMContentLoaded',function(){setTimeout(function(){var h=document.getElementById('home');if(h)h.remove()},60)});" : ''}
-${PLANT === 'err' ? "addEventListener('DOMContentLoaded',function(){console.error('planted error')});" : ''}`;
+${PLANT === 'center' ? "addEventListener('DOMContentLoaded',function(){var s=document.createElement('style');s.id='fqplant-center';s.textContent='#home .hside{justify-content:center !important}';document.head.appendChild(s);var e=document.querySelector('#home .hside');window.__plantCheck=e?getComputedStyle(e).justifyContent:'no .hside'});" : ''}
+${PLANT === 'nohome' ? "addEventListener('DOMContentLoaded',function(){setTimeout(function(){var h=document.getElementById('home');if(h)h.remove();window.__plantCheck=document.getElementById('home')?'still there':'removed'},60)});" : ''}
+${PLANT === 'err' ? "addEventListener('DOMContentLoaded',function(){console.error('planted error');window.__plantCheck=(window.__errs||[]).length});" : ''}`;
 
 const MEASURE = `(()=>{
   const R=e=>{const r=e.getBoundingClientRect();return {t:+r.top.toFixed(1),b:+r.bottom.toFixed(1),h:+r.height.toFixed(1),w:+r.width.toFixed(1)}};
@@ -135,6 +136,12 @@ function contract(tag, m, errs) {
       await b.send('Page.navigate', { url: page.startsWith('http') ? page : 'file://' + page });
       await sl(1800);
       const errs = JSON.parse(await b.ev('JSON.stringify(window.__errs||[])'));
+      // 10.3 (1068): the plant reports what it achieved inside the page, and the guard refuses the run if it achieved nothing
+      if (PLANT) {
+        const got = JSON.parse(await b.ev('JSON.stringify(window.__plantCheck===undefined?null:window.__plantCheck)'));
+        const want = PLANT === 'center' ? 'center' : PLANT === 'nohome' ? 'removed' : null;
+        PG.assertApplied(PLANT === 'err' ? got > 0 : got === want, PLANT, { plantCheck: got });
+      }
       contract(tag + ' (recorder)', JSON.parse(await b.ev(MEASURE)), errs);
     } catch (err) {
       ok(tag + ' run', false, String(err).slice(0, 160));
