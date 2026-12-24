@@ -22,6 +22,8 @@ const path = require('path');
 const {launch} = require('./cdp.js');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const PLANT = process.env.FQ_PLANT || '';
+const PG = require('./plantguard.js');
+PG.guardEnv('FQ_PLANT', PLANT);
 let fails = 0;
 const ok = (n, c, extra) => {
   console.log((c ? 'PASS ' : 'FAIL ') + n + (extra ? ' :: ' + extra : ''));
@@ -52,8 +54,10 @@ const srv = http.createServer((q, s) => {
   await J("(()=>{try{miniOpen()}catch(e){}try{mGo('bid')}catch(e){}return 0})()");
   await sl(900);
   if (PLANT === 'rawkey') {
-    await J("(()=>{const row=document.querySelector('.mbs.v');if(!row)return 0;const k=['mini.bid.up1','mini.bid.up2','mini.bid.up5'];[...row.querySelectorAll('button')].slice(0,3).forEach((x,i)=>{x.textContent=k[i]});return 1})()");
+    // 10.3 (1068): the plant proves it landed - the three buttons must now read the raw keys - before the assertion reads them
+    const put = await J("(()=>{const row=document.querySelector('.mbs.v');if(!row)return 'no bid row';const k=['mini.bid.up1','mini.bid.up2','mini.bid.up5'];[...row.querySelectorAll('button')].slice(0,3).forEach((x,i)=>{x.textContent=k[i]});return [...row.querySelectorAll('button')].slice(0,3).map((x)=>x.textContent.trim()).join('|')})()");
     await sl(150);
+    PG.assertApplied(String(put).indexOf('mini.bid.up1')===0,'rawkey',{buttons:put});
   }
   const raw = await J(BTNS);
   const btns = JSON.parse(raw);

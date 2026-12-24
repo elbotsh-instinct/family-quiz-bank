@@ -12,6 +12,7 @@
 //   node tests/t598.js <dist/index.html> --write
 // A run without --write is the contract. FQ_PLANT=droptopic drops one topic before measuring, which must fail.
 const fs=require('fs'),path=require('path');
+const PG = require('./plantguard.js');
 const FIX=path.join(__dirname,'fixtures','mini-content.json');
 const LISTS=['BIDT','MARAT','MQS','TFS','CHL','WHOW','BUSC','BUSL'];
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
@@ -27,7 +28,14 @@ const parseList=(src,name)=>{
   const src=await readPage(PAGE);
   const got={};
   for(const n of LISTS) got[n]=parseList(src,n);
-  if(process.env.FQ_PLANT==='droptopic'&&Array.isArray(got.BIDT)) got.BIDT=got.BIDT.slice(0,got.BIDT.length-1);
+  if(process.env.FQ_PLANT==='droptopic'){
+    PG.guardEnv('FQ_PLANT', process.env.FQ_PLANT || '');
+    // 10.3 (1068): the plant must actually shorten the list it claims to shorten
+    const had=Array.isArray(got.BIDT)?got.BIDT.length:-1;
+    if(Array.isArray(got.BIDT)) got.BIDT=got.BIDT.slice(0,got.BIDT.length-1);
+    const now=Array.isArray(got.BIDT)?got.BIDT.length:-1;
+    PG.assertApplied(had>0&&now===had-1,'droptopic',{before:had,after:now});
+  }
   const missing=LISTS.filter(n=>!Array.isArray(got[n]));
   ok('every content list is in the page ('+LISTS.length+' lists, '+missing.length+' missing'+(missing.length?': '+missing.join(' '):'')+')',missing.length===0);
   if(WRITE){fs.writeFileSync(FIX,JSON.stringify(got,null,1)+'\n');console.log('WROTE '+FIX);process.exit(missing.length?1:0)}
