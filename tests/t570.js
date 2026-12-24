@@ -39,6 +39,7 @@
 //   FQ_T570_PLANT=overlap     pulls the answer row 70 px up over the card's content; the reach assertion must fail,
 //                             with a verdict. Raising the font is NOT a plant for these two properties: a taller card
 //                             still scrolls, still cues, and is still reachable, which is the app behaving correctly.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const fs = require('fs');
 const path = require('path');
 const http = require('http');

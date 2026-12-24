@@ -27,6 +27,7 @@
 //
 //   node t573.js <dist/index.html>
 // 9.72: no switch needed, see the note in t572.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const { launch: launch0 } = require('./cdp.js');
 const PG = require('./plantguard.js');
 const launch = async (...a) => {

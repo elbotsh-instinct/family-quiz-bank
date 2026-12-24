@@ -35,6 +35,7 @@
 //                            1068 this slot held a plant that patched the choices tile's two-state corner; once the tile
 //                            stopped being drawn on those rows the plant patched a branch nothing reached, and the test
 //                            went green with the plant on - a plant that does not plant, which is worse than none.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const fs = require('fs');
 const path = require('path');
 const PG = require('./plantguard.js');

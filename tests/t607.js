@@ -19,6 +19,7 @@
 //   node t607.js <index.html>
 //   FQ_PLANT=cap3lh   puts the 3lh cap and its inner scroll back, which is the page as it shipped in 1038, and the
 //                     no-inner-scroll and chip-visibility assertions fail.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

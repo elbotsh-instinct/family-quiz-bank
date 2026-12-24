@@ -26,6 +26,19 @@
 //
 // The guard is deliberately loud and fatal: a plant that cannot be shown to have landed is a broken test, and a broken
 // test that exits 1 is a red gate, which is the whole point.
+//
+// THE WIRING SHAPE, written down so the order is mechanical rather than remembered - three of one evening's four faults
+// were order-of-lines, not judgement, and each cost a run:
+//   1. `require('./crashguard.js');` is the FIRST statement in the file, before anything that can throw while it is being
+//      set up, so a run that dies prints CRASH with the stack instead of nothing at all.
+//   2. `const PG = require('./plantguard.js');` comes next, BEFORE the plant code that calls it. A require written after
+//      the call that uses it is a ReferenceError before a single assertion (t598, t599, t606).
+//   3. `PG.guardEnv('<the variable this file reads>', PLANT);` sits immediately after PLANT is read from the environment,
+//      so a plant requested under the wrong name is refused rather than silently skipped.
+//   4. NOTHING FROM NODE MAY APPEAR INSIDE A STRING THAT RUNS IN THE PAGE. A probe that needs a Node value takes it as a
+//      JSON literal or as an argument to the page's own function; a bare reference is a ReferenceError in the page
+//      (t583's f(), t573's PLANT) and reads as a crash, not a measurement.
+//   5. A plant documented to leave the assertions green declares itself in PASSES_BY_DESIGN below.
 const crypto = require('crypto');
 const h = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
 

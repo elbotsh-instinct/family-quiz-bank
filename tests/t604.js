@@ -32,6 +32,7 @@
 //   FQ_PLANT=oldimp   reproduces the pre-fix effect - the bad bank is normalised and saved without the check - and the
 //                     "same question" assertions and the reload one fail. It plants the effect, not the old function
 //                     body, because the old body is what the commit removed.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

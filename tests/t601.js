@@ -20,6 +20,7 @@
 //   node t601.js <index.html>            the built page; its directory must hold sw.js, bank.json, version.json
 //   FQ_PLANT=oldgate                     puts the old handler back in the page the player holds (`if (!buildUp)
 //                                        return;`), and the announcement assertions fail
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

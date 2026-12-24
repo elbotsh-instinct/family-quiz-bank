@@ -11,6 +11,7 @@
 // A deliberate change updates the fixture in the same commit, which is the record of the decision:
 //   node tests/t598.js <dist/index.html> --write
 // A run without --write is the contract. FQ_PLANT=droptopic drops one topic before measuring, which must fail.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const fs=require('fs'),path=require('path');
 const PG = require('./plantguard.js');
 const FIX=path.join(__dirname,'fixtures','mini-content.json');

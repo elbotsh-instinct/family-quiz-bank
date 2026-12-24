@@ -28,6 +28,7 @@
 //   FQ_T613_PLANT=paidopts  draws the options only after the lifeline is bought   -> (1) must fail
 //   FQ_T613_PLANT=takebeat  lets pick() through while the count is up             -> (2) must fail
 //   FQ_T613_PLANT=runcount  lets the clock run under a count                      -> (3) must fail
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

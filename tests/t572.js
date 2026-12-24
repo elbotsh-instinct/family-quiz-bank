@@ -39,6 +39,7 @@
 //   node t572.js <dist/index.html> [sizes-json]
 // 9.72: this test measures the first screen itself, so it asks the harness to leave it alone: KEEP_HOME stops the one
 // real click on «لعبة جديدة» that the harness now makes for every other test, the way a person starts the game.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 process.env.KEEP_HOME = '1';
 const { launch: launch0 } = require('./cdp.js');
 const launch = async (...a) => {

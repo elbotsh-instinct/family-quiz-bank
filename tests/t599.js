@@ -13,6 +13,7 @@
 //
 // FQ_PLANT=negscore puts the old branch back (t.s[p]-- with no floor) and the two assertions fail, which is how this
 // test is known to be able to fail.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const {launch}=require('./cdp.js');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const PLANT=process.env.FQ_PLANT||'';

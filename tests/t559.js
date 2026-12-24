@@ -1,4 +1,5 @@
 // t559: how the question and challenge screens sit at the sizes the family plays on.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const PG = require('./plantguard.js');
 //
 // Three scenes per size, each measured by geometry only, so the numbers do not care how the screen is built:

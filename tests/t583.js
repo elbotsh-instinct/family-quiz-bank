@@ -65,6 +65,7 @@
 //   node t583.js <index.html> [bank.json]
 //   FQ_T583_SIZES=320x568 node t583.js <index.html>
 //   FQ_T583_COUNT=3 node t583.js <index.html>
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const fs = require('fs');
 const path = require('path');
 const http = require('http');

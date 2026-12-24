@@ -16,6 +16,7 @@
 //   node t606.js <index.html>
 //   FQ_PLANT=rawkey   writes each button's key into the button, which is what a renderer that stopped interpolating
 //                     would draw, and all three text assertions fail.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

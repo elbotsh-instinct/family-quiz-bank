@@ -25,6 +25,7 @@
 // A run without FQ_PLANT is the contract; a planted run is the proof that the contract can fail.
 //
 //   node t571.js <dist/index.html> [sizes-json]
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const {launch:launch0}=require('./cdp.js');
 // a browser that is slow to start must not look like a geometry failure: retry the launch, never the measurement
 const launch=async(...a)=>{for(let i=0;i<4;i++){try{return await launch0(...a)}catch(e){await new Promise(r=>setTimeout(r,1500))}}return launch0(...a)};

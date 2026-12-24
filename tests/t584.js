@@ -22,6 +22,7 @@
 //                             and (1)(2)(3)(5) with it. oldpts alone leaves (4) green on purpose: with one expression
 //                             the preview and the value agree, which is what (4) asks, and (1)/(3) ask whether the one
 //                             expression is right.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const fs = require('fs');
 const path = require('path');
 const PG = require('./plantguard.js');

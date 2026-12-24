@@ -32,6 +32,7 @@
 //                      and the two off/charge assertions fail.
 //   FQ_PLANT=tileback  draws the choices tile again on every row that is not «من أنا», which is the tree this file's
 //                      absence assertions exist for -> the no-options and the two-option assertions must both fail.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const {launch}=require('./cdp.js');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const PLANT=process.env.FQ_PLANT||'';

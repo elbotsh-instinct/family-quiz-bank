@@ -33,6 +33,7 @@
 //
 //   node tests/stemgap.js <index.html> [--all]      distribution at 320x568 and 360x640
 //   node tests/stemgap.js <index.html> --one <id>   one row, printed line by line
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

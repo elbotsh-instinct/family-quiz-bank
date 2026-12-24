@@ -19,6 +19,7 @@
 //   FQ_T603_PLANT=number   puts the number back in the face at zero -> (1) must fail. (2) stays green under it, and
 //                          that is stated rather than implied: a lone «0» also fits inside the ring, so (2) measures
 //                          that the WORD fits, and (1) is the one that says the face carries the expiry.
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const fs=require('fs');
 const path=require('path');
 const {launch}=require('./cdp.js');

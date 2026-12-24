@@ -24,6 +24,7 @@
 //
 //   node t602.js <index.html>
 //   FQ_T602_PLANT=nolock
+require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
 const fs=require('fs');
 const path=require('path');
 const {launch}=require('./cdp.js');
