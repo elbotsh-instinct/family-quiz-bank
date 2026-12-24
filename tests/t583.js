@@ -15,12 +15,15 @@
 //       Range over the question's text nodes, not from the question block's rect: the block carries padding and can
 //       extend past its own last line, so a box test would pass while a glyph was covered. This is the correction
 //       that cost a round with Main at 09:43.
-//   (2) THE PANEL NEVER COMES TO REST OVER THE ANSWER ROW.
-//   (3) THE PANEL NEVER COMES TO REST OVER THE LIFELINE ROW.
-//       (2) and (3) are measured at the end of the card's scroll, not at rest: on a card that scrolls the answer row is
-//       sticky (64-stage-960.css) and content is meant to pass under it, so a rest-position overlap is the scroll
-//       working, while a panel that cannot be scrolled clear of it is the defect. A card that fits has one position
-//       and the two are the same measurement.
+//   (2) and (3), THE PANEL AGAINST THE PINNED ROWS, ARE RETIRED AS ASSERTIONS (1067). They held the panel to never
+//       coming to rest over the answer row or the lifeline row; a sticky bar is defined by content passing behind it, so
+//       what replaced them is (3) pressability by name and (4) reachability. Their plants went stale the moment the
+//       assertions did and nobody noticed until the plant sweep of Dec 24: `answerrow` still nudged the answer row up 60 px
+//       and reported ALL PASSED, because there was no longer an assertion to hit. It is deleted rather than re-pointed -
+//       the thing it proved no longer exists - and `reach`, which used to make the pushed-down rows refuse a tap by
+//       squeezing the panel, now squeezes a panel that is no longer capped and reports ALL PASSED too; `tap` does that job
+//       directly (pointer-events:none on the two rows) and is proved below. Two plants that cannot fail are worse than
+//       none: they read as coverage.
 //   (6) THE BANK INVARIANT THE DISPLAY RESTS ON: no hint names its own row's answer, so the strike-through can never
 //       draw a line through the right choice. This is checked over the bank the site serves (bank.json when the tree
 //       has one, else the pinned fixture) with the matcher taken out of the BUILT page, so the test and the page cannot
@@ -33,12 +36,13 @@
 //
 // THE PLANTS. A test that can only go green is worthless, so every assertion is proved red on its own:
 //   FQ_T583_PLANT=ink        pulls the panel up over the question's glyphs        -> (1) must fail
-//   FQ_T583_PLANT=answerrow  pulls the answer row up over the panel               -> (2) must fail
+//   FQ_T583_PLANT=answerrow  RETIRED with (2): it reported ALL PASSED on the 1068 page, because the assertion it was
+//                            written for no longer exists
 //   FQ_T583_PLANT=lifeline   pulls the lifeline row up over the panel             -> (3) must fail
 //   FQ_T583_PLANT=ownanswer  plants a bank row whose hint names its own answer   -> (6) must fail
 //   FQ_T583_PLANT=oldhintscroll  opens a tall hint on its last line, the 1042 behaviour -> (7) must fail (and (1), because
 //                                the panel then sits over the ink; it is proved on (7), not on (1) alone)
-//   FQ_T583_PLANT=reach      makes the pushed-down rows refuse a tap             -> (5) must fail
+//   FQ_T583_PLANT=tap        makes the pushed-down rows refuse a tap             -> (3) and (5) must fail
 //   FQ_T583_PLANT=noreach      takes the panel out of the card's flow, so its last line can never be scrolled inside -> (4)
 //                              must fail (and (1) (2) (3), which report that the panel is absolute and over the rows)
 // THE CARDS THE NUMBERS COME FROM ARE PLANTED HINTS, and the header has to say so: the rows this test walks carry a
@@ -213,12 +217,19 @@ const READ = `(()=>{
     if (!e) return { ok: false, why: 'missing' };
     const r = e.getBoundingClientRect();
     if (!r.width || !r.height) return { ok: false, why: 'zero box' };
-    if (r.top < qb.top - 0.5 || r.bottom > qb.bottom + 0.5) return { ok: false, why: 'outside the card ' + f(r.top) + '-' + f(r.bottom) };
+    // 10.3 (1068): f() IS NODE'S, NOT THE PAGE'S. This branch is the one that reports a control a plant pushed out of
+    // the card, and it called f() - a formatter defined in this file, invisible inside the evaluated string - so the
+    // moment it was reached the page threw "ReferenceError: f is not defined" instead of returning a failure. The
+    // assertion still went red, but as a harness crash rather than a measurement; the tap plant is what reached it, and
+    // until today nothing had. Both branches that report a position are rounded here now, and this was the second of
+    // them: fixing only the first left the crash in place, which the plant showed at once.
+    const rr = (n) => Math.round(n * 10) / 10;
+    if (r.top < qb.top - 0.5 || r.bottom > qb.bottom + 0.5) return { ok: false, why: 'outside the card ' + rr(r.top) + '-' + rr(r.bottom) };
     const y = r.top + r.height / 2;
     const xs = [r.left + 3, r.left + r.width / 2, r.right - 3];
     for (const x of xs) {
       const el = document.elementFromPoint(x, y);
-      if (!el || !(e === el || e.contains(el))) return { ok: false, why: 'covered at x=' + f(x) + ' by ' + (el ? el.className || el.tagName : 'nothing') };
+      if (!el || !(e === el || e.contains(el))) return { ok: false, why: 'covered at x=' + rr(x) + ' by ' + (el ? el.className || el.tagName : 'nothing') };
     }
     return { ok: true };
   };
@@ -288,9 +299,10 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       await sl(2600); // the panel's own settle: rAF, 120, 600, 800, 1500
       // THE PLANTS act on the open state only, so the fit the player got is the one that was measured
       if (PLANT === 'ink') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .box.hintbox.flow{margin-top:-90px !important}';document.head.appendChild(s);return 1})()");
-      if (PLANT === 'answerrow') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow{margin-top:-60px !important}';document.head.appendChild(s);return 1})()");
+      // `answerrow` is gone: its assertion was retired in 1067 and it had been reporting ALL PASSED since (see the header)
       if (PLANT === 'lifeline') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .lfp{margin-top:-160px !important}';document.head.appendChild(s);return 1})()");
-      if (PLANT === 'reach') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .box.hintbox.flow{max-height:2000px !important}';document.head.appendChild(s);return 1})()");
+      // `reach` is gone too: it squeezed a panel that is no longer capped, so it stopped making anything unreachable.
+      // `tap` below is the plant that does that job now
       if (PLANT === 'tap') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow,.q.q2 .lfp{pointer-events:none !important}';document.head.appendChild(s);return 1})()");
       // 10.0 (1044): the old-target plant moves the panel up by 30 px, the state the old rule left behind: the card
       // resting at its end with the hint's first line above the pinned header. A planted scroll does not survive the
