@@ -30,6 +30,8 @@ const {launch} = require('./cdp.js');
 process.env.KEEP_HOME = '1'; // the home screen is what a person sees first; this test never enters a game
 
 const PLANT = process.env.FQ_PLANT || '';
+const PG = require('./plantguard.js');
+PG.guardEnv('FQ_PLANT', PLANT);
 let fails = 0;
 const ok = (n, c, extra) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (extra ? ' :: ' + extra : '')); if (!c) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -80,6 +82,9 @@ const older = v => 'v' + Math.max(1, (+String(v).replace(/[^0-9]/g, '') || 2) - 
     // the page the player is holding, before this change: a bank-only signal is dropped
     const before = aHTML;
     aHTML = aHTML.replace('if (!buildUp && !bankUp) return;', 'if (!buildUp) return;');
+    // 10.3 (1068): the plant proves it landed through the same guard every other plant uses, and the assertion that used
+    // to do this job by hand is kept, so the log says both what changed and that the change is the one the plant claims
+    PG.assertPlanted(before, aHTML, 'oldgate');
     ok('the plant put the old handler back in the page', aHTML !== before && aHTML.indexOf('if (!buildUp) return;') > 0);
   }
   ok('tree A carries the older bank (' + OLDBANK + ') and the same build', bankVer(aBank) === OLDBANK && aSW.indexOf("BANKV='" + OLDBANK + "'") > 0);
