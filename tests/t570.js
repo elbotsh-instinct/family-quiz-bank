@@ -53,6 +53,16 @@ const SIZES = (process.env.FQ_T570_SIZES || '320x568,360x640,390x844,412x915,820
   .map((s) => s.trim().split('x').map(Number));
 const COUNT = +(process.env.FQ_T570_COUNT || 12);
 const PLANT = process.env.FQ_T570_PLANT || '';
+const PG = require('./plantguard.js');
+PG.guardEnv('FQ_T570_PLANT', PLANT);
+// 10.3 (1068): a plant proves it landed before an assertion is asked to fail. These three change the DOM at run time,
+// so the probe is a value the run already needs: the cue class and the card's scroll range for nocue, the reserve it
+// removed for noreserve, the computed margin it planted for overlap.
+const said = {};
+const planted = (name, ok, probe) => {
+  if (!ok) PG.assertApplied(false, name, probe); // exits 1: a plant that did not land is a broken test, not a pass
+  if (!said[name]) { PG.assertApplied(true, name, probe); said[name] = 1; }
+};
 // the air a scrolling card must keep between its last line and the answer row, in px (fitCard writes the reserve)
 const MIN_AIR = +(process.env.FQ_T570_MIN_AIR || 12);
 const MD5 = crypto.createHash('md5').update(fs.readFileSync(PAGE)).digest('hex');
@@ -81,6 +91,7 @@ const srv = http.createServer((req, res) => {
 });
 
 let fails = 0;
+let nocueScrolled = 0; // how many cards the nocue plant took the cue off where the card really scrolls
 const ok = (n, c) => {
   console.log((c ? 'PASS ' : 'FAIL ') + n);
   if (!c) fails++;
@@ -142,17 +153,34 @@ const READ = `(()=>{
     };
     for (const it of QS) {
       await build(it);
-      if (PLANT === 'nocue') await J("(()=>{document.querySelector('.q.q2').classList.remove('qmore');return 1})()");
+      if (PLANT === 'nocue') {
+        // the class has to come off a card that actually scrolls: on a card that fits the cue is off anyway, so the
+        // plant would prove nothing there and a red from it would be a false red
+        // the class comes off every card; what the guard must prove is that it came off, and separately (below) that
+        // it came off at least one card that really scrolls - on a card that fits the cue is off anyway and a red from
+        // it would be a false red, so a walk of only fitting cards is called out rather than counted as coverage
+        const nc = JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2');q.classList.remove('qmore');return JSON.stringify({qmore:q.classList.contains('qmore'),maxScroll:q.scrollHeight-q.clientHeight})})()"));
+        if (nc.maxScroll > 0) nocueScrolled++;
+        planted('nocue', nc.qmore === false, nc);
+      }
       const rest = await J(READ);
       walked++;
       // (b) at rest: a card that scrolls must show the cue, a card that fits must not
       st.cards++; st.maxScroll = Math.max(st.maxScroll, rest.maxScroll); if (rest.scrollable) st.scroll++;
       if (rest.scrollable && !(rest.qmore && rest.cue !== 'none'))
         bad.cueMissing.push(`${W}x${H} ${it.id} (scrolls ${rest.maxScroll}px, qmore ${rest.qmore}, cue ${rest.cue})`);
-      if (!rest.scrollable && rest.qmore) { cueOnFitting.push(`${W}x${H} ${it.id} (fits, cue on)`); st.cueFit++; }(`${W}x${H} ${it.id} (fits, cue on)`);
+      if (!rest.scrollable && rest.qmore) { cueOnFitting.push(`${W}x${H} ${it.id} (fits, cue on)`); st.cueFit++; }
       // (c) at the end of the scroll: the last real content must sit at or above the footer's top
-      if (PLANT === 'noreserve') await J("(()=>{const q=document.querySelector('.q.q2');for(const el of q.children)el.style.marginBlockEnd='0px';return 1})()");
-      if (PLANT === 'overlap') await J("(()=>{const s=document.createElement('style');s.id='fqplant';s.textContent='.q.q2 .btns.ansrow{margin-top:-70px !important}';document.head.appendChild(s);return 1})()");
+      if (PLANT === 'noreserve') {
+        // the reserve is what fitCard writes as a margin on the card's children, so the plant has to show it found a
+        // margin to take off - if it found none, nothing changed and a green run would be silence
+        const nr = JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2');let had=0;for(const el of q.children){if(parseFloat(getComputedStyle(el).marginBlockEnd)>0)had++;el.style.marginBlockEnd='0px';}let now=0;for(const el of q.children){if(parseFloat(getComputedStyle(el).marginBlockEnd)>0)now++;}return JSON.stringify({children:q.children.length,hadReserve:had,afterReserve:now})})()"));
+        planted('noreserve', nr.hadReserve > 0 && nr.afterReserve === 0, nr);
+      }
+      if (PLANT === 'overlap') {
+        const ov = JSON.parse(await J("(()=>{const s=document.createElement('style');s.id='fqplant';s.textContent='.q.q2 .btns.ansrow{margin-top:-70px !important}';document.head.appendChild(s);const r=document.querySelector('.q.q2 .btns.ansrow');return JSON.stringify({found:!!r,marginTop:r?getComputedStyle(r).marginTop:'none'})})()"));
+        planted('overlap', ov.found && Math.abs(parseFloat(ov.marginTop) + 70) < 0.5, ov);
+      }
       await J("(()=>{const q=document.querySelector('.q.q2');q.scrollTop=q.scrollHeight;return null})()");
       await sl(120);
       const at = await J(READ);
@@ -184,6 +212,7 @@ const READ = `(()=>{
     await b.close();
   }
   srv.close();
+  if (PLANT === 'nocue') PG.assertApplied(nocueScrolled > 0, 'nocue-scrollable', { cardsItLandedOnThatScroll: nocueScrolled });
   ok('every card that scrolls shows its ▾ cue at rest, and every card that fits does not' + (bad.cueMissing.length ? ': ' + bad.cueMissing.join('; ') : '') + (cueOnFitting.length ? '; cue on a card that fits: ' + cueOnFitting.join('; ') : ''), bad.cueMissing.length === 0 && cueOnFitting.length === 0);
   ok('the cue is off at the end of the scroll, where nothing is below' + (bad.cueStale.length ? ': ' + bad.cueStale.join('; ') : ''), bad.cueStale.length === 0);
   ok('at the end of the scroll a scrolling card keeps at least ' + MIN_AIR + 'px of air between its last line and the answer row (the design minimum)' + (bad.stranded.length ? ': ' + bad.stranded.join('; ') : ''), bad.stranded.length === 0);
