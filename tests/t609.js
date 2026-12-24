@@ -59,23 +59,24 @@ const EINFO = (sel, re) => `(()=>{const els=[...document.querySelectorAll(${JSON
   return JSON.stringify({cx:+cx.toFixed(1),cy:+cy.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),
     top:top?(top.tagName+'.'+String(top.className).slice(0,24)):'null',self:!!top&&(e===top||e.contains(top)),
     dis:!!e.disabled,cls:String(e.className||''),txt:(e.textContent||'').replace(/\\s+/g,' ').trim().slice(0,40)});})()`;
-// the board's live tiles, each with the bank row behind it, so the heaviest row can be chosen by what it carries
-const BOARD = `(()=>{const out=[];document.querySelectorAll('.tile').forEach((t)=>{const m=/pick\\((\\d+),(\\d+)\\)/.exec(t.getAttribute('onclick')||'');
-  const c=m?+m[1]:-1,d=m?+m[2]:-1;
-  const row=(typeof S!=='undefined'&&c>=0)?(((S.bank||[])[S.turn]||[])[c]||[])[d]:null;
-  const r=t.getBoundingClientRect();
-  out.push({c,d,dis:!!t.disabled,txt:(t.textContent||'').replace(/\\s+/g,' ').trim().slice(0,10),
-    x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),
-    ql:row?String(row.q||'').length:0,hl:row?String(row.hint||'').length:0,ch:row&&row.ch?row.ch.length:0,id:row?String(row.id||''):''});});
+// the board's live tiles, each with the bank row behind it, so the heaviest row can be chosen by what it carries.
+// 10.3 (1068): FOUND BY WHAT IT IS, NOT BY THE NAME OF THE FUNCTION IT CALLS. This used to parse the tile's onclick for
+// pick(d,d), which meant a rename of that handler broke the finder - and the tile's handler is now tileTap(), which is
+// pick() with the count's refusal in front of it. A tile's identity is its place on the board: the column order is
+// ACT(), and the depth is its own dN class. That survives any rename.
+const BOARD = `(()=>{const out=[];const act=(typeof ACT==='function'?ACT():[]);
+  document.querySelectorAll('.board .col').forEach((col,ci)=>{const c=act[ci];
+    col.querySelectorAll('.tile').forEach((t)=>{const dm=/\\bd([0-3])\\b/.exec(String(t.className||''));const d=dm?+dm[1]:-1;
+      const row=(typeof S!=='undefined'&&c!=null)?(((S.bank||[])[S.turn]||[])[c]||[])[d]:null;
+      const r=t.getBoundingClientRect();
+      const cx=r.x+r.width/2,cy=r.y+r.height/2;
+      const top=document.elementFromPoint(cx,cy);
+      out.push({c:c!=null?c:-1,d,dis:!!t.disabled,txt:(t.textContent||'').replace(/\\s+/g,' ').trim().slice(0,10),
+        x:+r.x.toFixed(1),y:+r.y.toFixed(1),w:+r.width.toFixed(1),h:+r.height.toFixed(1),
+        cx:+cx.toFixed(1),cy:+cy.toFixed(1),self:!!top&&(t===top||t.contains(top)),
+        topEl:top?(top.tagName+'.'+String(top.className).slice(0,22)):'null',
+        ql:row?String(row.q||'').length:0,hl:row?String(row.hint||'').length:0,ch:row&&row.ch?row.ch.length:0,id:row?String(row.id||''):''});});});
   return JSON.stringify(out);})()`;
-// the tile the press is aimed at, found by its own pick() arguments, with the element that owns its centre reported
-const TILE = (c, d) => `(()=>{const t=[...document.querySelectorAll('.tile')].find(x=>new RegExp('pick\\\\('+${c}+','+${d}+'\\\\)').test(x.getAttribute('onclick')||''));
-  if(!t)return JSON.stringify({err:'gone'});
-  const r=t.getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;
-  const top=document.elementFromPoint(cx,cy);
-  return JSON.stringify({cx:+cx.toFixed(1),cy:+cy.toFixed(1),self:!!top&&(t===top||t.contains(top)),dis:!!t.disabled,
-    cls:String(t.className),txt:(t.textContent||'').replace(/\\s+/g,' ').trim(),
-    topEl:top?(top.tagName+'.'+String(top.className).slice(0,22)):'null'});})()`;
 const DESC = `(()=>{try{const c=S.cur;if(!c)return JSON.stringify({err:'nocur'});
   const row=(((S.bank||[])[c.team]||[])[c.cat]||[])[c.d]||{};
   return JSON.stringify({cat:c.cat,catName:(typeof CATS!=='undefined'?CATS[c.cat]:''),d:c.d,id:row.id||'',
@@ -162,6 +163,13 @@ async function settle(b, budget) {
     // the intro splash covers the board: the tile poll would retry through it, but waiting it out keeps the log honest
     const sp = await waitFor(b, `document.querySelectorAll('.splash,.csp').length===0`, 12000, 150);
     if (!sp.ok) console.log(`note: the intro splash was still up after ${sp.waited} ms`);
+    // 10.3 (1068): AND THE TAP WAITS FOR THE COUNT. The tile's handler refuses a press while __beat is set (tileTap), so
+    // a harness that pressed the moment the intro splash cleared was pressing into the 3-2-1 - and until 1068 it dealt a
+    // card only because the page took that tap THROUGH the scrim, which is the defect this build fixed. A player cannot
+    // deal a card during the count either. This waits the count out the way a player does; on a build without the count
+    // (__skipCount) it returns at once, and on the 1067 page, where the tile still calls pick(), it costs one read.
+    const cnt = await waitFor(b, `window.__beat?0:1`, 12000, 120);
+    if (!cnt.ok) console.log(`note: the count was still up after ${cnt.waited} ms`);
     for (let n = 0; n < CARDS; n++) {
       const tiles = JSON.parse(await J(BOARD));
       // a tile whose centre is outside the viewport cannot be pressed at its centre: elementFromPoint answers null and
@@ -174,7 +182,9 @@ async function settle(b, budget) {
       const t = live[0];
       let dealt = false, tries = 0, seen = [];
       for (let k = 0; k < 12 && !dealt; k++) {
-        const ti = JSON.parse(await J(TILE(t.c, t.d)));
+        // 10.3 (1068): the press aims at the tile the board read already described - centre, owner and disabled state -
+        // rather than re-finding it by its handler's name. One finder, one truth.
+        const ti = t;
         tries = k + 1;
         if (seen.length < 4) seen.push(ti.topEl || ti.err || '');
         // topmost is reported, not required: the app accepts the press even when another element owns the point, so

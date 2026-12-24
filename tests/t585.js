@@ -12,12 +12,19 @@
 //       toggle, which is a third state and reads as one.)
 //   (3) THE ROW DOES NOT MOVE: the hint tile keeps its slot, so its drawn box on a hintless row and on a hinted one is
 //       the same width and the same height. Only the word changes.
-//   (4) A ROW WITH NO OPTIONS: the choices tile is disabled and its corner says «مش متاح», never «اتستخدم». No row in
-//       v612 reaches this state - all 325 rows with an empty `ch` sit in «من أنا», where the tile is not drawn - so the
-//       row is made by emptying `ch` on a row in another category, the way (2) writes a hint into one. The state is
-//       reachable in the code (a typed row with no options draws the tile) and that is what this holds.
+//   (4) A ROW WITH NO OPTIONS DOES NOT DRAW THE CHOICES TILE AT ALL. 10.3 (1068) replaced the old third state here: the
+//       tile used to sit disabled reading «مش متاح», and the ruling of Dec 24 is that a row the lifeline cannot help does
+//       not offer it - absent, not greyed - because the bar is where a team reads its budget. No row in the bank reaches
+//       this state naturally (all 325 empty-`ch` rows are «من أنا», where the tile is not drawn), so the row is made by
+//       emptying `ch` on a row in another category, the way (2) writes a hint into one.
+//   (4b) A ROW WITH TWO OPTIONS IS THE SAME RULING, and it is the class that matters: 357 of the bank's 5,698 rows are
+//       «صح أم خطأ», their two options are already in the stem, and buying the lifeline there sold a player back what the
+//       card had just said for half the points (measured on the served 1067: c10-0001, 10 points to 5). The tile is
+//       absent on those rows too. t613 measures that class in full; this is the second guard, so the class is not
+//       guarded by one file alone.
 //   (5) A SPENT CHOICES LIFELINE on a row that does have options still says «اتستخدم» - the honest case again.
-//   (6) THE CHOICES TILE DOES NOT MOVE between those two states: same width, same height, same x.
+//   (6) THE ROW KEEPS THE TILES IT DOES HAVE when the choices tile is gone: the hint and the change tiles, which is what
+//       «من أنا» has always drawn.
 //
 //   node t585.js <index.html>
 //   FQ_T585_PLANT=twostates  puts the two-state expression back (no 'na'), which is the tree the defect was on
@@ -111,6 +118,16 @@ const ROW = (post) => `(()=>{for(let cat=0;cat<S.bank[0].length;cat++){if(cat===
   const cna = JSON.parse(await J(CTILE));
   ok('(4) a row with no options does not draw the choices tile at all - absent, not greyed - row ' + noopt + (PLANT ? ' (plant ' + PLANT + ')' : ''), cna === null);
   const ctiles = JSON.parse(await J(`(()=>JSON.stringify({n:document.querySelectorAll('.lfp .lfk').length,names:[...document.querySelectorAll('.lfp .lfk')].map((b)=>{const nm=b.querySelector('b');return nm?nm.textContent.trim():''})}))()`));
+  // (4b) 10.3 (1068): the two-option row - the 357-row class - is the same absence. The row's own two options are drawn
+  // with the question instead, which is what the free draw is for.
+  // the row is DEALT AGAIN after the options are set, not just re-rendered: pick() is the route that decides which card
+  // is on the screen, and the previous step left S.view on a question, so a bare render() would have measured the card
+  // that was already there. (This is the same stale-card trap the by-id walk in t583 was fixed for.)
+  const twoopt = await J(ROW("S.bank[0][cat][d].ch=['صح','خطأ'];S.lf[S.cur.team].ch=2;S.view='board';S.cur=null;S.changing=false;pick(cat,d);render()"));
+  await sl(2200);
+  const ctwo = JSON.parse(await J(CTILE));
+  const drawnTwo = JSON.parse(await J(`(()=>{const q=document.querySelector('.q.q2');return JSON.stringify(q?[...q.querySelectorAll('.ch > div')].length:-1)})()`));
+  ok('(4b) a row with two options does not draw the choices tile either, and draws its two options free instead - row ' + twoopt + ', options drawn ' + drawnTwo, ctwo === null && drawnTwo === 2);
   ok('(6) and the row keeps the tiles it does have: ' + ctiles.n + ' lifeline tiles left (' + ctiles.names.join(' / ') + ') with no choices among them', ctiles.n === 2 && !ctiles.names.some((n) => /اختيارات/.test(n)));
   await b.close();
   srv.close();

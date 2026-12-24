@@ -5,12 +5,19 @@
 // let a player spend half the points to reveal nothing. The auditor checked v564 and v592 and found no such row, so
 // this was latent rather than live - the kind that bites the first time new content lands with an empty list.
 //
-// The rule now, and it is the hint tile's rule applied to options: the tile says «مش متاح» and is disabled when the
-// question has nothing to reveal, and the charge cannot happen even if the tap path is reached anyway.
+// The rule now, and it is the hint tile's rule applied to options: the tile is NOT DRAWN when the question has nothing
+// to reveal, and the charge cannot happen even if the tap path is reached anyway.
 //
-// What it proves: on a normal question the tile reads on and is enabled; with the options emptied it says «مش متاح» and
-// is disabled; calling useCh() directly charges nothing and does not mark the card halved; putting the options back
-// makes the tile live again, so the gate follows the question and not some one-way state.
+// 10.3 (1068): THE TILE IS ABSENT, NOT GREYED. Until 1068 this test held the tile to a disabled «مش متاح» corner on a
+// row with nothing to sell. The ruling of Dec 24 retired that state: a row the lifeline cannot help does not offer it,
+// because the bar is where a team reads its budget and a dead tile there buys an argument at the table. The assertion
+// below reads the tile BY NAME and holds it to being gone.
+//
+// What it proves: on a normal question the tile reads on and is enabled; with the options emptied there is no choices
+// tile at all; calling useCh() directly charges nothing and does not mark the card halved; putting the options back
+// makes the tile live again, so the gate follows the question and not some one-way state. And a row with exactly two
+// options - the 357-row «صح أم خطأ» class - is held to the same absence, so that class has a guard here as well as in
+// t613.
 //
 // 10.0 (1035): the assertion asks for what the player sees - disabled, and the corner reading «مش متاح» - and not for
 // the class 'off'. 1035 gave "this row has nothing to sell" its own state ('na'), and a test that pins a class name
@@ -50,6 +57,14 @@ const TILE="(()=>{const t=document.querySelector('.lfp .lfk');const em=t?t.query
   // «مش متاح» corner, which was right while every row drew the tile.
   const off=await J("(()=>{const t=[...document.querySelectorAll('.lfp .lfk')].find((b)=>{const nm=b.querySelector('b');return nm&&/اختيارات/.test(nm.textContent)});return t?'present':'absent'})()");
   ok('a question with no options does not draw the choices tile at all ('+off+')',off==='absent');
+  // the 357-row class: two options are drawn with the question, so there is nothing left to sell either
+  await J("(()=>{const q=curItem();q.__ch=q.ch;q.ch=['صح','خطأ'];render();return 0})()");
+  await sl(250);
+  const two=await J("(()=>{const t=[...document.querySelectorAll('.lfp .lfk')].find((b)=>{const nm=b.querySelector('b');return nm&&/اختيارات/.test(nm.textContent)});return t?'present':'absent'})()");
+  const drawn2=await J("(()=>{const q=document.querySelector('.q.q2');return q?q.querySelectorAll('.ch > div').length:-1})()");
+  ok('a row with two options does not draw the choices tile either, and draws both options free ('+two+', '+drawn2+' drawn)',two==='absent'&&drawn2===2);
+  await J("(()=>{const q=curItem();q.ch=[];render();return 0})()");
+  await sl(250);
   const before=JSON.parse(await J("JSON.stringify({ch:S.lf[S.cur.team].ch,halved:!!S.cur.halved})"));
   await J("useCh();0");
   await sl(200);
