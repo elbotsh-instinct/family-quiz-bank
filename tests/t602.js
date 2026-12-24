@@ -29,6 +29,8 @@ const path=require('path');
 const {launch}=require('./cdp.js');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const PLANT=process.env.FQ_T602_PLANT||'';
+const PG=require('./plantguard.js');
+PG.guardEnv('FQ_T602_PLANT',PLANT);
 let fails=0;
 const ok=(n,c,extra)=>{console.log((c?'PASS ':'FAIL ')+n+(extra?' :: '+extra:''));if(!c)fails++};
 const PAGE=path.resolve(process.argv[2]||'index.html');
@@ -39,8 +41,9 @@ if(PLANT==='nolock'){
   const b="const on = countLocked();";
   if(src.indexOf(a)<0||src.indexOf(b)<0){console.log('FAIL t602: the plant could not find the lock, so it planted nothing');process.exit(1);}
   FILE=path.join(path.dirname(PAGE),'t602-plant.html');
-  fs.writeFileSync(FILE,src.split(a).join("''").split(b).join('const on = false;'));
-  console.log('PLANT nolock: the buttons never say they are locked');
+  const patched=src.split(a).join("''").split(b).join('const on = false;');
+  PG.assertPlanted(src,patched,'nolock');
+  fs.writeFileSync(FILE,patched);
 }
 const BTN="(()=>{const b=document.querySelector('.btns.act .ok');if(!b)return 'null';const cs=getComputedStyle(b);return JSON.stringify({dis:b.disabled,op:+cs.opacity,pe:cs.pointerEvents,txt:b.textContent.trim().slice(0,24)})})()";
 const BTN_NO="(()=>{const b=document.querySelector('.btns.act .no');if(!b)return 'null';const cs=getComputedStyle(b);return JSON.stringify({dis:b.disabled,op:+cs.opacity,txt:b.textContent.trim().slice(0,24)})})()";

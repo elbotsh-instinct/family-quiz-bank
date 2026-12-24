@@ -25,6 +25,8 @@ const path = require('path');
 const {launch} = require('./cdp.js');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const PLANT = process.env.FQ_PLANT || '';
+const PG = require('./plantguard.js');
+PG.guardEnv('FQ_PLANT', PLANT);
 let fails = 0;
 const ok = (n, c, extra) => {
   console.log((c ? 'PASS ' : 'FAIL ') + n + (extra ? ' :: ' + extra : ''));
@@ -90,18 +92,25 @@ const srv = http.createServer((q, s) => {
       "S.cur.hint=true;render();if(typeof revealHint==='function')revealHint();return 0})()",
   );
   await sl(600);
+  // 10.3 (1068): each plant proves it landed - the element it names must now compute the planted value - before any
+  // assertion reads the panel. A style plant that applies to nothing reports ALL PASSED, which is how t583's reach and
+  // answerrow stayed green for months.
+  const plantCss = async (name, css, sel, prop, want) => {
+    const got = await J(`(()=>{const s=document.createElement('style');s.id='fqplant-${name}';s.textContent=${JSON.stringify(css)};document.head.appendChild(s);
+      const e=document.querySelector(${JSON.stringify(sel)});if(!e)return 'no element for '+${JSON.stringify(sel)};
+      return String(getComputedStyle(e)[${JSON.stringify(prop)}])})()`);
+    PG.assertApplied(String(got) === String(want), name, { selector: sel, prop, want, got });
+  };
   if (PLANT === 'nopin') {
-    await J("(()=>{const st=document.createElement('style');st.textContent=\"html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.act{position:static !important;bottom:auto !important}\";document.head.appendChild(st);return 1})()");
+    await plantCss('nopin', 'html.fq-lay[data-view=\'q\'] .q.q2.cardscroll:has(> .box.hintbox.flow) > .btns.act{position:static !important;bottom:auto !important}', '.q.q2 .btns.act', 'position', 'static');
     await sl(300);
   }
   if (PLANT === 'nocap') {
-    // 1048's plant: the cap taken away while the panel keeps a fixed 176 px box, so it scrolls inside itself with no cap
-    // at all - the state 1048 exists to forbid. The assertion must go red; a plant that cannot fail is not a plant.
-    await J("(()=>{const st=document.createElement('style');st.textContent=\"html.fq-lay[data-view='q'] .q.q2 .box.hintbox{max-height:none !important;height:176px !important;overflow-y:auto !important}\";document.head.appendChild(st);return 1})()");
-    await sl(400);
+    await plantCss('nocap', 'html.fq-lay[data-view=\'q\'] .q.q2 .box.hintbox{max-height:none !important;height:176px !important;overflow-y:auto !important}', '.q.q2 .box.hintbox', 'maxHeight', 'none');
+    await sl(300);
   }
   if (PLANT === 'cap3lh') {
-    await J("(()=>{const st=document.createElement('style');st.textContent=\"html.fq-lay[data-view='q'] .q.q2 .box.hintbox{max-height:3lh !important;overflow-y:auto !important;box-sizing:content-box !important}\";document.head.appendChild(st);return 1})()");
+    await plantCss('cap3lh', 'html.fq-lay[data-view=\'q\'] .q.q2 .box.hintbox{max-height:3lh !important;overflow-y:auto !important;box-sizing:content-box !important}', '.q.q2 .box.hintbox', 'maxHeight', '63px');
     await sl(300);
   }
   const before = JSON.parse(await J(PANEL));

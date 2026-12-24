@@ -24,6 +24,7 @@
 //                             expression is right.
 const fs = require('fs');
 const path = require('path');
+const PG = require('./plantguard.js');
 const http = require('http');
 const crypto = require('crypto');
 const { launch } = require('./cdp.js');
@@ -44,8 +45,9 @@ if (PLANT === 'oldpts') {
   const m = src.match(/const cardValue = \(c, o\) => \{[\s\S]*?\n\};/);
   if (!m) { console.log('FAIL t584: the plant could not find cardValue in the page, so it planted nothing'); process.exit(1); }
   file = 't584-plant.html';
-  fs.writeFileSync(path.join(dir, file), src.replace(m[0], oldBody));
-  console.log('PLANT oldpts: cardValue replaced in ' + file);
+  const patched1 = src.replace(m[0], oldBody);
+  PG.assertPlanted(src, patched1, 'oldpts');
+  fs.writeFileSync(path.join(dir, file), patched1);
 }
 // (4) needs its own plant: the historical defect was two expressions, so putting the old cardValue back makes both
 // call sites agree again and (4) stays green, which is correct - (4) asks whether the preview and the value agree, not
@@ -66,8 +68,9 @@ if (PLANT === 'zeroaward' || PLANT === 'stuckaward') {
     src = src.slice(0, start) + "  if (!scoreAdd(t, p, 'question')) return;" + src.slice(fixed + "  scoreAdd(t, p, 'question');".length);
   }
   file = 't584-plant.html';
+  const origA = fs.readFileSync(PAGE, 'utf8');
+  PG.assertPlanted(origA, src, PLANT);
   fs.writeFileSync(path.join(dir, file), src);
-  console.log('PLANT ' + PLANT + ': award() pays 0' + (PLANT === 'stuckaward' ? ' through the old silent return' : ' with the fixed handler'));
 }
 if (PLANT === 'oldpair') {
   const src = fs.readFileSync(PAGE, 'utf8');
@@ -76,8 +79,9 @@ if (PLANT === 'oldpair') {
   if (src.indexOf(from) < 0 || !m2) { console.log('FAIL t584: the plant could not find what to plant on, so it planted nothing'); process.exit(1); }
   const oldVal = 'const cardValue = (c, o) => { const hint = o && o.hint !== undefined ? o.hint : !!c.hint; const halved = o && o.halved !== undefined ? o.halved : !!c.halved; let v = halved ? Math.floor(BASE[c.d] / 2) : BASE[c.d]; return hint ? Math.max(0, v - 5) : v; };';
   file = 't584-plant.html';
-  fs.writeFileSync(path.join(dir, file), src.replace(m2[0], oldVal).replace(from, 'a = Math.max(1, Math.floor((BASE[c.d] - (c.hint ? 5 : 0)) / 2));'));
-  console.log('PLANT oldpair: the old value AND the dialog\'s own expression - the tree the defect was found on');
+  const patched2 = src.replace(m2[0], oldVal).replace(from, 'a = Math.max(1, Math.floor((BASE[c.d] - (c.hint ? 5 : 0)) / 2));');
+  PG.assertPlanted(src, patched2, 'oldpair');
+  fs.writeFileSync(path.join(dir, file), patched2);
 }
 const srv = http.createServer((q, s) => {
   const w = path.basename(decodeURIComponent(q.url.split('?')[0])) || file;

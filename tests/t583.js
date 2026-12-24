@@ -78,6 +78,8 @@ const SIZES = (process.env.FQ_T583_SIZES || '320x568,360x640,390x844,412x915')
   .map((s) => s.trim().split('x').map(Number));
 const COUNT = +(process.env.FQ_T583_COUNT || 6);
 const PLANT = process.env.FQ_T583_PLANT || '';
+const PG = require('./plantguard.js');
+PG.guardEnv('FQ_T583_PLANT', PLANT);
 
 const MD5 = crypto.createHash('md5').update(fs.readFileSync(PAGE)).digest('hex');
 console.log('page ' + MD5 + ' bank ' + path.basename(BANK) + (PLANT ? ' PLANT ' + PLANT : ''));
@@ -298,26 +300,34 @@ const show = (r) => (r ? f(r[0]) + '-' + f(r[1]) : 'none');
       // rebindable global: the first attempt at this plant assigned to it and planted nothing, which is H16.
       await sl(2600); // the panel's own settle: rAF, 120, 600, 800, 1500
       // THE PLANTS act on the open state only, so the fit the player got is the one that was measured
-      if (PLANT === 'ink') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .box.hintbox.flow{margin-top:-90px !important}';document.head.appendChild(s);return 1})()");
+      // 10.3 (1068): EVERY PLANT PROVES IT LANDED before the assertion reads the card. A style plant can be appended and
+      // still apply to nothing - that is how `reach` and `answerrow` spent months reporting ALL PASSED - so each one now
+      // names the element it must reach and the computed value it must produce, and a falsy probe stops the run.
+      const plantCss = async (name, css, sel, prop, want) => {
+        const got = await J(`(()=>{const s=document.createElement('style');s.id='fqplant-${name}';s.textContent=${JSON.stringify(css)};document.head.appendChild(s);
+          const e=document.querySelector(${JSON.stringify(sel)});if(!e)return 'no element for '+${JSON.stringify(sel)};
+          return String(getComputedStyle(e)[${JSON.stringify(prop)}])})()`);
+        PG.assertApplied(String(got) === String(want), name, { selector: sel, prop, want, got });
+      };
+      if (PLANT === 'ink') await plantCss('ink', '.q.q2 .box.hintbox.flow{margin-top:-90px !important}', '.q.q2 .box.hintbox.flow', 'marginTop', '-90px');
       // `answerrow` is gone: its assertion was retired in 1067 and it had been reporting ALL PASSED since (see the header)
-      if (PLANT === 'lifeline') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .lfp{margin-top:-160px !important}';document.head.appendChild(s);return 1})()");
+      if (PLANT === 'lifeline') await plantCss('lifeline', '.q.q2 .lfp{margin-top:-160px !important}', '.q.q2 .lfp', 'marginTop', '-160px');
       // `reach` is gone too: it squeezed a panel that is no longer capped, so it stopped making anything unreachable.
       // `tap` below is the plant that does that job now
-      if (PLANT === 'tap') await J("(()=>{const s=document.createElement('style');s.textContent='.q.q2 .btns.ansrow,.q.q2 .lfp{pointer-events:none !important}';document.head.appendChild(s);return 1})()");
+      if (PLANT === 'tap') await plantCss('tap', '.q.q2 .btns.ansrow,.q.q2 .lfp{pointer-events:none !important}', '.q.q2 .btns.ansrow', 'pointerEvents', 'none');
       // 10.0 (1044): the old-target plant moves the panel up by 30 px, the state the old rule left behind: the card
       // resting at its end with the hint's first line above the pinned header. A planted scroll does not survive the
       // next fit pass (the card was back at its top before the reading), so it moves the box instead. It also trips
       // (1), which is honest; it is proved on (7).
       if (PLANT === 'oldhintscroll')
-        await J("(()=>{const st=document.createElement('style');st.textContent=\"html[data-view='q'] .q.q2 .box.hintbox.flow{margin-top:-30px !important}\";document.head.appendChild(st);return 1})()");
+        await plantCss('oldhintscroll', "html[data-view='q'] .q.q2 .box.hintbox.flow{margin-top:-30px !important}", '.q.q2 .box.hintbox.flow', 'marginTop', '-30px');
       // 10.0 (1045): THE REACHABILITY PLANT, on the element that owns the scroll. Main's correction: the cardscroll box
       // scrolls, so a rule that only took overflow off .q.q2 changed nothing. This shrinks the card's own box to 200 px
       // so the panel stops contributing to the card's scroll height and its last line cannot be brought inside the window by
       // any scroll: (4) must go red. Two earlier attempts are recorded because both failed for a reason worth knowing:
       // max-height 200px shrinks the card until the panel's bottom lands inside it and (4) passes, and overflow:hidden
       // still lets scrollTop move programmatically, so the card scrolls to its end anyway.
-      if (PLANT === 'noreach')
-        await J("(()=>{const st=document.createElement('style');st.textContent=\"html[data-view='q'] .q.q2 .box.hintbox.flow{position:absolute !important}\";document.head.appendChild(st);return 1})()");
+      if (PLANT === 'noreach') await plantCss('noreach', "html[data-view='q'] .q.q2 .box.hintbox.flow{position:absolute !important}", '.q.q2 .box.hintbox.flow', 'position', 'absolute');
       if (PLANT) await sl(400);
       // the old-target plant reads the state the old rule left behind - the card resting at its end - in the same
       // instant it scrolls there, because the next fit pass re-clamps the scroll and a planted scroll does not survive it

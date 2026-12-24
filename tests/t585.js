@@ -37,6 +37,7 @@
 //                            went green with the plant on - a plant that does not plant, which is worse than none.
 const fs = require('fs');
 const path = require('path');
+const PG = require('./plantguard.js');
 const http = require('http');
 const crypto = require('crypto');
 const { launch } = require('./cdp.js');
@@ -52,7 +53,9 @@ if (PLANT === 'twostates') {
   const from = "st === 'na' ? STR('board.lf.na') : ";
   if (src.indexOf(from) < 0) { console.log('FAIL t585: the plant could not find the three-state expression, so it planted nothing'); process.exit(1); }
   file = 't585-plant.html';
-  fs.writeFileSync(path.join(dir, file), src.split(from).join(''));
+  const patched = src.split(from).join('');
+  PG.assertPlanted(src, patched, 'twostates');
+  fs.writeFileSync(path.join(dir, file), patched);
   console.log('PLANT twostates: the corner can only say «اتستخدم» again');
 }
 if (PLANT === 'tileback') {
@@ -63,7 +66,9 @@ if (PLANT === 'tileback') {
   const from = "who || !(Array.isArray(q.ch) && q.ch.length > 2)";
   if (src.indexOf(from) < 0) { console.log('FAIL t585: the plant could not find the render condition, so it planted nothing'); process.exit(1); }
   file = 't585-plant-tileback.html';
-  fs.writeFileSync(path.join(dir, file), src.split(from).join('who'));
+  const patched = src.split(from).join('who');
+  PG.assertPlanted(src, patched, 'tileback');
+  fs.writeFileSync(path.join(dir, file), patched);
   console.log('PLANT tileback: the choices tile is drawn again on every row that is not «من أنا»');
 }
 const srv = http.createServer((q, s) => {

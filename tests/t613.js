@@ -40,6 +40,8 @@ const REPO = path.join(__dirname, '..');
 const BANK = process.argv[3] || (fs.existsSync(path.join(REPO, 'bank.json')) ? path.join(REPO, 'bank.json') : path.join(__dirname, 'fixtures', 'bank-pinned.json'));
 const W = 320, H = 568;
 const PLANT = process.env.FQ_T613_PLANT || '';
+const PG = require('./plantguard.js');
+PG.guardEnv('FQ_T613_PLANT', PLANT);
 let fails = 0;
 const ok = (msg, cond) => { if (!cond) fails++; console.log((cond ? 'PASS ' : 'FAIL ') + msg); };
 const f = (n) => Math.round(n * 10) / 10;
@@ -156,8 +158,16 @@ async function waitFor(b, expr, budget, gap) {
     // the plants: the two halves of (1) are put back on the NEW build, so each assertion is shown able to fail on its own
     // and not only on the 1067 page. paidopts takes the free options off the card; freetile puts the choices tile back on
     // the bar.
-    if (PLANT === 'paidopts') await J(`(()=>{const q=document.querySelector('.q.q2');q.querySelectorAll('.ch').forEach((e)=>e.remove());return 1})()`);
-    if (PLANT === 'freetile') await J(`(()=>{const r=document.querySelector('.q.q2 .lfrow');if(!r)return 0;const b=document.createElement('button');b.type='button';b.className='lfk on';b.innerHTML='<b>اختيارات</b><em>×1</em>';r.insertBefore(b,r.firstChild);return 1})()`);
+    // each plant proves it landed before the assertion reads the card
+    if (PLANT === 'paidopts') {
+      const had = await J(`(()=>document.querySelectorAll('.q.q2 .ch > div').length)()`);
+      const left = await J(`(()=>{const q=document.querySelector('.q.q2');q.querySelectorAll('.ch').forEach((e)=>e.remove());return document.querySelectorAll('.q.q2 .ch').length})()`);
+      PG.assertApplied(had > 0 && left === 0, 'paidopts', { drawnBefore: had, drawnAfter: left });
+    }
+    if (PLANT === 'freetile') {
+      const n = await J(`(()=>{const r=document.querySelector('.q.q2 .lfrow');if(!r)return 0;const b=document.createElement('button');b.type='button';b.className='lfk on fqplant';b.innerHTML='<b>اختيارات</b><em>×1</em>';r.insertBefore(b,r.firstChild);return document.querySelectorAll('.q.q2 .lfk.fqplant').length})()`);
+      PG.assertApplied(n === 1, 'freetile', { tilesInserted: n });
+    }
     let r0 = JSON.parse(await J(ROW));
     const want = (twoRow.it.ch || []).map((x) => String(x).trim());
     const drawn = (r0.chs || []).map((x) => x.replace(/^[^)]*\)\s*/, '').trim());
@@ -218,7 +228,12 @@ async function waitFor(b, expr, budget, gap) {
     await press(b, t.x + t.w / 2, t.y + t.h / 2);
     await sl(320);
     let during = JSON.parse(await J(STATE));
-    if (PLANT === 'takebeat') { await J(`(()=>{S.used[0][${t.c}][${t.d}]=false;S.view='board';S.cur=null;pick(${t.c},${t.d});return 1})()`); await sl(400); during = JSON.parse(await J(STATE)); }
+    if (PLANT === 'takebeat') {
+      await J(`(()=>{S.used[0][${t.c}][${t.d}]=false;S.view='board';S.cur=null;pick(${t.c},${t.d});return 1})()`);
+      await sl(400);
+      during = JSON.parse(await J(STATE));
+      PG.assertApplied(!!during.cur, 'takebeat', { cardOpen: during.cur });
+    }
     if (during.q || during.view === 'q') bad.tap.push(`a cell tapped during the count dealt a question (view ${during.view}, .q.q2 ${during.q}, beat ${during.beat})`);
     ok(`(2) a cell tapped while the 3-2-1 is counting deals nothing: no question underneath (view ${during.view}, .q.q2 ${during.q}, count still up ${during.beat}, verdicts locked ${during.locked})`, !during.q && during.view === 'board' && during.beat === 1);
     const cleared = await waitFor(b, `window.__beat?0:1`, 8000, 80);
@@ -253,7 +268,10 @@ async function waitFor(b, expr, budget, gap) {
     const up = await waitFor(b, `window.__beat?1:0`, 3000, 40);
     await sl(700);
     const mid = JSON.parse(await J(LEFT));
-    if (PLANT === 'runcount') await J(`(()=>{if(!tmr.run)tStart();return 1})()`);
+    if (PLANT === 'runcount') {
+      const running = await J(`(()=>{if(!tmr.run)tStart();return !!tmr.run})()`);
+      PG.assertApplied(running, 'runcount', { clockRunning: running });
+    }
     const gone = await waitFor(b, `window.__beat?0:1`, 8000, 80);
     await sl(260);
     const end = JSON.parse(await J(LEFT));

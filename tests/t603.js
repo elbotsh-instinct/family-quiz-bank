@@ -24,6 +24,8 @@ const path=require('path');
 const {launch}=require('./cdp.js');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const PLANT=process.env.FQ_T603_PLANT||'';
+const PG=require('./plantguard.js');
+PG.guardEnv('FQ_T603_PLANT',PLANT);
 let fails=0;
 const ok=(n,c,extra)=>{console.log((c?'PASS ':'FAIL ')+n+(extra?' :: '+extra:''));if(!c)fails++};
 const PAGE=path.resolve(process.argv[2]||'index.html');
@@ -33,7 +35,9 @@ if(PLANT==='number'){
   const from="t.textContent = tmr.left === 0 ? STR('board.time_zero') : String(tmr.left);";
   if(src.indexOf(from)<0){console.log('FAIL t603: the plant could not find the face assignment, so it planted nothing');process.exit(1);}
   FILE=path.join(path.dirname(PAGE),'t603-plant.html');
-  fs.writeFileSync(FILE,src.split(from).join('t.textContent = String(tmr.left);'));
+  const patched=src.split(from).join('t.textContent = String(tmr.left);');
+  PG.assertPlanted(src,patched,'number');
+  fs.writeFileSync(FILE,patched);
   console.log('PLANT number: the face reads the number again at zero');
 }
 const FACE=`(()=>{const r=document.getElementById('tw'),n=document.getElementById('tm');if(!r||!n)return 'null';

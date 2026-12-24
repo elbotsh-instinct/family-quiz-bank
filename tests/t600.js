@@ -35,6 +35,8 @@
 const {launch}=require('./cdp.js');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 const PLANT=process.env.FQ_PLANT||'';
+const PG=require('./plantguard.js');
+PG.guardEnv('FQ_PLANT',PLANT);
 let fails=0;
 const ok=(n,c,extra)=>{console.log((c?'PASS ':'FAIL ')+n+(extra?' :: '+extra:''));if(!c)fails++};
 const TILE="(()=>{const t=document.querySelector('.lfp .lfk');const em=t?t.querySelector('em'):null;return JSON.stringify({cls:t?t.className:null,dis:t?t.disabled:null,em:em?em.textContent.trim():null})})()";
@@ -46,7 +48,9 @@ if(PLANT==='tileback'){
   const from="who || !(Array.isArray(q.ch) && q.ch.length > 2)";
   if(src.indexOf(from)<0){console.log('FAIL t600: the plant could not find the render condition, so it planted nothing');process.exit(1)}
   PAGEPATH=path.join(path.dirname(PAGEPATH),'t600-plant-tileback.html');
-  fs.writeFileSync(PAGEPATH,src.split(from).join('who'));
+  const patched=src.split(from).join('who');
+  PG.assertPlanted(src,patched,'tileback');
+  fs.writeFileSync(PAGEPATH,patched);
   console.log('PLANT tileback: the choices tile is drawn again on every row that is not «من أنا»');
 }
 (async()=>{
@@ -63,8 +67,9 @@ if(PLANT==='tileback'){
   await sl(300);
   if(PLANT==='oldgate'){
     // the tile the page drew before 1068: back on the bar, live, on a row with nothing to sell
-    await J("(()=>{const r=document.querySelector('.lfp .lfrow');if(!r)return 0;const b=document.createElement('button');b.type='button';b.className='lfk on';b.innerHTML='<b>اختيارات</b><em>×1</em>';r.insertBefore(b,r.firstChild);return 1})()");
+    await J("(()=>{const r=document.querySelector('.lfp .lfrow');if(!r)return 0;const b=document.createElement('button');b.type='button';b.className='lfk on fqplant';b.innerHTML='<b>اختيارات</b><em>×1</em>';r.insertBefore(b,r.firstChild);return 1})()");
     await sl(100);
+    PG.assertApplied(await J("!!document.querySelector('.lfp .lfk.fqplant')"),'oldgate',{found:await J("!!document.querySelector('.lfp .lfk.fqplant')")});
   }
   // 10.3 (1068): the ruling of Dec 24 is that a row the choices lifeline cannot help does not offer it at all - absent,
   // not greyed - so this reads the tile BY NAME and holds it to being gone. The old assertion held it to a disabled
