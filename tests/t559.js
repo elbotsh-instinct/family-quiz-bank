@@ -1,4 +1,5 @@
 // t559: how the question and challenge screens sit at the sizes the family plays on.
+const PG = require('./plantguard.js');
 //
 // Three scenes per size, each measured by geometry only, so the numbers do not care how the screen is built:
 //   Q    a plain question with the four choices showing (the choices lifeline), no picture
@@ -209,7 +210,17 @@ const mk=(pic,plain,short,hint)=>`(()=>{
     // bar. Measured with the same rule t460 uses, plus the card edge.
     await J(mk(true,true,false));await sl(1500);await J(CLEAR);await sl(150);
     // FQ_PLANT=shrink squeezes the picture to 48 px, to show the over-shrink guard failing (never set in the gate)
-    if(process.env.FQ_PLANT==='shrink'){await J("(()=>{const st=document.createElement('style');st.textContent='.pics,.pics .pic{height:48px!important;min-height:0!important;max-height:48px!important;flex:0 0 48px!important}';document.head.appendChild(st);0})()");await sl(300)}
+    if(process.env.FQ_PLANT==='shrink'){
+      // 10.3 (1068): the plant proves it landed - the picture's drawn height must now read 48 px - because a style plant
+      // that applies to nothing reports ALL PASSED and reads as coverage
+      PG.guardEnv('FQ_PLANT', process.env.FQ_PLANT || '');
+      // before and after: a card whose picture is not drawn at all has nothing for the plant to squeeze, so the guard is
+      // made only where the picture was visible before the plant - and then it must read 48 px
+      const pair=await J("(()=>{const e=document.querySelector('.pics .pic');const before=e?Math.round(e.getBoundingClientRect().height):-1;const st=document.createElement('style');st.id='fqplant-shrink';st.textContent='.pics,.pics .pic{height:48px!important;min-height:0!important;max-height:48px!important;flex:0 0 48px!important}';document.head.appendChild(st);const after=e?Math.round(e.getBoundingClientRect().height):-1;return JSON.stringify({before:before,after:after})})()");
+      await sl(300);
+      const pr=JSON.parse(pair);
+      PG.assertApplied(pr.before<=0||pr.after===48,'shrink',pr);
+    }
     const tm=JSON.parse(await J(`(()=>{const c=document.querySelector('html[data-view="q"] .q.q2');const cr=c.getBoundingClientRect();const bs=[...document.querySelectorAll('button')].filter(b=>b.offsetParent);const okb=bs.find(b=>b.innerText.includes('صح'));const lf=bs.filter(b=>/اختيارات|تلميح|غيّر/.test(b.innerText));if(!okb||!lf.length)return JSON.stringify({err:1});return JSON.stringify({lfBottom:Math.round(Math.max(...lf.map(b=>b.getBoundingClientRect().bottom))),barTop:Math.round(okb.getBoundingClientRect().top),cardBottom:Math.round(cr.bottom),sh:c.scrollHeight,ch:c.clientHeight,picH:Math.round((c.querySelector('.pics .pic')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height)})})()`));
     console.log('T    '+W+'x'+H+' '+JSON.stringify(tm));
     if((W>=900||H>=1000)&&H>=600)ok(W+'x'+H+': a picture question with the choices showing keeps at least 120 px of picture drawn: '+(pm.pic?pm.pic.w+'x'+pm.pic.h:'none'),!!pm.pic&&pm.pic.w>=120);

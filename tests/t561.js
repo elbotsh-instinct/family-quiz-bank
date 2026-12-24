@@ -9,6 +9,7 @@
 //
 // usage: node t561.js dist/index.html
 const {launch:launch0}=require('./cdp.js');
+const PG = require('./plantguard.js');
 const launch=async(...a)=>{for(let i=0;i<4;i++){try{return await launch0(...a)}catch(e){await new Promise(r=>setTimeout(r,1500))}}return launch0(...a)};
 const {spawn}=require('child_process'),net=require('net'),fs=require('fs'),os=require('os'),path=require('path');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
@@ -46,7 +47,12 @@ const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.
     S.view='board';pick(0,0);S.cur.halved=true;render();
     document.querySelectorAll('.splash,.beat').forEach(e=>e.remove());return 0})()`);
   // FQ_PLANT=nochip hides the chip, to show this test failing when the picture is unreachable (never in the gate)
-  if(process.env.FQ_PLANT==='nochip')await b.ev("(()=>{const st=document.createElement('style');st.textContent='.pictap{display:none!important}';document.head.appendChild(st);return 0})()");
+  if(process.env.FQ_PLANT==='nochip'){
+    // 10.3 (1068): the chip must be hidden, not merely styled: computed display none on an element still in the DOM
+    PG.guardEnv('FQ_PLANT', process.env.FQ_PLANT || '');
+    const hid=await b.ev("(()=>{const st=document.createElement('style');st.id='fqplant-nochip';st.textContent='.pictap{display:none!important}';document.head.appendChild(st);const e=document.querySelector('.pictap');return e?String(getComputedStyle(e).display):'no chip'})()");
+    PG.assertApplied(String(hid)==='none','nochip',{chipDisplay:hid});
+  }
   await sl(1200);
   const before=await b.ev(`(()=>{const q=document.querySelector("html[data-view='q'] .q.q2");
     const chip=q.querySelector('.pictap');
