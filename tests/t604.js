@@ -39,6 +39,8 @@ const path = require('path');
 const {launch} = require('./cdp.js');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const PLANT = process.env.FQ_PLANT || '';
+const PG = require('./plantguard.js');
+PG.guardEnv('FQ_PLANT', PLANT);
 const NOTQ = 'ده مش ملف أسئلة';
 const IMPORTED = 'الأسئلة اتحملت';
 let fails = 0;
@@ -106,8 +108,14 @@ const srv = http.createServer((q, s) => {
   }
   ok('the page starts with a bank it can deal (' + JSON.stringify(base) + ')', base.ok === true);
   if (PLANT === 'oldimp') {
-    await J(OLDIMP);
+    // 10.3 (1068): the plant must have replaced what it claims to replace - the card's bank is now the online-shaped one
+    // before and after: the claim is that the card's bank is now the one the plant normalised and saved, so the bank must
+    // differ from what it was a moment ago. A probe that only said "there is a bank" would pass on a page the plant never
+    // touched, which is the fault this guard exists to catch.
+    const pair = await J("(()=>{const before=JSON.stringify(S.bank).slice(0,120);" + OLDIMP + ";return JSON.stringify({before:before,after:JSON.stringify(S.bank).slice(0,120)})})()");
     await sl(400);
+    const pr = JSON.parse(pair);
+    PG.assertApplied(pr.before !== pr.after, 'oldimp', pr);
   }
   await J(BADSHAPE);
   await sl(700);
@@ -138,6 +146,9 @@ const srv = http.createServer((q, s) => {
     // the 1040 behaviour: a fixed 1800 ms hold, and nothing a redraw can bring back
     await J(OLDISLAND);
     await sl(200);
+    // 10.3 (1068): the island function the page runs must be the planted one, and its hold must be the 1800 ms it claims
+    const held = await J("(()=>String(islandMsg).indexOf('1800')>=0)()");
+    PG.assertApplied(held === true, 'shortisland', { islandMsgHas1800: held });
   }
   await J(GOODFILE);
   // 10.0 (1041): POLL TO A DEADLINE, AND REQUIRE THE WORDS TO STILL BE THERE 2.5 s AFTER THEY APPEAR. The old read was
