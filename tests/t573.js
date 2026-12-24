@@ -28,6 +28,7 @@
 //   node t573.js <dist/index.html>
 // 9.72: no switch needed, see the note in t572.
 const { launch: launch0 } = require('./cdp.js');
+const PG = require('./plantguard.js');
 const launch = async (...a) => {
   for (let i = 0; i < 4; i++) {
     try {
@@ -74,10 +75,20 @@ async function deal(b) {
     "(()=>{PIC.urls['t/g']=" + JSON.stringify(SVG) + ";const q=S.bank[S.turn][0][0];q.q='ما هذا الشيء في الصورة؟';q.imgs=['t/g'];q.ialt=[];render();if(typeof fitCard==='function')fitCard();return 0})()"
   );
   await sl(1400);
-  if (PLANT === 'noopen') await J("(()=>{document.querySelectorAll('.q.q2 .pictap').forEach(function(b){b.dataset.pid='x';});const p=document.querySelector('.q.q2 img.pic');if(p)p.removeAttribute('src');return 0})()");
+  // 10.3 (1068): every plant proves it landed before the measurement reads the card
+  if (PLANT === 'noopen') {
+    PG.guardEnv('FQ_PLANT', PLANT);
+    const left = await J("(()=>{document.querySelectorAll('.q.q2 .pictap').forEach(function(b){b.dataset.pid='x';});const p=document.querySelector('.q.q2 img.pic');if(p)p.removeAttribute('src');const p2=document.querySelector('.q.q2 img.pic');return p2?(p2.getAttribute('src')||'').length:-1})()");
+    PG.assertApplied(left === 0, 'noopen', { pictureSrcLength: left });
+  }
   if (PLANT_CSS) {
-    await J("(()=>{const st=document.createElement('style');st.textContent=" + JSON.stringify(PLANT_CSS) + ";document.head.appendChild(st);return 0})()");
+    PG.guardEnv('FQ_PLANT', PLANT);
+    const sel = PLANT === 'nochip' ? '.q.q2 .pics.one img.pic' : '.q.q2 .pictap .pthmb';
+    // PLANT is Node's, not the page's: interpolated here, because the first version of this line read it inside the
+    // evaluated string and threw ReferenceError instead of measuring - the same mistake as t583's f()
+    const got = await J("(()=>{const st=document.createElement('style');st.id='fqplant-"+PLANT+"';st.textContent=" + JSON.stringify(PLANT_CSS) + ";document.head.appendChild(st);const e=document.querySelector(" + JSON.stringify(sel) + ");return e?String(getComputedStyle(e).display):'no element for '+ " + JSON.stringify(sel) + "})()");
     await sl(300);
+    PG.assertApplied(String(got) === 'none', PLANT, { selector: sel, display: got });
   }
   return splashGone;
 }
