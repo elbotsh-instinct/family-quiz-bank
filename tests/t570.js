@@ -173,8 +173,12 @@ const READ = `(()=>{
       // (c) at the end of the scroll: the last real content must sit at or above the footer's top
       if (PLANT === 'noreserve') {
         // the reserve is what fitCard writes as a margin on the card's children, so the plant has to show it found a
-        // margin to take off - if it found none, nothing changed and a green run would be silence
-        const nr = JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2');let had=0;for(const el of q.children){if(parseFloat(getComputedStyle(el).marginBlockEnd)>0)had++;el.style.marginBlockEnd='0px';}let now=0;for(const el of q.children){if(parseFloat(getComputedStyle(el).marginBlockEnd)>0)now++;}return JSON.stringify({children:q.children.length,hadReserve:had,afterReserve:now})})()"));
+        // margin to take off - if it found none, nothing changed and a green run would be silence.
+        // 10.3 (1068), found by the guard at full sweep: a plain inline margin left two children still positive at
+        // 412x915, 820x1180 and 915x412, because their margin-block-end comes from a rule the inline value cannot beat.
+        // The plant now sets the value important, which is the state the pre-fix card was actually in: no reserve at all.
+        // Without that it reproduced "some reserve removed" at those three sizes and the guard refused to call it landed.
+        const nr = JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2');let had=0;for(const el of q.children){if(parseFloat(getComputedStyle(el).marginBlockEnd)>0)had++;el.style.setProperty('margin-block-end','0px','important');}let now=0;for(const el of q.children){if(parseFloat(getComputedStyle(el).marginBlockEnd)>0)now++;}return JSON.stringify({children:q.children.length,hadReserve:had,afterReserve:now})})()"));
         planted('noreserve', nr.hadReserve > 0 && nr.afterReserve === 0, nr);
       }
       if (PLANT === 'overlap') {
