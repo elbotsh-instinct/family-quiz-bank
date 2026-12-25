@@ -9,9 +9,10 @@
 // changed): the old finder goes red with "the award button gives the points to the right team" and two more, and the
 // finders below stay green.
 //
-// The wheel button is the exception, and it says so rather than pretending: it is one of three identical .sm buttons on
-// the result screen and has no identity but its handler, so it is still found that way until it is given a class of its
-// own - a page change, and that waits for a build.
+// The wheel button used to be the exception and this file said so: it was one of three identical .sm buttons on the
+// result screen with no identity but its handler. 1069 gave it one, .fq-wh-btn, so it is found by its class like the
+// rest. Proved on a copy of the 1069 page with the handler renamed - the page behaves identically, only the name
+// changed - where the old [onclick="wheelOpen()"] finder matches nothing and the class finder stays green.
 const {launch}=require('./cdp.js');const waitFor=require('./waitfor.js');
 (async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
  const b=await launch(820,1180,process.argv[2],true);const J=b.ev;await sl(1500);
@@ -35,7 +36,7 @@ const {launch}=require('./cdp.js');const waitFor=require('./waitfor.js');
  ok('one history row for the game, tagged board',await waitFor(J,"HIST.length>="+(h0+1),"HIST.length===" + (h0+1) + "&&HIST[0].f==='board'&&HIST[0].n[0]==='فريق الصقور'"));
  const tied=await click('#app .over .btns .ok.tieb.t0');
  if(tied){await sl(600);ok('a tie is settled by a tap and the history row is updated, not duplicated',await J("HIST.length===" + (h0+1) + "&&HIST[0].w===0"));}
- const wb=await click('#app [onclick="wheelOpen()"]');await sl(700);
+ const wb=await click('#app .fq-wh-btn');await sl(700);
  ok('the wheel button is on the result screen and opens the wheel',wb&&await J("!!document.querySelector('.fq-wh-box')"));
  await J("FQ.extras.close&&FQ.extras.close('wheel');0");await sl(300);
  for(let i=0;i<3&&await J("S.view")==='over';i++){await click('.fq-toastbar button');await sl(300)}
