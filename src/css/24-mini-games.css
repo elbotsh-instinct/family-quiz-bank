@@ -753,6 +753,11 @@ html.fq-lay #mini[data-g='bus'] .fq-bus-play .fq-bus-letter {
   color: var(--fq-mg-acc);
   max-width: 100%;
   max-height: 100%;
+  /* the glyph's layout box is 1.87 of its size for this face - 391 of ascent and 171 of descent at 300 px - so a letter
+     sized to fill the square carries a box far taller than the square and the panel could be dragged by the empty part
+     of it. The paint is inside the square; what overflows is the empty part of the box, and clipping it changes nothing
+     a player sees. */
+  overflow: clip;
 }
 html.fq-lay #mini[data-g='bus'] .fq-bus-play .fq-bus-cats {
   display: flex;

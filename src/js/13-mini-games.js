@@ -856,7 +856,7 @@ function busFit() {
       miniEl = document.getElementById('mini'),
       mns = miniEl ? getComputedStyle(miniEl) : null;
     const innerW =
-      Math.min(miniEl ? miniEl.clientWidth : 1e9, document.documentElement.clientWidth || 1e9) -
+      Math.min(miniEl ? miniEl.clientWidth : 1e9, window.innerWidth || 1e9) -
       (mns ? parseFloat(mns.paddingLeft) + parseFloat(mns.paddingRight) : 0) -
       parseFloat(mcs2.paddingLeft) -
       parseFloat(mcs2.paddingRight) -
@@ -895,7 +895,11 @@ function busFit() {
     const fD = typeof k.fontBoundingBoxDescent === 'number' ? k.fontBoundingBoxDescent : pD;
     const delta = (fA - pA - (fD - pD)) / 2;
     letter.style.boxSizing = 'border-box';
-    letter.style.lineHeight = '1';
+    // line-height 0, not 1: the line box a font allocates is 1.87 of the size for this face (391 + 171 at 300 px), so a
+    // letter at 599 px carried an 1120 px line box inside a 322 px box, and although only the glyph paints, the panel
+    // counted that box and could be dragged by 58 px. With the line box at zero the only thing the panel sees is the
+    // square, and the glyph paints inside it.
+    letter.style.lineHeight = '0';
     letter.style.display = 'flex';
     letter.style.alignItems = 'center';
     letter.style.justifyContent = 'center';
