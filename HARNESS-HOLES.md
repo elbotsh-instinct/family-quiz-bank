@@ -3,6 +3,35 @@
 Named so they do not get lost. This file is untracked on purpose until after the 9.63 cut: any edit to a tracked file
 moves the gate stamp, and the gate is running.
 
+## H0. The two shapes of a wait, and which one an assertion is (2026-12-25)
+
+Every assertion that reads the page after a render has to answer one question: is it measuring a state, or is it
+asserting a deadline? There are only two correct answers, and a fixed sleep is neither of them. Sort every such
+assertion against these two shapes before trusting it.
+
+**Shape 1 - a settle poll: "measure this when it is at rest."** Poll a signature of exactly the boxes the assertion
+reads, and require two identical readings a short interval apart before measuring, with a hard budget. Then assert
+that it settled, so a future slower or longer animation turns the wait red instead of quietly measuring a moving
+page. Example, t568 (2026-12-25): the bus scoring table was measured after `sl(400)` while opening a mini game runs a
+600 ms entry animation - the card's top reads 61 at 0 ms, 53.6 at 245 ms, 53 from about 370 ms, and the animation name
+stays applied until about 600 ms. It now polls the table's box, the panel's bottom and the header's height until two
+readings 120 ms apart agree and reports "settled in 618 ms" - the animation, not a delay anyone chose. Same shape in
+t460 (waits for no running finite animation, then two identical overflow readings; a reading during the entrance
+animation once put the action bar 115 px too high), t608, t609 and t615.
+
+**Shape 2 - a deadline assertion: "this must be finished by now."** When the question really is "is it over by the
+time a person would look", sample at a named moment and assert the state then, and state the measured duration beside
+the deadline so the margin is visible. Example, t614: one reading at the moment a game opens (the animation must be
+running) and one 800 ms later (identity transform, opacity 1), against a measured animation of about 600 ms. It fails
+if the animation grows past the margin, which is the point; it is not a measurement of the resting layout and does not
+pretend to be.
+
+The defect these shapes exist for, 2026-12-25: t615 measured a glyph's paint 140 ms after the render, while the letter
+was still arriving, and read a 5-6% canvas-versus-DOM disagreement that did not exist at rest (0.1 px once settled).
+Both of its assertions had been measuring a smaller glyph than the page settles at, so a paint defect at final size
+could have passed. A test that reads too early does not just risk a flake - it can be easier to pass than the real
+thing.
+
 ## H1. The gate stamp ignores staged-but-uncommitted changes (found 2026-12-07, by the parent's cache question)
 
 gate.sh line 41: `STAMP="$(git rev-parse HEAD)-$(git diff | sha1sum)-$(sha1sum "$BANK")"`.
