@@ -34,6 +34,26 @@ process.on('uncaughtException',e=>{console.log('FAIL uncaught: '+e.message);proc
  await J("document.fonts&&document.fonts.ready?document.fonts.ready.then(()=>1):1");await sl(150);
  await J("window.__skipCount=1;window.__e='';S.names=['فريق النجوم','الصقور'];sample();miniOpen();0");await sl(300);
 
+// Wait for the page to stop moving, not for a stopwatch. Opening a mini game runs a 600 ms entry animation
+// (fqmgin: the card rises 8 px and fades in), so a fixed sleep measures whatever the clock happened to reach:
+// measured on 1075 at 360x640 the card's top was 61 at 0 ms, 53.6 at 245 ms and only at rest (53) from about
+// 370 ms, while the animation name stayed applied until ~600 ms. Two identical readings 120 ms apart mean settled.
+const settle = async (J, expr, budget) => {
+  const t0 = Date.now(); let prev = null, same = 0, last = '{}';
+  while (Date.now() - t0 < budget) {
+    const cur = await J(expr); last = cur;
+    if (cur === prev) { if (++same >= 2) return { ok: true, sig: cur, waited: Date.now() - t0 }; }
+    else { same = 0; prev = cur; }
+    await sl(120);
+  }
+  return { ok: false, sig: last, waited: Date.now() - t0 };
+};
+// the signature is everything the two geometry reads below depend on: the bus table's box, the panel's bottom and
+// the header's height and bottom.
+const SIG = "(()=>{const g=document.querySelector('.busg'),m=document.querySelector('.mb.solo'),h=document.querySelector('.mt');"
+  + "const q=e=>{if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.width*10)/10,Math.round(r.height*10)/10,Math.round(r.bottom)]};"
+  + "return JSON.stringify({g:q(g),m:q(m),h:q(h)})})()";
+
  // 1. plural
  const plural=await J("STR('mini.chain.repeat_lose',{player:'س',count:5})");
  ok('the repeat line counts answers in the plural ('+plural+')',/إجابات/.test(plural)&&!/\sإجابة\s*$/.test(plural));
@@ -50,7 +70,9 @@ process.on('uncaughtException',e=>{console.log('FAIL uncaught: '+e.message);proc
  ok('the starter alternates between rounds ('+turns.join(',')+')',turns.length===4&&turns.every((t,i)=>i===0||t===1-turns[i-1])&&turns.includes(0)&&turns.includes(1));
 
  // 2. the bus scoring table
- await J("MF.go('bus');MF.busstart();MF.busstop();MF.bussc(0,0);MF.bussc(0,0);MF.bussc(1,1);0");await sl(400);
+ await J("MF.go('bus');MF.busstart();MF.busstop();MF.bussc(0,0);MF.bussc(0,0);MF.bussc(1,1);0");
+ const st1=await settle(J,SIG,3000);
+ ok('the bus scoring screen is at rest before it is measured ('+(st1.ok?'settled in '+st1.waited+' ms':'still moving after '+st1.waited+' ms: '+st1.sig)+')',st1.ok);
  const bus=JSON.parse(await J(`(()=>{const g=document.querySelector('.busg');const r=g.getBoundingClientRect();
   const cols=[...g.children].slice(3,6).map(e=>{const q=e.getBoundingClientRect();return [q.left,q.right]});
   const hdr=[...g.querySelectorAll('.bh')].map(e=>{const q=e.getBoundingClientRect();return {t:(e.textContent||'').trim(),l:q.left,r:q.right,c:(q.left+q.right)/2}});
@@ -68,7 +90,9 @@ process.on('uncaughtException',e=>{console.log('FAIL uncaught: '+e.message);proc
  ok('the bus screen needs no scroll at 1056x660 ('+clip.sh+' <= '+clip.ch+')',clip.sh<=clip.ch+1);
  // the mini-game header bar at 320x568: it took 215 px of the 568 (38% of the screen) and is now under 100
  await b.send('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:false});await sl(350);
- await J("dispatchEvent(new Event('resize'));0");await sl(300);
+ await J("dispatchEvent(new Event('resize'));0");
+ const st2=await settle(J,SIG,3000);
+ ok('the 320x568 header is at rest before it is measured ('+(st2.ok?'settled in '+st2.waited+' ms':'still moving after '+st2.waited+' ms')+')',st2.ok);
  const hdr=JSON.parse(await J(`(()=>{const h=document.querySelector('.mt');const hr=h.getBoundingClientRect();
   const t=h.querySelector('.mtt');const btns=[...h.querySelectorAll('.mx')].map(e=>Math.round(e.getBoundingClientRect().height));
   const mbs=document.querySelector('.mb.solo');
