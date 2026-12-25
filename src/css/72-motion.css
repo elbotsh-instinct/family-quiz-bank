@@ -139,4 +139,10 @@
   html.fq-lay #mini[data-g='who'] .fq-who-card {
     transition: height 0.18s ease-out;
   }
+  /* 1074: the word scales on the same curve as the card, so during the transition the ink and the card keep the ratio
+     they end with and the ring never clips the glyph. */
+  html.fq-lay #mini[data-g='who'] .fq-who-word {
+    display: block;
+    transition: transform 0.18s ease-out;
+  }
 }

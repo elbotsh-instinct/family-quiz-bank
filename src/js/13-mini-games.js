@@ -645,7 +645,7 @@ function mWhoView() {
   if (t.phase === 'ready')
     c = `<div class="mp">${STR('mini.who.turn', {team: teamRef(tm)})}</div><div class="ml">${STR('mini.who.rules', {secs: t.secs})}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whostart')">${STR('mini.button.start')}</button></div><div class="ml">${STR('mini.who.score_line', {team: bn(t.order[0]), score: t.got[t.order[0]]})}${t.ri ? ` · ${bn(t.order[1])} ${t.got[t.order[1]]}` : ''}</div>`;
   else if (t.phase === 'play')
-    c = `<div class="ml">${STR('mini.who.playing', {team: teamRef(tm), score: t.got[tm]})}</div><div class="bign sm2" id="mtm">${t.secs}</div><div class="mp who2 fq-who-card" data-act="${t.last || 'open'}">${E(t.cur)}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whook')">${STR('mini.who.got_it')}</button><button type="button" class="mbtn" onpointerdown="MA(event,'whoskip')">${STR('mini.who.skip')}</button></div>`;
+    c = `<div class="ml">${STR('mini.who.playing', {team: teamRef(tm), score: t.got[tm]})}</div><div class="bign sm2" id="mtm">${t.secs}</div><div class="mp who2 fq-who-card" data-act="${t.last || 'open'}"><span class="fq-who-word">${E(t.cur)}</span></div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whook')">${STR('mini.who.got_it')}</button><button type="button" class="mbtn" onpointerdown="MA(event,'whoskip')">${STR('mini.who.skip')}</button></div>`;
   else
     c = `<div class="mp">${STR('mini.who.time_up', {team: teamRef(tm)})}</div><div class="bign fq-who-land">${t.got[tm]}</div><div class="ml">${STR('mini.who.one_word')}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whonext')">${t.ri === 0 ? STR('mini.who.next_team') : STR('mini.result.score')}</button></div>`;
   // 1073: the play screen takes the room rather than sitting centred in it - the card grows into the space and the
@@ -659,7 +659,8 @@ function mWhoView() {
 const WHO_FS_FLOOR = 22,
   WHO_FS_CAP = 240;
 let whoFitCv = null,
-  whoHPrev = 0;
+  whoHPrev = 0,
+  whoSizePrev = 0;
 function whoFit() {
   try {
     const card = document.querySelector("#mini[data-g='who'] .fq-who-card");
@@ -770,12 +771,29 @@ function whoFit() {
     // transition rule at all, so the card takes the new size immediately.
     {
       const target = cardH();
+      const word = card.querySelector('.fq-who-word');
       if (whoHPrev && Math.abs(whoHPrev - target) > 1) {
         card.style.height = whoHPrev + 'px';
+        // THE WORD AND THE CARD MOVE TOGETHER. The card's height animates over 0.18 s but the font size is set at once,
+        // so without this the new word is drawn at its new size inside a card that is still the old one and the ring
+        // clips it for the first frames. The glyph starts at the size it had (the old size over the new one, as a
+        // scale) and eases to 1 on the same curve and the same 0.18 s, so the ratio between the ink and the card is the
+        // same at every moment of the transition. The card is never clipped to hide it.
+        if (word) {
+          // the ratio is the CARD's, not the font's: scaling the new word by the old size over the new one grows a
+          // three-line phrase by 1.9 and it is 588 px tall inside a 217 px card. The card's own ratio is what keeps the
+          // ink and the card at the same proportion for every frame of the transition.
+          word.style.transition = 'none';
+          word.style.transform = 'scale(' + (whoHPrev / target).toFixed(4) + ')';
+          void word.offsetHeight;
+          word.style.transition = '';
+          word.style.transform = '';
+        }
         void card.offsetHeight;
       }
       card.style.height = target + 'px';
       whoHPrev = target;
+      whoSizePrev = size;
     }
     // The painted ink does not sit in the middle of the font box: an Arabic face reserves ascent the glyphs never use,
     // so a card centred on the line box leaves the word low in it - measured, «جدو» had 83 px of card above the ink and
@@ -826,6 +844,7 @@ const MF2 = {
   whostart: () => {
     const t = M.t;
     whoHPrev = 0; // a new round starts at its own size rather than animating in from the last round's card
+    whoSizePrev = 0;
     t.phase = 'play';
     mWhoWord();
     mRender();
