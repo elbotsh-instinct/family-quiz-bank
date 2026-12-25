@@ -145,4 +145,37 @@
     display: block;
     transition: transform 0.18s ease-out;
   }
+  /* 1074: «الحروف» reveals a letter, so the letter stamps down into its card and the seven categories follow it a beat
+     later - the round is the letter first, then the list you have to fill with it. Both end at identity. */
+  @keyframes fqbusstamp {
+    0% {
+      opacity: 0.001;
+      transform: scale(1.5);
+    }
+    65% {
+      opacity: 1;
+      transform: scale(0.96);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fqbuscats {
+    from {
+      opacity: 0.001;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  html.fq-lay #mini[data-g='bus'] .fq-bus-letter {
+    animation: fqbusstamp 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  }
+  html.fq-lay #mini[data-g='bus'] .fq-bus-cats {
+    animation: fqbuscats 0.26s ease-out 0.12s both;
+  }
+  }
 }

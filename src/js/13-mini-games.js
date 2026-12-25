@@ -245,6 +245,7 @@ function mRender() {
   }
   if (M.g === 'road') mRoadMount();
   if (M.g === 'who') whoFit();
+  if (M.g === 'bus') busFit();
 }
 const MF = {
   rwy: (w) => {
@@ -830,10 +831,89 @@ function whoFit() {
 }
 if (typeof document !== 'undefined' && document.fonts && document.fonts.ready)
   document.fonts.ready.then(() => whoFit());
+// 1074: «الحروف»'s letter is the round: it is sized to the card it sits in, measured with the same canvas metrics whoFit
+// uses, so the same letter is as large as its card allows on a 320 phone and on a 390 one rather than a viewport clamp.
+function busFit() {
+  try {
+    const card = document.querySelector("#mini[data-g='bus'] .fq-bus-card");
+    const letter = card && card.querySelector('.fq-bus-letter');
+    if (!letter) return;
+    const cats = card.querySelector('.fq-bus-cats');
+    const txt = (letter.textContent || '').trim();
+    if (!txt) return;
+    const cs = getComputedStyle(letter),
+      ccs = getComputedStyle(card);
+    // THE LETTER SITS IN A SQUARE, and the card is built around that square: a square of the card's own width means the
+    // card is the same size for every letter of the twenty-two, however wide or tall the glyph is, and the card's height
+    // is then the square plus the chips plus its own padding, with the band's leftover air left outside it.
+    // The width comes from the panel, not from the card: the card is a flex item whose min-content width is the glyph
+    // itself, so reading the card's own width here fed the last letter's size back into the next one and the square
+    // grew on every render (measured: a 461 px square inside a 366 px card).
+    // ...and it comes from the panel itself, because the card and its container both grow to their content's min-content
+    // width: a glyph wider than the panel pushed the container out and the next fit read the pushed width back.
+    const mcEl = card.parentElement,
+      mcs2 = getComputedStyle(mcEl),
+      miniEl = document.getElementById('mini'),
+      mns = miniEl ? getComputedStyle(miniEl) : null;
+    const innerW =
+      Math.min(miniEl ? miniEl.clientWidth : 1e9, document.documentElement.clientWidth || 1e9) -
+      (mns ? parseFloat(mns.paddingLeft) + parseFloat(mns.paddingRight) : 0) -
+      parseFloat(mcs2.paddingLeft) -
+      parseFloat(mcs2.paddingRight) -
+      parseFloat(ccs.paddingLeft) -
+      parseFloat(ccs.paddingRight);
+    const side = Math.round(innerW * 0.92);
+    const budget = side * 0.96;
+    if (!(side > 0 && budget > 0)) return;
+    if (!whoFitCv) whoFitCv = document.createElement('canvas').getContext('2d');
+    const cv = whoFitCv;
+    const m = (px) => {
+      cv.font = (cs.fontStyle || 'normal') + ' ' + (cs.fontWeight || '700') + ' ' + px + 'px ' + (cs.fontFamily || 'sans-serif');
+      return cv.measureText(txt);
+    };
+    const fits = (px) => {
+      const k = m(px);
+      const h = (typeof k.actualBoundingBoxAscent === 'number' ? k.actualBoundingBoxAscent : px * 0.8) + (typeof k.actualBoundingBoxDescent === 'number' ? k.actualBoundingBoxDescent : px * 0.2);
+      return k.width <= budget && h <= budget;
+    };
+    let lo = 40,
+      hi = Math.max(lo, Math.round(budget * 2));
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (fits(mid)) lo = mid;
+      else hi = mid - 1;
+    }
+    letter.style.fontSize = lo + 'px';
+    // The glyph paints outside the line box it sits in - an Arabic letter's tail and dots run below the em box - so a
+    // letter left at line-height 1 keeps a box as tall as its size and paints over the chips under it. The box is set
+    // to the painted ink instead, and the ink is centred in it: the face reserves ascent the glyphs never use, so a
+    // box centred on the line box leaves the letter low. Measured at 320: the tail sat on the chips before this.
+    const k = m(lo);
+    const pA = typeof k.actualBoundingBoxAscent === 'number' ? k.actualBoundingBoxAscent : lo * 0.8;
+    const pD = typeof k.actualBoundingBoxDescent === 'number' ? k.actualBoundingBoxDescent : lo * 0.2;
+    const fA = typeof k.fontBoundingBoxAscent === 'number' ? k.fontBoundingBoxAscent : pA;
+    const fD = typeof k.fontBoundingBoxDescent === 'number' ? k.fontBoundingBoxDescent : pD;
+    const delta = (fA - pA - (fD - pD)) / 2;
+    letter.style.boxSizing = 'border-box';
+    letter.style.lineHeight = '1';
+    letter.style.display = 'flex';
+    letter.style.alignItems = 'center';
+    letter.style.justifyContent = 'center';
+    letter.style.width = side + 'px';
+    letter.style.height = side + 'px';
+    letter.style.paddingTop = Math.max(0, Math.round(-2 * delta)) + 'px';
+    letter.style.paddingBottom = Math.max(0, Math.round(2 * delta)) + 'px';
+  } catch (e) {
+    diag('13-mini-games.js:busFit', e);
+  }
+}
 let whoFitT = 0;
 addEventListener('resize', () => {
   clearTimeout(whoFitT);
-  whoFitT = setTimeout(whoFit, 150);
+  whoFitT = setTimeout(() => {
+    whoFit();
+    busFit();
+  }, 150);
 });
 function mWhoWord() {
   const t = M.t;
@@ -929,11 +1009,15 @@ function mBusView() {
   if (t.phase === 'ready')
     c = `<div class="mp">${STR('mini.bus.title')}</div><div class="ml">${STR('mini.bus.rules', {items: BUSC.join('\u060C ')})}</div><label class="chk mrwt"><input type="checkbox" ${t.timed ? 'checked' : ''} onchange="MA(event,'bustimed',this.checked)"><span>${STR('mini.bus.timer_toggle', {secs: t.secs})}</span></label><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'busstart')">${STR('mini.bus.reveal')}</button></div>`;
   else if (t.phase === 'play')
-    c = `<div class="ml">${STR('mini.bus.letter_label')}</div><div class="bign bus">${E(t.letter)}</div>${t.timed ? '<div class="bign sm2" id="mtm">' + t.secs + '</div>' : ''}<div class="ml">${BUSC.join(' · ')}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'busstop')">${STR('mini.bus.stop')}</button></div>`;
+    // 1074: the letter is the round, so it gets a card of its own that fills the band, the seven categories sit inside
+    // that card under it as chips rather than as one line of type, and the stop button keeps the foot. The letter
+    // stamps in when the round opens and the chips follow it, in that order, because that is the order the round
+    // happens in: the letter is revealed, then the list is what you have to fill.
+    c = `<div class="ml">${STR('mini.bus.letter_label')}</div>${t.timed ? '<div class="bign sm2" id="mtm">' + t.secs + '</div>' : ''}<div class="mp fq-bus-card"><div class="bign bus fq-bus-letter">${E(t.letter)}</div><div class="fq-bus-cats">${BUSC.map((n) => `<span class="fq-bus-cat">${E(n)}</span>`).join('')}</div></div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'busstop')">${STR('mini.bus.stop')}</button></div>`;
   else {
     const tot = [0, 1].map((k) => t.sc.reduce((x, r) => x + r[k], 0));
     c = `<div class="ml">${STR('mini.bus.score_hint', {letter: E(t.letter)})}</div><div class="busg"><div class="bh"></div><div class="bh c0">${bn(0)}</div><div class="bh c1">${bn(1)}</div>${BUSC.map((n, i) => `<div class="bc">${n}</div>` + [0, 1].map((k) => `<button type="button" class="bs v${t.sc[i][k]}" onpointerdown="MA(event,'bussc',${i},${k})">${t.sc[i][k]}</button>`).join('')).join('')}<div class="bc"><b>${STR('mini.bus.total')}</b></div><div class="bt">${tot[0]}</div><div class="bt">${tot[1]}</div></div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'busdone')">${STR('mini.bus.done')}</button></div>`;
   }
-  return mSolo(c);
+  return mSolo(c, t.phase === 'play' ? 'fq-bus-play' : '');
 }
 const mSolo = (c, cls) => `<div class="mb solo${cls ? ' ' + cls : ''}"><div class="mc">${c}</div></div>`;

@@ -712,3 +712,63 @@ html.fq-lay #mini[data-g='who'] .fq-who-play .mbs {
 /* The word's size is not in this file: whoFit() in 13-mini-games.js measures the card's inner box and sets the largest
    size the word fits in, because the size that fills a card is a property of the card and not of the viewport. The
    clamp on .who2 above is only the size a frame would show if that call never ran. */
+
+/* 1074: «الحروف» PRESENTS THE LETTER AS THE ROUND. The play screen was a letter at a viewport clamp, one line of type
+   listing the seven categories, and a button - all centred in the band, so about 190 px of nothing sat above and below
+   and the letter, which is the whole round, was the smallest thing on the screen. The letter now sits in a card that
+   fills the band and is sized to it by busFit(), the categories are chips inside that card under the letter, and the
+   stop button keeps the foot. Rules and scoring untouched: the same letter, the same seven categories, the same stop. */
+html.fq-lay #mini[data-g='bus'] .mb.solo.fq-bus-play {
+  align-items: stretch;
+}
+html.fq-lay #mini[data-g='bus'] .fq-bus-play .mc {
+  height: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+}
+html.fq-lay #mini[data-g='bus'] .fq-bus-play .fq-bus-card {
+  /* the card hugs the letter square and the chips; the band's leftover air stays outside it, between the card and the
+     clock above and the stop button below, where it is stage rather than slack */
+  flex: 0 0 auto;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--card2, var(--fq-ink-800));
+  box-shadow: inset 0 0 0 2px var(--fq-mg-acc), 0 10px 24px -14px var(--fq-mg-acc);
+}
+html.fq-lay #mini[data-g='bus'] .fq-bus-play .fq-bus-card {
+  justify-content: center;
+  margin: auto 0;
+}
+html.fq-lay #mini[data-g='bus'] .fq-bus-play .fq-bus-letter {
+  line-height: 1;
+  color: var(--fq-mg-acc);
+  max-width: 100%;
+  max-height: 100%;
+}
+html.fq-lay #mini[data-g='bus'] .fq-bus-play .fq-bus-cats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+html.fq-lay #mini[data-g='bus'] .fq-bus-play .fq-bus-cat {
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fq-sand);
+}
+html.fq-lay #mini[data-g='bus'] .fq-bus-play .mbs {
+  margin-top: 10px;
+  width: 100%;
+}
