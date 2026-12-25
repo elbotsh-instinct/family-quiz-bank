@@ -162,14 +162,10 @@ function mHead() {
   return `<div class="mt"><button type="button" class="mx" aria-label="${STR('mini.header.close')}" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">' + STR('mini.header.menu') + '</button>' : ''}<b class="mtt">${T}</b>${teamGame ? '' : `<span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span>`}${M.g === 'road' ? '' : `<button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="${STR('mini.header.flip_title')}">⟲ <span class="mfl">${STR('mini.header.flip')}</span></button>`}</div>`;
 }
 function mSide(p, inner, act) {
-  // 1072: the panel's own turn state is `on`, not `act`. `.act` is the question screen's action bar (11-base.css:649:
-  // position sticky, z-index 5, padding 8px 0 4px, margin 6px 0 0, a gradient) and the panel was taking all of it, which
-  // is where the 6 px that moved with the turn came from. The lifeline button had the same collision (22-question-fixes).
   // 1072: the panel's own turn state is `ms-turn`, not `act`. `.act` is the question screen's action bar
   // (11-base.css:649: position sticky, z-index 5, padding 8px 0 4px, margin 6px 0 0, a gradient) and the panel was taking
   // all of it, which is where the 6 px that moved with the turn came from. The lifeline button had the same collision
-  // (22-question-fixes.css:92). Not `on` either: `.on` is already the generic state of seven other elements (team, tabs,
-  // tb, cp, ftc, mx and the progress dots), so a new use of it would be the same habit that produced this collision.
+  // (22-question-fixes.css:92). Not `on` either: `.on` is already the generic state of seven other elements.
   return `<div class="ms s${p} ${p === 1 && M.flip ? 'flip' : ''} ${act ? 'ms-turn' : ''}"><div class="mn2">${E(mnm(p))}</div>${inner}</div>`;
 }
 function mRwOn() {
@@ -248,6 +244,7 @@ function mRender() {
     M.ginT = setTimeout(() => { const e = document.getElementById('mini'); if (e) e.classList.remove('mgin'); }, 600);
   }
   if (M.g === 'road') mRoadMount();
+  if (M.g === 'who') whoFit();
 }
 const MF = {
   rwy: (w) => {
@@ -634,6 +631,7 @@ function mWhoNew() {
     words: mOrder('who', WHOW.length).map((i) => WHOW[i]),
     wi: 0,
     cur: '',
+    last: '', // 1073: what the player did to the last word - the next one arrives differently for each
     sk: 0,
     secs: 60,
     rg: [],
@@ -647,11 +645,178 @@ function mWhoView() {
   if (t.phase === 'ready')
     c = `<div class="mp">${STR('mini.who.turn', {team: teamRef(tm)})}</div><div class="ml">${STR('mini.who.rules', {secs: t.secs})}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whostart')">${STR('mini.button.start')}</button></div><div class="ml">${STR('mini.who.score_line', {team: bn(t.order[0]), score: t.got[t.order[0]]})}${t.ri ? ` · ${bn(t.order[1])} ${t.got[t.order[1]]}` : ''}</div>`;
   else if (t.phase === 'play')
-    c = `<div class="ml">${STR('mini.who.playing', {team: teamRef(tm), score: t.got[tm]})}</div><div class="bign sm2" id="mtm">${t.secs}</div><div class="mp who2">${E(t.cur)}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whook')">${STR('mini.who.got_it')}</button><button type="button" class="mbtn" onpointerdown="MA(event,'whoskip')">${STR('mini.who.skip')}</button></div>`;
+    c = `<div class="ml">${STR('mini.who.playing', {team: teamRef(tm), score: t.got[tm]})}</div><div class="bign sm2" id="mtm">${t.secs}</div><div class="mp who2 fq-who-card" data-act="${t.last || 'open'}">${E(t.cur)}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whook')">${STR('mini.who.got_it')}</button><button type="button" class="mbtn" onpointerdown="MA(event,'whoskip')">${STR('mini.who.skip')}</button></div>`;
   else
-    c = `<div class="mp">${STR('mini.who.time_up', {team: teamRef(tm)})}</div><div class="bign">${t.got[tm]}</div><div class="ml">${STR('mini.who.one_word')}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whonext')">${t.ri === 0 ? STR('mini.who.next_team') : STR('mini.result.score')}</button></div>`;
-  return mSolo(c);
+    c = `<div class="mp">${STR('mini.who.time_up', {team: teamRef(tm)})}</div><div class="bign fq-who-land">${t.got[tm]}</div><div class="ml">${STR('mini.who.one_word')}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'whonext')">${t.ri === 0 ? STR('mini.who.next_team') : STR('mini.result.score')}</button></div>`;
+  // 1073: the play screen takes the room rather than sitting centred in it - the card grows into the space and the
+  // two actions sit at the foot where a thumb is. The ready and sum screens keep the centred shape.
+  return mSolo(c, t.phase === 'play' ? 'fq-who-play' : '');
 }
+// 1073: THE WORD SCALES TO ITS CARD. The card is the only thing on this screen a player is looking at, and it exists
+// to hold the word, so the word's size comes from the card's own inner box instead of the viewport: the largest size
+// whose painted box still fits inside it, capped so a four-letter word does not become a poster and floored so a long
+// one stays legible and wraps. One rule at every width, so 320 and 390 are the same behaviour rather than two.
+const WHO_FS_FLOOR = 22,
+  WHO_FS_CAP = 240;
+let whoFitCv = null,
+  whoHPrev = 0;
+function whoFit() {
+  try {
+    const card = document.querySelector("#mini[data-g='who'] .fq-who-card");
+    if (!card) return;
+    const mc = card.parentElement;
+    const text = (card.textContent || '').trim();
+    if (!mc || !text) return;
+    const cr = card.getBoundingClientRect();
+    if (!(cr.width > 0 && cr.height > 0)) return;
+    const mcs = getComputedStyle(mc);
+    const rowGap = parseFloat(mcs.rowGap) || 0;
+    // THE ROOM THE CARD HAS: the band, less the round line, the clock and the two actions, less the gaps between them.
+    // Everything the card does not use is space the band gives back, so the card is sized from this number and never
+    // from the band itself.
+    let used = parseFloat(mcs.paddingTop) + parseFloat(mcs.paddingBottom) + rowGap * Math.max(0, mc.children.length - 1);
+    for (const e of mc.children) if (e !== card) used += e.getBoundingClientRect().height;
+    const bandH = mc.clientHeight - used;
+    if (!(bandH > 60)) return;
+    // 8 percent of the card on each side becomes its horizontal padding, so the browser wraps inside that box and the
+    // painted glyphs cannot reach the ring.
+    const padX = Math.max(16, Math.round(cr.width * 0.08));
+    card.style.padding = '0px ' + padX + 'px';
+    const cs = getComputedStyle(card);
+    const maxW = cr.width * 0.84;
+    // The size is measured with canvas text metrics rather than a DOM range: the box a range reports is the font's
+    // line box, about 1.9 of the size here, and Arabic's final forms sideways and the dots under the line downwards
+    // sit outside the advance width. Canvas reports the painted glyphs, which is what the eye and the picture measure.
+    if (!whoFitCv) whoFitCv = document.createElement('canvas').getContext('2d');
+    const cv = whoFitCv;
+    const fam = cs.fontFamily || 'sans-serif',
+      wt = cs.fontWeight || '700',
+      stl = cs.fontStyle || 'normal';
+    const lhRatio = parseFloat(cs.lineHeight) / parseFloat(cs.fontSize) || 1.3;
+    const meas = (t, px) => {
+      cv.font = stl + ' ' + wt + ' ' + px + 'px ' + fam;
+      return cv.measureText(t);
+    };
+    const words = text.split(/\s+/);
+    // the box the glyphs paint at a size: wrapped at spaces inside the width, stacked at the card's line height
+    const box = (px) => {
+      const lines = [];
+      let cur = '';
+      for (const w of words) {
+        const t = cur ? cur + ' ' + w : w;
+        if (cur && meas(t, px).width > maxW) {
+          lines.push(cur);
+          cur = w;
+        } else cur = t;
+      }
+      if (cur) lines.push(cur);
+      let wmax = 0,
+        asc = 0,
+        desc = 0;
+      for (const l of lines) {
+        const k = meas(l, px);
+        if (k.width > wmax) wmax = k.width;
+        const a = typeof k.actualBoundingBoxAscent === 'number' ? k.actualBoundingBoxAscent : px * 0.8;
+        const d = typeof k.actualBoundingBoxDescent === 'number' ? k.actualBoundingBoxDescent : px * 0.25;
+        if (a > asc) asc = a;
+        if (d > desc) desc = d;
+      }
+      return { w: wmax, h: (lines.length - 1) * px * lhRatio + asc + desc, n: lines.length };
+    };
+    const set = (px) => card.style.setProperty('font-size', px + 'px');
+    const cap = Math.min(WHO_FS_CAP, Math.max(WHO_FS_FLOOR, Math.round(bandH)));
+    // Whether a size fits is not monotone: a phrase that fits on one line at 48 px wraps to three at 60 and can fit
+    // again at 78. A bisection on that predicate answers 48, so the search scans down from the ceiling.
+    const fits = (px) => {
+      const k = box(px);
+      return k.w <= maxW && k.h + 0.25 * px * lhRatio <= bandH;
+    };
+    const prevWrap = card.style.overflowWrap;
+    card.style.overflowWrap = 'normal'; // break at spaces only, so a word is never cut in half to make it bigger
+    let size = WHO_FS_FLOOR;
+    for (let px = cap; px > WHO_FS_FLOOR; px--) {
+      if (fits(px)) {
+        size = px;
+        break;
+      }
+    }
+    set(size);
+    if (box(size).w > maxW + 0.5 && size <= WHO_FS_FLOOR) {
+      card.style.overflowWrap = 'anywhere'; // the valve: a word too long for one line wraps rather than running out
+      for (let px = cap; px > WHO_FS_FLOOR; px--) {
+        if (fits(px)) {
+          size = px;
+          break;
+        }
+      }
+      set(size);
+    }
+    card.style.overflowWrap = prevWrap;
+    // THE CARD HUGS THE WORD: its height is the painted ink plus half of it again, split above and below, with a floor
+    // so a three-letter word does not produce a strip and the band as the ceiling. While the ceiling is what binds, the
+    // size steps down until the ink still has 8 percent of the card above and below it.
+    const floorH = Math.max(150, Math.round(bandH * 0.34));
+    const cardH = () => Math.min(bandH, Math.max(floorH, Math.round(box(size).h * 1.5)));
+    let guardH = 0;
+    while (guardH++ < 80 && size > WHO_FS_FLOOR) {
+      const h = box(size).h,
+        c = cardH();
+      if ((c - h) / 2 >= c * 0.08) break;
+      size--;
+      set(size);
+    }
+    // The panel is rebuilt on every render, so a fresh card node has no previous height to animate from. Handing it the
+    // last height for one frame gives the transition somewhere to come from; with reduced motion there is no
+    // transition rule at all, so the card takes the new size immediately.
+    {
+      const target = cardH();
+      if (whoHPrev && Math.abs(whoHPrev - target) > 1) {
+        card.style.height = whoHPrev + 'px';
+        void card.offsetHeight;
+      }
+      card.style.height = target + 'px';
+      whoHPrev = target;
+    }
+    // The painted ink does not sit in the middle of the font box: an Arabic face reserves ascent the glyphs never use,
+    // so a card centred on the line box leaves the word low in it - measured, «جدو» had 83 px of card above the ink and
+    // 7 below. The gap the face leaves above the ink and below it is measured here and taken out with padding, so the
+    // ink is what is centred.
+    {
+      const lines = text.split(/\s+/);
+      const first = meas(lines[0], size),
+        last = meas(lines[lines.length - 1], size);
+      const fA = typeof first.fontBoundingBoxAscent === 'number' ? first.fontBoundingBoxAscent : first.actualBoundingBoxAscent || 0;
+      const fD = typeof last.fontBoundingBoxDescent === 'number' ? last.fontBoundingBoxDescent : last.actualBoundingBoxDescent || 0;
+      const pA = typeof first.actualBoundingBoxAscent === 'number' ? first.actualBoundingBoxAscent : fA;
+      const pD = typeof last.actualBoundingBoxDescent === 'number' ? last.actualBoundingBoxDescent : fD;
+      const delta = (fA - pA - (fD - pD)) / 2;
+      const padTop = Math.max(0, Math.round(-2 * delta)),
+        padBottom = Math.max(0, Math.round(2 * delta));
+      card.style.padding = padTop + 'px ' + padX + 'px ' + padBottom + 'px';
+    }
+    // The model wraps the way the browser should, but a webfont that has not loaded makes canvas measure the fallback
+    // face. If the render broke into more lines than the model predicted, step down until the two agree.
+    const rng = document.createRange();
+    rng.selectNodeContents(card);
+    const domLines = () => [...rng.getClientRects()].filter((q) => q.width || q.height).length;
+    let want = box(size).n,
+      guard = 0;
+    while (guard++ < 6 && domLines() > want) {
+      size = Math.max(WHO_FS_FLOOR, size - 2);
+      set(size);
+      want = box(size).n;
+    }
+  } catch (e) {
+    diag('13-mini-games.js:whoFit', e);
+  }
+}
+if (typeof document !== 'undefined' && document.fonts && document.fonts.ready)
+  document.fonts.ready.then(() => whoFit());
+let whoFitT = 0;
+addEventListener('resize', () => {
+  clearTimeout(whoFitT);
+  whoFitT = setTimeout(whoFit, 150);
+});
 function mWhoWord() {
   const t = M.t;
   t.cur = t.words[t.wi++ % t.words.length];
@@ -660,6 +825,7 @@ function mWhoWord() {
 const MF2 = {
   whostart: () => {
     const t = M.t;
+    whoHPrev = 0; // a new round starts at its own size rather than animating in from the last round's card
     t.phase = 'play';
     mWhoWord();
     mRender();
@@ -672,6 +838,7 @@ const MF2 = {
   whook: () => {
     const t = M.t;
     if (t.phase !== 'play') return;
+    t.last = 'kept'; // 1073: the next word rises, because this one was kept
     t.got[t.order[t.ri]]++;
     beep(880, 0.12, 'triangle');
     mWhoWord();
@@ -680,6 +847,7 @@ const MF2 = {
   whoskip: () => {
     const t = M.t;
     if (t.phase !== 'play') return;
+    t.last = 'skipped'; // 1073: the next word slides in from the reading side, because this one was passed over
     mWhoWord();
     mRender();
   },
@@ -749,4 +917,4 @@ function mBusView() {
   }
   return mSolo(c);
 }
-const mSolo = (c) => `<div class="mb solo"><div class="mc">${c}</div></div>`;
+const mSolo = (c, cls) => `<div class="mb solo${cls ? ' ' + cls : ''}"><div class="mc">${c}</div></div>`;

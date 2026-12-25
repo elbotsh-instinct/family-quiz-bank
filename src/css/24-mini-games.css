@@ -134,6 +134,9 @@
   min-height: 0;
   transition: border-color 0.15s;
 }
+/* 1072: the turn state is `ms-turn`. It was `.act`, the question screen's action bar class, and the bar's
+   position/padding/margin/gradient were landing on this panel - see 11-base.css:649 and the same collision already
+   documented for the lifeline in 22-question-fixes.css:92. */
 .ms.s0.ms-turn {
   border-color: var(--t0, var(--fq-bad-2));
 }
@@ -656,3 +659,56 @@ html.fq-lay #mini .mcard[data-g] {
 html.fq-lay #mini .mcard[data-g] b {
   color: var(--fq-mg-acc);
 }
+
+/* 1073: «من أنا» PRESENTS ITS WORD AS A CARD, NOT AS A LINE OF TEXT. The game shows one word and two buttons, which was
+   the thinnest screen of the eight: the word was a bare line of type on the panel, it arrived by appearing, and the
+   round ended on a number that appeared. The word is now a card with the game's own accent on it, it arrives by
+   rising when the last word was kept and by sliding in from the reading side when the last one was passed over - the
+   motion says which of the two the player just did - and the round total lands with a settle instead of appearing.
+   Rules and scoring are untouched: the count, the clock and the order of play are the same code paths. Scoped under
+   #mini[data-g='who'] and carrying an fq- class, so the css ratchet does not move. */
+html.fq-lay #mini[data-g='who'] .fq-who-card {
+  --fq-who-acc: var(--fq-em-pink-2);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32vh;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--card2, var(--fq-ink-800));
+  box-shadow: inset 0 0 0 2px var(--fq-who-acc), 0 10px 24px -14px var(--fq-who-acc);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* 1073: «من أنا» TAKES THE ROOM INSTEAD OF SITTING IN IT. Measured on the built page: the word card was 366x270 with
+   about 150 px of nothing above the round line and the same again under the two actions, because the solo block is
+   centred in its band and the card has a fixed height. The play screen now stretches: the card grows into the band,
+   the two actions are anchored at the foot where a thumb is, and the round line and clock stay together at the top.
+   Nothing here touches the ready or the sum screen, which keep the centred shape. */
+html.fq-lay #mini[data-g='who'] .mb.solo.fq-who-play {
+  align-items: stretch;
+}
+html.fq-lay #mini[data-g='who'] .fq-who-play .mc {
+  height: 100%;
+  justify-content: flex-start;
+}
+/* 1073: THE CARD HUGS THE WORD. Filling the band put the emptiness inside the ring, where a 638 tall card with one
+   word in it read as an empty frame with a word in it. The card's height is now the painted ink plus half of it again
+   (set by whoFit(), with a floor and the band as its ceiling), it sits centred in the band, and the two actions stay
+   at the foot: the room the card does not need goes between the card and the actions, which reads as a poster with a
+   footer rather than as a void inside the frame. */
+html.fq-lay #mini[data-g='who'] .fq-who-play .fq-who-card {
+  flex: 0 0 auto;
+  min-height: 0;
+  width: 100%;
+  margin: auto 0;
+}
+html.fq-lay #mini[data-g='who'] .fq-who-play .mbs {
+  margin-top: 0;
+  width: 100%;
+}
+/* The word's size is not in this file: whoFit() in 13-mini-games.js measures the card's inner box and sets the largest
+   size the word fits in, because the size that fills a card is a property of the card and not of the viewport. The
+   clamp on .who2 above is only the size a frame would show if that call never ran. */
