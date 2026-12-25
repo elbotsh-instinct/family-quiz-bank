@@ -102,7 +102,8 @@ jobs:
           notrun=$(grep -E '^  not run:' "$f" | tail -1 | sed -E 's/^ +not run: *//')
           verd=$(grep -E '^VERDICTS' "$f" | tail -1 | tr -s ' ')
           groups=$(grep -oE '^G[0-9]+ +(passed|FAILED|TIMEOUT) +\([^)]*\)' "$f" | tr -s ' ' | tr '\n' ';')
-          head="${gate:-GATE: no verdict line}; tests/pass/fail/never-ran: $(echo $counts | tr '\n' ' '); FAILED: ${failed:-none}; NEVER RAN: ${notrun:-none}; last verdicts line: ${verd:-none}"
+          head="${gate:-GATE: no verdict line}; tests/pass/fail/never-ran: $(echo $counts | tr '\n' ' '); FAILED: ${failed:-none}; NEVER RAN: ${notrun:-none}"
+          [ -n "$verd" ] && head="$head; last verdicts line: $verd"
           if [ ${#groups} -le 4000 ]; then msg="$head; groups: $groups"
           else msg="$head; group list omitted (${#groups} chars, see the step summary for the per-group lines)"; fi
           echo "::notice title=gate digest::$msg"

@@ -7,7 +7,7 @@
 // Six of the twenty-two letters scrolled at 390 and twelve at 320 and at 360. A screenshot never showed it.
 //
 // What this proves, for every phone size in SIZES: the panel's scrollWidth equals its clientWidth and its middle
-// panel's scrollHeight equals its clientHeight in nine states across the games; and for all twenty-two letters of
+// panel's scrollHeight equals its clientHeight in ten states across the games; and for all twenty-two letters of
 // «الحروف», the glyph's painted pixels, drawn at the size the page set, fit inside the square with margin on every side
 // (read back from a canvas by pixel, not from a font metric).
 // What it cannot prove: that a future game will not scroll for a reason this does not touch - it asserts the states it
@@ -36,15 +36,27 @@ const STATES = [
   ['bus ready', "MF.close();miniOpen();MF.go('bus')"],
   ['bus playing', "MF.close();miniOpen();MF.go('bus');MF2.busstart();mStop()"],
   ['bus scoring', "MF.close();miniOpen();MF.go('bus');MF2.busstart();mStop();MF2.busstop()"],
+  ['bus results', "MF.close();miniOpen();MF.go('bus');MF2.busstart();mStop();MF2.busstop();M.t.phase='end';mRender()"],
   ['bid bidding', "MF.close();miniOpen();MF.go('bid')"],
   ['true/false playing', "MF.close();miniOpen();MF.go('tf');MF.fstart();mStop()"],
   ['chain playing', "MF.close();miniOpen();MF.go('chain');MF.tstart();mStop()"],
 ];
+// THE PANEL THAT CAN SCROLL IS THE ONE THAT MUST BE MEASURED. This read .mc - the content column inside the panel - and
+// compared it with itself, which can never see an overflow .mc itself causes: on 1075 «الحروف»'s results state had a
+// .mc of 506 inside a panel content box of 499, the panel's scrollHeight was 522 against 515, and this guard passed
+// because it was asking .mc whether .mc scrolled. It now asks the panel (.mb) and the screen (#mini) as well, and takes
+// the worst of the three, so a child that overflows its parent is a red line here.
 const SCROLL = `(() => {
   const mini = document.getElementById('mini');
   if (!mini) return JSON.stringify({ err: 'no #mini' });
+  const mb = mini.querySelector('.mb');
   const mc = mini.querySelector('.mc') || mini;
-  return JSON.stringify({ w: mini.scrollWidth - mini.clientWidth, h: mc.scrollHeight - mc.clientHeight, mc: mc.clientHeight });
+  const h = Math.max(
+    mc.scrollHeight - mc.clientHeight,
+    mini.scrollHeight - mini.clientHeight,
+    mb ? mb.scrollHeight - mb.clientHeight : 0
+  );
+  return JSON.stringify({ w: mini.scrollWidth - mini.clientWidth, h: h, mc: mc.clientHeight, mb: mb ? mb.clientHeight : null });
 })()`;
 // THE PROXY AND ITS ASSUMPTION. The paint below is drawn into a canvas at the size the page set, with the baseline that
 // centres the ink, rather than read off the live DOM - a canvas read is cheap and a screenshot per letter per width is
@@ -107,7 +119,7 @@ const PAINT = `(() => {
         if (s.err) { scrolled.push(name + ': ' + s.err); continue; }
         if (s.w > 0 || s.h > 0) scrolled.push(name + ' scrolls ' + s.w + 'x' + s.h);
       }
-      ok(W + 'x' + H + ': the mini panel does not scroll in any of the nine states' + (scrolled.length ? ': ' + scrolled.join('; ') : ''), scrolled.length === 0);
+      ok(W + 'x' + H + ': the mini panel does not scroll in any of the ten states' + (scrolled.length ? ': ' + scrolled.join('; ') : ''), scrolled.length === 0);
 
       await J("MF.close();miniOpen();MF.go('bus');MF2.busstart();mStop();0");
       await sl(400);

@@ -245,7 +245,10 @@ function mRender() {
   }
   if (M.g === 'road') mRoadMount();
   if (M.g === 'who') whoFit();
-  if (M.g === 'bus') busFit();
+  if (M.g === 'bus') {
+    busFit();
+    busFitTable();
+  }
 }
 const MF = {
   rwy: (w) => {
@@ -833,6 +836,39 @@ if (typeof document !== 'undefined' && document.fonts && document.fonts.ready)
   document.fonts.ready.then(() => whoFit());
 // 1074: «الحروف»'s letter is the round: it is sized to the card it sits in, measured with the same canvas metrics whoFit
 // uses, so the same letter is as large as its card allows on a 320 phone and on a 390 one rather than a viewport clamp.
+// 1076: THE RESULTS TABLE FITS THE ROOM IT IS GIVEN. On 1075 the scoring table in «الحروف»'s results state needed 408 px
+// inside a panel that had 401 at 320x568, so the panel could be dragged by 7 px - the one state of that game that
+// scrolled, and the state t615's list did not open. The rows are scaled to the room once, from the panel's own height
+// and the heights the rows already have, and the result is verified: if the panel still scrolls, that is a real
+// disagreement and it goes to the diag rather than being decremented away.
+function busFitTable() {
+  try {
+    const g = document.querySelector("#mini[data-g='bus'] .busg");
+    const mb = document.querySelector("#mini[data-g='bus'] .mb");
+    if (!g || !mb) return;
+    g.style.gridTemplateRows = '';
+    const gcs = getComputedStyle(g);
+    const gap = parseFloat(gcs.rowGap) || 0;
+    const rows = gcs.gridTemplateRows.split(' ').map(parseFloat).filter((v) => v > 0);
+    if (rows.length < 2) return;
+    const mc = g.parentElement;
+    const mbcs = getComputedStyle(mb),
+      mccs = getComputedStyle(mc);
+    let used = parseFloat(mbcs.paddingTop) + parseFloat(mbcs.paddingBottom) + parseFloat(mccs.paddingTop) + parseFloat(mccs.paddingBottom);
+    const mcGap = parseFloat(mccs.rowGap) || 0;
+    used += mcGap * Math.max(0, mc.children.length - 1);
+    for (const e of mc.children) if (e !== g) used += e.offsetHeight;
+    const room = mb.clientHeight - used - gap * (rows.length - 1);
+    const need = rows.reduce((a, b) => a + b, 0);
+    if (!(room > 0) || need <= room + 0.5) return;
+    const k = room / need;
+    g.style.gridTemplateRows = rows.map((h) => Math.max(24, Math.floor(h * k)) + 'px').join(' ');
+    const over = mb.scrollHeight - mb.clientHeight;
+    if (over > 0) diag('13-mini-games.js:busFitTable', 'the panel still scrolls by ' + over + ' px after scaling the table to the room');
+  } catch (e) {
+    diag('13-mini-games.js:busFitTable', e);
+  }
+}
 function busFit() {
   try {
     const card = document.querySelector("#mini[data-g='bus'] .fq-bus-card");
