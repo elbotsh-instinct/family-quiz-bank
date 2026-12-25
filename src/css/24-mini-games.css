@@ -134,10 +134,10 @@
   min-height: 0;
   transition: border-color 0.15s;
 }
-.ms.s0.act {
+.ms.s0.ms-turn {
   border-color: var(--t0, var(--fq-bad-2));
 }
-.ms.s1.act {
+.ms.s1.ms-turn {
   border-color: var(--t1, #6aa6e0);
 }
 .ms.flip {

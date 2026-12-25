@@ -1,0 +1,26 @@
+# CLASS OWNERSHIP - one line per class: the kind, the screen that owns it or the screens that share it, then the reason.
+#
+# A class name is global in this app. `.act` was written for the question screen's action bar and the mini-games' side
+# panel used the same name to mark whose turn it was, so that panel became sticky, z-index 5 and 6 px shorter on the
+# side whose turn it was. It was the third collision of the same name - the lifeline button had already been patched
+# locally against the same rule - and a local patch is how it got to three. So the ownership is written down here and
+# tests/class-ownership.py fails when an owned class is applied by another screen, when a shared class reaches a screen
+# that did not declare it, or when a class that reaches more than one screen is not declared at all.
+#
+# Format:  .class KIND targets ; reason
+#   KIND is one of  owned | shared | leak   (leak = a known leak, allowed and counted)
+#   owned        targets is the one screen that owns it
+#   shared       targets is the comma-separated screens that share it
+#   leak         targets is empty; the reason says what the leak is and what would close it. Allowed by the check
+#                and COUNTED on every run, so a number that grows is seen rather than remembered.
+# Screens: mini, question, board, result.
+
+.act      owned   question ; the question screen's action bar. 11-base.css:649 gives it position sticky, z-index 5, padding 8px 0 4px, margin 6px 0 0 and a gradient, and 20-screens-details.css:464 restates it for the themes. The mini side panel used the same class and took all of it - fixed in 1072 by giving the panel its own state, .ms-turn. Nothing else may use it.
+.ms-turn  owned   mini ; the mini-games' side panel turn state, and only that. Named for the panel so it cannot mean anything else; before 1072 this was .act.
+.ans      shared  mini,question ; the answer box: a bare rule at 11-base.css:351 and a question-screen rule at 11-base.css:1036. The mini games' answer buttons use it on purpose and are sized by their own .mbtn rules.
+.mp       shared  mini,question ; a paragraph of text: bare rule at 24-mini-games.css:167, which is the mini shell's own file, plus the question screen's .q .mp. Both screens want the same shape, so it is shared rather than moved.
+.on       shared  board,question,mini ; the generic on-state: .team.on (11-base.css:120, 1069), .tabs button.on and .tb button.on (11-base.css:451, 1093), .cp.on and .ftc.on (18-flow.js), .mx.on on the mini header's flip button, i.on on the progress dots. Every rule is compound, so nothing is picked up by accident - and it is why the panel's state is not called .on: an eighth generic use is the habit that produced the .act collision.
+.sc       shared  question,mini ; a score: .team .sc (11-base.css:141, 612). The mini shell draws its own score line as .ml.sc and styles it itself; the name is shared, the styling is not.
+.sm       shared  board,question,mini ; a small button: bare rule at 11-base.css:441 and .q .sm at 11-base.css:1040. The mini shell's small buttons carry .mbtn as well and are sized by that.
+.ic       shared  board,question ; an icon: .col .cat .ic for the board's topic column (11-base.css:727) and .ftc .ic for the question screen's category chips (40-flow.css:919). Same class, two screens, both styled deliberately.
+.q        leak      ; the question card's root class (11-base.css:268) is written by the mini shell in three places - 13-mini-games.js:445 and :447 (the buzz screen) and :564 (the true/false sentence) - so those elements take the question card's rules inside the mini shell. Same shape as .act, NOT fixed in 1072: removing .q would take away whatever those rules are doing, which is a visual change that needs its own measurement and its own build. What closes it: give those three elements a mini-owned class and measure the three screens before and after.

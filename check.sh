@@ -196,6 +196,11 @@ else bad "bank validator: bank_validate.py is not in the tree"; fi
 python3 hexcheck.py || F=1
 # css ownership: new css files must be namespaced, and the unprefixed count may only go down (seam 3)
 python3 css_scope.py || F=1
+# 1072: a class styled for one screen must not be applied by another. `.act` was the question screen's action bar and
+# the mini-games' side panel used the same name, which made that panel sticky inside a scrolling body; it was the third
+# collision of that name. Known leaks are declared in tests/class-ownership.txt and counted on every run.
+co=$(python3 tests/class-ownership.py 2>&1); corc=$?
+echo "$co" | grep -q "CLASS OWNERSHIP PASSED" && ok "class ownership: no class styled for one screen is applied by another, and the known leaks are counted ($(echo "$co" | grep -o '[0-9]* known leak(s)' | head -1))" || { bad "class ownership"; showfail "$co"; }
 # name written once: only the strings table may hold the literal game name; APP_NAME reads it
 n=$(grep -rl "مسابقة العيلة" src | tr '\n' ' '); [ "$n" = "src/js/00e-strings.js " ] && ok "game name written in one place (APP_NAME)" || bad "game name found in: $n"
 n=$(grep -rlE "الطاولة|المليونير|مينيجيمز" src | grep -v "src/js/00d-names.js" | tr '\n' ' '); [ -z "$n" ] && ok "mode names written in one place (FQ.names)" || bad "mode names found in: $n"

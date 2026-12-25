@@ -162,7 +162,15 @@ function mHead() {
   return `<div class="mt"><button type="button" class="mx" aria-label="${STR('mini.header.close')}" onpointerdown="MA(event,'close')">✕</button>${M.g !== 'menu' ? '<button type="button" class="mx" onpointerdown="MA(event,\'menu\')">' + STR('mini.header.menu') + '</button>' : ''}<b class="mtt">${T}</b>${teamGame ? '' : `<span class="mscore"><i class="c0">${E(mnm(0))} ${M.sc[0]}</i><i class="c1">${E(mnm(1))} ${M.sc[1]}</i></span>`}${M.g === 'road' ? '' : `<button type="button" class="mx ${M.flip ? 'on' : ''}" onpointerdown="MA(event,'flip')" title="${STR('mini.header.flip_title')}">⟲ <span class="mfl">${STR('mini.header.flip')}</span></button>`}</div>`;
 }
 function mSide(p, inner, act) {
-  return `<div class="ms s${p} ${p === 1 && M.flip ? 'flip' : ''} ${act ? 'act' : ''}"><div class="mn2">${E(mnm(p))}</div>${inner}</div>`;
+  // 1072: the panel's own turn state is `on`, not `act`. `.act` is the question screen's action bar (11-base.css:649:
+  // position sticky, z-index 5, padding 8px 0 4px, margin 6px 0 0, a gradient) and the panel was taking all of it, which
+  // is where the 6 px that moved with the turn came from. The lifeline button had the same collision (22-question-fixes).
+  // 1072: the panel's own turn state is `ms-turn`, not `act`. `.act` is the question screen's action bar
+  // (11-base.css:649: position sticky, z-index 5, padding 8px 0 4px, margin 6px 0 0, a gradient) and the panel was taking
+  // all of it, which is where the 6 px that moved with the turn came from. The lifeline button had the same collision
+  // (22-question-fixes.css:92). Not `on` either: `.on` is already the generic state of seven other elements (team, tabs,
+  // tb, cp, ftc, mx and the progress dots), so a new use of it would be the same habit that produced this collision.
+  return `<div class="ms s${p} ${p === 1 && M.flip ? 'flip' : ''} ${act ? 'ms-turn' : ''}"><div class="mn2">${E(mnm(p))}</div>${inner}</div>`;
 }
 function mRwOn() {
   return (
