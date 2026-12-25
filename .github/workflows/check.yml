@@ -82,6 +82,31 @@ jobs:
           set -o pipefail
           bash gate.sh 2>&1 | tee /tmp/gate.out
 
+      # 10.1: the gate's verdict has to be readable by anyone, not only by a person opening the UI. A job log cannot
+      # be downloaded without admin rights ("Must have admin rights to Repository", 403 on the logs endpoint), and the
+      # step summary below is rendered in the browser and nothing else, so until now "did t615 run in this gate" could
+      # only be inferred from a green job. This publishes one notice annotation - public for a public repository and
+      # readable through the checks API - carrying gate.sh's own GATE SUMMARY: what ran, what passed, what FAILED, what
+      # NEVER RAN, and the verdict count. A list of passes alone would be the weaker claim; the not-run list is the one
+      # that answers "was this gate's coverage real". If the group list would make the annotation unwieldy it is
+      # dropped in favour of the counts and the two exception lists, so the annotation can never be cut off mid-list.
+      - name: gate digest
+        if: always()
+        run: |
+          f=/tmp/gate.out
+          if [ ! -f "$f" ]; then echo "::notice title=gate digest::no gate output was produced"; exit 0; fi
+          pick() { grep -E "$1" "$f" | tail -1 | sed -E "s/^ +//" | tr -s ' '; }
+          gate=$(pick '^GATE: ')
+          counts=$(grep -E '^  (tests in check.sh|reported PASS|reported FAIL|never ran) ' "$f" | tr -s ' ' | tr '\n' ' ' | sed -E 's/^ +//;s/ +$//')
+          failed=$(grep -E '^  failed:' "$f" | tail -1 | sed -E 's/^ +failed: *//')
+          notrun=$(grep -E '^  not run:' "$f" | tail -1 | sed -E 's/^ +not run: *//')
+          verd=$(grep -E '^VERDICTS' "$f" | tail -1 | tr -s ' ')
+          groups=$(grep -oE '^G[0-9]+ +(passed|FAILED|TIMEOUT) +\([^)]*\)' "$f" | tr -s ' ' | tr '\n' ';')
+          head="${gate:-GATE: no verdict line}; tests/pass/fail/never-ran: $(echo $counts | tr '\n' ' '); FAILED: ${failed:-none}; NEVER RAN: ${notrun:-none}; last verdicts line: ${verd:-none}"
+          if [ ${#groups} -le 4000 ]; then msg="$head; groups: $groups"
+          else msg="$head; group list omitted (${#groups} chars, see the step summary for the per-group lines)"; fi
+          echo "::notice title=gate digest::$msg"
+
       # Same two lines per group that gate.sh already prints on a pass (gate.sh:233), written where a person or an
       # agent can actually read them. always() so a red or a timeout still publishes what the groups said before it.
       - name: gate summary
