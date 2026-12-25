@@ -1,4 +1,5 @@
-/* 9.85: four requested animations, and nothing else.
+/* 9.85: four requested animations, and nothing else. (1070 added a fifth, the mini game's entry - see the note in
+   the block below.)
    The rule for all four: transform and opacity only, so no element's box at rest moves, and every animation ends
    at identity (transform none, opacity 1) so the geometry the gate asserts is the geometry that is left behind.
    With prefers-reduced-motion set there is no animation at all: the block below is simply not applied.
@@ -66,5 +67,20 @@
   }
   html.fq-lay .btnpop {
     animation: fqpress 0.16s ease-out;
+  }
+  /* 5 (1070): opening a mini game rises into place once. The class is set by mRender only when the game changes, so
+     it does not replay on every answer, and it ends at identity like the other four. */
+  @keyframes fqmgin {
+    from {
+      opacity: 0.001;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  html.fq-lay #mini.mgin .mc {
+    animation: fqmgin 0.3s ease-out both;
   }
 }

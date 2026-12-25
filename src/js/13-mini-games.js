@@ -224,7 +224,21 @@ function mRender() {
   else if (M.g === 'bus') h += mBusView();
   // the road builds its own screen inside the panel, so it is handed a host and left to run
   else if (M.g === 'road') h += mRoadView();
+  // 9.95 build 1070: THE SHELL SAYS WHICH GAME IT IS. Seven games shared one template and one fixed look, which is
+  // his complaint («الواجهة الضعيفة ... الثيم الثابت»). The identity is an attribute on the shell, so a game's look is
+  // decided in CSS by which game it is and not by which file happens to draw it. The entry motion is one-shot: it
+  // belongs to opening a game, and mRender runs on every answer, so a class left on would replay it constantly.
+  const g = M.g || 'menu';
+  const changed = d.getAttribute('data-g') !== g;
+  d.setAttribute('data-g', g);
   d.innerHTML = h;
+  if (changed) {
+    d.classList.remove('mgin');
+    void d.offsetWidth; // restart the same animation when the class comes back on the same element
+    d.classList.add('mgin');
+    clearTimeout(M.ginT);
+    M.ginT = setTimeout(() => { const e = document.getElementById('mini'); if (e) e.classList.remove('mgin'); }, 600);
+  }
   if (M.g === 'road') mRoadMount();
 }
 const MF = {
