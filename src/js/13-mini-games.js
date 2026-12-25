@@ -672,23 +672,55 @@ function whoFit() {
     const mc = card.parentElement;
     const text = (card.textContent || '').trim();
     if (!mc || !text) return;
-    const cr = card.getBoundingClientRect();
-    if (!(cr.width > 0 && cr.height > 0)) return;
+    // THE FIT READS LAYOUT BOXES, NOT RECTS. A rect is the box after every transform on the way to the screen, so a fit
+    // that reads rects measures whatever moment an animation happened to be at: on 1075 the card's rect was 287.12 wide
+    // inside a 296 layout box while the entry animation ran, and the ceiling came out 3% low. offsetWidth/offsetHeight
+    // are the layout boxes and do not move with an animation.
+    const crW = card.offsetWidth,
+      crH = card.offsetHeight;
+    if (!(crW > 0 && crH > 0)) return;
     const mcs = getComputedStyle(mc);
     const rowGap = parseFloat(mcs.rowGap) || 0;
     // THE ROOM THE CARD HAS: the band, less the round line, the clock and the two actions, less the gaps between them.
     // Everything the card does not use is space the band gives back, so the card is sized from this number and never
     // from the band itself.
     let used = parseFloat(mcs.paddingTop) + parseFloat(mcs.paddingBottom) + rowGap * Math.max(0, mc.children.length - 1);
-    for (const e of mc.children) if (e !== card) used += e.getBoundingClientRect().height;
-    const bandH = mc.clientHeight - used;
+    for (const e of mc.children) if (e !== card) used += e.offsetHeight;
+    // THE BAND IS DERIVED, NOT READ OFF THE PANEL. At the moment this runs the shell has not been laid out: measured on
+    // 1076 the panel's clientHeight here is about 250 where it settles at 515, so the band came out 110 instead of 365 and
+    // the word was capped about 15% small. The screen and the header above the panel are stable at that moment (the
+    // viewport's height and a header whose height does not depend on the card), so the band is the screen less the
+    // header less the panel's own padding less what the card's siblings take - and nothing here is a box that is
+    // mid-layout.
+    const screen = document.getElementById('mini');
+    const head = screen && screen.querySelector('.mt');
+    const mbEl = card.closest('.mb') || mc;
+    const mbPad = parseFloat(getComputedStyle(mbEl).paddingTop) || 0;
+    const panelOuter = screen && head ? Math.max(0, screen.clientHeight - head.offsetHeight) : mc.clientHeight;
+    const bandH = panelOuter - 2 * mbPad - used;
     if (!(bandH > 60)) return;
     // 8 percent of the card on each side becomes its horizontal padding, so the browser wraps inside that box and the
     // painted glyphs cannot reach the ring.
-    const padX = Math.max(16, Math.round(cr.width * 0.08));
+    // THE WIDTH IS THE PANEL'S, NOT THE CARD'S. Measured on 1076: «البطيخ» settles at 69 px with an ink width of 204.7,
+    // so the fit's ceiling was a card about 244 px wide while the settled card is 296 - the card and the column it sits
+    // in have not taken their final width when the fit runs, and since that width is what caps the size, the word comes
+    // out about 15% small. The panel is sized by the shell rather than by the card, so its content box is the width the
+    // column ends up with; the fit reads that and never a box that is mid-layout.
+    // THE WIDTH IS DERIVED FROM THE VIEWPORT AND THE PADDINGS, NOT READ OFF A BOX. The card stretches to its column, and
+    // at the moment the fit runs neither the card nor the column has its final width (measured on 1076: the column read
+    // 244 where it settles at 296). The viewport and the two paddings are constants: the screen's, which the card's
+    // column inherits, and the column's own. Settled widths at 320 / 360 / 390 are 296 / 336 / 366, which is the
+    // viewport less 24 in every case.
+    const panelEl = card.closest('.mb') || mc;
+    const panelPad = parseFloat(getComputedStyle(panelEl).paddingLeft) || 0;
+    const colPad = parseFloat(mcs.paddingLeft) || 0;
+    const vw = document.documentElement.clientWidth || innerWidth;
+    const fitW = vw - 2 * (panelPad + colPad);
+    // ceil, not round: at 366 the round gave 29, which is 7.92% of the card - just under the 8% the rule asks for.
+    const padX = Math.max(16, Math.ceil(fitW * 0.08));
     card.style.padding = '0px ' + padX + 'px';
     const cs = getComputedStyle(card);
-    const maxW = cr.width * 0.84;
+    const maxW = fitW - 2 * padX;
     // The size is measured with canvas text metrics rather than a DOM range: the box a range reports is the font's
     // line box, about 1.9 of the size here, and Arabic's final forms sideways and the dots under the line downwards
     // sit outside the advance width. Canvas reports the painted glyphs, which is what the eye and the picture measure.
@@ -762,12 +794,19 @@ function whoFit() {
     // size steps down until the ink still has 8 percent of the card above and below it.
     const floorH = Math.max(150, Math.round(bandH * 0.34));
     const cardH = () => Math.min(bandH, Math.max(floorH, Math.round(box(size).h * 1.5)));
-    let guardH = 0;
-    while (guardH++ < 80 && size > WHO_FS_FLOOR) {
-      const h = box(size).h,
-        c = cardH();
-      if ((c - h) / 2 >= c * 0.08) break;
-      size--;
+    // NO SEARCH OVER A MEASUREMENT. This used to decrement the size in 1px steps until a margin test passed, which is a
+    // search over the card's own box: when that box moved between runs the answer moved with it, and the same word
+    // settled at 69px in one session and 71 in another. The margin rule is arithmetic, so it is solved instead of
+    // searched. The card is min(band, max(floorH, 1.5 * inkH)); when the band is what caps it the rule (c - h) / 2 >=
+    // 0.08 c becomes h <= 0.84 * band; when 1.5 * inkH is what caps it the rule holds for every size; the floor only
+    // ever makes the margin share larger. So one bound, from values known before the card is laid out: the canvas ink
+    // height per pixel is a constant for a face, measured once at 100 px, so the largest size the band allows is
+    // 0.84 * band / that constant.
+    const inkPerPx = Math.max(0.2, box(100).h / 100);
+    const sizeByBand = Math.floor((0.84 * bandH) / inkPerPx);
+    try { (window.__fits = window.__fits || []).push({fitW: fitW, maxW: Math.round(maxW*10)/10, bandH: Math.round(bandH*10)/10, scan: size, bound: sizeByBand, inkPerPx: Math.round(inkPerPx*1000)/1000, padX: padX}); } catch (e) {}
+    if (sizeByBand < size) {
+      size = Math.max(WHO_FS_FLOOR, sizeByBand);
       set(size);
     }
     // The panel is rebuilt on every render, so a fresh card node has no previous height to animate from. Handing it the
@@ -816,17 +855,15 @@ function whoFit() {
         padBottom = Math.max(0, Math.round(2 * delta));
       card.style.padding = padTop + 'px ' + padX + 'px ' + padBottom + 'px';
     }
-    // The model wraps the way the browser should, but a webfont that has not loaded makes canvas measure the fallback
-    // face. If the render broke into more lines than the model predicted, step down until the two agree.
+    // ONE VERIFICATION, AND IT REPORTS RATHER THAN CORRECTS. This used to step the size down by 2 px while the DOM broke
+    // into more lines than the model predicted - a second search over a measurement, and on 1076 it was what turned a
+    // 90 px fit into 78. If the model and the DOM ever disagree now, the size stands and the disagreement is printed,
+    // because a fit that corrects itself is a loop again and a disagreement is a fact worth seeing.
     const rng = document.createRange();
     rng.selectNodeContents(card);
-    const domLines = () => [...rng.getClientRects()].filter((q) => q.width || q.height).length;
-    let want = box(size).n,
-      guard = 0;
-    while (guard++ < 6 && domLines() > want) {
-      size = Math.max(WHO_FS_FLOOR, size - 2);
-      set(size);
-      want = box(size).n;
+    const domLines = [...rng.getClientRects()].filter((q) => q.width || q.height).length;
+    if (domLines > box(size).n) {
+      diag('13-mini-games.js:whoFit', 'the DOM wrapped into ' + domLines + ' lines where the model predicted ' + box(size).n + ' at ' + size + 'px - the size stands, the disagreement is reported');
     }
   } catch (e) {
     diag('13-mini-games.js:whoFit', e);
