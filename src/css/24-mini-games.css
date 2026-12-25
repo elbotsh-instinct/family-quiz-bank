@@ -604,36 +604,55 @@ html.fq-lay .mb {
    data-g, so the accent is a property of which game is open. Inset box-shadow and colour only: no border, padding or
    size changes, so no control moves and no geometry assertion moves with it. Every selector carries html.fq-lay and
    an #mini[data-g] hook, so the css ratchet does not count them and the accents cannot leak outside the mini shell. */
-html.fq-lay #mini[data-g] {
+html.fq-lay #mini[data-g],
+html.fq-lay #mini [data-g] {
   --fq-mg-acc: var(--fq-gold);
 }
-html.fq-lay #mini[data-g='bid'] {
+html.fq-lay #mini[data-g='bid'],
+html.fq-lay #mini [data-g='bid'] {
   --fq-mg-acc: var(--fq-honey);
 }
-html.fq-lay #mini[data-g='mara'] {
+html.fq-lay #mini[data-g='mara'],
+html.fq-lay #mini [data-g='mara'] {
   --fq-mg-acc: var(--fq-mj-orange-2);
 }
-html.fq-lay #mini[data-g='buzz'] {
+html.fq-lay #mini[data-g='buzz'],
+html.fq-lay #mini [data-g='buzz'] {
   --fq-mg-acc: var(--fq-mj-teal-2);
 }
-html.fq-lay #mini[data-g='tf'] {
+html.fq-lay #mini[data-g='tf'],
+html.fq-lay #mini [data-g='tf'] {
   --fq-mg-acc: var(--fq-mint);
 }
-html.fq-lay #mini[data-g='chain'] {
+html.fq-lay #mini[data-g='chain'],
+html.fq-lay #mini [data-g='chain'] {
   --fq-mg-acc: var(--fq-ma-blue-2);
 }
-html.fq-lay #mini[data-g='who'] {
+html.fq-lay #mini[data-g='who'],
+html.fq-lay #mini [data-g='who'] {
   --fq-mg-acc: var(--fq-em-pink-2);
 }
-html.fq-lay #mini[data-g='bus'] {
+html.fq-lay #mini[data-g='bus'],
+html.fq-lay #mini [data-g='bus'] {
   --fq-mg-acc: var(--fq-sand);
 }
-html.fq-lay #mini[data-g='road'] {
+html.fq-lay #mini[data-g='road'],
+html.fq-lay #mini [data-g='road'] {
   --fq-mg-acc: var(--fq-terracotta);
 }
 html.fq-lay #mini[data-g] .mt {
   box-shadow: inset 0 -3px 0 0 var(--fq-mg-acc);
 }
 html.fq-lay #mini[data-g] .mt .mtt {
+  color: var(--fq-mg-acc);
+}
+
+/* 1070 (slice 2): THE PICKER SHOWS THE GAMES BEFORE YOU OPEN ONE. Each card carries its game's data-g, so the accent a
+   player meets inside a game is the accent on its card. Inset stripe on the reading edge, colour only: the card's box
+   does not change, so the grid is the same grid. */
+html.fq-lay #mini .mcard[data-g] {
+  box-shadow: inset -3px 0 0 0 var(--fq-mg-acc);
+}
+html.fq-lay #mini .mcard[data-g] b {
   color: var(--fq-mg-acc);
 }

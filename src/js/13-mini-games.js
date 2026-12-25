@@ -190,7 +190,7 @@ function mEnd() {
 }
 function mGrids(L) {
   const card = (x) =>
-    `<button type="button" class="mcard" onpointerdown="MA(event,'go','${x[0]}')"><b>${x[1]}</b><small>${x[2]}</small></button>`;
+    `<button type="button" class="mcard" data-g="${x[0]}" onpointerdown="MA(event,'go','${x[0]}')"><b>${x[1]}</b><small>${x[2]}</small></button>`;
   const du = L.filter((x) => !['who', 'bus'].includes(x[0])),
     tm = L.filter((x) => ['who', 'bus'].includes(x[0]));
   return `<div class="mgt">${STR('mini.menu.group_duel')}</div><div class="mgrid">${du.map(card).join('')}</div><div class="mgt">${STR('mini.menu.group_teams')}</div><div class="mgrid">${tm.map(card).join('')}</div>`;

@@ -80,7 +80,9 @@
       transform: none;
     }
   }
-  html.fq-lay #mini.mgin .mc {
+  /* The road screen brings its own panel (#roadhost) and has no .mc at all, so the animation is hung on whatever the
+     game put under the header rather than on a panel class that eight of the nine screens happen to have. */
+  html.fq-lay #mini.mgin > div:not(.mt) {
     animation: fqmgin 0.3s ease-out both;
   }
 }
