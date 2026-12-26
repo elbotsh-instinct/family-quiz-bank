@@ -294,6 +294,15 @@ def check_dups(items, report):
             continue
         # a picture question is only the same question when it shows the same pictures
         key += ' #' + ','.join(sorted(str(x) for x in (r.get('imgs') or [])))
+        # A ترتيب question is the stem AND the set of items being ordered: «رتب الأعداد من الأصغر إلى
+        # الأكبر» over 12/25/48/100 and over 4/9/14/20 are two different puzzles, and from v621 the stem
+        # no longer lists the items, so the items are read off the choices. Same stem and same items is
+        # still a duplicate. This applies to ترتيب and to nothing else - the DUP rule is not loosened for
+        # any other category.
+        if it.cat == 'ترتيب':
+            items_key = sorted(fold(x) for c2 in (r.get('ch') or [])
+                               for x in re.split(r'[←→]|->|=>', str(c2)) if x.strip())
+            key += ' ##' + '|'.join(sorted(set(items_key)))
         if key in seen_q:
             first = seen_q[key]
             report.err('DUP', it.qid, 'duplicate question text (same as %s, %s / %s)' % (first.qid, first.cat, TIER_AR[first.tier]),
@@ -369,8 +378,27 @@ def check_type(it, report):
     if kind == 'ord':
         items = order_items(q)
         if len(items) < 3:
-            report.err('TYPE', qid, '%s: "ترتيب" question lists %d items, needs 3+ in ( )' % (where, len(items)),
-                       {'question': short(q)})
+            # No item list in the stem. That is allowed: from bank v621 the ترتيب stem carries the task and
+            # nothing else, because every item it used to list is already spelled out in all four choices -
+            # the player was reading the same four items twice. So the items are read off the choices
+            # instead, and the check is stricter than the one it replaces: the four choices must be
+            # permutations of ONE set of 3+ items, and the key must be one of those orderings. A stem that
+            # lists its items still takes the old path below.
+            chs = [[x.strip() for x in re.split(r'[←→]|->|=>', str(c2)) if x.strip()] for c2 in (ch or [])]
+            if len(chs) < 2 or any(len(x) < 3 for x in chs):
+                report.err('TYPE', qid, '%s: "ترتيب" question lists %d items in ( ) and its choices are not '
+                                        'orderings of 3+ items either' % (where, len(items)),
+                           {'question': short(q)})
+                return
+            base = Counter(fold(x) for x in chs[0])
+            if any(Counter(fold(x) for x in c2) != base for c2 in chs[1:]):
+                report.err('TYPE', qid, '%s: "ترتيب" choices are not permutations of one set of items'
+                           % where, {'choices': ch[:4]})
+                return
+            # A key that is not one of the choices is the ANSWER rule's job, not this one's: once the four
+            # choices are permutations of one set, any key drawn from them is one of the orderings, so a
+            # check here could never fire. It was written, could not fail, and was removed - an assertion
+            # that cannot fail reads as coverage without being any.
             return
         got = [x.strip() for x in re.split(r'[←→]|->|=>', a) if x.strip()]
         if len(got) != len(items):
