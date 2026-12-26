@@ -37,6 +37,16 @@
         : null;
   }
 
+  // 1091/1092: the cue's end state, at module level for the same reason roadScrollBox is: fitRoad is defined outside
+  // mount() and calls this. It was a mount-local arrow, so every fitRoad call threw "cueUpdate is not defined" AFTER the
+  // strip class was set - the strip still drew, which is why nothing looked wrong, but paintTurn() after it never ran and
+  // the re-measure that 1092 adds never ran either. The error was found by a window.onerror hook, not by a test.
+  function roadCueUpdate(root) {
+    const sc = roadScrollBox(root);
+    if (!sc) { root.classList.remove('fq-road-end'); return; }
+    root.classList.toggle('fq-road-end', sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2);
+  }
+
   function fitRoad(root, card) {
     const port = root.parentElement || root;
     const panel = port.closest ? port.closest('.fq-road-panel') || port : port;
@@ -55,8 +65,8 @@
     root.classList.toggle('fq-road-scrolls', !!roadScrollBox(root) && !strip && last > fullBottom + 1);
     // a new row starts at the top; one frame late, because fitRoad can run before the new question has laid out
     root.scrollTop = 0;
-    cueUpdate();
-    requestAnimationFrame(() => { root.scrollTop = 0; cueUpdate(); });
+    roadCueUpdate(root);
+    requestAnimationFrame(() => { root.scrollTop = 0; roadCueUpdate(root); });
   }
   // 1081: the emoji stimulus is its own element, split out of the sentence and sized at runtime (96..40, the largest
   // that paints on one row inside the card). Keys on the category the tag prints. Notes: emoji-1081-notes.md.
@@ -192,12 +202,7 @@
     root.append(rule, lanes, card);
     (root.closest('.fq-road-panel') || root).append(more, cue);
     // the scroll can arrive on the root or on the box it sits in: bind both.
-    const cueUpdate = () => {
-      const sc = roadScrollBox(root);
-      // nothing scrolls: no end to be at, and a row that fits must not inherit the last row's end state
-      if (!sc) { root.classList.remove('fq-road-end'); return; }
-      root.classList.toggle('fq-road-end', sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2);
-    };
+    const cueUpdate = () => roadCueUpdate(root);
     root.addEventListener('scroll', cueUpdate, true);
     if (root.parentElement) root.parentElement.addEventListener('scroll', cueUpdate, true);
 
