@@ -352,6 +352,10 @@ function mTurnView() {
   const t = M.t,
     ch = t.kind === 'chain';
   let c;
+  // 1079a: the bad-answer button is written once and used by both branches. Splitting the chain markup from the turn
+  // markup duplicated this handler in the file, and t520 counts every inline handler in src/js against a baseline list,
+  // so a duplicate reads as a new handler and reds the gate.
+  const badBtn = `<div class="mbs"><button type="button" class="mbtn no" onpointerdown="MA(event,'tbad')">${STR('mini.chain.bad')}</button></div>`;
   if (t.phase === 'end') c = mEnd();
   else if (t.phase === 'ready')
     c = `<div class="mp">${ch ? STR('mini.desc.chain') : '<b>' + E(t.topic) + '</b>'}</div>${ch ? `<div class="bign">${E(t.letter)}</div><div class="ml">${STR('mini.chain.letter_first')}</div>` : ''}<div class="ml">${STR('mini.chain.turn_hint', {player: E(mnm(t.turn))})}</div><div class="mbs"><button type="button" class="mbtn ok" onpointerdown="MA(event,'tstart')">${STR('mini.button.start')}</button><button type="button" class="mbtn sm" onpointerdown="MA(event,'tnew')">${ch ? STR('mini.chain.new_letter') : STR('mini.chain.new_topic')}</button></div>`;
@@ -361,8 +365,8 @@ function mTurnView() {
     // badge in a head row now, with the turn line beside it, and the letter stands alone on its own plate below. The id,
     // the number and the .urg class the timer writes are unchanged: same clock, same seconds, its own place.
     c = ch
-      ? `<div class="fq-chain-head"><span class="fq-chain-turn ml">${STR('mini.chain.turn_state', {player: E(mnm(t.turn)), count: t.count})}</span><span class="fq-chain-clock" id="mtm">10</span></div><div class="fq-chain-plate"><span class="ml">${STR('mini.chain.letter_required')}</span><div class="bign fq-chain-letter">${E(t.letter)}</div></div><input id="mw" class="mw" placeholder="${STR('mini.chain.input_placeholder')}" onchange="MF.tword(this.value)"><div class="mbs"><button type="button" class="mbtn no" onpointerdown="MA(event,'tbad')">${STR('mini.chain.bad')}</button></div>`
-      : `<div class="mp"><b>${E(t.topic)}</b></div><div class="bign sm2" id="mtm">10</div><div class="ml">${STR('mini.chain.turn_state', {player: E(mnm(t.turn)), count: t.count})}</div><div class="mbs"><button type="button" class="mbtn no" onpointerdown="MA(event,'tbad')">${STR('mini.chain.bad')}</button></div>`;
+      ? `<div class="fq-chain-head"><span class="fq-chain-turn ml">${STR('mini.chain.turn_state', {player: E(mnm(t.turn)), count: t.count})}</span><span class="fq-chain-clock" id="mtm">10</span></div><div class="fq-chain-plate"><span class="ml">${STR('mini.chain.letter_required')}</span><div class="bign fq-chain-letter">${E(t.letter)}</div></div><input id="mw" class="mw" placeholder="${STR('mini.chain.input_placeholder')}" onchange="MF.tword(this.value)">${badBtn}`
+      : `<div class="mp"><b>${E(t.topic)}</b></div><div class="bign sm2" id="mtm">10</div><div class="ml">${STR('mini.chain.turn_state', {player: E(mnm(t.turn)), count: t.count})}</div>${badBtn}`;
   const side = (p) => {
     if (t.phase !== 'play') return mSide(p, '', false);
     const a = t.turn === p;
