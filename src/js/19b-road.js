@@ -47,7 +47,7 @@
     root.classList.toggle('fq-road-end', sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2);
   }
 
-  function fitRoad(root, card) {
+  function fitRoad(root, card, resetScroll) {
     const port = root.parentElement || root;
     const panel = port.closest ? port.closest('.fq-road-panel') || port : port;
     const cs = getComputedStyle(panel);
@@ -63,10 +63,12 @@
     // went true. The cue is about a cut, not a scrollbar: gating on "the root scrolls" drew a chevron on 32 of the 46
     // scrolling rows at 320, 20 by <=5px of padding slack. Same predicate as the strip, one threshold lower.
     root.classList.toggle('fq-road-scrolls', !!roadScrollBox(root) && !strip && last > fullBottom + 1);
-    // a new row starts at the top; one frame late, because fitRoad can run before the new question has laid out
-    root.scrollTop = 0;
+    // 1094: THE SCROLL RESET BELONGS TO THE DEAL, NOT TO EVERY MEASURE. The re-measure loop runs fitRoad up to twelve times
+    // in the first second after a question appears, and every pass reset the port to the top, so a player's first swipe
+    // was cancelled by the next pass: measured on the served 1092, scroll to 70 at 100ms, still 70 at 140ms, 0 at 200ms.
+    // Only the initial deal resets now; a re-measure pass re-fits and leaves the player's position alone.
+    if (resetScroll) root.scrollTop = 0;
     roadCueUpdate(root);
-    requestAnimationFrame(() => { root.scrollTop = 0; roadCueUpdate(root); });
   }
   // 1081: the emoji stimulus is its own element, split out of the sentence and sized at runtime (96..40, the largest
   // that paints on one row inside the card). Keys on the category the tag prints. Notes: emoji-1081-notes.md.
@@ -345,7 +347,7 @@
       opts.forEach((b) => ans.append(b));
       card.append(who, tag, ...(stim ? [stim] : []), q, ...(pics.innerHTML ? [pics] : []), ans, verdict);
       if (stim) fitStim(card, stim, root);
-      fitRoad(root, card);
+      fitRoad(root, card, true);
       // 1092: MEASURE AGAIN WHEN THE CARD SETTLES. A picture row's height arrives with its image, and a font or a wrap can
       // move the answers after the deal. Deciding once, at deal time, meant no cue was ever drawn on a picture row: c16-0695
       // at 390x844 measured its last answer 53 px inside the port at deal and 42.3 px PAST it three hundred milliseconds
@@ -357,7 +359,7 @@
         if (!card.isConnected || passes > 12) return;
         passes++;
         const h = card.getBoundingClientRect().height;
-        fitRoad(root, card);
+        fitRoad(root, card, false);
         if (Math.abs(h - prevH) < 0.5) still++; else { still = 0; prevH = h; }
         if (still < 2) setTimeout(remeasure, 120);
       };
