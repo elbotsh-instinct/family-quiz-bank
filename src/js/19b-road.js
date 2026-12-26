@@ -17,6 +17,28 @@
   };
   const ORDER = ['easy', 'medium', 'hard'];
 
+  // 1081: the emoji stimulus is its own element, split out of the sentence and sized at runtime (96..40, the largest
+  // that paints on one row inside the card). Keys on the category the tag prints. Notes: emoji-1081-notes.md.
+  const EMOJI_CAT = 'إيموجي';
+  const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2460}-\u{24FF}\u{25A0}-\u{27BF}\u{2900}-\u{297F}\u{2B00}-\u{2BFF}\u{3030}\u{303D}\u{3297}\u{3299}\uFE0F\u200D]/gu;
+  const STIM_MAX = 96, STIM_MIN = 40, STIM_STEP = 8;
+  function stimSplit(q) {
+    const s = String(q || '');
+    const m = s.match(EMOJI_RE);
+    if (!m || !m.length) return null;
+    return { stim: m.join(''), label: s.replace(EMOJI_RE, '').replace(/\s+/g, ' ').trim() };
+  }
+  function fitStim(card, stim) {
+    for (let px = STIM_MAX; px >= STIM_MIN; px -= STIM_STEP) {
+      stim.style.fontSize = px + 'px';
+      const oneRow = stim.getBoundingClientRect().height <= px * 1.2;
+      const inside = card.scrollHeight <= card.clientHeight + 1 && card.getBoundingClientRect().bottom <= window.innerHeight + 1;
+      if (oneRow && inside) return px;
+    }
+    stim.style.fontSize = STIM_MIN + 'px';
+    return STIM_MIN;
+  }
+
   // Characters are mapped by id so the real art drops in by editing this one table.
   // No portrait file yet: a token falls back to the character's initial on their colour.
   // One derived sheet for the whole cast, cropped from the seven accepted atlases (head only, not the body).
@@ -232,6 +254,10 @@
       const tag = el('span', 'fq-road-tag',
         `${TIER[tier].label} · ${TIER[tier].steps} ${TIER[tier].steps === 1 ? 'خطوة' : 'خطوات'} · ${cat}`);
       const q = el('p', 'fq-road-q', pick.q);
+      // 1081: an emoji question paints its characters as a stimulus above the label, and the label keeps the words.
+      const split = cat && cat.indexOf(EMOJI_CAT) >= 0 ? stimSplit(pick.q) : null;
+      const stim = split ? el('div', 'fq-road-stim', split.stim) : null;
+      if (split) q.textContent = split.label;
       // PAGE EDIT (lane a): a picture question is painted, not dropped. The painter is the page's own qPics(),
       // so the ids, the loading, the fitting and the labels are the same ones the main card uses.
       const pics = el('div', 'fq-road-pics');
@@ -246,7 +272,8 @@
         return b;
       });
       opts.forEach((b) => ans.append(b));
-      card.append(who, tag, q, ...(pics.innerHTML ? [pics] : []), ans, verdict);
+      card.append(who, tag, ...(stim ? [stim] : []), q, ...(pics.innerHTML ? [pics] : []), ans, verdict);
+      if (stim) fitStim(card, stim);
       paintTurn();
     }
 
