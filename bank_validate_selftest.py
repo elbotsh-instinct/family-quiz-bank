@@ -446,6 +446,33 @@ def main():
             for m in bad[:2]:
                 print('        %s' % m)
 
+    # A ترتيب question may carry its items in the stem (the old shape, which every fixture above uses) or
+    # leave them out and let the four choices spell them (the shape every ترتيب row took in bank v621).
+    # Both have to be accepted, and the second one has to be able to fail: a choice that is not a
+    # permutation of the others is a broken row, not a new style.
+    tb = clean_bank()
+    row = [r for r in tb['cats'][3]['easy']][0]          # CATS[3] is ترتيب
+    row['q'] = 'رتب من الأقدم'
+    rep = run(tb)
+    bad = [e['msg'] for e in rep.errors if e['code'] == 'TYPE']
+    ok = not bad
+    print(('PASS  ' if ok else 'FAIL  ') + '%-46s -> TYPE' % 'ترتيب with no item list in the stem is accepted')
+    if not ok:
+        fails += 1
+        for m in bad[:2]:
+            print('        %s' % m)
+
+    tb = clean_bank()
+    row = [r for r in tb['cats'][3]['easy']][0]
+    row['q'] = 'رتب من الأقدم'
+    row['ch'][1] = row['ch'][1].replace(row['ch'][1].split(' ← ')[-1], 'عنصر آخر')
+    rep = run(tb)
+    ok = any(e['code'] == 'TYPE' and 'permutations' in e['msg'] for e in rep.errors)
+    print(('PASS  ' if ok else 'FAIL  ') + '%-46s -> TYPE' % 'ترتيب whose choices are not permutations reds')
+    if not ok:
+        fails += 1
+        print('        got %s' % ([e['msg'][:60] for e in rep.errors if e['code'] == 'TYPE'][:2] or 'nothing'))
+
     # a broken file has to be reported, not crash
     d = tempfile.mkdtemp()
     try:

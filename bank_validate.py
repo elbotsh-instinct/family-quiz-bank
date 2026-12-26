@@ -384,6 +384,14 @@ def check_type(it, report):
             # instead, and the check is stricter than the one it replaces: the four choices must be
             # permutations of ONE set of 3+ items, and the key must be one of those orderings. A stem that
             # lists its items still takes the old path below.
+            # A bracketed instruction - «(الأصغر أولاً)» - is not a list at all: order_items reads it as one
+            # item, but the task is the bracket. Only a bracket that is separated into items («أ - ب - ج»)
+            # with fewer than three of them is a broken list rather than the new listless shape.
+            listish = re.search(r'[\(（][^\)）]*(?:\s+[-–—]\s+|\s*[،,|]\s*)[^\)）]*[\)）]', q or '')
+            if items and listish:
+                report.err('TYPE', qid, '%s: "ترتيب" question lists %d items, needs 3+ in ( )' % (where, len(items)),
+                           {'question': short(q)})
+                return
             chs = [[x.strip() for x in re.split(r'[←→]|->|=>', str(c2)) if x.strip()] for c2 in (ch or [])]
             if len(chs) < 2 or any(len(x) < 3 for x in chs):
                 report.err('TYPE', qid, '%s: "ترتيب" question lists %d items in ( ) and its choices are not '
