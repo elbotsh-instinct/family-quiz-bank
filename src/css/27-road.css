@@ -600,22 +600,37 @@
 
 /* 1083: WHEN THE CARD DOES NOT FIT, THE PANEL SAYS SO - fitRoad() measures the card against the panel after every deal
    and adds .fq-road-over only when the card's bottom is past it; this shows a sticky strip at the panel's bottom edge. */
-/* 1088: THE CUE FOR THE ROWS THAT NO LONGER GET THE STRIP. A row whose last answer is out by less than the strip's own
-   28 px keeps the full port and no strip, and on a phone the scrollbar is an overlay that only appears while scrolling -
-   so the plate would be cut with nothing saying so. This fade is the minimum: it appears only when the port actually
-   scrolls AND the strip is not shown, so the two cues never stack. It is 14 px and pointer-events:none, so it dims the
-   bottom edge without hiding or blocking an answer. */
+/* 1091: the cue for a row that is cut but too small for the strip: a gold chevron on a soft pill, withdrawn at the
+   end. pointer-events:none keeps every answer tappable under it. */
 .fq-road-panel { position: relative; }
-.fq-road-panel:has(.fq-road-root.fq-road-scrolls:not(.fq-road-over))::after {
-  content: '';
+.fq-road-cue {
+  display: none;
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 14px;
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-50%);
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0));
+  z-index: 3;
 }
+.fq-road-cue::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  /* the cue sits on the PANEL, above the root that carries --fq-road-gold: fall back to the theme's own gold */
+  border-right: 2px solid var(--fq-road-gold, var(--gold, var(--fq-sand)));
+  border-bottom: 2px solid var(--fq-road-gold, var(--gold, var(--fq-sand)));
+  transform: rotate(45deg);
+}
+.fq-road-panel:has(.fq-road-root.fq-road-scrolls:not(.fq-road-over)) .fq-road-cue { display: flex; }
+/* the same shape as the show rule, or :not() in it out-weighs this one */
+.fq-road-panel:has(.fq-road-root.fq-road-scrolls.fq-road-end) .fq-road-cue { display: none; }
 .fq-road-more { display: none; }
 /* the scrollport gives up the strip's height explicitly - relying on flex-shrink left the strip overlapping it */
 .fq-road-panel:has(.fq-road-root.fq-road-over) .fq-road-scroll { flex: 0 0 auto; height: calc(100% - 28px); }

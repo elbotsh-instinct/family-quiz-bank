@@ -26,6 +26,17 @@
   // So: the last ANSWER against the port, and the port at its FULL height (the panel's content box), never against the
   // port the strip has already shrunk - or the decision changes the geometry it was made from.
   const STRIP_H = 28; // the strip's own height; paired with 27-road.css's calc(100% - 28px)
+  // 1091: the box that actually scrolls - the root, or the box it sits in. fitRoad is defined outside mount(), so this
+  // has to live out here too: a helper inside mount() was a ReferenceError the moment fitRoad called it, and the class
+  // it feeds simply never went true. The pixels caught it; the fast check does not run this code.
+  function roadScrollBox(root) {
+    return root.scrollHeight > root.clientHeight + 1
+      ? root
+      : root.parentElement && root.parentElement.scrollHeight > root.parentElement.clientHeight + 1
+        ? root.parentElement
+        : null;
+  }
+
   function fitRoad(root, card) {
     const port = root.parentElement || root;
     const panel = port.closest ? port.closest('.fq-road-panel') || port : port;
@@ -34,19 +45,18 @@
       panel.getBoundingClientRect().bottom - (parseFloat(cs.paddingBottom) || 0) - (parseFloat(cs.borderBottomWidth) || 0);
     const ans = card.querySelectorAll('.fq-road-opt');
     const last = ans.length ? ans[ans.length - 1].getBoundingClientRect().bottom : card.getBoundingClientRect().bottom;
-    // 1088: THE STRIP MAY NOT CREATE THE CONDITION IT REPORTS. Showing it takes its own height off the scroller (477 to
-    // 449 at 320), so on a row whose last answer is 2.1 px past the port it pushed that answer to 30.4 px under the
-    // visible edge - the indicator manufacturing the overflow it announces, the third time today after the emoji fit
-    // loop and the 1086 false alarm. So it fires only when the overflow is larger than the space it will take: a row
-    // that is out by less than a strip height keeps the full port and no announcement, because a warning whose own
-    // footprint is bigger than the thing it warns about is worse than no warning.
-    // STRIP_H must stay equal to the 28 px in 27-road.css (.fq-road-scroll { height: calc(100% - 28px) } when over).
-    root.classList.toggle('fq-road-over', last > fullBottom + STRIP_H);
-    // 1088: a row whose overflow is smaller than the strip is now announced by nothing, and on a phone the scrollbar is
-    // an overlay that appears only while scrolling, so a cut plate would have no cue at all. This second class lets the
-    // CSS draw a short fade at the panel's bottom edge whenever the port scrolls without the strip - the minimum cue,
-    // and it never appears alongside the strip, which is its own cue.
-    root.classList.toggle('fq-road-scrolls', port.scrollHeight > port.clientHeight + 1);
+    // 1088: THE STRIP MAY NOT CREATE THE CONDITION IT REPORTS: it takes 28 px off the scroller (477 to 449), so on a row
+    // 2.1 px past the port it pushed that answer to 30.4 px under. Fires only when the overflow beats its own footprint.
+    const strip = last > fullBottom + STRIP_H;
+    root.classList.toggle('fq-road-over', strip);
+    // 1091: MEASURE THE BOX THAT SCROLLS. 1088 asked the panel, overflow:hidden and 477/477 for ever, so the class never
+    // went true. The cue is about a cut, not a scrollbar: gating on "the root scrolls" drew a chevron on 32 of the 46
+    // scrolling rows at 320, 20 by <=5px of padding slack. Same predicate as the strip, one threshold lower.
+    root.classList.toggle('fq-road-scrolls', !!roadScrollBox(root) && !strip && last > fullBottom + 1);
+    // a new row starts at the top; one frame late, because fitRoad can run before the new question has laid out
+    root.scrollTop = 0;
+    cueUpdate();
+    requestAnimationFrame(() => { root.scrollTop = 0; cueUpdate(); });
   }
   // 1081: the emoji stimulus is its own element, split out of the sentence and sized at runtime (96..40, the largest
   // that paints on one row inside the card). Keys on the category the tag prints. Notes: emoji-1081-notes.md.
@@ -176,8 +186,20 @@
     const card = el('div', 'fq-road-card');
     // 1083: the strip that says there is more below. It is display:none until fitRoad() measures the card past the panel.
     const more = el('div', 'fq-road-more', STR('mini.road.more'));
+    // 1091: the cue for a row that is cut but too small for the strip; a chevron says "below" and withdraws at the end.
+    const cue = el('div', 'fq-road-cue');
+    cue.setAttribute('aria-hidden', 'true');
     root.append(rule, lanes, card);
-    (root.closest('.fq-road-panel') || root).append(more);
+    (root.closest('.fq-road-panel') || root).append(more, cue);
+    // the scroll can arrive on the root or on the box it sits in: bind both.
+    const cueUpdate = () => {
+      const sc = roadScrollBox(root);
+      // nothing scrolls: no end to be at, and a row that fits must not inherit the last row's end state
+      if (!sc) { root.classList.remove('fq-road-end'); return; }
+      root.classList.toggle('fq-road-end', sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2);
+    };
+    root.addEventListener('scroll', cueUpdate, true);
+    if (root.parentElement) root.parentElement.addEventListener('scroll', cueUpdate, true);
 
     const laneNodes = players.map((p) => {
       const lane = el('div', 'fq-road-lane');
