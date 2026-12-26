@@ -346,6 +346,22 @@
       card.append(who, tag, ...(stim ? [stim] : []), q, ...(pics.innerHTML ? [pics] : []), ans, verdict);
       if (stim) fitStim(card, stim, root);
       fitRoad(root, card);
+      // 1092: MEASURE AGAIN WHEN THE CARD SETTLES. A picture row's height arrives with its image, and a font or a wrap can
+      // move the answers after the deal. Deciding once, at deal time, meant no cue was ever drawn on a picture row: c16-0695
+      // at 390x844 measured its last answer 53 px inside the port at deal and 42.3 px PAST it three hundred milliseconds
+      // later, so fq-road-over stayed false and nothing was on screen. A timer, not requestAnimationFrame or a
+      // ResizeObserver, because neither of those fires in a hidden or background tab and a harness is a hidden tab.
+      // It re-measures until the card's height has held still for two checks, at most twelve times.
+      let passes = 0, prevH = -1, still = 0;
+      const remeasure = () => {
+        if (!card.isConnected || passes > 12) return;
+        passes++;
+        const h = card.getBoundingClientRect().height;
+        fitRoad(root, card);
+        if (Math.abs(h - prevH) < 0.5) still++; else { still = 0; prevH = h; }
+        if (still < 2) setTimeout(remeasure, 120);
+      };
+      setTimeout(remeasure, 60);
       paintTurn();
     }
 

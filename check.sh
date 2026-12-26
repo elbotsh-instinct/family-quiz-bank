@@ -184,8 +184,14 @@ same = str(v.get('build'))==b and v.get('version')==ver
 print(('PASS' if same else 'FAIL')+'  VER %s = APP_BUILD %s = version.json %s/%s'%(ver,b,v.get('version'),v.get('build')))
 if not same: sys.exit(1)
 big=len(h)
-print(('PASS' if 300000<big<4000000 else 'FAIL')+'  size %d'%big)
-sys.exit(0 if not miss and 300000<big<4000000 else 1)
+# 2026-12-26: THE CEILING IS A STOPGAP, NOT THE ANSWER. The page carries the whole bank inline and had reached 3,998,318
+# characters against a 4,000,000 limit, so the next real change had nowhere to go. Raised to 4,200,000 on Main's
+# instruction to buy room, with the real question opened as its own piece of work: move the bank embed out of the page so
+# the page stops growing with the bank, and measure first what 3.99M characters costs a phone in first paint and time to
+# playable. This number is not a budget to spend; it is the point at which the extraction stops being optional.
+SIZE_MAX = 4200000
+print(('PASS' if 300000<big<SIZE_MAX else 'FAIL')+'  size %d'%big)
+sys.exit(0 if not miss and 300000<big<SIZE_MAX else 1)
 PY
 [ $? -ne 0 ] && F=1
 # bank: the repo validator. Errors fail the build; warnings never do.
@@ -409,6 +415,14 @@ if want t566; then o=$(run t566 60); echo "$o" | grep -q "LF DIALOG ALL PASSED" 
 if want t567; then o=$(run t567 60); echo "$o" | grep -q "TEAM WORD ALL PASSED" && ok "t567 team word: teamRef adds «فريق» only when the name does not start with it, so the turn, playing and time up lines never print «فريق الفريق 2» (four name cases)" || { bad "t567 team word"; echo "$o" | tail -10; }; fi
 if want t616; then o=$(run t616 170); echo "$o" | grep -q "WHO FIT ALL PASSED" && ok "t616 the «من أنا» word is sized to its outcome: for the shortest, a middle and the longest word at 320, 360 and 390 the settled ink keeps at least 8% of the card on every side, the card fits inside its band, the card is one viewport-derived width per size, the same word lands on the same size twice in a row, and every word is at its ceiling (three pixels larger would break the rule) - the last one is what fails on a fit that under-sizes (1076 gave 126/69 where the ceiling was 129/72)" || { bad "t616 the «من أنا» word fit"; showfail "$o"; }; fi
 if want t617; then o=$(run t617 120); echo "$o" | grep -q "ROAD FIT ALL PASSED" && ok "t617 the road play card keeps its four answers inside itself and inside the screen, and its width is the column's: at 320, 360 and 390 with the dealt question and with a short and the longest question injected, no answer's bottom edge passes the card's bottom or the screen's, the card is the column's content width every time, and the play column does not scroll (on 1078 at 320 the fourth answer ran 563 to 603 against a 568 screen, and a short question at 360 collapsed the column to 209 px)" || { bad "t617 the road play card fits its answers"; showfail "$o"; }; fi
+# t619: NO MINI-GAME RENDER MAY THROW. Every other guard here reads what a render DREW; this one reads what it left
+# behind. On 26 Dec a road build threw "cueUpdate is not defined" on every render and stayed green: the throw came after
+# the strip class was set, so the class was right, the geometry was right and the screenshots were right, while everything
+# after it in the render function never ran. paintTurn() did not run on any road render from 1091 until 4386022 - a visible
+# defect that would have shipped - and the fast half, t617 and the screenshots all stayed green through it. It serves the
+# page over http because a picture row only exists when img/index.json is reachable, and the picture row is the shape that
+# was throwing. FQ_PLANT=throw makes it red (9 failures), which is how we know it can fail.
+if want t619; then o=$(run t619 120); echo "$o" | grep -q "RENDER ERRORS ALL PASSED" && ok "t619 no mini-game render throws: the eight games at 320x568 and a picture row dealt for real at 390x844 leave no uncaught exception and no unhandled rejection behind (window.onerror plus unhandledrejection, served over http so the picture row exists at all; FQ_PLANT=throw reds it with 9 failures, and the build that shipped this defect passed every other guard in this file)" || { bad "t619 render errors"; showfail "$o"; }; fi
 if want t618; then o=$(run t618 150); echo "$o" | grep -q "EMOJI STIMULUS ALL PASSED" && ok "t618 the road's emoji category is answerable: on an emoji question a stimulus element of its own paints at 88-96 px (40 px floor, 96 cap, the size measured at runtime as the largest that paints on one row inside the card), it stays on one row inside the card and the card inside the screen at 320, 360 and 390, the label keeps the words with no emoji left in it at 16 px or more, the four answers stay 44 px, and the six-codepoint ZWJ question (a plane and a pilot) paints on one row at 320 (it reads FAIL on the 1080 build, where the stimulus was a 16 px character inside the question sentence)" || { bad "t618 the emoji stimulus"; showfail "$o"; }; fi
 if want t568; then o=$(run t568 90); echo "$o" | grep -q "MINI GAMES ALL PASSED" && ok "t568 mini-games: the chain repeat line counts answers in the plural, the chain rule text is the rule the game plays, the turn games alternate the starter between rounds, and the bus scoring table is 640 wide and centred at 1056x660 with each header over its own column and nothing cut (5 of 10 checks FAIL on the 9.62 tree)" || { bad "t568 mini-games"; echo "$o" | tail -12; }; fi
 # t570 builds 84 cards across six sizes and closes its context per size. On this 1-CPU box that is about 30 seconds a
