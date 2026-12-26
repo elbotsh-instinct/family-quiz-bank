@@ -362,6 +362,13 @@
         if (still < 2) setTimeout(remeasure, 120);
       };
       setTimeout(remeasure, 60);
+      // an image that lands after the timer has settled still has to be measured: picFit() calls fitCard(), not fitRoad,
+      // so the only thing that re-decides the strip when a picture finally paints is this listener (or the timer above,
+      // if the paint beats it). It resets both counters, so a slow image gets a fresh twelve passes.
+      card.querySelectorAll('img').forEach((im) => {
+        if (im.complete) return;
+        im.addEventListener('load', () => { passes = 0; still = 0; prevH = -1; remeasure(); }, { once: true });
+      });
       paintTurn();
     }
 
