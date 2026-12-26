@@ -7,6 +7,13 @@
 // counted over the served bank rather than quoted: normalise; drop closed-class words and clitics; require the word to be
 // rare across the whole bank; require it to belong to one choice of this row; and never strike the answer.
 var HINT_DF = null;  // word -> how many bank rows carry it in a choice; built once from the embedded bank
+// 1086: the table is built by the first hint render today, and on a cold board that render happens while the pictures
+// are still downloading. hintDfWarm() builds it early, on the picture preload's completion, so the render finds it ready
+// and the CPU work never sits in front of the board's pictures. The row is synthetic: the build is the point, not the
+// answer, and hintExcluded returns [] for it.
+function hintDfWarm() {
+  try { hintExcluded({ hint: 'x', ch: ['x'], a: 'y' }, true); } catch (e) { diag('19-board-and-turns.js:hintdfwarm', e); }
+}
 function hintExcluded(q, noGuard) {
   const h = ((q && q.hint) || '').trim();
   if (!h || !q || !q.ch || !q.ch.length) return [];

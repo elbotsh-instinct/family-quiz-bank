@@ -233,6 +233,11 @@ function chipHeal(el) {
 // start the download at the moment the question appeared, with the clock already running, and a 60-second question
 // could be lost to a picture that had not arrived. The ids come from the bank the game is already holding and the
 // categories the round was set up with, so finding them costs nothing.
+// 1086: the board's own preload as a promise, so every other picture path can wait for it instead of racing it.
+function boardWarmDone() {
+  const p = typeof PIC !== 'undefined' && PIC ? PIC.boardWarm : null;
+  return p && typeof p.then === 'function' ? p : Promise.resolve();
+}
 function picWarm() {
   try {
     if (typeof BB === 'undefined' || !BB.snap || !BB.snap.cats) return;
@@ -252,8 +257,12 @@ function picWarm() {
     const key = [...ids].sort().join(',');
     if (PIC.warmKey === key) return;
     PIC.warmKey = key;
-    picIndex().then((ix) => {
+    picIndex().then(async (ix) => {
       if (!ix) { PIC.warmKey = null; return; } // no index yet: the next draw tries again
+      // 1086: the round's warm-up covers every picture of the configured categories, which is a superset of the board's.
+      // Starting it beside the board's preload asked for the same pictures twice and put non-board ones in front of the
+      // board's, so it waits for the board's preload now.
+      await boardWarmDone();
       const list = [...ids].filter((id) => ix[id] && !PIC.urls[id]);
       if (!list.length) return;
       // Two at a time, and none at all while a dealt question is still waiting for its own pictures. The browser
@@ -376,12 +385,25 @@ function picWarmBoard() {
         } catch (e) { diag('23-pictures.js:warm', e); }
       }
     };
-    return Promise.all([w(), w(), w(), w()]);
+    const warm = Promise.all([w(), w(), w(), w()]);
+    PIC.boardWarm = warm;
+    // 1086: the bank-wide hint table is CPU work over every row of the bank. It used to be built inside the first hint
+    // render, which on a cold board lands while the pictures are still downloading, and it is the second thing this
+    // file's own comment records as having delayed the preload (1057). It runs on the preload's completion instead.
+    warm.then(() => {
+      try { if (typeof hintDfWarm === 'function') hintDfWarm(); } catch (e) { diag('23-pictures.js:warmdf', e); }
+    });
+    return warm;
   } catch (e) { diag('23-pictures.js:warm0', e); }
 }
 // Keep every picture of the loaded bank on the device (quietly, a few at a time, only when online).
 async function picKeepAll() {
   if (!navigator.onLine) return;
+  // 1086: this pass covers every picture in the bank and used to start on its own 4 s timer with three workers, so on a
+  // cold board it raced the board's four: the board's own pictures arrived interleaved with pictures no question on
+  // that board uses. That is extra network on the phones the family plays on, and the board's pictures are the ones a
+  // question needs first, so this pass waits for the board's preload now.
+  await boardWarmDone();
   const ix = await picIndex();
   if (!ix) return;
   const ids = Object.keys(ix).filter((k) => !PIC.urls[k]);
