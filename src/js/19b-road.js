@@ -17,6 +17,13 @@
   };
   const ORDER = ['easy', 'medium', 'hard'];
 
+  // 1083: measured, not guessed from the width - after every deal the card's bottom against the panel's bottom decides
+  // whether the root carries .fq-road-over, which is the only thing that shows the strip.
+  function fitRoad(root, card) {
+    const panel = root.closest('.fq-road-panel') || root.parentElement;
+    if (!panel) return;
+    root.classList.toggle('fq-road-over', card.getBoundingClientRect().bottom > panel.getBoundingClientRect().bottom + 1);
+  }
   // 1081: the emoji stimulus is its own element, split out of the sentence and sized at runtime (96..40, the largest
   // that paints on one row inside the card). Keys on the category the tag prints. Notes: emoji-1081-notes.md.
   // read at deal time, not at load
@@ -134,7 +141,9 @@
 
     const lanes = el('div', 'fq-road-lanes');
     const card = el('div', 'fq-road-card');
-    root.append(rule, lanes, card);
+    // 1083: the strip that says there is more below. It is display:none until fitRoad() measures the card past the panel.
+    const more = el('div', 'fq-road-more', 'فيه إجابات تحت - اسحب');
+    root.append(rule, lanes, card, more);
 
     const laneNodes = players.map((p) => {
       const lane = el('div', 'fq-road-lane');
@@ -275,6 +284,7 @@
       opts.forEach((b) => ans.append(b));
       card.append(who, tag, ...(stim ? [stim] : []), q, ...(pics.innerHTML ? [pics] : []), ans, verdict);
       if (stim) fitStim(card, stim);
+      fitRoad(root, card);
       paintTurn();
     }
 
