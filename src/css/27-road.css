@@ -498,14 +498,35 @@
 .fq-road-panel .fq-road-pics > div {
   margin: 2px auto 2px;
 }
-.fq-road-panel .fq-road-pics img {
-  max-height: 18vh;
-  max-width: min(70%, 300px);
-}
-/* more than one picture in the row: each cell takes a share of the width instead of the one-picture cap */
-.fq-road-panel .fq-road-pics:has(img + img) img {
-  max-height: 14vh;
-  max-width: 30%;
+/* 1095: THE ROAD'S PICTURE CAPS HAVE NEVER APPLIED. 51-pictures.css sizes the page's picture with `.pics.one .pic`
+   (30vh / min(86vw, 560px)), `.pics.one .pic.tall` (44vh) and `.pics.multi .pic` (22vh / 26vw). Those carry three and
+   four class-levels; these carried two classes plus an element, so the generic phone-question picture won on every road
+   row. Measured on real rows at 320x568 before this change: a single picture computed max-height 170.4 px (30vh of 568)
+   and max-width 275.2 px (86vw); a pair computed 83.2 px wide (26vw) and 124.96 px tall (22vh). The attribute selectors
+   below are three class-levels each, which is above the 44vh portrait rule too, so these declarations now apply.
+   (A class-doubled selector cannot be used here: seam 3 forbids this file from naming a class outside fq-road-*.)
+   SINGLE PICTURES MOVED FROM 18vh TO 24vh WITH THE FIX. 18vh is 102 px tall and 135 wide on a 320, and at that size the
+   bank's hardest flag pair (El Salvador against Nicaragua, told apart only by the coat of arms) is one coloured blob.
+   24vh is 135 px tall and 179 wide on a 320, the smallest cap at which that pair separates.
+   PAIRS DID NOT MOVE TO A NEW NUMBER, BUT THEY NEED A SECOND FIX: the declared pair rule below asks for
+   `:has(img + img)` and the page's qPics() paints a `<span class="pop">` BETWEEN the two pictures, so the adjacent
+   sibling never matched and the declaration could not apply even at the right specificity. `img ~ img` is the general
+   sibling and does match. 14vh on a 320 is 79.5 px, and every one of the bank's pair icons is still readable at that
+   size (the pair's own floor is around 60 px). Flags are told apart by a small detail inside a coat of arms; pair
+   pictures are told apart by the whole silhouette.
+   Both rules are scoped to min-height 521 px on purpose: below that the short-landscape block owns the layout, and its
+   numbers (180 px single, 160 px pair in the side-by-side column) are left exactly as they draw today. Its own 13vh and
+   11vh lines still do not apply and are left alone; that is a separate question with its own measurement. */
+@media (min-height: 521px) {
+  .fq-road-panel .fq-road-pics img[class][class][class] {
+    max-height: 24vh;
+    max-width: min(70%, 300px);
+  }
+  /* more than one picture in the row: each cell takes a share of the width instead of the one-picture cap */
+  .fq-road-panel .fq-road-pics:has(img ~ img) img[class][class][class] {
+    max-height: 14vh;
+    max-width: 30%;
+  }
 }
 
 /* ---- short landscape (lane a): the tablet block grows the type; this keeps it inside the height. */
@@ -558,13 +579,14 @@
   .fq-road-panel .fq-road-card:has(.fq-road-pics) > .fq-road-pics { grid-area: pics; width: 280px; }
   .fq-road-panel .fq-road-card:has(.fq-road-pics) > .fq-road-ans { grid-area: ans; justify-content: flex-start; }
   .fq-road-panel .fq-road-card:has(.fq-road-pics) > .fq-road-verdict { grid-area: verdict; }
-  .fq-road-panel .fq-road-card:has(.fq-road-pics) .fq-road-pics img {
+  /* 1095: bumped to beat the new 24vh / 14vh rules above, so this side-by-side column keeps the sizes it draws today. */
+  .fq-road-panel .fq-road-card:has(.fq-road-pics) .fq-road-pics img[class][class][class] {
     max-width: 280px;
     max-height: 180px;
   }
   /* a two-picture question (صور وكلمة) had each cell capped at 11vh = 45 px by the short-landscape block above, so the
      pair drew 45 px tall inside a 280 px column. In the column each cell gets half the width and the height to match. */
-  .fq-road-panel .fq-road-card:has(.fq-road-pics) .fq-road-pics:has(img + img) img {
+  .fq-road-panel .fq-road-card:has(.fq-road-pics) .fq-road-pics:has(img + img) img[class][class][class] {
     max-width: 45%;
     max-height: 160px;
   }
