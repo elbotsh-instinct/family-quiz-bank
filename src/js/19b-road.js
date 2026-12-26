@@ -17,11 +17,23 @@
   };
   const ORDER = ['easy', 'medium', 'hard'];
 
-  // 1083: measured, not guessed from the width - after every deal the card's bottom against the panel's bottom decides
-  // whether the root carries .fq-road-over, which is the only thing that shows the strip.
+  // 1087: THE STRIP ASKS ABOUT AN ANSWER, NOT ABOUT THE CARD, AND ASKS BEFORE IT TAKES ITS OWN HEIGHT.
+  // 1083 measured the CARD's bottom against the scrollport, and the card carries padding and a shadow that are allowed
+  // to run past the edge. On the 131-character question and on every picture row that fired the strip with all four
+  // answers on screen: the card ended 29 px past the port while the last answer's bottom sat 9 px inside it. The strip
+  // then took 28 px off the port, which turned a 10 px overflow of the box into 38 px of scroll of the content - a strip
+  // telling the player there were answers below when there were none, which is the same class as the emoji settle loop.
+  // So: the last ANSWER against the port, and the port at its FULL height (the panel's content box), never against the
+  // port the strip has already shrunk - or the decision changes the geometry it was made from.
   function fitRoad(root, card) {
     const port = root.parentElement || root;
-    root.classList.toggle('fq-road-over', card.getBoundingClientRect().bottom > port.getBoundingClientRect().bottom + 1);
+    const panel = port.closest ? port.closest('.fq-road-panel') || port : port;
+    const cs = getComputedStyle(panel);
+    const fullBottom =
+      panel.getBoundingClientRect().bottom - (parseFloat(cs.paddingBottom) || 0) - (parseFloat(cs.borderBottomWidth) || 0);
+    const ans = card.querySelectorAll('.fq-road-opt');
+    const last = ans.length ? ans[ans.length - 1].getBoundingClientRect().bottom : card.getBoundingClientRect().bottom;
+    root.classList.toggle('fq-road-over', last > fullBottom + 1);
   }
   // 1081: the emoji stimulus is its own element, split out of the sentence and sized at runtime (96..40, the largest
   // that paints on one row inside the card). Keys on the category the tag prints. Notes: emoji-1081-notes.md.

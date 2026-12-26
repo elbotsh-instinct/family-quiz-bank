@@ -135,16 +135,34 @@ const MEASURE = `(()=>{
         stripOnScreen:!!sr&&sr.height>0&&sr.top>=0&&sr.bottom<=window.innerHeight+1,
         pastCard:opts.map(o=>Math.round((o.getBoundingClientRect().bottom-cr.bottom)*10)/10),
         pastScreen:opts.map(o=>Math.round((o.getBoundingClientRect().bottom-window.innerHeight)*10)/10),
+        pastPort:opts.map(o=>Math.round((o.getBoundingClientRect().bottom-(pr.bottom-(parseFloat(getComputedStyle(panelEl).paddingBottom)||0)))*10)/10),
         overflow:Math.round((cr.bottom-pr.bottom)*10)/10,
         scrollable:panel.scrollHeight-panel.clientHeight,
         minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10})})()`));
     const wd = JSON.parse(worstDeal);
-    if (W2.overflow <= 0.5) {
-      ok(W + 'x' + H + ': the worst option question (' + (wd.m || '?') + ' chars) fits - no answer past the card or the screen (' + W2.pastCard.join('/') + ', ' + W2.pastScreen.join('/') + ')',
-        !W2.over && W2.pastCard.every((v) => v <= 0.5) && W2.pastScreen.every((v) => v <= 0.5), '');
+    // 1087: THE STRIP IS DECIDED BY AN ANSWER, NOT BY THE CARD. 1086 asked whether the CARD's box ran past the port, and
+    // the card's padding and shadow are allowed to run past it: on the 131-character question and on every picture row
+    // the strip fired with all four answers on screen, then took 28 px off the port and made the content scroll. So the
+    // guard now asks what the player sees: is any ANSWER outside the port? If none is, the strip must be absent even
+    // when the card's box runs past the edge. If one is, the strip must be there AND scrolling must bring the last
+    // answer fully inside the port, because a strip with no reachable answer is the same lie in the other direction.
+    const anyAnswerPast = W2.pastPort.some((v) => v > 0.5);
+    if (!anyAnswerPast) {
+      ok(W + 'x' + H + ': the worst option question (' + (wd.m || '?') + ' chars) keeps every answer inside the port (' + W2.pastPort.join('/') + '), so no strip - the card box may run past it by ' + W2.overflow + ' px',
+        !W2.over && !W2.stripShown, 'a strip is shown while every answer is inside the port');
     } else {
-      ok(W + 'x' + H + ': the worst option question (' + (wd.m || '?') + ' chars) overflows the panel by ' + W2.overflow + ' px and the panel SAYS SO - fq-road-over set, the strip visible and on screen, and the panel scrolls by ' + W2.scrollable + ' px',
-        W2.over && W2.stripShown && W2.stripOnScreen && W2.scrollable > 0, 'no visible fallback on an overflowing card');
+      const S = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
+        const sc=panelEl.querySelector('.fq-road-scroll');
+        const before=sc.scrollTop; sc.scrollTop=sc.scrollHeight;
+        const opts=[...panelEl.querySelectorAll('.fq-road-opt')];
+        const last=opts[opts.length-1].getBoundingClientRect();
+        const sr=sc.getBoundingClientRect();
+        const portBottom=sr.bottom-(parseFloat(getComputedStyle(sc).paddingBottom)||0);
+        return JSON.stringify({lastBottom:Math.round(last.bottom*10)/10,portBottom:Math.round(portBottom*10)/10,
+          h:Math.round(last.height*10)/10,from:Math.round(before),to:Math.round(sc.scrollTop)})})()`));
+      ok(W + 'x' + H + ': the worst option question (' + (wd.m || '?') + ' chars) puts an answer ' + W2.pastPort.join('/') + ' px past the port, and the panel SAYS SO - fq-road-over set, the strip visible and on screen, the panel scrolls by ' + W2.scrollable + ' px, and scrolling to the end puts the last answer ' + (S.portBottom - S.lastBottom) + ' px inside the port at ' + S.h + ' px tall',
+        W2.over && W2.stripShown && W2.stripOnScreen && W2.scrollable > 0 && S.lastBottom <= S.portBottom + 1 && S.h >= 43.5,
+        'no visible fallback, or the last answer is not reachable by scrolling');
     }
     ok(W + 'x' + H + ': every answer is still at least 44 px tall on the worst question (' + W2.minAnswerH + ')', W2.minAnswerH >= 43.5, '');
     await b.close();
