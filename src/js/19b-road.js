@@ -35,15 +35,24 @@
     if (!m || !m.length) return null;
     return { stim: m.join(''), label: s.replace(EMOJI_RE, '').replace(/\s+/g, ' ').trim() };
   }
-  function fitStim(card, stim) {
+  // 1084: the test is the scroll area's, not the window's, and it SETTLES: a size that creates a scrollbar narrows the
+  // card, the answers get taller, and it scrolls again. On the 1081 line at 320 that left the panel 488 of 477; this
+  // lands on 80 px with the panel 477 of 477.
+  function fitStim(card, stim, port) {
+    const area = port || card.parentElement || card;
+    const scrolls = () => area.scrollHeight > area.clientHeight + 1;
+    const oneRow = (px) => stim.getBoundingClientRect().height <= px * 1.2;
+    let chosen = STIM_MIN;
     for (let px = STIM_MAX; px >= STIM_MIN; px -= STIM_STEP) {
       stim.style.fontSize = px + 'px';
-      const oneRow = stim.getBoundingClientRect().height <= px * 1.2;
-      const inside = card.scrollHeight <= card.clientHeight + 1 && card.getBoundingClientRect().bottom <= window.innerHeight + 1;
-      if (oneRow && inside) return px;
+      if (oneRow(px) && !scrolls()) { chosen = px; break; }
     }
-    stim.style.fontSize = STIM_MIN + 'px';
-    return STIM_MIN;
+    stim.style.fontSize = chosen + 'px';
+    for (let i = 0; i < 8 && chosen > STIM_MIN && scrolls(); i++) {
+      chosen -= STIM_STEP;
+      stim.style.fontSize = chosen + 'px';
+    }
+    return chosen;
   }
 
   // Characters are mapped by id so the real art drops in by editing this one table.
@@ -283,7 +292,7 @@
       });
       opts.forEach((b) => ans.append(b));
       card.append(who, tag, ...(stim ? [stim] : []), q, ...(pics.innerHTML ? [pics] : []), ans, verdict);
-      if (stim) fitStim(card, stim);
+      if (stim) fitStim(card, stim, root);
       fitRoad(root, card);
       paintTurn();
     }

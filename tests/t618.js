@@ -96,6 +96,17 @@ const PILOT_IDX = `(()=>{
       ok(W + 'x' + H + ': the label keeps the words, has no emoji left in it, and stays at 16 px or more (' + JSON.stringify(r.label) + ' at ' + r.labelFont + ')',
         !r.labelHasEmoji && r.labelFont >= 15.5 && r.label.length > 0, '');
       ok(W + 'x' + H + ': the four answers are still 44 px tall (' + r.minAns + ', ' + r.n + ' answers)', r.n === 4 && r.minAns >= 43.5, '');
+      // 1084: THE STIMULUS MUST NOT COST THE SCREEN A SCROLL. BLIND SPOT, named rather than hidden: every label in the
+      // emoji pool is 30-40 characters, so the settle loop has never been exercised by a label long enough to wrap; if one
+      // ever enters the bank this assertion catches it as a scroll rather than the layout going quiet. fitStim used to compare the card's bottom with
+      // window.innerHeight, which let a size through that left the panel scrolling 3 px at 320 (480 of 477) - the card was
+      // inside the screen but outside the scroll area's content box. Red on the 1081 build, green from 1084.
+      const sc = JSON.parse(await J(`(()=>{const panel=document.getElementById('roadhost');
+        const root=panel.querySelector('.fq-road-root')||panel;
+        return JSON.stringify({scroll:root.scrollHeight, client:root.clientHeight,
+          panelScroll:panel.scrollHeight, panelClient:panel.clientHeight})})()`));
+      ok(W + 'x' + H + ': the emoji stimulus costs the road no scroll (' + sc.scroll + '/' + sc.client + ' in the scroll area, ' + sc.panelScroll + '/' + sc.panelClient + ' in the panel)',
+        sc.scroll <= sc.client + 1 && sc.panelScroll <= sc.panelClient + 1, 'the stimulus leaves the road scrolling');
     }
     await b.close();
   }

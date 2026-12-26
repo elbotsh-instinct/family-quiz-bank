@@ -462,10 +462,7 @@
   .fq-road-cost { font-size: 11px; }
 }
 
-/* ---- page wiring for the road (lane a). Everything above this line is the mini-games lane's file, byte for
-   byte: road-d2611327.css, md5 662098bb9a3b10faa5f73fc3f2274456, no colour of its own. Below is only the host
-   the page gives it: the mini panel is a fixed flex column, so the road fills the room under its header and
-   scrolls inside itself if it ever has to, and the page behind never scrolls. */
+/* ---- page wiring for the road (lane a): the mini panel is a fixed flex column; the road fills the room under its header. */
 .fq-road-panel {
   flex: 1 1 auto;
   min-height: 0;
@@ -591,10 +588,9 @@
     .fq-road-root[data-players="3"] .fq-road-name {  font-size: 14px; }
     .fq-road-root[data-players="3"] .fq-road-num {  font-size: 14px; }
   @media (max-width: 380px) {
-    /* 1083: THE 46 px LANE WAS THIS BLOCK'S, NOT THE 320 BLOCK'S - it is later in the file, so it replaced the 40 px lane
-   for every two-player race. At 320 that left the card 341 px of budget against 333 px of a normal question, and 126 of
-   the 4,574 road questions overflowed (worst 188 px). Lane 40 / track 30 / token 22 -> block 108, budget 353, 63 over
-   (one game in seven at 320, none at 360/390), and the race still reads as two roads with markers (84 reads as a bar). */
+    /* 1083: THE 46 px LANE WAS THIS BLOCK'S, NOT THE 320 BLOCK'S - later in the file, so it replaced the 40 px lane for every
+   two-player race. At 320 that left the card 341 px against 333 of a normal question and 126 of the 4,574 questions
+   overflowed (worst 188). Lane 40 / track 30 / token 22 -> block 108, budget 353, 63 over, race still readable. */
     .fq-road-root[data-players="2"] .fq-road-lane {  height: 40px; grid-template-columns: 22% 1fr 13%; }
     .fq-road-root[data-players="2"] .fq-road-track {  height: 30px; }
     .fq-road-root[data-players="2"] .fq-road-tok {  width: 22px; height: 22px; margin-top: -11px; margin-right: -11px; font-size: 14px; }
