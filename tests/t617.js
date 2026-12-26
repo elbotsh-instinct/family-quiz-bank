@@ -25,11 +25,12 @@ const SIZES = [[320, 568], [360, 640], [390, 844]];
 const SHORT = 'ما ناتج 7 × 8؟';
 const LONG = 'رتب خطوات تنظيم السكر في الدم من الأول: (إفراز الإنسولين - ارتفاع السكر بعد الأكل - رجوع السكر لطبيعته - استشعار البنكرياس للسكر) (اختر الترتيب الصحيح)';
 const MEASURE = `(()=>{
-  const host=document.getElementById('roadhost');
+  const panelEl=document.getElementById('roadhost');
+  const host=(panelEl&&panelEl.querySelector('.fq-road-root'))||panelEl;
   if(!host) return JSON.stringify({err:'no road'});
   const R=e=>{const r=e.getBoundingClientRect();return {t:r.top,b:r.bottom,l:r.left,r:r.right,w:r.width,h:r.height}};
   const card=host.querySelector('.fq-road-card');
-  const panel=host.closest('.fq-road-panel')||host.parentElement;
+  const panel=host;  // 1083: the scroll area is the root; the panel only clips
   const opts=[...host.querySelectorAll('.fq-road-opt')];
   if(!card||!opts.length) return JSON.stringify({err:'no card or no answers'});
   const cs=getComputedStyle(host);
@@ -105,6 +106,47 @@ const MEASURE = `(()=>{
       lowText.length === 0 && good.length === 3, lowText.length ? show(lowText) : '');
     ok(W + 'x' + H + ': the play column does not scroll (' + (good.length ? good.map((r) => r.label + ' ' + r.panelScrollH + '/' + r.panelClientH).join('; ') : 'not measured') + ')',
       scrolls.length === 0 && good.length === 3, scrolls.length ? show(scrolls) : '');
+    // 1083: THE WORST QUESTION BY OPTION LENGTH, DEALT FOR REAL. The proof that let 1080 through asked about the longest
+    // QUESTION; the thing that breaks the card is a long OPTION. This deals the pool's worst and asserts the two things
+    // that were never asserted: no answer's bottom past the card's, and no answer's bottom past the screen's - unless the
+    // card is measured to overflow, in which case the panel must SAY so (fq-road-over plus a visible strip) instead of
+    // scrolling silently while answers sit off the screen. Red on 1080: no class, no strip, two answers 150 px below.
+    await J("MF.go('road');0"); await sl(700);
+    const worstDeal = await J(`(()=>{
+      const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
+      let best=null;
+      for(const c of cats) for(let t=0;t<3;t++){ const pool=B[c][T[t]]||[];
+        pool.forEach((p,i)=>{ const m=Math.max.apply(null,(p.ch||[]).map(x=>String(x).length));
+          if(!best||m>best.m) best={m,i,t,c}; }); }
+      const idx=cats.indexOf(best.c); const orig=Math.random; let k=0;
+      Math.random=()=>{k++; if(k===1) return (idx+0.5)/n; if(k===2) return (best.i+0.5)/((B[best.c][T[best.t]]||[]).length); return orig();};
+      const t=[...document.querySelectorAll('#roadhost .fq-road-tier')]; if(!t[best.t]){Math.random=orig;return JSON.stringify({err:'no tier'})}
+      t[best.t].click(); Math.random=orig;
+      return JSON.stringify({m:best.m, cat:best.c, q:(document.querySelector('#roadhost .fq-road-q')||{}).textContent||''})})()`);
+    await sl(600);
+    const W2 = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
+      const host=(panelEl&&panelEl.querySelector('.fq-road-root'))||panelEl;
+      const card=host.querySelector('.fq-road-card'); const panel=host;
+      const opts=[...host.querySelectorAll('.fq-road-opt')]; const strip=(panelEl||host).querySelector('.fq-road-more');
+      const cr=card.getBoundingClientRect(), pr=panel.getBoundingClientRect();
+      const sr=strip?strip.getBoundingClientRect():null;
+      return JSON.stringify({over:host.classList.contains('fq-road-over'),
+        stripShown:!!strip&&getComputedStyle(strip).display!=='none',
+        stripOnScreen:!!sr&&sr.height>0&&sr.top>=0&&sr.bottom<=window.innerHeight+1,
+        pastCard:opts.map(o=>Math.round((o.getBoundingClientRect().bottom-cr.bottom)*10)/10),
+        pastScreen:opts.map(o=>Math.round((o.getBoundingClientRect().bottom-window.innerHeight)*10)/10),
+        overflow:Math.round((cr.bottom-pr.bottom)*10)/10,
+        scrollable:panel.scrollHeight-panel.clientHeight,
+        minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10})})()`));
+    const wd = JSON.parse(worstDeal);
+    if (W2.overflow <= 0.5) {
+      ok(W + 'x' + H + ': the worst option question (' + (wd.m || '?') + ' chars) fits - no answer past the card or the screen (' + W2.pastCard.join('/') + ', ' + W2.pastScreen.join('/') + ')',
+        !W2.over && W2.pastCard.every((v) => v <= 0.5) && W2.pastScreen.every((v) => v <= 0.5), '');
+    } else {
+      ok(W + 'x' + H + ': the worst option question (' + (wd.m || '?') + ' chars) overflows the panel by ' + W2.overflow + ' px and the panel SAYS SO - fq-road-over set, the strip visible and on screen, and the panel scrolls by ' + W2.scrollable + ' px',
+        W2.over && W2.stripShown && W2.stripOnScreen && W2.scrollable > 0, 'no visible fallback on an overflowing card');
+    }
+    ok(W + 'x' + H + ': every answer is still at least 44 px tall on the worst question (' + W2.minAnswerH + ')', W2.minAnswerH >= 43.5, '');
     await b.close();
   }
   console.log(fails ? 'ROAD FIT FAILED ' + fails : 'ROAD FIT ALL PASSED');

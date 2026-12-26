@@ -20,9 +20,8 @@
   // 1083: measured, not guessed from the width - after every deal the card's bottom against the panel's bottom decides
   // whether the root carries .fq-road-over, which is the only thing that shows the strip.
   function fitRoad(root, card) {
-    const panel = root.closest('.fq-road-panel') || root.parentElement;
-    if (!panel) return;
-    root.classList.toggle('fq-road-over', card.getBoundingClientRect().bottom > panel.getBoundingClientRect().bottom + 1);
+    const port = root.parentElement || root;
+    root.classList.toggle('fq-road-over', card.getBoundingClientRect().bottom > port.getBoundingClientRect().bottom + 1);
   }
   // 1081: the emoji stimulus is its own element, split out of the sentence and sized at runtime (96..40, the largest
   // that paints on one row inside the card). Keys on the category the tag prints. Notes: emoji-1081-notes.md.
@@ -143,7 +142,8 @@
     const card = el('div', 'fq-road-card');
     // 1083: the strip that says there is more below. It is display:none until fitRoad() measures the card past the panel.
     const more = el('div', 'fq-road-more', 'فيه إجابات تحت - اسحب');
-    root.append(rule, lanes, card, more);
+    root.append(rule, lanes, card);
+    (root.closest('.fq-road-panel') || root).append(more);
 
     const laneNodes = players.map((p) => {
       const lane = el('div', 'fq-road-lane');
@@ -445,7 +445,8 @@ function roadPlayers() {
 }
 
 function mRoadView() {
-  return '<div id="roadhost" class="fq-road-panel"></div>';
+  // 1083: the strip lives OUTSIDE the scroller - as a sticky child it lay over the bottom line of the answers at rest.
+return '<div id="roadhost" class="fq-road-panel"><div class="fq-road-scroll"></div></div>';
 }
 
 // The winner is offered the same +10 every other quick game offers, through the same toggle and the same entry
@@ -480,7 +481,7 @@ function mRoadMount() {
   if (host.dataset.mounted === '1') return;
   host.dataset.mounted = '1';
   M.road = { pts: {}, finish: null };
-  FQROAD.mount(host, {
+  FQROAD.mount(host.querySelector('.fq-road-scroll') || host, {
     bank: roadBank(),
     players: roadPlayers(),
     steps: 12,

@@ -470,13 +470,24 @@
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  overflow: auto;
+  /* 1083: the panel is a column, not the scroller; .fq-road-scroll is, so the strip is a sibling of it, not a sticky
+     child lying over the answers. */
+  flex-direction: column;
+  overflow: hidden;
   /* 1080: the panel is as wide as the screen it was given. */
   width: 100%;
   align-self: stretch;
   box-sizing: border-box;
 }
-.fq-road-panel > .fq-road-root {
+.fq-road-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow-y: auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+.fq-road-scroll > .fq-road-root {
   flex: 1 1 auto;
   /* and the column is the panel's width exactly: min-width 0 lets it be squeezed below its content, width 100% with
      border-box makes the border box the panel's content box. Measured at 320 on 1078 without this: the column was
@@ -500,10 +511,7 @@
   max-width: 30%;
 }
 
-/* ---- short landscape (lane a). The lane's tablet block (min-width 700px) grows the type into height, and a TV at
-   915x412 has no height to grow into: measured there, the panel needed 379 px of 356 without a picture and 413 of
-   356 with one. This block comes after it and gives the short landscape window the phone's sizing instead. The rule
-   line stays: it is the only place a first-time player learns that a wrong answer sends them back. */
+/* ---- short landscape (lane a): the tablet block grows the type; this keeps it inside the height. */
 @media (min-width: 700px) and (max-height: 520px) {
   .fq-road-panel .fq-road-root { gap: 6px; padding: 8px; max-width: 880px; }
   .fq-road-panel .fq-road-rule { font-size: 12px; line-height: 1.35; }
@@ -525,10 +533,7 @@
   .fq-road-panel .fq-road-pics:has(img + img) img { max-height: 11vh; }
 }
 
-/* ---- 320: the lane rows give up 26 px so a picture question costs less scroll (lane a, the parent's call). The face
-   stays 24 px because that is the smallest it still reads as a face; the room comes from the lane's own height, its
-   padding and its gap, which are chrome. Measured before: the panel needed 547 of 477 with a picture up and 2 of the 4
-   answers on screen. The rule line, the picture and the option height are untouched on purpose. */
+/* ---- 320: the lane rows give up 26 px so a picture question costs less scroll (lane a). */
 @media (max-width: 380px) {
   .fq-road-panel .fq-road-lanes { padding: 2px; gap: 2px; }
   .fq-road-panel .fq-road-lane { height: 22px; }
@@ -600,20 +605,17 @@
 /* 1083: WHEN THE CARD DOES NOT FIT, THE PANEL SAYS SO - fitRoad() measures the card against the panel after every deal
    and adds .fq-road-over only when the card's bottom is past it; this shows a sticky strip at the panel's bottom edge. */
 .fq-road-more { display: none; }
-/* the strip is sticky at the panel's bottom edge, so it would sit ON the last answer: reserve its height instead */
-.fq-road-root.fq-road-over { padding-bottom: 32px; }
-.fq-road-root.fq-road-over .fq-road-more {
+/* the scrollport gives up the strip's height explicitly - relying on flex-shrink left the strip overlapping it */
+.fq-road-panel:has(.fq-road-root.fq-road-over) .fq-road-scroll { flex: 0 0 auto; height: calc(100% - 28px); }
+.fq-road-panel:has(.fq-road-root.fq-road-over) .fq-road-more {
   display: block;
-  position: sticky;
-  bottom: 0;
-  margin-top: -6px;
-  padding: 4px 10px;
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  margin: 2px auto 0;
   border-radius: 999px;
   background: var(--fq-road-gold);
   color: var(--fq-k950, #120f0c);
   font-size: 13px;
   font-weight: 800;
   text-align: center;
-  align-self: center;
-  box-shadow: 0 2px 10px var(--fq-k55);
 }
