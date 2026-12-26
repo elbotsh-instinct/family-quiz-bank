@@ -19,7 +19,8 @@
 
   // 1081: the emoji stimulus is its own element, split out of the sentence and sized at runtime (96..40, the largest
   // that paints on one row inside the card). Keys on the category the tag prints. Notes: emoji-1081-notes.md.
-  const EMOJI_CAT = 'إيموجي';
+  // read at deal time, not at load
+  const emojiCat = () => STR('mini.cat.emoji');
   const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2460}-\u{24FF}\u{25A0}-\u{27BF}\u{2900}-\u{297F}\u{2B00}-\u{2BFF}\u{3030}\u{303D}\u{3297}\u{3299}\uFE0F\u200D]/gu;
   const STIM_MAX = 96, STIM_MIN = 40, STIM_STEP = 8;
   function stimSplit(q) {
@@ -255,7 +256,7 @@
         `${TIER[tier].label} · ${TIER[tier].steps} ${TIER[tier].steps === 1 ? 'خطوة' : 'خطوات'} · ${cat}`);
       const q = el('p', 'fq-road-q', pick.q);
       // 1081: an emoji question paints its characters as a stimulus above the label, and the label keeps the words.
-      const split = cat && cat.indexOf(EMOJI_CAT) >= 0 ? stimSplit(pick.q) : null;
+      const split = cat && cat.indexOf(emojiCat()) >= 0 ? stimSplit(pick.q) : null;
       const stim = split ? el('div', 'fq-road-stim', split.stim) : null;
       if (split) q.textContent = split.label;
       // PAGE EDIT (lane a): a picture question is painted, not dropped. The painter is the page's own qPics(),
