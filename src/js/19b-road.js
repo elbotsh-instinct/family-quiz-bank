@@ -141,7 +141,7 @@
     const lanes = el('div', 'fq-road-lanes');
     const card = el('div', 'fq-road-card');
     // 1083: the strip that says there is more below. It is display:none until fitRoad() measures the card past the panel.
-    const more = el('div', 'fq-road-more', 'فيه إجابات تحت - اسحب');
+    const more = el('div', 'fq-road-more', STR('mini.road.more'));
     root.append(rule, lanes, card);
     (root.closest('.fq-road-panel') || root).append(more);
 
