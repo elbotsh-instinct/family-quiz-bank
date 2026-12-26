@@ -777,3 +777,53 @@ html.fq-lay #mini[data-g='bus'] .fq-bus-play .mbs {
   margin-top: 10px;
   width: 100%;
 }
+
+/* 1079: «سلسلة» GIVES THE COUNTDOWN ITS OWN PLACE. The letter and the clock were two stacked glyphs in one column, and
+   «م» over «10» reads as «م 10» at a glance - a reading defect rather than a matter of taste. The clock is a badge in a
+   head row beside the turn line, and the letter stands alone on a plate under it, so the eye meets one thing at a time:
+   whose turn and how long, then the letter to answer with. Presentation only: same timer, same seconds, same .urg at
+   three seconds, same input and same button. Every selector carries html.fq-lay and the #mini[data-g='chain'] hook. */
+html.fq-lay #mini[data-g='chain'] .fq-chain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  align-self: stretch;
+}
+html.fq-lay #mini[data-g='chain'] .fq-chain-turn {
+  text-align: start;
+  min-width: 0;
+}
+html.fq-lay #mini[data-g='chain'] .fq-chain-clock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 2.4em;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: clamp(20px, 5.4vw, 30px);
+  font-weight: 900;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: var(--fq-mg-acc);
+  border: 1.5px solid color-mix(in srgb, var(--fq-mg-acc) 55%, transparent);
+  background: color-mix(in srgb, var(--fq-mg-acc) 12%, transparent);
+}
+/* the last three seconds keep the class the timer already toggles, and now they change the badge's colour as well */
+html.fq-lay #mini[data-g='chain'] .fq-chain-clock.urg {
+  color: var(--fq-bad-2);
+  border-color: color-mix(in srgb, var(--fq-bad-2) 60%, transparent);
+  background: color-mix(in srgb, var(--fq-bad-2) 14%, transparent);
+}
+html.fq-lay #mini[data-g='chain'] .fq-chain-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0 2px;
+}
+html.fq-lay #mini[data-g='chain'] .fq-chain-letter {
+  line-height: 1;
+  color: var(--fq-mg-acc);
+}
