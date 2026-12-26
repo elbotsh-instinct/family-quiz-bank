@@ -105,7 +105,9 @@
 
     // ---- dom
     const rule = el('div', 'fq-road-rule');
-    rule.innerHTML = 'اختار صعوبة السؤال: <b>سهل خطوة ومفيش خسارة، متوسط خطوتين، وصعب ٤ خطوات بس لو غلطت بترجع</b>. أول واحد يوصل آخر الطريق يكسب.';
+    // 1078: ONE LINE, THE WIN CONDITION ONLY. The paragraph used to explain all three difficulties, which the three chips
+    // under the board now say next to the choice itself - and it took the first glance from the race while repeating them.
+    rule.innerHTML = '<b>أول واحد يوصل آخر الطريق يكسب</b>';
 
     const lanes = el('div', 'fq-road-lanes');
     const card = el('div', 'fq-road-card');
@@ -121,12 +123,15 @@
         if (i === steps) m.dataset.goal = '1';
         track.append(m);
       }
+      // the distance already covered, drawn behind the token so the race reads at a glance
+      const fill = el('i', 'fq-road-fill');
+      track.append(fill);
       const tok = paintTok(el('div', 'fq-road-tok'), p);
       track.append(tok);
       const num = el('div', 'fq-road-num', '0');
       lane.append(name, track, num);
       lanes.append(lane);
-      return { lane, track, tok, num };
+      return { lane, track, tok, num, fill };
     });
 
     // One token painter for the lane and for the finish, so the winner's face is the same cell and no extra file is
@@ -160,6 +165,8 @@
       const from = p.px;
       p.px = target;
       springTo(n.tok, from, target, null);
+      n.fill.style.width = 'calc(' + ((p.at / steps) * 100).toFixed(2) + '% - 12px)';
+      n.fill.style.setProperty('--tok', p.tint || '');
       n.num.textContent = String(p.at);
       n.num.dataset.near = p.at >= steps - 2 ? '1' : '';
       if (animate) {

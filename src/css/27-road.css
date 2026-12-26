@@ -41,6 +41,10 @@
 
 /* ---------- the track ---------- */
 .fq-road-lanes {
+  /* the lanes take the room the card does not need, and the two roads are spread through it: the space becomes
+     distance between two racing lanes rather than air inside one. */
+  flex: 0 0 auto;
+  justify-content: flex-start;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -49,16 +53,52 @@
   border-radius: 12px;
   padding: 8px;
 }
+/* 1078: THE RACE IS THE SCREEN, AND A RACE RUNS SIDEWAYS. On 1077 the band under the header was 549 px and the two
+   lanes together took 120 of it, with 173 px empty and the question card 223 - the game's own subject was the smallest
+   thing on the screen. Giving the lanes the spare room was not enough on its own: a taller lane is a taller box with the
+   same thin line inside it. So the lane's height is what the token and the road need, the road spans the lane's full
+   width as a band with the distance covered filled in behind the token, and the room the lanes are given goes to the
+   road and to the token rather than to air above and below it. */
 .fq-road-lane {
   display: grid;
   grid-template-columns: 52px 1fr 34px;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  /* 1078: a lane is exactly as tall as the road inside it. Stretching the lane to fill the panel was measured at 123 px
+     of lane for a 46 px road at 320 - a taller box around the same thin line, which is the thing this rebuild exists to
+     get away from. The room the lanes do not use goes to the card, where it makes the four answers taller. */
+  min-height: 66px;
+  height: auto;
   border-radius: 8px;
   transition: background-color .18s ease;
 }
 .fq-road-lane[data-turn="1"] { background: var(--fq-w08); }
+
+/* 1078: THE ARRIVAL IS THE RACE. The other seven games rise into place; this one opens on a road, so the lanes pull up
+   to the start line one after another and each token rolls in behind its own name. Nothing here states a distance the
+   game has not travelled: every lane ends where its inline translateX already puts it, and the animation's last frame
+   is the element's own style, so a redraw mid-animation cannot leave a racer ahead of its step count. */
+@keyframes fq-road-lane-in {
+  from { opacity: 0; transform: translateX(18px); }
+}
+@keyframes fq-road-tok-in {
+  from { transform: translateX(26px) scale(0.55); opacity: 0; }
+}
+.fq-road-lane { animation: fq-road-lane-in 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.fq-road-lane .fq-road-tok { animation: fq-road-tok-in 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.fq-road-lane:nth-child(2) { animation-delay: 0.05s; }
+.fq-road-lane:nth-child(3) { animation-delay: 0.1s; }
+.fq-road-lane:nth-child(4) { animation-delay: 0.15s; }
+.fq-road-lane:nth-child(5) { animation-delay: 0.2s; }
+.fq-road-lane:nth-child(6) { animation-delay: 0.25s; }
+.fq-road-lane:nth-child(2) .fq-road-tok { animation-delay: 0.1s; }
+.fq-road-lane:nth-child(3) .fq-road-tok { animation-delay: 0.16s; }
+.fq-road-lane:nth-child(4) .fq-road-tok { animation-delay: 0.22s; }
+.fq-road-lane:nth-child(5) .fq-road-tok { animation-delay: 0.28s; }
+.fq-road-lane:nth-child(6) .fq-road-tok { animation-delay: 0.34s; }
+@media (prefers-reduced-motion: reduce) {
+  .fq-road-lane, .fq-road-lane .fq-road-tok { animation: none; }
+}
 
 .fq-road-name {
   font-size: 12px;
@@ -79,16 +119,32 @@
 /* the road itself: a dashed line with marks, the token rides on top */
 .fq-road-track {
   position: relative;
-  height: 34px;
+  height: 44px;
 }
+/* the road: a band the full width of the lane, with the dashes kept on top of it and the covered distance filled in
+   from the right, because the road runs leftward. The fill is one element per lane, driven by p.at / steps. */
 .fq-road-track::before {
   content: "";
   position: absolute;
   inset-inline: 6px;
   top: 50%;
-  height: 2px;
-  transform: translateY(-50%);
-  background: repeating-linear-gradient(to left, var(--fq-road-line) 0 6px, transparent 6px 12px);
+  height: 24px;
+  margin-top: -12px;
+  border-radius: 12px;
+  background: repeating-linear-gradient(to left, var(--fq-road-line) 0 6px, transparent 6px 12px), rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+.fq-road-fill {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  height: 24px;
+  margin-top: -12px;
+  width: 0;
+  border-radius: 12px;
+  background: var(--tok, var(--fq-road-gold));
+  opacity: 0.55;
+  transition: width 0.28s ease-out;
 }
 .fq-road-mark {
   position: absolute;
@@ -104,10 +160,10 @@
   position: absolute;
   top: 50%;
   right: 6px;
-  width: 28px;
-  height: 28px;
-  margin-top: -14px;
-  margin-right: -14px;
+  width: 46px;
+  height: 46px;
+  margin-top: -23px;
+  margin-right: -23px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -128,8 +184,13 @@
 
 /* ---------- the card ---------- */
 .fq-road-card {
-  flex: 0 1 auto;
-  justify-content: flex-start;
+  /* 1078: THE CARD HUGS WHAT IT HOLDS. Two shapes, one rule each: on the difficulty chooser the card holds three chips
+     and nothing else, so it is content height and the leftover air sits outside it, between the card and the lanes,
+     where the plate rule puts it - it was 353 px tall around 154 px of chips before this. During play it holds the
+     question and the four answers, and the room the lanes leave makes those answers taller than a text line. */
+  flex: 0 0 auto;
+  min-height: 0;
+  justify-content: center;
   background: var(--fq-road-panel);
   border: 1px solid var(--fq-road-line);
   border-radius: 14px;
@@ -137,8 +198,9 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 210px;
 }
+/* the card that holds the question and the answers takes the room the lanes leave; the chooser card does not */
+.fq-road-card:has(.fq-road-ans) { flex: 1 1 auto; }
 .fq-road-who {
   font-size: 13px;
   color: var(--fq-road-dim);
@@ -148,6 +210,15 @@
 
 /* the dial: the risk choice, three deliberate buttons, every single question */
 .fq-road-dial { display: flex; flex-direction: column; gap: 8px; }
+/* 1078: THE DIFFICULTY IS A FOOTER ROW, NOT A PANEL. As a column of three 54 px rows the card took 223 of the 549 px
+   band at 360x640 - a menu nearly twice the height of the race it sits under. Three chips in a row say the same thing in
+   a third of the room, and the room goes back to the lanes. */
+.fq-road-dial { flex-direction: row; }
+/* 1078: in the row a chip has to be allowed to be narrower than its text. The cost line was `white-space: nowrap`
+   from the column layout, where it had the whole card's width; in a third of it that pushed the third chip out past the
+   card's own border at 320 and 360. So the chip may shrink and the cost wraps onto a second line. */
+.fq-road-dial .fq-road-tier { flex: 1 1 0; min-width: 0; grid-template-columns: 1fr; justify-items: center; text-align: center; min-height: 56px; padding: 6px 6px; font-size: 15px; }
+.fq-road-dial .fq-road-cost { white-space: normal; align-items: center; overflow-wrap: anywhere; }
 .fq-road-tier {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -200,7 +271,10 @@
   border: 1px solid var(--fq-road-line);
   color: var(--fq-road-dim);
 }
-.fq-road-ans { display: flex; flex-direction: column; gap: 8px; }
+/* 1078: with the card holding the room the lanes leave, the four answers share it: each is a taller row to hit, and
+   none of the spare height sits in the card as a gap. */
+.fq-road-ans { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; }
+.fq-road-ans .fq-road-opt { flex: 1 1 0; }
 .fq-road-opt {
   min-height: 46px;
   padding: 8px 12px;
@@ -271,10 +345,10 @@
 
 /* phone: the track gives up width before the names do */
 @media (max-width: 380px) {
-  .fq-road-lane { grid-template-columns: 52px 1fr 26px; height: 30px; }
+  .fq-road-lane { grid-template-columns: 52px 1fr 26px; min-height: 60px; height: auto; }
   .fq-road-name { font-size: 11px; }
-  .fq-road-track { height: 30px; }
-  .fq-road-tok { width: 24px; height: 24px; margin-top: -12px; margin-right: -12px; font-size: 11px; }
+  .fq-road-track { height: 44px; }
+  .fq-road-tok { width: 42px; height: 42px; margin-top: -21px; margin-right: -21px; font-size: 11px; }
   .fq-road-q { font-size: 16px; }
   .fq-road-tier { min-height: 50px; font-size: 15px; }
   .fq-road-rule { font-size: 12px; }
@@ -291,7 +365,9 @@
   .fq-road-lanes { padding: 6px; gap: 2px; }
   .fq-road-lane { height: 28px; }
   .fq-road-track { height: 28px; }
-  .fq-road-card { min-height: 160px; padding: 10px; gap: 7px; }
+  /* 1078: no min-height here. The card is a footer row that sizes to the chips it holds; a 160 px floor was
+     holding it open on exactly the phones where the lanes want that room. */
+  .fq-road-card { padding: 10px; gap: 7px; }
   .fq-road-q { font-size: 15px; line-height: 1.5; }
   .fq-road-ans { gap: 6px; }
   .fq-road-opt { min-height: 40px; font-size: 14px; padding: 6px 10px; }
@@ -489,7 +565,8 @@
     .fq-road-root[data-players="2"] .fq-road-track {  height: 54px; }
     .fq-road-root[data-players="2"] .fq-road-name {  font-size: 15px; line-height: 1.15; }
     .fq-road-root[data-players="2"] .fq-road-num {  font-size: 16px; }
-    .fq-road-root[data-players="2"] .fq-road-tok {  width: 40px; height: 40px; margin-top: -20px; margin-right: -20px; font-size: 16px; box-shadow: 0 0 0 3px var(--tok, var(--fq-road-gold)), 0 3px 8px var(--fq-k40); }
+    .fq-road-root[data-players="2"] .fq-road-tok {  /* 1078: the token no longer has a size of its own here - it takes the track height from the base rule,
+     so a 54 px road gets a 46 px token instead of the 40 px it was pinned to. */ font-size: 16px; box-shadow: 0 0 0 3px var(--tok, var(--fq-road-gold)), 0 3px 8px var(--fq-k40); }
     .fq-road-root[data-players="2"] .fq-road-lane[data-turn="1"] .fq-road-tok {  box-shadow: 0 0 0 3px var(--tok, var(--fq-road-gold)), 0 0 0 6px var(--fq-road-gold), 0 3px 10px var(--fq-k55); }
     .fq-road-root[data-players="2"] .fq-road-mark {  height: 8px; margin-top: -4px; }
     .fq-road-root[data-players="2"] .fq-road-mark[data-goal="1"] {  height: 22px; margin-top: -11px; }
@@ -502,7 +579,7 @@
   @media (max-width: 380px) {
     .fq-road-root[data-players="2"] .fq-road-lane {  height: 46px; grid-template-columns: 22% 1fr 13%; }
     .fq-road-root[data-players="2"] .fq-road-track {  height: 46px; }
-    .fq-road-root[data-players="2"] .fq-road-tok {  width: 32px; height: 32px; margin-top: -16px; margin-right: -16px; font-size: 14px; }
+    .fq-road-root[data-players="2"] .fq-road-tok {  font-size: 14px; }
     .fq-road-root[data-players="2"] .fq-road-name {  font-size: 14px; }
   }
 }
