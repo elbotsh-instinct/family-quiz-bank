@@ -13,6 +13,14 @@ cp dist/index.html index.html
 cp dist/version.json version.json
 cp dist/sw.js sw.js
 cp dist/manifest.webmanifest manifest.webmanifest
+# THE THREE NUMBERS MOVE TOGETHER OR THE RELEASE IS NOT DELIVERED. Pages serves index.html, sw.js and version.json,
+# and the page's own update check (17-app-update.js) and the worker's cache name both key on them: index.html carries
+# APP_BUILD, build.py writes that same number into sw.js's BUILD and version.json's build, and version.json also
+# carries the bank version as "content". A republish that moves the page but leaves the other two behind is invisible
+# to every browser that already has the site cached - which is everyone who has played it - and nothing anywhere says
+# so. That is not a numbering nicety, it is the delivery mechanism. So after the build, before the pack, read all
+# three back and refuse to ship if they disagree or if any of them did not move:
+#   index.html APP_BUILD | sw.js BUILD (and its bytes changed) | version.json build + content
 rm -f "/downloads/$NAME.zip"
 python3 pack_artifact.py "/downloads/$NAME.zip"
 python3 zipcheck.py "/downloads/$NAME.zip"
