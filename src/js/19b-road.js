@@ -54,7 +54,16 @@
     const fullBottom =
       panel.getBoundingClientRect().bottom - (parseFloat(cs.paddingBottom) || 0) - (parseFloat(cs.borderBottomWidth) || 0);
     const ans = card.querySelectorAll('.fq-road-opt');
-    const last = ans.length ? ans[ans.length - 1].getBoundingClientRect().bottom : card.getBoundingClientRect().bottom;
+    // 1095: MEASURE IN CONTENT COORDINATES, NOT SCREEN ONES. getBoundingClientRect is screen space and the answers live
+    // inside the box that scrolls, so the player's own swipe lifted every answer by scrollTop before the next pass read
+    // it. The pass then saw the card as entering, dropped the cue class and gave the port its 28 px back - mid-swipe, under
+    // the player's finger - and the cue did not come back for that question. A player who did the right thing, scrolling
+    // to read the rest, lost the only thing that told them there was a rest. Adding the scroller's scrollTop makes the
+    // measurement invariant to where the player has scrolled. Only when the ROOT is the scroller: if the box that scrolls
+    // is the root's parent, the panel scrolls with it and the two sides of the comparison move together already.
+    const scroller = roadScrollBox(root);
+    const scrolled = scroller && scroller === root ? scroller.scrollTop : 0;
+    const last = (ans.length ? ans[ans.length - 1].getBoundingClientRect().bottom : card.getBoundingClientRect().bottom) + scrolled;
     // 1088: THE STRIP MAY NOT CREATE THE CONDITION IT REPORTS: it takes 28 px off the scroller (477 to 449), so on a row
     // 2.1 px past the port it pushed that answer to 30.4 px under. Fires only when the overflow beats its own footprint.
     const strip = last > fullBottom + STRIP_H;
