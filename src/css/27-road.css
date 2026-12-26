@@ -6,6 +6,7 @@
    so every other file that targets it (the picture tap in 23-pictures.js, for one) keeps working unchanged. */
 
 .fq-road-root {
+  /* 1080: THE COLUMN IS THE SCREEN, NOT THE QUESTION. */
   max-width: 620px;
   margin-inline: auto;
   justify-content: safe center;
@@ -53,20 +54,13 @@
   border-radius: 12px;
   padding: 8px;
 }
-/* 1078: THE RACE IS THE SCREEN, AND A RACE RUNS SIDEWAYS. On 1077 the band under the header was 549 px and the two
-   lanes together took 120 of it, with 173 px empty and the question card 223 - the game's own subject was the smallest
-   thing on the screen. Giving the lanes the spare room was not enough on its own: a taller lane is a taller box with the
-   same thin line inside it. So the lane's height is what the token and the road need, the road spans the lane's full
-   width as a band with the distance covered filled in behind the token, and the room the lanes are given goes to the
-   road and to the token rather than to air above and below it. */
+/* 1078: THE RACE IS THE SCREEN, AND A RACE RUNS SIDEWAYS. */
 .fq-road-lane {
   display: grid;
   grid-template-columns: 52px 1fr 34px;
   align-items: center;
   gap: 8px;
-  /* 1078: a lane is exactly as tall as the road inside it. Stretching the lane to fill the panel was measured at 123 px
-     of lane for a 46 px road at 320 - a taller box around the same thin line, which is the thing this rebuild exists to
-     get away from. The room the lanes do not use goes to the card, where it makes the four answers taller. */
+  /* 1078: a lane is exactly as tall as the road inside it. */
   min-height: 66px;
   height: auto;
   border-radius: 8px;
@@ -74,10 +68,7 @@
 }
 .fq-road-lane[data-turn="1"] { background: var(--fq-w08); }
 
-/* 1078: THE ARRIVAL IS THE RACE. The other seven games rise into place; this one opens on a road, so the lanes pull up
-   to the start line one after another and each token rolls in behind its own name. Nothing here states a distance the
-   game has not travelled: every lane ends where its inline translateX already puts it, and the animation's last frame
-   is the element's own style, so a redraw mid-animation cannot leave a racer ahead of its step count. */
+/* 1078: THE ARRIVAL IS THE RACE. */
 @keyframes fq-road-lane-in {
   from { opacity: 0; transform: translateX(18px); }
 }
@@ -184,10 +175,7 @@
 
 /* ---------- the card ---------- */
 .fq-road-card {
-  /* 1078: THE CARD HUGS WHAT IT HOLDS. Two shapes, one rule each: on the difficulty chooser the card holds three chips
-     and nothing else, so it is content height and the leftover air sits outside it, between the card and the lanes,
-     where the plate rule puts it - it was 353 px tall around 154 px of chips before this. During play it holds the
-     question and the four answers, and the room the lanes leave makes those answers taller than a text line. */
+  /* 1078: THE CARD HUGS WHAT IT HOLDS. */
   flex: 0 0 auto;
   min-height: 0;
   justify-content: center;
@@ -200,7 +188,12 @@
   gap: 10px;
 }
 /* the card that holds the question and the answers takes the room the lanes leave; the chooser card does not */
-.fq-road-card:has(.fq-road-ans) { flex: 1 1 auto; }
+/* 1080: THE CARD FITS THE BAND AND THE ANSWERS GIVE WAY, NOT THE VISIBILITY. */
+/* and it is never squeezed below its own content: with `min-height: 0` the flex column could shrink the card and the
+   content spilled past the card's bottom edge into the panel's padding, where nothing scrolled and nothing looked
+   wrong - measured at 320 on the 151-character question, the last answer sat 0.7 px past the card's edge and 10 px
+   past its padding. `auto` makes the content the floor; the answers above are what gives way when the band is tight. */
+.fq-road-card:has(.fq-road-ans) { flex: 1 1 auto; min-height: auto; }
 .fq-road-who {
   font-size: 13px;
   color: var(--fq-road-dim);
@@ -210,13 +203,9 @@
 
 /* the dial: the risk choice, three deliberate buttons, every single question */
 .fq-road-dial { display: flex; flex-direction: column; gap: 8px; }
-/* 1078: THE DIFFICULTY IS A FOOTER ROW, NOT A PANEL. As a column of three 54 px rows the card took 223 of the 549 px
-   band at 360x640 - a menu nearly twice the height of the race it sits under. Three chips in a row say the same thing in
-   a third of the room, and the room goes back to the lanes. */
+/* 1078: THE DIFFICULTY IS A FOOTER ROW, NOT A PANEL. */
 .fq-road-dial { flex-direction: row; }
-/* 1078: in the row a chip has to be allowed to be narrower than its text. The cost line was `white-space: nowrap`
-   from the column layout, where it had the whole card's width; in a third of it that pushed the third chip out past the
-   card's own border at 320 and 360. So the chip may shrink and the cost wraps onto a second line. */
+/* 1078: in the row a chip has to be allowed to be narrower than its text. */
 .fq-road-dial .fq-road-tier { flex: 1 1 0; min-width: 0; grid-template-columns: 1fr; justify-items: center; text-align: center; min-height: 56px; padding: 6px 6px; font-size: 15px; }
 .fq-road-dial .fq-road-cost { white-space: normal; align-items: center; overflow-wrap: anywhere; }
 .fq-road-tier {
@@ -264,7 +253,7 @@
 .fq-road-tag {
   display: inline-block;
   align-self: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
@@ -273,8 +262,13 @@
 }
 /* 1078: with the card holding the room the lanes leave, the four answers share it: each is a taller row to hit, and
    none of the spare height sits in the card as a gap. */
-.fq-road-ans { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; }
-.fq-road-ans .fq-road-opt { flex: 1 1 0; }
+/* 1080: TWO BY TWO BY DEFAULT, AND THE FLOORS ARE 44 AND 16. The column is only where the room exists for four answers
+   at 44 px and a question at 16 - a column that lands the answers on 31 px is not a layout, it is a squeeze. Measured
+   at 390 with the longest question in the bank: 844 gives 67 px answers, 700 gives 31, so the column needs a height
+   threshold and the threshold is named below. */
+.fq-road-ans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1 1 auto; min-height: 0; }
+/* 1080: basis 0 with a 30 px floor, not auto with a 40 px floor. */
+.fq-road-ans .fq-road-opt { min-height: 44px; }
 .fq-road-opt {
   min-height: 46px;
   padding: 8px 12px;
@@ -296,6 +290,10 @@
 .fq-road-opt:disabled[data-r=""] { opacity: .45; }
 
 .fq-road-verdict {
+  /* 1080: THE VERDICT LINE NEVER EATS A TAP. The playtester found that at 85% of the first answer's height the hit test
+     returned this row instead of the answer, so a tap near the bottom edge of an answer did nothing at all. It is a line
+     of text, it is never a control, and it is out of the hit test for good. */
+  pointer-events: none;
   font-size: 14px;
   font-weight: 700;
   text-align: center;
@@ -343,15 +341,48 @@
 .fq-road-fin-btns { display: grid; grid-auto-flow: column; gap: 8px; }
 .fq-road-fin-btns .fq-road-tier { grid-template-columns: 1fr; }
 
+/* 1080: THE COLUMN COMES BACK ONLY WHERE IT CAN HOLD THE FLOORS. Measured at 390 with the longest question in the
+   bank: 844 tall gives 67 px answers and a 17 px question, 700 tall gives 31 px answers - below the 44 px target this
+   app already uses - and 640 tall gives 36 px and a question that used to drop to 14. The card needs about 440 px for
+   four 44 px answers and a 16 px question on four lines, and the band is the screen less the header (91) and the
+   road, rule and gaps (200), so the threshold is 752 px of screen. Below it the four answers sit two by two, which is
+   what makes the floors hold on every phone. */
+@media (min-width: 381px) and (min-height: 752px) {
+  .fq-road-ans { display: flex; flex-direction: column; }
+  .fq-road-ans .fq-road-opt { flex: 1 1 0; }
+}
+
 /* phone: the track gives up width before the names do */
 @media (max-width: 380px) {
-  .fq-road-lane { grid-template-columns: 52px 1fr 26px; min-height: 60px; height: auto; }
+  /* 1080: the lane gives up 8 px of chrome so the fourth answer stays on screen - measured at 320, the card needed
+     300 px of room and had 281. */
+  /* 1080: THE ROAD AND THE RULE LINE GIVE UP THE ROOM THE ANSWERS NEED, at 320 only, and only while a question is up.
+     Four 44 px answers and a 16 px question cannot share a 477 px band with a 124 px road and a 17 px rule line: measured
+     with the longest question in the bank, the card ran 48 px past the screen. The lane drops to 40 px and the rule line
+     is hidden while the answers are on screen (the tier chip already states the cost, and the rule is the first thing a
+     player reads on the chooser). The floors stay at 44 and 16. */
+  .fq-road-lane { grid-template-columns: 52px 1fr 26px; min-height: 40px; height: auto; }
+  .fq-road-root:has(.fq-road-ans) .fq-road-rule { display: none; }
   .fq-road-name { font-size: 11px; }
-  .fq-road-track { height: 44px; }
-  .fq-road-tok { width: 42px; height: 42px; margin-top: -21px; margin-right: -21px; font-size: 11px; }
+  .fq-road-track { height: 30px; }
+  .fq-road-tok { width: 28px; height: 28px; margin-top: -14px; margin-right: -14px; font-size: 10px; }
+  .fq-road-opt { min-height: 36px; }
+  /* 1080: the question gives up 2 px so the longest question in the bank fits without a scrollbar. */
   .fq-road-q { font-size: 16px; }
+  /* 1080: THE RULE LINE AND THE TIER CHIP AT THE 13 px FLOOR. Hiding the rule line in play at 320 is only a fair trade if
+     the player was told the rule before the game started AND the chip still states what a mistake costs. Both were 11 px -
+     the smallest type in the app - so both go to 13. */
+  .fq-road-rule { font-size: 13px; }
+  .fq-road-tag { font-size: 13px; }
+  /* 1080: THE FOUR ANSWERS GO TWO BY TWO ON A NARROW PHONE. */
+  .fq-road-ans { gap: 6px; }
+  .fq-road-ans .fq-road-opt { padding: 6px 8px; }
   .fq-road-tier { min-height: 50px; font-size: 15px; }
   .fq-road-rule { font-size: 12px; }
+  /* 1080: one chip per row on a narrow phone - three across gave 88.7 px each and wrapped the cost to three lines. */
+  .fq-road-dial { flex-direction: column; }
+  .fq-road-dial .fq-road-tier { grid-template-columns: 1fr auto; justify-items: stretch; text-align: right; min-height: 52px; }
+  .fq-road-dial .fq-road-cost { white-space: nowrap; align-items: flex-end; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -365,15 +396,16 @@
   .fq-road-lanes { padding: 6px; gap: 2px; }
   .fq-road-lane { height: 28px; }
   .fq-road-track { height: 28px; }
-  /* 1078: no min-height here. The card is a footer row that sizes to the chips it holds; a 160 px floor was
-     holding it open on exactly the phones where the lanes want that room. */
+  /* 1078: no min-height here. */
   .fq-road-card { padding: 10px; gap: 7px; }
-  .fq-road-q { font-size: 15px; line-height: 1.5; }
+  /* 1080: 16 px, never less - the floor Main set. */
+  .fq-road-q { font-size: 16px; line-height: 1.45; }
   .fq-road-ans { gap: 6px; }
   .fq-road-opt { min-height: 40px; font-size: 14px; padding: 6px 10px; }
   .fq-road-tier { min-height: 44px; font-size: 14px; padding: 6px 12px; }
-  .fq-road-cost { font-size: 12px; }
-  .fq-road-rule { font-size: 11px; }
+  .fq-road-cost { font-size: 13px; }
+  /* 1080: the rule line at the 13 px floor, not 11 - it is the sentence that says what a mistake costs. */
+  .fq-road-rule { font-size: 13px; }
 }
 
 /* tablet: grow into the height instead of floating in the middle of it */
@@ -430,7 +462,7 @@
   .fq-road-rule { font-size: 10px; line-height: 1.35; }
   .fq-road-card { padding: 8px; gap: 6px; }
   .fq-road-who { font-size: 11px; }
-  .fq-road-q { font-size: 14px; line-height: 1.4; }
+  .fq-road-q { font-size: 16px; line-height: 1.4; }
   .fq-road-ans { gap: 5px; }
   .fq-road-opt { min-height: 36px; font-size: 13px; padding: 4px 8px; }
   .fq-road-tier { min-height: 40px; font-size: 13px; padding: 5px 10px; }
@@ -446,9 +478,19 @@
   min-height: 0;
   display: flex;
   overflow: auto;
+  /* 1080: the panel is as wide as the screen it was given. */
+  width: 100%;
+  align-self: stretch;
+  box-sizing: border-box;
 }
 .fq-road-panel > .fq-road-root {
   flex: 1 1 auto;
+  /* and the column is the panel's width exactly: min-width 0 lets it be squeezed below its content, width 100% with
+     border-box makes the border box the panel's content box. Measured at 320 on 1078 without this: the column was
+     320 px inside a 310 px panel, so the card lost 10 px and the long question wrapped a line further than it had. */
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 /* ---- the picture on the road (lane a). A picture question on the road paints the page's own picture, which the

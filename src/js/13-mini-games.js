@@ -814,7 +814,8 @@ function whoFit() {
     // 0.84 * band / that constant.
     const inkPerPx = Math.max(0.2, box(100).h / 100);
     const sizeByBand = Math.floor((0.84 * bandH) / inkPerPx);
-    try { (window.__fits = window.__fits || []).push({fitW: fitW, maxW: Math.round(maxW*10)/10, bandH: Math.round(bandH*10)/10, scan: size, bound: sizeByBand, inkPerPx: Math.round(inkPerPx*1000)/1000, padX: padX}); } catch (e) {}
+    // 1080: no diagnostic global in the shipped page. The fit is provable from the DOM the page already renders
+    // (the card's box against the band), so nothing is left on window for a guard to depend on by accident.
     if (sizeByBand < size) {
       size = Math.max(WHO_FS_FLOOR, sizeByBand);
       set(size);
