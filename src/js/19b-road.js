@@ -25,6 +25,7 @@
   // telling the player there were answers below when there were none, which is the same class as the emoji settle loop.
   // So: the last ANSWER against the port, and the port at its FULL height (the panel's content box), never against the
   // port the strip has already shrunk - or the decision changes the geometry it was made from.
+  const STRIP_H = 28; // the strip's own height; paired with 27-road.css's calc(100% - 28px)
   function fitRoad(root, card) {
     const port = root.parentElement || root;
     const panel = port.closest ? port.closest('.fq-road-panel') || port : port;
@@ -33,7 +34,19 @@
       panel.getBoundingClientRect().bottom - (parseFloat(cs.paddingBottom) || 0) - (parseFloat(cs.borderBottomWidth) || 0);
     const ans = card.querySelectorAll('.fq-road-opt');
     const last = ans.length ? ans[ans.length - 1].getBoundingClientRect().bottom : card.getBoundingClientRect().bottom;
-    root.classList.toggle('fq-road-over', last > fullBottom + 1);
+    // 1088: THE STRIP MAY NOT CREATE THE CONDITION IT REPORTS. Showing it takes its own height off the scroller (477 to
+    // 449 at 320), so on a row whose last answer is 2.1 px past the port it pushed that answer to 30.4 px under the
+    // visible edge - the indicator manufacturing the overflow it announces, the third time today after the emoji fit
+    // loop and the 1086 false alarm. So it fires only when the overflow is larger than the space it will take: a row
+    // that is out by less than a strip height keeps the full port and no announcement, because a warning whose own
+    // footprint is bigger than the thing it warns about is worse than no warning.
+    // STRIP_H must stay equal to the 28 px in 27-road.css (.fq-road-scroll { height: calc(100% - 28px) } when over).
+    root.classList.toggle('fq-road-over', last > fullBottom + STRIP_H);
+    // 1088: a row whose overflow is smaller than the strip is now announced by nothing, and on a phone the scrollbar is
+    // an overlay that appears only while scrolling, so a cut plate would have no cue at all. This second class lets the
+    // CSS draw a short fade at the panel's bottom edge whenever the port scrolls without the strip - the minimum cue,
+    // and it never appears alongside the strip, which is its own cue.
+    root.classList.toggle('fq-road-scrolls', port.scrollHeight > port.clientHeight + 1);
   }
   // 1081: the emoji stimulus is its own element, split out of the sentence and sized at runtime (96..40, the largest
   // that paints on one row inside the card). Keys on the category the tag prints. Notes: emoji-1081-notes.md.
