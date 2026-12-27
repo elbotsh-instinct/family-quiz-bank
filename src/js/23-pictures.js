@@ -76,15 +76,48 @@ function picFitRetry() {
     });
   } catch (e) { diag('23-pictures.js:picFitRetry', e); }
 }
+// 1105: THE CARD SIZES A PICTURE FROM THE PICTURE, SO THE PICTURE HAS TO BE IN HAND BEFORE THE CARD IS PAINTED.
+// fitRoad() reads the picture box's rendered height and compares it with the room the card has; that comparison is only
+// worth anything if the box already holds the real picture. qPics() paints the markup synchronously, so the picture is
+// decoded here first, from the blob URL the preload already fetched - the same shape as the flip sprite's preload. A row
+// whose bytes are in memory then paints at its natural size in the first layout pass, and the fit's first number is the
+// final one. PIC.nat keeps the size so a later pass (and the reservation on a late arrival) can use it without asking
+// the DOM again.
+function picPrime(ids) {
+  try {
+    (ids || []).forEach((id) => {
+      const u = PIC.urls[id];
+      if (!u) return;
+      const im = new Image();
+      const done = () => { if (im.naturalWidth && im.naturalHeight) PIC.nat[id] = { w: im.naturalWidth, h: im.naturalHeight }; };
+      im.onload = done;
+      im.src = u;
+      if (im.complete) done();
+      if (im.decode) im.decode().then(done, () => {});
+    });
+  } catch (e) { diag('23-pictures.js:picPrime', e); }
+}
 // Portrait pictures (a tall tower) get a taller box; decided from the loaded image size, not from the file name.
 function picFit(el) {
   try {
+    if (el.naturalWidth && el.naturalHeight && el.dataset && el.dataset.pid) PIC.nat[el.dataset.pid] = { w: el.naturalWidth, h: el.naturalHeight };
     el.classList.toggle('tall', el.naturalHeight > el.naturalWidth * 1.2);
     picFitRetry();
     chipHeal(el);
     // 9.60: a picture that arrives after the card was laid out changes the room the card has, so the card's
     // decision about that picture is taken again here, not only at render time.
     if (typeof fitCard === 'function') fitCard();
+    // 1105: A PICTURE THAT LANDS AFTER THE ROAD'S RE-MEASURE LOOP HAS STOPPED STILL HAS TO BE SIZED. The loop runs twelve
+    // passes in the first 1.5 s; a slow picture can land after that, and until now nothing re-fitted the road, so the card
+    // grew and scrolled with the cue never re-drawn. The road publishes its own re-fit for exactly this case.
+    // The immediate call is the one that usually lands: by onload the image has its natural size and the layout is one
+    // pass behind. The timer covers the pass that has not happened yet - measured on 1105 at 320x568, the immediate refit
+    // read the box before the picture had taken its space and decided there was nothing to give back, so the row stayed
+    // uncapped and 39 px past the port.
+    if (typeof window !== 'undefined' && typeof window.FQROAD_REFIT === 'function' && el.closest && el.closest('.fq-road')) {
+      try { window.FQROAD_REFIT(); } catch (e) { diag('23-pictures.js:road-refit', e); }
+      setTimeout(() => { try { window.FQROAD_REFIT(); } catch (e) { diag('23-pictures.js:road-refit', e); } }, 80);
+    }
     setTimeout(picReach, 400);
   } catch (e) { diag('23-pictures.js:65', e); }
 }

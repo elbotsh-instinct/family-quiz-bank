@@ -181,4 +181,4 @@ const pn = (t, i) => (S.pl[t][i] || '').trim() || STR('state.player_default', {n
 
 // 9.28: the picture cache state lives here so the room scene can ask for pictures
 // before 23-pictures.js has run (that used to throw "Cannot access 'PIC' before initialization").
-const PIC = { idx: null, urls: {}, busy: {}, tried: false, at: 0, cache: 'fq-img' };
+const PIC = { idx: null, urls: {}, busy: {}, tried: false, at: 0, cache: 'fq-img', nat: {} }; // 1105: nat = id -> {w,h}, the picture's own size

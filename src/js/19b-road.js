@@ -78,63 +78,63 @@
     // is the root's parent, the panel scrolls with it and the two sides of the comparison move together already.
     const scroller = roadScrollBox(root);
     const scrolled = scroller && scroller === root ? scroller.scrollTop : 0;
-    const last = (ans.length ? ans[ans.length - 1].getBoundingClientRect().bottom : card.getBoundingClientRect().bottom) + scrolled;
-    // 1088: THE STRIP MAY NOT CREATE THE CONDITION IT REPORTS: it takes 28 px off the scroller (477 to 449), so on a row
-    // 2.1 px past the port it pushed that answer to 30.4 px under. Fires only when the overflow beats its own footprint.
-    const strip = last > fullBottom + STRIP_H;
-    root.classList.toggle('fq-road-over', strip);
-    // 1099: THE ANSWERS TAKE THEIR SPACE FIRST, THE PICTURE GETS WHAT IS LEFT. The picture is the aid and the answers
-    // are the game, so the picture gives up its height first, down to PICS_FLOOR, and never the controls. Each pass
-    // shrinks further if the card still overflows; the element is new per deal, so a fresh card starts uncapped.
-    // WHAT THIS RULE IS NOT FOR (corrected in 1100). This comment used to say that a long picture row at 320x568 "put
-    // ALL FOUR answers below the bottom of the screen on the served 1096: the card was 609 tall in a 477 port". That
-    // state came from text injected into a card with no re-fit; the app's own deal of the same row on the same served
-    // build measures card 350, pictures 84, fourth answer 483-527 inside a port that ends at 568, no strip, no cue,
-    // stable at 0.7 s, 3.5 s and 6.5 s. The rule still earns its place where the card really does not fit - a picture
-    // row at 640x360 and at tablet landscape - but 320x568 portrait was never one of those cases and must not be
-    // quoted as one.
+    const lastOf = () =>
+      (ans.length ? ans[ans.length - 1].getBoundingClientRect().bottom : card.getBoundingClientRect().bottom) + scrolled;
+    const last = lastOf();
+    // 1105: THE PICTURE IS SIZED FROM THE ROOM THE CARD HAS, NOT FROM A BOX AN EARLIER PASS ALREADY SHRANK.
+    // Until now the cap was h - over, where h was the box's CURRENT height and over was how far the last answer sat past
+    // the port. Both numbers came from the layout the previous pass had already capped, so every later pass computed a
+    // new cap from its own earlier output: the cap could only ratchet down, it could never give height back, and a row
+    // capped once at a bad moment kept a small picture for the rest of the session. Measured on 1104 at 1024x768 the pair
+    // sat at 69 px in a 644 px card with 48 px of room going spare, and at 1280x800 at 101 px with 45 px spare; nothing
+    // about either card at rest asked for a picture that small.
+    // THE RULE NOW, and it is the auditor's: clear the cap and measure the picture at the size the CSS alone gives it;
+    // take the overflow with no cap (need); the picture may give back at most its own height minus PICS_FLOOR (ceiling);
+    // cap only when need is at most the ceiling, and then cap by exactly the need, so the card lands at zero overflow
+    // rather than at the reduced-but-still-scrolling state 1103 shipped at 320x568 (41.8 px still past) and at tablet
+    // (60.1 px past). Where the ceiling does not cover the need, no cap: the card was going to scroll whatever the picture
+    // did, the strip already says so, and shrinking the picture buys nothing and costs the aid.
     const pics = card.querySelector('.fq-road-pics');
     if (pics) {
-      const over = Math.ceil(last - fullBottom);
-      const h = pics.getBoundingClientRect().height;
-      // 1100: A PICTURE BESIDE THE ANSWERS BUYS NOTHING BY SHRINKING. In the short-landscape layout the pictures and
-      // the answers sit in two columns of one row, so the card's height is the answers' height and the picture's box
-      // sits level with them. Measured at 915x412 with this rule still shrinking blind: the picture went 109 -> 40 and
-      // the card overflowed exactly as much as before. The test is whether the two boxes share a vertical band.
-      const _pr = pics.getBoundingClientRect();
-      const _ar = ans.length ? ans[0].getBoundingClientRect() : null;
-      const beside = !!_ar && _pr.bottom > _ar.top + 1 && _pr.top < _ar.bottom - 1;
-      // 1102: THE CAP BITES ONLY WHERE IT REMOVES A SCROLL. If the overflow is more than the picture can give back
-      // (h - PICS_FLOOR), the card is going to scroll whatever the picture does - it already has the strip - and
-      // squeezing the picture to the floor buys nothing and costs the thing the picture is for. Measured at 640x360
-      // with the blind rule: the picture went to 60x40, 2,400 px2 against 17,518, while the card still overflowed.
-      const canAbsorb = over <= h - PICS_FLOOR;
-      if (over > 0 && h > PICS_FLOOR && !beside && canAbsorb) {
-        const nh = Math.max(PICS_FLOOR, Math.round(h - over));
-        pics.style.maxHeight = nh + 'px';
-        pics.style.overflow = 'hidden';
-        // 1100: SHRINK THE PICTURE, DO NOT CROP IT. Capping the box and hiding the overflow took the room off the
-        // bottom of the image, so a player at 1024x768 saw a cut-off picture - a worse defect than the scroll it
-        // bought, because the picture is the aid the question is asked with. The images take the same cap themselves,
-        // so they scale down whole and the box has nothing left to hide; object-fit keeps the aspect if another rule
-        // ever fixes a width. The pair floor is 40 px on the box and the pair rule's own readability floor is about
-        // 60 px, so a capped pair at 1024x768 lands at 69 px, inside both.
-        // 1101: THE CAP HAS TO REACH A PICTURE THAT LANDS AFTER THIS PASS. qPics() paints a placeholder and swaps the
-        // <img> in when the file arrives, so on a slow load the images are not in the DOM yet and styling them here
-        // styles nothing: measured at 640x360 the container was capped to 40 px while the images kept their 79 px and
-        // the bottom 41 px of the picture was cut by the container's own overflow. The cap is published on the box as
-        // a variable and 27-road.css applies it to whatever img is inside, whenever it arrives.
+      const wasCapped = pics.dataset.cap === '1' || !!pics.style.maxHeight;
+      if (wasCapped) {
+        pics.removeAttribute('data-cap');
+        pics.style.removeProperty('--fq-pics-cap');
+        pics.style.maxHeight = '';
+        pics.style.overflow = '';
+      }
+      const pr0 = pics.getBoundingClientRect();
+      const ar0 = ans.length ? ans[0].getBoundingClientRect() : null;
+      // 1100: A PICTURE BESIDE THE ANSWERS BUYS NOTHING BY SHRINKING. In the short-landscape layout the pictures and the
+      // answers sit in two columns of one row, so the card's height is the answers' height and the picture's box sits level
+      // with them. Measured at 915x412 with the old rule still shrinking blind: the picture went 109 -> 40 and the card
+      // overflowed exactly as much as before. The test is whether the two boxes share a vertical band.
+      const beside = !!ar0 && pr0.bottom > ar0.top + 1 && pr0.top < ar0.bottom - 1;
+      const natural = pr0.height;
+      const need = scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : Math.max(0, Math.ceil(last - fullBottom));
+      // the picture cells carry 2 px of vertical margin each side, so the image is PICS_MARGIN shorter than its box
+      // the extra pixel: rounding left 1 px of scroll on the pair at 320x568 (478 against 477) when the cap was the need
+      // exactly, so the cap gives one more than the need and the card lands at zero or a pixel inside it.
+      const ceiling = natural - PICS_MARGIN - PICS_FLOOR - 1;
+      if (!beside && need > 0 && need <= ceiling) {
+        const boxCap = Math.round(natural - need) - 1;
+        const imgCap = boxCap - PICS_MARGIN;
         pics.dataset.cap = '1';
-        pics.style.setProperty('--fq-pics-cap', nh + 'px');
-        // the picture cells carry 2 px of vertical margin each side; the box needs to hold the picture AND those, or the
-        // overflow clips the bottom 2 px of the picture - measured at 640x360 before this line existed.
-        pics.style.maxHeight = nh + 4 + 'px';
+        pics.style.setProperty('--fq-pics-cap', imgCap + 'px');
+        pics.style.maxHeight = boxCap + 'px';
+        pics.style.overflow = 'hidden';
       }
     }
+    const lastF = lastOf();
+    // 1088: THE STRIP MAY NOT CREATE THE CONDITION IT REPORTS: it takes 28 px off the scroller (477 to 449), so on a row
+    // 2.1 px past the port it pushed that answer to 30.4 px under. Fires only when the overflow beats its own footprint.
+    // 1105: read AFTER the picture decision above, so the cue describes the card the player will actually see.
+    const strip = lastF > fullBottom + STRIP_H;
+    root.classList.toggle('fq-road-over', strip);
     // 1091: MEASURE THE BOX THAT SCROLLS. 1088 asked the panel, overflow:hidden and 477/477 for ever, so the class never
     // went true. The cue is about a cut, not a scrollbar: gating on "the root scrolls" drew a chevron on 32 of the 46
     // scrolling rows at 320, 20 by <=5px of padding slack. Same predicate as the strip, one threshold lower.
-    root.classList.toggle('fq-road-scrolls', !!roadScrollBox(root) && !strip && last > fullBottom + 1);
+    root.classList.toggle('fq-road-scrolls', !!roadScrollBox(root) && !strip && lastF > fullBottom + 1);
     // 1094: THE SCROLL RESET BELONGS TO THE DEAL, NOT TO EVERY MEASURE. The re-measure loop runs fitRoad up to twelve times
     // in the first second after a question appears, and every pass reset the port to the top, so a player's first swipe
     // was cancelled by the next pass: measured on the served 1092, scroll to 70 at 100ms, still 70 at 140ms, 0 at 200ms.
@@ -150,6 +150,8 @@
   const STIM_MAX = 96, STIM_MIN = 40, STIM_STEP = 8;
   // 1099: the smallest a picture row may be squeezed to when a long question needs the room back.
   const PICS_FLOOR = 40;
+  // 1105: the picture cells' own vertical margins (2 px each side), the difference between the image's height and its box.
+  const PICS_MARGIN = 4;
   function stimSplit(q) {
     const s = String(q || '');
     const m = s.match(EMOJI_RE);
@@ -409,7 +411,11 @@
       // PAGE EDIT (lane a): a picture question is painted, not dropped. The painter is the page's own qPics(),
       // so the ids, the loading, the fitting and the labels are the same ones the main card uses.
       const pics = el('div', 'fq-road-pics');
-      if (pick.imgs && pick.imgs.length && typeof qPics === 'function') pics.innerHTML = qPics(pick);
+      if (pick.imgs && pick.imgs.length && typeof qPics === 'function') {
+        // 1105: decode the row's pictures before the card is painted, so the fit's first measurement is of the real picture
+        if (typeof picPrime === 'function') picPrime(pick.imgs);
+        pics.innerHTML = qPics(pick);
+      }
       const ans = el('div', 'fq-road-ans');
       const verdict = el('div', 'fq-road-verdict');
       const opts = shuffle(pick.ch).map((c) => {
@@ -423,6 +429,8 @@
       card.append(who, tag, ...(stim ? [stim] : []), q, ...(pics.innerHTML ? [pics] : []), ans, verdict);
       if (stim) fitStim(card, stim, root);
       fitRoad(root, card, true);
+      // 1105: the road's own re-fit, for a picture that lands after the loop below has stopped (23-pictures.js:picFit)
+      window.FQROAD_REFIT = () => { try { if (card.isConnected) fitRoad(root, card, false); } catch (e) { diag('19b-road.js:refit', e); } };
       // 1092: MEASURE AGAIN WHEN THE CARD SETTLES. A picture row's height arrives with its image, and a font or a wrap can
       // move the answers after the deal. Deciding once, at deal time, meant no cue was ever drawn on a picture row: c16-0695
       // at 390x844 measured its last answer 53 px inside the port at deal and 42.3 px PAST it three hundred milliseconds
@@ -435,7 +443,16 @@
         passes++;
         const h = card.getBoundingClientRect().height;
         fitRoad(root, card, false);
-        if (Math.abs(h - prevH) < 0.5) still++; else { still = 0; prevH = h; }
+        // 1105: A PICTURE STILL ON ITS WAY IS NOT A SETTLED CARD. The loop's own stability test could see the card hold
+        // still for two checks while the row's picture had not arrived, stop, and never fit again - measured at 320x568
+        // on c16-0542, where the picture landed at 136 px into a box that had been fitted as a placeholder and the card
+        // sat 39 px past the port with no cap. While any picture in the row has no natural size, the loop keeps going.
+        const picsNow = card.querySelector('.fq-road-pics');
+        const waiting =
+          !!picsNow && Array.prototype.some.call(picsNow.querySelectorAll('img'), (i) => !i.naturalWidth);
+        if (waiting) { still = 0; prevH = -1; }
+        else if (Math.abs(h - prevH) < 0.5) still++;
+        else { still = 0; prevH = h; }
         if (still < 2) setTimeout(remeasure, 120);
       };
       setTimeout(remeasure, 60);
