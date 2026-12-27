@@ -373,6 +373,12 @@
         if (still < 2) setTimeout(remeasure, 120);
       };
       setTimeout(remeasure, 60);
+      // 1099: A FONT THAT ARRIVES AFTER THE DEAL MOVES THE ANSWERS TOO. The loop above stops once the card's height has
+      // held still for two checks, which it can do before a slow webfont lands - and on the runner that left the long
+      // question's card 83.8 px past the bottom of a 320x568 screen and the play column scrolling 569 against 477 (t617
+      // on b67c093, twice). One more fit when the fonts are ready, the same way 13-mini-games re-fits its own question.
+      if (typeof document !== 'undefined' && document.fonts && document.fonts.ready)
+        document.fonts.ready.then(() => { try { if (card.isConnected) fitRoad(root, card, false); } catch (e) { diag('19b-road.js:fonts-fit', e); } });
       paintTurn();
     }
 
