@@ -115,7 +115,18 @@
       // different numbers: the scroller also carries the verdict row and the card's own padding and shadow. Measured at
       // 1024x768 on the same build, c16-0542 was 140.4 px past the edge as a card and 178 as scroller content, and using
       // the larger number made the ceiling look unable to cover the need, so nothing capped at tablet at all.
-      const need = Math.max(0, Math.ceil(card.getBoundingClientRect().bottom + scrolled - fullBottom));
+      // 1105: need is the card's overflow past the panel edge PLUS what the scroller still has below it. The two are not the
+      // same question - the scroller also carries the verdict row and the card's bottom padding - and a card that lands
+      // exactly on the edge still leaves a 7 px swipe at 320x568. Seven pixels is the same gesture as forty: the player
+      // learns the card moves and swipes every time. Main's call, 01:32 EET, was to remove it while the picture stays at
+      // or above 55, which at 320 takes the pictures from 68 and 104 to 61 and 97.
+      const cardNeed = Math.max(0, Math.ceil(card.getBoundingClientRect().bottom + scrolled - fullBottom));
+      // 1105: THE TAIL IS INSIDE THE SCROLLER OVERFLOW, NOT BESIDE IT. Adding the two double-counts: measured at 320x568 the
+      // card was 0 over the edge and the scroller 7 over with the cap on, but with the cap cleared the scroller is 66 over -
+      // the same 66 that has to come off to stop the swipe. So the quantity to give back is the scroller's own overflow
+      // with no cap, and the card measure is kept only as the fallback when there is no scroller to ask. At 320 that is
+      // exactly the 61 and 97 Main asked for; at 1024 and 1280 it is the number that refuses a cap below 55.
+      const need = scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : cardNeed;
       // the picture cells carry 2 px of vertical margin each side, so the image is PICS_MARGIN shorter than its box
       // 1105: ONE RULE, AND IT IS ABOUT LEGIBILITY, NOT ARITHMETIC. A cap is only worth making if the picture it produces
       // is still readable: at least PIC_MIN on its smaller side. Below that the player gets a smudge that fits instead of a
