@@ -47,6 +47,21 @@
     root.classList.toggle('fq-road-end', sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2);
   }
 
+  // 1100: A SCREEN THAT FOLLOWS A SCROLLED CARD MUST NOT INHERIT ITS SCROLL STATE. The dial and the finish screen
+  // draw into the same card, inside the same root, so a question the player scrolled to its end left the port at its
+  // maximum scrollTop and the three scroll classes (over, scrolls, end) still set. The dial then drew the "there are
+  // answers below" strip over a screen with no answers, and a scroll cue with nothing below it. Measured on the
+  // served 1096 at 640x360: after a tap the dial rendered at scrollTop 40, that screen's own maximum, with all three
+  // classes on. The classes describe the question, so a screen with no question drops them and goes to the top.
+  // roadCueUpdate is deliberately NOT called here: it would re-add fq-road-end on a screen that does not scroll, and
+  // the next deal's fitRoad sets the cue for the question that is actually on screen.
+  function roadResetView(root) {
+    const sc = roadScrollBox(root);
+    if (sc) sc.scrollTop = 0;
+    if (root.scrollTop) root.scrollTop = 0;
+    root.classList.remove('fq-road-over', 'fq-road-scrolls', 'fq-road-end');
+  }
+
   function fitRoad(root, card, resetScroll) {
     const port = root.parentElement || root;
     const panel = port.closest ? port.closest('.fq-road-panel') || port : port;
@@ -309,6 +324,7 @@
     function showDial() {
       card.textContent = '';
       if (over) return;
+      roadResetView(root);
       const p = players[turn];
       const who = el('div', 'fq-road-who');
       who.innerHTML = `دور <b>${p.name}</b>`;
@@ -451,6 +467,7 @@
       const asked = players.reduce((s, x) => s + x.right + x.wrong, 0);
 
       card.textContent = '';
+      roadResetView(root);
       const hero = el('div', 'fq-road-fin');
       const txt = el('div', 'fq-road-fin-txt');
       txt.innerHTML =
