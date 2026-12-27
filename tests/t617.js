@@ -209,10 +209,13 @@ const MEASURE = `(()=>{
         minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10,
         scrollable:sc.scrollHeight-sc.clientHeight,
         pics:imgs.map(i=>{const r=i.getBoundingClientRect();
-          const box=(i.closest('.fq-road-pics')||i).getBoundingClientRect();
+          const b=(i.closest('.fq-road-pics')||i);
+          const box=b.getBoundingClientRect();
           return {w:Math.round(r.width),h:Math.round(r.height),ok:i.complete&&i.naturalWidth>0,
             fit:getComputedStyle(i).objectFit,clipped:Math.round((r.bottom-box.bottom)*10)/10,
-            min:Math.round(Math.min(r.width,r.height)*10)/10};})});})()`));
+            min:Math.round(Math.min(r.width,r.height)*10)/10,
+            capVar:(getComputedStyle(b).getPropertyValue('--fq-pics-cap')||'').trim(),
+            capOn:b.dataset.cap==='1',computedMaxH:getComputedStyle(i).maxHeight};})});})()`));
     const pd = JSON.parse(picDeal);
     if (pd.err) {
       ok(W + 'x' + H + ': the worst picture row is dealt and measured (' + pd.err + ')', false, pd.err);
@@ -238,6 +241,16 @@ const MEASURE = `(()=>{
       const whole = P2.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 40);
       ok(W + 'x' + H + ': the picture on the worst row is drawn whole - ' + (P2.pics.length ? P2.pics.map((p) => p.w + 'x' + p.h + (p.ok ? '' : ' NOT LOADED') + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min).join('; ') : 'no picture element'),
         drawn && whole, drawn ? 'a picture is cropped by its box, stretched, or under 40 px' : 'a picture did not load');
+      // 1102: THE CAP HAS TO REACH THE IMAGE, NOT JUST SIT ON THE BOX. An attribute assertion passed while the picture
+      // was being cut at 320x568: the box carried data-cap and a 111 px variable, and the image's computed max-height was
+      // 136.32 px (24vh) because the box's rule lost on specificity. So this asks the image what its computed cap is and
+      // requires it to be the number the box published.
+      if (P2.pics.some((p) => p.capOn)) {
+        const capped = P2.pics.filter((p) => p.capOn);
+        const match = capped.every((p) => p.computedMaxH === p.capVar);
+        ok(W + 'x' + H + ': a capped picture box caps the picture - the image computes ' + capped.map((p) => p.computedMaxH).join('/') + ' against the box cap of ' + capped.map((p) => p.capVar).join('/'),
+          match, 'the box published a cap the image never received, so the box is doing the cropping');
+      }
     }
     await b.close();
   }
@@ -278,17 +291,24 @@ const MEASURE = `(()=>{
         scrollable:sc.scrollHeight-sc.clientHeight,
         minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10,
         pics:imgs.map(i=>{const r=i.getBoundingClientRect();
-          const box=(i.closest('.fq-road-pics')||i).getBoundingClientRect();
+          const b=(i.closest('.fq-road-pics')||i);
+          const box=b.getBoundingClientRect();
           return {w:Math.round(r.width),h:Math.round(r.height),ok:i.complete&&i.naturalWidth>0,
             fit:getComputedStyle(i).objectFit,clipped:Math.round((r.bottom-box.bottom)*10)/10,
-            min:Math.round(Math.min(r.width,r.height)*10)/10};})});})()`));
+            min:Math.round(Math.min(r.width,r.height)*10)/10,
+            capVar:(getComputedStyle(b).getPropertyValue('--fq-pics-cap')||'').trim(),
+            capOn:b.dataset.cap==='1',computedMaxH:getComputedStyle(i).maxHeight};})});})()`));
     const d = JSON.parse(deal);
     if (d.err) { ok('640x360: the squeezed picture row is dealt (' + d.err + ')', false, d.err); }
     else {
+      // 1102: AT 640x360 THE CARD SCROLLS WHATEVER THE PICTURE DOES, so the cap must NOT fire there - squeezing the
+      // picture to 40 px bought no scroll back and cost the picture. It keeps its size, stays whole, and the strip says
+      // there is more below.
       const drawn = M.pics.length > 0 && M.pics.every((p) => p.ok);
-      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 40);
-      ok('640x360: the squeezed picture row (' + d.q + ' chars) draws its pictures whole while the card overflows - ' + (M.pics.length ? M.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min).join('; ') : 'no picture element'),
-        drawn && whole, drawn ? 'a picture is cropped by its box, stretched, or under 40 px' : 'a picture did not load');
+      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 60);
+      const uncapped = M.pics.every((p) => !p.capOn);
+      ok('640x360: the picture row keeps its picture while the card overflows - ' + (M.pics.length ? M.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min + ', capped ' + (p.capOn ? 'YES' : 'no')).join('; ') : 'no picture element'),
+        drawn && whole && uncapped, drawn ? 'the picture is cropped, under 60 px, or squeezed by a cap that buys nothing' : 'a picture did not load');
       ok('640x360: the same row reports the scroll it needs - strip ' + (M.stripShown ? 'shown' : 'HIDDEN') + ', scrollable ' + M.scrollable + ' px, answers ' + M.minAnswerH + ' px tall',
         M.stripShown && M.scrollable > 0 && M.minAnswerH >= 43.5, 'no visible cue, or the answers are under 44 px');
     }
@@ -301,7 +321,9 @@ const MEASURE = `(()=>{
   // picture is still missing, and the same three things are asserted after it lands: whole, contain, not clipped by its
   // box, and the answers still at 44 px and inside the port.
   {
-    const W = 640, H = 360;
+    // 1102: AT 1024x768, not 640x360: the cap fires at the tablet size (it removes a scroll there) and does not fire
+    // in short landscape (the card scrolls anyway), so the late-arrival case has to run where a cap exists at all.
+    const W = 1024, H = 768;
     const b = await launch(W, H, PAGE, true);
     const J = b.ev;
     await sl(1500);
@@ -348,16 +370,19 @@ const MEASURE = `(()=>{
         pastPort:opts.map(o=>Math.round((o.getBoundingClientRect().bottom-portBottom)*10)/10),
         minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10,
         pics:imgs.map(i=>{const r=i.getBoundingClientRect();
-          const box=(i.closest('.fq-road-pics')||i).getBoundingClientRect();
+          const b=(i.closest('.fq-road-pics')||i);
+          const box=b.getBoundingClientRect();
           return {w:Math.round(r.width),h:Math.round(r.height),ok:i.complete&&i.naturalWidth>0,
             fit:getComputedStyle(i).objectFit,clipped:Math.round((r.bottom-box.bottom)*10)/10,
-            min:Math.round(Math.min(r.width,r.height)*10)/10};})});})()`));
+            min:Math.round(Math.min(r.width,r.height)*10)/10,
+            capVar:(getComputedStyle(b).getPropertyValue('--fq-pics-cap')||'').trim(),
+            capOn:b.dataset.cap==='1',computedMaxH:getComputedStyle(i).maxHeight};})});})()`));
     const d = JSON.parse(deal);
-    if (d.err) { ok('640x360 late picture: the row is dealt (' + d.err + ')', false, d.err); }
+    if (d.err) { ok('1024x768 late picture: the row is dealt (' + d.err + ')', false, d.err); }
     else {
       const drawn = L.pics.length > 0 && L.pics.every((p) => p.ok);
       const whole = L.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 40);
-      ok('640x360 late picture: a picture put back into a capped box after the cap ran still draws whole - ' + (L.pics.length ? L.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min).join('; ') : 'no picture element') + ' (' + (rein.n || 0) + ' re-inserted into a box whose cap was ' + (rein.emptied ? 'set' : 'NOT SET') + ')',
+      ok('1024x768 late picture: a picture put back into a capped box after the cap ran still draws whole - ' + (L.pics.length ? L.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min).join('; ') : 'no picture element') + ' (' + (rein.n || 0) + ' re-inserted into a box whose cap was ' + (rein.emptied ? 'set' : 'NOT SET') + ')',
         drawn && whole && !rein.err && rein.emptied && rein.n > 0, rein.err ? rein.err : (drawn ? 'the late picture is cropped by its box, stretched, or under 40 px' : 'the late picture did not load'));
       // the same floor as the rest of the file: inside the port, or the panel saying so and the last answer reachable
       const inside = L.pastPort.every((v) => v <= 0.5);
@@ -370,14 +395,70 @@ const MEASURE = `(()=>{
           const sr=sc.getBoundingClientRect();
           const portBottom=sr.bottom-(parseFloat(getComputedStyle(sc).paddingBottom)||0);
           const strip=panelEl.querySelector('.fq-road-more');
+          const cue=panelEl.querySelector('.fq-road-cue');
+          const root=panelEl.querySelector('.fq-road-root')||panelEl;
           return JSON.stringify({lastBottom:Math.round(last.bottom*10)/10,portBottom:Math.round(portBottom*10)/10,
             h:Math.round(last.height*10)/10,stripShown:!!strip&&getComputedStyle(strip).display!=='none',
+            cueShown:(!!cue&&getComputedStyle(cue).display!=='none')||root.classList.contains('fq-road-scrolls'),
             scrollable:sc.scrollHeight-sc.clientHeight})})()`));
-        reach = { ok: S3.stripShown && S3.scrollable > 0 && S3.lastBottom <= S3.portBottom + 1,
-          said: 'the strip is ' + (S3.stripShown ? 'shown' : 'HIDDEN') + ' and scrolling to the end puts the last answer ' + (S3.portBottom - S3.lastBottom) + ' px inside the port at ' + S3.h + ' px tall' };
+        // the floor is the strip OR the chevron: a small overflow is the cue's job, a large one is the strip's
+        const cued = S3.stripShown || S3.cueShown;
+        reach = { ok: cued && S3.scrollable > 0 && S3.lastBottom <= S3.portBottom + 1,
+          said: (S3.stripShown ? 'the strip is shown' : S3.cueShown ? 'the chevron is shown' : 'NOTHING is shown') + ' and scrolling to the end puts the last answer ' + (S3.portBottom - S3.lastBottom) + ' px inside the port at ' + S3.h + ' px tall' };
       }
-      ok('640x360 late picture: the answers are still 44 px and reachable once it lands - ' + L.pastPort.join('/') + ' px past the port, smallest answer ' + L.minAnswerH + ' px, ' + reach.said,
+      ok('1024x768 late picture: the answers are still 44 px and reachable once it lands - ' + L.pastPort.join('/') + ' px past the port, smallest answer ' + L.minAnswerH + ' px, ' + reach.said,
         L.minAnswerH >= 43.5 && reach.ok, 'an answer moved out of reach when the picture landed, or is under 44 px');
+    }
+    await b.close();
+  }
+  // 1102: THE SINGLE-PICTURE ROW AT 320x568, which is the row the auditor found cropped on the landed 1102. A single
+  // picture is capped here (it removes a scroll) and a pair is not, so this is the one case at this size where the cap
+  // exists at all - and where the box's rule lost on specificity and the image kept 24vh, cutting 13.8 px off the
+  // picture. The assertion asks the IMAGE what its computed cap is, not the box whether it has an attribute.
+  {
+    const W = 320, H = 568;
+    const b = await launch(W, H, PAGE, true);
+    const J = b.ev;
+    await sl(1500);
+    await J("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
+    await sl(400);
+    await J("MF.close();miniOpen();MF.go('road');0");
+    await sl(700);
+    const deal = await J(`(()=>{
+      const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
+      let best=null;
+      for(const c of cats) for(let t=0;t<3;t++){ const pool=B[c][T[t]]||[];
+        pool.forEach((p,i)=>{ const q=String(p.q||'').trim(); if(!(p.imgs&&p.imgs.length===1)) return;
+          if(!best||q.length>best.q) best={q:q.length,i,t,c,pics:p.imgs.length}; }); }
+      if(!best) return JSON.stringify({err:'no single-picture row reached the road bank'});
+      const idx=cats.indexOf(best.c); const orig=Math.random; let k=0;
+      Math.random=()=>{k++; if(k===1) return (idx+0.5)/n; if(k===2) return (best.i+0.5)/((B[best.c][T[best.t]]||[]).length); return orig();};
+      const t=[...document.querySelectorAll('#roadhost .fq-road-tier')]; if(!t[best.t]){Math.random=orig;return JSON.stringify({err:'no tier'})}
+      t[best.t].click(); Math.random=orig;
+      return JSON.stringify(best)})()`);
+    await sl(1500);
+    const M = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
+      const box=panelEl.querySelector('.fq-road-pics');
+      const imgs=[...panelEl.querySelectorAll('.fq-road-pics img')];
+      const opts=[...panelEl.querySelectorAll('.fq-road-opt')];
+      const br=box?box.getBoundingClientRect():null;
+      const cap=box?(getComputedStyle(box).getPropertyValue('--fq-pics-cap')||'').trim():'';
+      return JSON.stringify({capOn:!!box&&box.dataset.cap==='1',capVar:cap,
+        pics:imgs.map(i=>{const r=i.getBoundingClientRect(); const cs=getComputedStyle(i);
+          return {w:Math.round(r.width),h:Math.round(r.height),fit:cs.objectFit,computedMaxH:cs.maxHeight,
+            ok:i.complete&&i.naturalWidth>0,clipped:br?Math.round((r.bottom-br.bottom)*10)/10:null,
+            min:Math.round(Math.min(r.width,r.height)*10)/10};}),
+        minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10})})()`));
+    const d = JSON.parse(deal);
+    if (d.err) { ok('320x568 single picture: the row is dealt (' + d.err + ')', false, d.err); }
+    else {
+      const p0 = M.pics[0] || {};
+      const drawn = M.pics.length > 0 && M.pics.every((p) => p.ok);
+      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 60);
+      const received = M.capOn ? M.pics.every((p) => p.computedMaxH === M.capVar) : true;
+      ok('320x568 single picture (' + d.q + ' chars, ' + d.c + '): capped ' + (M.capOn ? 'yes at ' + M.capVar : 'no') + ', image computes ' + (p0.computedMaxH || '?') + ', drawn ' + (p0.w || '?') + 'x' + (p0.h || '?') + ' fit ' + (p0.fit || '?') + ', clipped ' + p0.clipped + ' px, answers ' + M.minAnswerH + ' px',
+        drawn && whole && received && M.minAnswerH >= 43.5,
+        drawn ? (received ? 'the picture is cropped, stretched or under 60 px' : 'the box published a cap the image never received, so the box is doing the cropping') : 'the picture did not load');
     }
     await b.close();
   }

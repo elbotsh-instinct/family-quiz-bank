@@ -533,7 +533,12 @@
    --fq-pics-cap and data-cap on the box when it has to take height back for the answers; qPics() may not have painted
    the <img> yet, so the rule lives here and applies to whatever lands inside. object-fit keeps the aspect, so the
    picture shrinks whole instead of being cropped by the box's overflow. */
-.fq-road-panel .fq-road-pics[data-cap] img {
+/* 1102: THE CAP HAS TO WIN AT SPECIFICITY, NOT JUST EXIST. As `.fq-road-panel .fq-road-pics[data-cap] img` this rule
+   was (0,3,1) and lost to `.fq-road-panel .fq-road-pics img[class][class][class] { max-height: 24vh }` at (0,5,1) inside
+   the min-height 521 block, so the variable never reached the image: measured at 320x568 the box was capped to 115 px
+   with data-cap set while the image computed 136.32 px and its bottom sat 13.8 px below the box, which cropped it. The
+   attribute selectors below bring it to (0,6,1), above every picture rule in this file. */
+.fq-road-panel .fq-road-pics[data-cap] img[class][class][class] {
   max-height: var(--fq-pics-cap, 40px);
   height: auto;
   width: auto;

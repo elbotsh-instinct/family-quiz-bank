@@ -104,7 +104,12 @@
       const _pr = pics.getBoundingClientRect();
       const _ar = ans.length ? ans[0].getBoundingClientRect() : null;
       const beside = !!_ar && _pr.bottom > _ar.top + 1 && _pr.top < _ar.bottom - 1;
-      if (over > 0 && h > PICS_FLOOR && !beside) {
+      // 1102: THE CAP BITES ONLY WHERE IT REMOVES A SCROLL. If the overflow is more than the picture can give back
+      // (h - PICS_FLOOR), the card is going to scroll whatever the picture does - it already has the strip - and
+      // squeezing the picture to the floor buys nothing and costs the thing the picture is for. Measured at 640x360
+      // with the blind rule: the picture went to 60x40, 2,400 px2 against 17,518, while the card still overflowed.
+      const canAbsorb = over <= h - PICS_FLOOR;
+      if (over > 0 && h > PICS_FLOOR && !beside && canAbsorb) {
         const nh = Math.max(PICS_FLOOR, Math.round(h - over));
         pics.style.maxHeight = nh + 'px';
         pics.style.overflow = 'hidden';
