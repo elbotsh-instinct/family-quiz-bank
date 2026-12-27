@@ -68,6 +68,22 @@
     // 2.1 px past the port it pushed that answer to 30.4 px under. Fires only when the overflow beats its own footprint.
     const strip = last > fullBottom + STRIP_H;
     root.classList.toggle('fq-road-over', strip);
+    // 1099: THE ANSWERS TAKE THEIR SPACE FIRST, THE PICTURE GETS WHAT IS LEFT. A long question with a picture row at
+    // 320x568 put ALL FOUR answers below the bottom of the screen on the served 1096: the card was 609 tall in a 477
+    // port, the fourth answer sat at 609-653 against a 568 viewport, and a player saw a question and a picture and
+    // nothing to tap. The picture is decoration and the answers are the game, so decoration gives up its height first,
+    // down to PICS_FLOOR, and never the controls. Each pass shrinks further if the card still overflows; the element is
+    // new per deal, so a fresh card starts uncapped.
+    const pics = card.querySelector('.fq-road-pics');
+    if (pics) {
+      const over = Math.ceil(last - fullBottom);
+      const h = pics.getBoundingClientRect().height;
+      if (over > 0 && h > PICS_FLOOR) {
+        const nh = Math.max(PICS_FLOOR, Math.round(h - over));
+        pics.style.maxHeight = nh + 'px';
+        pics.style.overflow = 'hidden';
+      }
+    }
     // 1091: MEASURE THE BOX THAT SCROLLS. 1088 asked the panel, overflow:hidden and 477/477 for ever, so the class never
     // went true. The cue is about a cut, not a scrollbar: gating on "the root scrolls" drew a chevron on 32 of the 46
     // scrolling rows at 320, 20 by <=5px of padding slack. Same predicate as the strip, one threshold lower.
@@ -85,6 +101,8 @@
   const emojiCat = () => STR('mini.cat.emoji');
   const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2460}-\u{24FF}\u{25A0}-\u{27BF}\u{2900}-\u{297F}\u{2B00}-\u{2BFF}\u{3030}\u{303D}\u{3297}\u{3299}\uFE0F\u200D]/gu;
   const STIM_MAX = 96, STIM_MIN = 40, STIM_STEP = 8;
+  // 1099: the smallest a picture row may be squeezed to when a long question needs the room back.
+  const PICS_FLOOR = 40;
   function stimSplit(q) {
     const s = String(q || '');
     const m = s.match(EMOJI_RE);
