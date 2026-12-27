@@ -6,7 +6,9 @@
 // never rewritten, and a shuffled bank still exports. All question text below is my own test text.
 const {launch}=require('./cdp.js');
 (async()=>{const sl=ms=>new Promise(r=>setTimeout(r,ms));
- const b=await launch(1280,800,process.argv[2],true);const J=b.ev;await sl(1500);
+ // 1099: the bank is a file now, and a file:// page cannot fetch one. The gate exports FQ_PAGE_URL, the page served
+ // over http from the built directory, which is the form the family's browser loads anyway.
+ const b=await launch(1280,800,(process.env.FQ_PAGE_URL||process.argv[2]),true);const J=b.ev;await sl(1500);
  let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
  await J("window.__e='';window.onerror=m=>{window.__e+=m+';'};window.__skipCount=1;sample();S.names=['فريق أ','فريق ب'];start();0");await sl(900);
 
@@ -104,12 +106,13 @@ const {launch}=require('./cdp.js');
  // G: an ordering item (ترتيب) keeps its content, only its display order changes. The live bank carries
  // no typed items today, so this covers both the real ordering category and a typed ord item of the same
  // shape. Only booleans leave the page: no bank text is printed anywhere.
- const ord=JSON.parse(await J(`(()=>{
+ const ord=JSON.parse(await J(`(async()=>{
    const same=(a,b)=>JSON.stringify(a.slice().sort())===JSON.stringify(b.slice().sort());
    const out={real:false,realSame:false,synth:false,synthSame:false,n:0};
    const ci=CATS.indexOf('\u062a\u0631\u062a\u064a\u0628');
-   // the game is running on the demo bank here, so the real ordering items come from the embedded bank
-   let emb=null;try{emb=JSON.parse(document.getElementById('bbemb').textContent)}catch(e){}
+   // the game is running on the demo bank here, so the real ordering items come from the bank file this page plays:
+   // 1099, the embed carries the version only.
+   let emb=null;try{emb=await (await fetch('bank.json',{cache:'no-store'})).json()}catch(e){}
    let real=null;
    if(emb&&emb.cats){for(const cat of emb.cats){if(cat.name!=='\u062a\u0631\u062a\u064a\u0628')continue;
      for(const t of ['easy','medium','hard'])for(const it of (cat[t]||[])){

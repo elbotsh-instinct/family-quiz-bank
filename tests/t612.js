@@ -35,7 +35,8 @@ const ID = process.env.FQ_T612_ID || 'c04-0033';
   const b = await launch(320, 568, url, true);
   const J = b.ev;
   await sl(3000);
-  const info = JSON.parse(await J(`(()=>{const el=document.getElementById('bbemb');const b=JSON.parse(el.textContent);
+  // 1099: the bank is a file; the embed carries the version only. Read the same file the app fetches.
+  const info = JSON.parse(await J(`(async()=>{const b=await (await fetch('bank.json',{cache:'no-store'})).json();
     let hit=null,ci=-1,li=-1,di=-1;
     b.cats.forEach((c,i)=>{['easy','medium','hard'].forEach((lv,j)=>{(c[lv]||[]).forEach((it,k)=>{if(it&&it.id===${JSON.stringify(ID)}){hit=it;ci=i;li=j;di=k}})})});
     if(!hit) return JSON.stringify({err:'row not in bank'});

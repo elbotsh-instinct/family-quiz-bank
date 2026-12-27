@@ -4,9 +4,13 @@ const {launch}=require('./cdp.js');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 (async()=>{
- const b=await launch(1280,800,process.argv[2],false);const J=b.ev;await sl(1500);
- const r=await J(`(()=>{try{
-   const raw=JSON.parse(document.getElementById('bbemb').textContent);
+ // 1099: the bank is a file now, and a file:// page cannot fetch one. The gate exports FQ_PAGE_URL, the page served
+ // over http from the built directory.
+ const b=await launch(1280,800,(process.env.FQ_PAGE_URL||process.argv[2]),false);const J=b.ev;await sl(1500);
+ const r=await J(`(async()=>{try{
+   // 1099: the bank is a file now; the page's embed carries its version and nothing else. Seed from the same file the
+   // app fetches, which is the bank this page actually plays.
+   const raw=await (await fetch('bank.json',{cache:'no-store'})).json();
    S.bank=[0,1].map(()=>raw.cats.map(c=>['easy','medium','hard'].flatMap(t=>(c[t]||[]).map(FQ.normQ))));
    const seeded=[]; let ci=0;
    for(const c of S.bank[0]){ let d=0; for(const q of c){ if(q&&q.id&&d%5===0) seeded.push([String(ci),q]); d++; } ci++; }
