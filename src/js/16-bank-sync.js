@@ -55,11 +55,85 @@ function bankMeta() {
   BB.busy = false;
   BB.fail = false;
 })();
+// 1098: THE BANK ARRIVES AS A FILE. The page used to carry the whole bank inline, which made the page grow with every
+// bank version and made a slow link pay for the whole bank before anything could paint. The bank is now bank.json, the
+// same file the content pack packs and the phone downloads, fetched once at boot from this origin and served offline by
+// the service worker, which already caches it (sw.js keeps bank.json in the app cache and answers it from there).
+// Order is unchanged: the saved copy on this device first, then the file, and a device that has never seen either shows
+// the honest empty state rather than a board that cannot deal.
+const BANK_FILE = 'bank.json';
+function bankBootFile() {
+  if (BB.snap && BB.snap.cats && BB.snap.cats.length) return; // the device already has one, from cache
+  BB.busy = true;
+  bankStatusRender();
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tm = ctl ? setTimeout(() => ctl.abort(), BANK_TIMEOUT) : 0;
+  // The query is only a cache-buster, so it is the clock: APP_BUILD is a const in 17-app-update.js which loads after this
+  // file, and BOTH forms of naming it throw here - the bare name and typeof, because typeof on a binding in its temporal
+  // dead zone throws just the same. Two builds died on that before the app's own diag named it.
+  fetch(BANK_FILE + '?v=' + Date.now(), { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+    .then((r) => {
+      if (!r.ok) throw 0;
+      return r.text();
+    })
+    .then((t) => {
+      const j = JSON.parse(t);
+      if (!bankOk(j)) throw 0;
+      BB.snap = j;
+      BB.src = 'file';
+      BB.at = Date.now();
+      try {
+        localStorage.setItem('fqebank', t);
+        localStorage.setItem('fqebankmeta', JSON.stringify({ at: BB.at, v: j.version || '', src: 'file' }));
+      } catch (e) { diag('16-bank-sync.js:boot-file', e); }
+      clearTimeout(tm);
+      BB.busy = false;
+      bankStatusRender(true);
+      try { if (typeof render === 'function') render(); } catch (e) { diag('16-bank-sync.js:boot-render', e); }
+      // 1099: A LATE ARRIVAL MAY ADVANCE A WAITING PLAYER. IT MAY NOT MOVE ONE WHO HAS ALREADY MOVED. The kept tap
+      // carries the place it was made (keepDeal, 15-home.js), so the deal runs only when the player is still standing
+      // there: same flow counter, same view, home still up. A player who has already walked into the setup flow keeps
+      // the screen they are on and the topics they have chosen, and the arrival only fills in what was missing - the
+      // re-render above is what turns the waiting card into the topic list.
+      try {
+        const w = window.__fqWaitDeal;
+        window.__fqWaitDeal = null;
+        if (w) {
+          const p = typeof w === 'object' ? w : { a: w, nav: 0, view: null };
+          const nav = typeof W !== 'undefined' && W ? W.nav || 0 : 0;
+          const view = typeof S !== 'undefined' && S ? S.view : null;
+          const home = !!document.getElementById('home');
+          const moved = nav !== p.nav || (p.view !== null && view !== p.view) || !home;
+          if (!moved) {
+            // 1099: the kept tap has to land where the immediate tap lands, and the immediate tap closes home first
+            // (15-home.js: closeHome() then hNewGame()). Without this the deal ran behind a home screen that was still
+            // on top, so the player who tapped and waited saw home and nothing else. Measured on 1098: home present and
+            // visible (offsetHeight > 0) after the resume; on 1096's immediate tap it is removed.
+            if (typeof closeHome === 'function') closeHome();
+            if (typeof hNewGame === 'function') hNewGame();
+            else if (typeof hGo === 'function') hGo(p.a || 'new');
+          } else {
+            diag('16-bank-sync.js:arrival-after-move', { nav: nav, was: p.nav, view: view, home: home });
+          }
+        }
+      } catch (e) { diag('16-bank-sync.js:boot-resume', e); }
+    })
+    .catch(() => {
+      clearTimeout(tm);
+      BB.busy = false;
+      BB.fail = true;
+      bankStatusRender(true);
+    });
+}
 // The bank fetch has its own budget, longer than the update check: nothing on screen waits for it, so a
 // slow link should end in a fresh bank rather than in no fresh bank. 30 s, then one retry with 60 s,
 // because a 457 KB file on mobile data really does take 33 s and the first try cannot know that.
 const BANK_TIMEOUT = 30000;
 const BANK_RETRY = 60000;
+// 1098: the boot fetch starts here, after the budgets it uses exist. Called any earlier it threw on BANK_TIMEOUT's
+// temporal dead zone, left BB.busy true and never asked for the file - a stuck loading line, which is the failure this
+// whole design exists to avoid.
+try { bankBootFile(); } catch (e) { diag('16-bank-sync.js:boot', e); }
 function bankFetch(cap) {
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const tm = ctl ? setTimeout(() => ctl.abort(), cap) : 0;

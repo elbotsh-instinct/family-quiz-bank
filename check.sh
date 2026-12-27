@@ -110,10 +110,19 @@ if not isinstance(v, str) or not re.match(r'^v[0-9]+$', v):
     print('the embedded bank version is %r, which is not a v<number> version' % (v,))
     sys.exit(1)
 items = sum(len(c.get(t, [])) for c in bank.get('cats', []) for t in ('easy', 'medium', 'hard'))
-if items <= 0:
-    print('the embedded bank carries no questions')
-    sys.exit(1)
 tree = json.load(open(sys.argv[2], encoding='utf-8')).get('version')
+if items <= 0:
+    # 1099: the extracted form. The questions live in bank.json and the page carries the version only. That is allowed
+    # ONLY when the page really fetches that file from its own location and the stamp equals the tree's bank version
+    # EXACTLY - a stamp that can drift from the file it stands for is worse than no stamp at all.
+    if not re.search(r"bank\.json", page):
+        print('the embedded bank carries no questions and the page never names bank.json: nothing would fetch them')
+        sys.exit(1)
+    if v != tree:
+        print('the page stamps %s and bank.json is %s: a version-only embed is only allowed when the stamp equals the bank it stands for, character for character' % (v, tree))
+        sys.exit(1)
+    print('%s, version-only (extracted form): the page fetches bank.json and the stamp equals bank.json exactly' % v)
+    sys.exit(0)
 def num(x):
     m2 = re.search(r'[0-9]+', str(x or ''))
     return int(m2.group(0)) if m2 else -1
@@ -133,6 +142,10 @@ else bad "bank pin: tests/fixtures/bank-pinned.json or its .sha256 is missing"; 
 # three copies of one fact and nothing else compares them. On 2026-12-13 a page built from a newer bank went green
 # against an older one and nothing said so. banktriple.py prints all three on failure, so the odd one is visible.
 t=$(python3 banktriple.py 2>&1); if [ $? -eq 0 ]; then ok "bank triple: $(echo "$t" | tail -1)"; else bad "bank triple"; echo "$t"; fi
+# 0b3 1099: the page fetches its questions from a file, so the file has to be where the page says it is. A page that
+# points at a bank that is not there must fail HERE, in the gate, and never in a kitchen. bankpath.py resolves the
+# path against the page's own directory and requires the bytes to be the tree's bank.
+bp=$(python3 bankpath.py 2>&1); if [ $? -eq 0 ]; then ok "bank path: $bp"; else bad "bank path"; echo "$bp"; fi
 python3 - "$BANK" <<'PYB' || F=1
 import json,re,sys,urllib.request,hashlib,os
 path=sys.argv[1]

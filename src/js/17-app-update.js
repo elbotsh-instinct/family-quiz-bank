@@ -1,5 +1,5 @@
 // ===== 5.7 APP UPDATE: hosted web app, service worker, in-game update
-const APP_BUILD=1096;
+const APP_BUILD=1099;
 const APP_REPO_URL = 'https://elbotsh-instinct.github.io/family-quiz-bank/';
 const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s was too tight
 // 9.96: THE BANK IS A VERSION TOO. A content publish moves the bank and leaves APP_BUILD alone, so the build-only
@@ -7,10 +7,17 @@ const CHK_TIMEOUT = 25000; // ms; a real slow round trip measured 7.96s, so 9s w
 // message, and a bank-only publish sat unnoticed until somebody reloaded by hand. That is the complaint the whole
 // update path exists for - a content publish that needs a cold start to land. myBank() is the bank this page embeds
 // (the bbemb script the build writes); a newer bank from the worker is an update exactly like a newer build.
+// 1097: THE VERSION IS READ, NOT PARSED. This used to JSON.parse the whole embedded bank - about a megabyte at v623 - to
+// get one short string out of it, and it ran in the boot path every time the page opened. The version is the first key of
+// the blob, so a pattern on the first few hundred characters answers the same question for nothing. Same shape as
+// sxBankEmbedded(), which already reads the version this way for the settings pane. Nothing else about the comparison
+// changes: it is still the bank THIS PAGE embeds that is compared with the worker's.
 function myBank() {
   try {
     const el = document.getElementById('bbemb');
-    return el ? (JSON.parse(el.textContent) || {}).version || null : null;
+    if (!el) return null;
+    const m = /"version"\s*:\s*"([^"]*)"/.exec(String(el.textContent).slice(0, 400));
+    return m ? m[1] : null;
   } catch (e) {
     return null;
   }

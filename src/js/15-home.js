@@ -203,23 +203,60 @@ function hShow(p) {
       : `<div class="hpage"><div class="hphead"><button type="button" class="hback" onclick="hShow('main')">${STR('home.button.back')}</button><h2>${HT[p][0]}</h2></div><div class="hpbody">${HT[p][1]()}</div></div>`;
   m.scrollTop = 0;
 }
+// 1098: the new-game body lives on its own so the kept tap can start the SAME game the button starts, without going
+// through the confirm dialog. hGo('new') asks first when a game is live; a tap the player already made while the bank
+// was on its way is not a question to ask again - it is the answer.
+function hNewGame() {
+  delete S.used;
+  delete S.score;
+  delete S.cur;
+  S.log = [];
+  S.fmt = 'board';
+  S.view = 'setup';
+  W.step = 'mode';
+  W.anim = true;
+  save();
+  render();
+}
+// 1099: A KEPT TAP IS A PROMISE TO A PLAYER WHO HAS NOT MOVED. The tap is kept with the place the player was standing
+// when they made it - the flow counter, the view, and whether home was still up - and the landing path compares against
+// that before it deals. Without this a tap kept at home could be honoured while the player was already three screens
+// deeper, and the deal's own hNewGame() reset the step under them (measured: step 'topics' at 816ms, tap kept, bank
+// landed 4702ms, hNewGame reset the step to 'mode' at 4703ms). The flag carries the position, not just the intent.
+function keepDeal(a) {
+  let nav = 0,
+    view = null;
+  try {
+    nav = typeof W !== 'undefined' && W ? W.nav || 0 : 0;
+    view = typeof S !== 'undefined' && S ? S.view : null;
+  } catch (e) { diag('15-home.js:keep-deal', e); }
+  window.__fqWaitDeal = { a: a, nav: nav, view: view };
+}
 function hGo(a) {
+  // 1098: one kept tap, never a queue. Any other action the player takes while the bank is on its way drops the kept
+  // tap, so a tap that was followed by a change of mind cannot deal a board later out of nowhere.
+  if (a !== 'new' && window.__fqWaitDeal) window.__fqWaitDeal = null;
   if (a === 'new') {
+    // 1098: THE BOARD MAY NOT LOOK READY WHEN THE BANK IS NOT HERE YET. The bank is a file now, so there is a moment at
+    // boot when the app is up and the questions are still on their way. A player who taps through that moment gets the
+    // honest loading line and the tap is kept: the deal starts by itself when the file lands, instead of opening an
+    // empty board. Only when there is no bank AND nothing in flight does the tap ask for one.
+    // 1098: BB is declared in a later script than this one, so a tap that lands in the first moments of the page finds
+    // it undefined and used to fall straight through to a board with no bank behind it. No bank means no bank, whether
+    // the object is missing or empty.
+    if (typeof BB === 'undefined' || !BB || !BB.snap) {
+      if (typeof BB !== 'undefined' && BB && BB.busy) {
+        toast(STR('sync.status.loading'));
+        keepDeal(a);
+        return;
+      }
+      toast(STR('sync.status.loading'));
+      try { bankSync(false); } catch (e) { diag('15-home.js:no-bank', e); }
+      keepDeal(a);
+      return;
+    }
     closeHome();
-    const go = () => {
-      delete S.used;
-      delete S.score;
-      delete S.cur;
-      S.log = [];
-      // THE SHELL PAINTS WHATEVER S.fmt POINTS AT, so a device that last played the studio kept fmt='ml' and a new
-      // quiz opened the mode's waiting paper with no board behind it. A new game is the board mode, always.
-      S.fmt = 'board';
-      S.view = 'setup';
-      W.step = 'mode';
-      W.anim = true;
-      save();
-      render();
-    };
+    const go = () => hNewGame();
     if (hLive())
       ask(STR('home.confirm.new_game_question'), STR('home.confirm.new_game_yes'), go);
     else go();

@@ -119,9 +119,13 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     src_b64 = base64.b64encode(stage1.encode('utf-8')).decode()
     page = stage1.replace("const SRCB='';", "const SRCB='" + src_b64 + "';", 1)
 
-    # built-in question bank (offline fallback when the online bank was never fetched)
-    bank = json.dumps(json.load(open(bank_path, encoding='utf-8')), ensure_ascii=False,
-                      separators=(',', ':')).replace('</', '<\\/')
+    # 1098: THE PAGE CARRIES A VERSION STAMP, NOT THE BANK. The bank is one file - bank.json in the repo root, the same
+    # file the content pack packs and the same one the phone downloads - and the page fetches it at boot, so the page no
+    # longer grows with the bank and the bank download no longer sits in front of the app's own markup. The stamp keeps
+    # the element and its version so the update check and the settings pane still have one place to read it from, and it
+    # is written from the same bank file, so the stamp and the bank can never disagree.
+    _bankv = json.load(open(bank_path, encoding='utf-8')).get('version', '')
+    bank = json.dumps({'version': _bankv}, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     page = re.sub(r'(<body[^>]*>)',
                   lambda m: m.group(1) + '<script type="application/json" id="bbemb">' + bank + '</script>',
                   page, count=1)

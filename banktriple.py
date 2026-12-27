@@ -58,6 +58,17 @@ def main():
     for where, version, items in rows:
         print('  %-8s version %-6s items %d' % (where, version, items))
     (_, bank_v, bank_i), (_, page_v, page_i), (_, pin_v, pin_i) = rows
+    # 1099: THE EXTRACTED FORM. The page no longer carries the questions; it carries the version of the bank it fetches,
+    # and bank.json carries the questions. The hard comparison becomes a hard comparison of the VERSION, character for
+    # character: the stamp is the page's only claim about which bank it plays, so it may not be approximate.
+    if page_i == 0:
+        if page_v != bank_v:
+            print('BANK TRIPLE FAILED: the page stamps %s and bank.json is %s; in the extracted form the stamp is the '
+                  'page\'s only claim about which bank it plays, so it must equal it exactly' % (page_v, bank_v))
+            return 1
+        print('BANK TRIPLE PASSED: extracted form - the page stamps %s and bank.json is %s/%d items; the stamp equals '
+              'the bank exactly' % (page_v, bank_v, bank_i))
+        return 0
     if (bank_v, bank_i) != (page_v, page_i):
         print('BANK TRIPLE FAILED: bank.json is %s/%d and the page carries %s/%d; the page and the bank in the tree '
               'must be the same bank' % (bank_v, bank_i, page_v, page_i))
