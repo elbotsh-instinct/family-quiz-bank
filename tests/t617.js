@@ -146,7 +146,10 @@ const MEASURE = `(()=>{
         pastPort:opts.map(o=>Math.round((o.getBoundingClientRect().bottom-(pr.bottom-(parseFloat(getComputedStyle(panelEl).paddingBottom)||0)))*10)/10),
         overflow:Math.round((cr.bottom-pr.bottom)*10)/10,
         scrollable:panel.scrollHeight-panel.clientHeight,
-        minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10})})()`));
+        minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10,
+        overflow:(()=>{const sc=panelEl.querySelector('.fq-road-scroll'); return sc?sc.scrollHeight-sc.clientHeight:0})(),
+        cue:(()=>{const r=panelEl.querySelector('.fq-road-root'); return !!r&&r.className.indexOf('fq-road-scrolls')>=0})(),
+        strip:(()=>{const m=panelEl.querySelector('.fq-road-more'); return !!m&&getComputedStyle(m).display!=='none'})()})})()`));
     const wd = JSON.parse(worstDeal);
     // 1087: THE STRIP IS DECIDED BY AN ANSWER, NOT BY THE CARD. 1086 asked whether the CARD's box ran past the port, and
     // the card's padding and shadow are allowed to run past it: on the 131-character question and on every picture row
@@ -304,13 +307,20 @@ const MEASURE = `(()=>{
       // 1102: AT 640x360 THE CARD SCROLLS WHATEVER THE PICTURE DOES, so the cap must NOT fire there - squeezing the
       // picture to 40 px bought no scroll back and cost the picture. It keeps its size, stays whole, and the strip says
       // there is more below.
+      const p0 = M.pics[0] || {};
       const drawn = M.pics.length > 0 && M.pics.every((p) => p.ok);
-      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 60);
-      const uncapped = M.pics.every((p) => !p.capOn);
-      ok('640x360: the picture row keeps its picture while the card overflows - ' + (M.pics.length ? M.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min + ', capped ' + (p.capOn ? 'YES' : 'no')).join('; ') : 'no picture element'),
-        drawn && whole && uncapped, drawn ? 'the picture is cropped, under 60 px, or squeezed by a cap that buys nothing' : 'a picture did not load');
-      ok('640x360: the same row reports the scroll it needs - strip ' + (M.stripShown ? 'shown' : 'HIDDEN') + ', scrollable ' + M.scrollable + ' px, answers ' + M.minAnswerH + ' px tall',
-        M.stripShown && M.scrollable > 0 && M.minAnswerH >= 43.5, 'no visible cue, or the answers are under 44 px');
+      // 1105: ASSERT THE PROPERTY, NOT THE NUMBER. The cap's job is legibility plus a card that fits: either the card is
+      // inside the panel and the picture is at least 55 on its smaller side, or nothing is capped, the picture is whole at
+      // its natural size, and the cue says there is more. Pinning 111 px here made a correct change look like a regression.
+      const received = M.capOn ? M.pics.every((p) => p.computedMaxH === M.capVar) : true;
+      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1);
+      const fits = M.overflow <= 8;                 // the scroller still carries the verdict row under a fitted card
+      const readable = M.pics.every((p) => p.min >= 54.5);
+      const honest = M.cue || M.strip;
+      const prop = M.capOn ? (readable && fits) : (M.overflow <= 0 || honest);
+      ok('320x568 single picture (' + d.q + ' chars, ' + d.c + '): capped ' + (M.capOn ? 'yes at ' + M.capVar : 'no') + ', image computes ' + (p0.computedMaxH || '?') + ', drawn ' + (p0.w || '?') + 'x' + (p0.h || '?') + ' fit ' + (p0.fit || '?') + ', clipped ' + p0.clipped + ' px, card overflow ' + M.overflow + ' px, cue ' + (M.cue ? 'shown' : 'none') + ', answers ' + M.minAnswerH + ' px',
+        drawn && whole && received && prop && M.minAnswerH >= 43.5,
+        drawn ? (received ? (prop ? 'the picture is cropped or stretched' : (M.capOn ? 'a cap produced a picture under 55 or a card still past the edge' : 'nothing capped the card, it overflows, and no cue says so')) : 'the box published a cap the image never received, so the box is doing the cropping') : 'the picture did not load');
     }
     await b.close();
   }

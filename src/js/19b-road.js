@@ -111,14 +111,21 @@
       // overflowed exactly as much as before. The test is whether the two boxes share a vertical band.
       const beside = !!ar0 && pr0.bottom > ar0.top + 1 && pr0.top < ar0.bottom - 1;
       const natural = pr0.height;
-      const need = scroller ? Math.max(0, scroller.scrollHeight - scroller.clientHeight) : Math.max(0, Math.ceil(last - fullBottom));
+      // 1105: need IS THE CARD'S OVERFLOW ABOVE THE PANEL'S CONTENT EDGE, not the scroller's content overflow. The two are
+      // different numbers: the scroller also carries the verdict row and the card's own padding and shadow. Measured at
+      // 1024x768 on the same build, c16-0542 was 140.4 px past the edge as a card and 178 as scroller content, and using
+      // the larger number made the ceiling look unable to cover the need, so nothing capped at tablet at all.
+      const need = Math.max(0, Math.ceil(card.getBoundingClientRect().bottom + scrolled - fullBottom));
       // the picture cells carry 2 px of vertical margin each side, so the image is PICS_MARGIN shorter than its box
-      // the extra pixel: rounding left 1 px of scroll on the pair at 320x568 (478 against 477) when the cap was the need
+      // 1105: ONE RULE, AND IT IS ABOUT LEGIBILITY, NOT ARITHMETIC. A cap is only worth making if the picture it produces
+      // is still readable: at least PIC_MIN on its smaller side. Below that the player gets a smudge that fits instead of a
+      // picture that needs a swipe, which is the worse trade - measured at 1024x768, where c16-0542 and c15-0018 would have
+      // capped to 42 and 43. The old 40 px floor is gone with it; there is nothing left to reconcile.
+      // The extra pixel: rounding left 1 px of scroll on the pair at 320x568 (478 against 477) when the cap was the need
       // exactly, so the cap gives one more than the need and the card lands at zero or a pixel inside it.
-      const ceiling = natural - PICS_MARGIN - PICS_FLOOR - 1;
-      if (!beside && need > 0 && need <= ceiling) {
-        const boxCap = Math.round(natural - need) - 1;
-        const imgCap = boxCap - PICS_MARGIN;
+      const boxCap = Math.round(natural - need) - 1;
+      const imgCap = boxCap - PICS_MARGIN;
+      if (!beside && need > 0 && imgCap >= PIC_MIN) {
         pics.dataset.cap = '1';
         pics.style.setProperty('--fq-pics-cap', imgCap + 'px');
         pics.style.maxHeight = boxCap + 'px';
@@ -149,7 +156,8 @@
   const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2460}-\u{24FF}\u{25A0}-\u{27BF}\u{2900}-\u{297F}\u{2B00}-\u{2BFF}\u{3030}\u{303D}\u{3297}\u{3299}\uFE0F\u200D]/gu;
   const STIM_MAX = 96, STIM_MIN = 40, STIM_STEP = 8;
   // 1099: the smallest a picture row may be squeezed to when a long question needs the room back.
-  const PICS_FLOOR = 40;
+  // 1105: the smallest picture a cap may produce on its smaller side. Below this the cap is not worth making.
+  const PIC_MIN = 55;
   // 1105: the picture cells' own vertical margins (2 px each side), the difference between the image's height and its box.
   const PICS_MARGIN = 4;
   function stimSplit(q) {
