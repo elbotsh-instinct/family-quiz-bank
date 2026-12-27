@@ -529,6 +529,22 @@
   }
 }
 
+/* 1101: A CAPPED PICTURE BOX CAPS THE PICTURES IN IT, INCLUDING ONES THAT ARRIVE LATE. fitRoad() sets
+   --fq-pics-cap and data-cap on the box when it has to take height back for the answers; qPics() may not have painted
+   the <img> yet, so the rule lives here and applies to whatever lands inside. object-fit keeps the aspect, so the
+   picture shrinks whole instead of being cropped by the box's overflow. */
+.fq-road-panel .fq-road-pics[data-cap] img {
+  max-height: var(--fq-pics-cap, 40px);
+  height: auto;
+  width: auto;
+  flex: 0 0 auto;
+  max-width: 100%;
+  object-fit: contain;
+  /* the 2 px vertical margin on the picture cells is fine when the box is roomy and is a 2 px crop when it is capped */
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
 /* ---- short landscape (lane a): the tablet block grows the type; this keeps it inside the height. */
 @media (min-width: 700px) and (max-height: 520px) {
   .fq-road-panel .fq-road-root { gap: 6px; padding: 8px; max-width: 880px; }

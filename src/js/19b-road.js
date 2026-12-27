@@ -114,14 +114,16 @@
         // so they scale down whole and the box has nothing left to hide; object-fit keeps the aspect if another rule
         // ever fixes a width. The pair floor is 40 px on the box and the pair rule's own readability floor is about
         // 60 px, so a capped pair at 1024x768 lands at 69 px, inside both.
-        pics.querySelectorAll('img').forEach((im) => {
-          im.style.height = nh + 'px';
-          im.style.width = 'auto';
-          im.style.flex = '0 0 auto';
-          im.style.maxHeight = 'none';
-          im.style.maxWidth = '100%';
-          im.style.objectFit = 'contain';
-        });
+        // 1101: THE CAP HAS TO REACH A PICTURE THAT LANDS AFTER THIS PASS. qPics() paints a placeholder and swaps the
+        // <img> in when the file arrives, so on a slow load the images are not in the DOM yet and styling them here
+        // styles nothing: measured at 640x360 the container was capped to 40 px while the images kept their 79 px and
+        // the bottom 41 px of the picture was cut by the container's own overflow. The cap is published on the box as
+        // a variable and 27-road.css applies it to whatever img is inside, whenever it arrives.
+        pics.dataset.cap = '1';
+        pics.style.setProperty('--fq-pics-cap', nh + 'px');
+        // the picture cells carry 2 px of vertical margin each side; the box needs to hold the picture AND those, or the
+        // overflow clips the bottom 2 px of the picture - measured at 640x360 before this line existed.
+        pics.style.maxHeight = nh + 4 + 'px';
       }
     }
     // 1091: MEASURE THE BOX THAT SCROLLS. 1088 asked the panel, overflow:hidden and 477/477 for ever, so the class never

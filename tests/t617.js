@@ -18,10 +18,14 @@
 require('./crashguard.js');
 const { launch } = require('./cdp.js');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
-const PAGE = process.argv[2];
+// 1101: THE PAGE THE GATE SERVES, WHEN IT SERVES ONE. check.sh exports FQ_PAGE_URL (an http URL) beside the path,
+// and a picture row cannot load its pictures from a file:// page at all - the index fetch is blocked - so a picture
+// test run as a file measures the unavailable box and calls it the app. The path stays the fallback.
+const PAGE = (process.env.FQ_PAGE_URL && /^http/.test(process.env.FQ_PAGE_URL)) ? process.env.FQ_PAGE_URL : process.argv[2];
 let fails = 0;
 const ok = (n, c, extra) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (extra ? ' :: ' + extra : '')); if (!c) fails++; };
-const SIZES = [[320, 568], [360, 640], [390, 844]];
+// 1101: T617_SIZES=320x568 narrows the sweep for a fast run; unset, it is the full list the gate runs.
+const SIZES = process.env.T617_SIZES ? process.env.T617_SIZES.split(',').map((x) => x.split('x').map(Number)) : [[320, 568], [360, 640], [390, 844]];
 const SHORT = 'ما ناتج 7 × 8؟';
 const LONG = 'رتب خطوات تنظيم السكر في الدم من الأول: (إفراز الإنسولين - ارتفاع السكر بعد الأكل - رجوع السكر لطبيعته - استشعار البنكرياس للسكر) (اختر الترتيب الصحيح)';
 const MEASURE = `(()=>{
@@ -67,7 +71,11 @@ const MEASURE = `(()=>{
       const b=r.getBoundingClientRect(); const cs=getComputedStyle(r);
       return JSON.stringify({txt:(r.textContent||'').trim(), fs:parseFloat(cs.fontSize), h:Math.round(b.height),
         onScreen: b.top>=0 && b.bottom<=window.innerHeight && b.width>0 && cs.display!=='none'});})()`));
-    await J("(()=>{const t=[...document.querySelectorAll('#roadhost .fq-road-tier')];if(t[1])t[1].click();return 1})()");
+    // 1101: THE NATURAL DEAL IS SEEDED. The first card was dealt at random and then measured, so a green could mean the
+    // dice were kind rather than that the card was right - and on this suite that is exactly what happened: the same
+    // bytes failed one run and passed the next because the deal moved. The seed is fixed per size, so the same card is
+    // dealt on every run, and the two worst rows below are dealt explicitly, so the dice never decide the worst case.
+    await J("(()=>{const orig=Math.random;let s=" + (W * 7919 + H) + ";Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};const t=[...document.querySelectorAll('#roadhost .fq-road-tier')];if(t[1])t[1].click();Math.random=orig;return 1})()");
     await sl(900);
     const rows = [];
     for (const label of ['dealt', 'short', 'long']) {
@@ -165,6 +173,125 @@ const MEASURE = `(()=>{
         'no visible fallback, or the last answer is not reachable by scrolling');
     }
     ok(W + 'x' + H + ': every answer is still at least 44 px tall on the worst question (' + W2.minAnswerH + ')', W2.minAnswerH >= 43.5, '');
+
+    // 1101: THE WORST PICTURE ROW, DEALT FOR REAL. The longest questions in the bank are the ones that carry a picture,
+    // and that combination - a long question and two pictures in a 320 px column - is the case the picture cap exists
+    // for. Forced the same way as the option-worst row, by pinning Math.random to the chosen category and item, so the
+    // dice cannot decide whether the worst case is measured. The assertions are the acceptance floor, not a taste:
+    // every answer inside the port, or the panel saying so with the strip and scrolling to reach the last one; answers
+    // at 44 px; and the picture drawn WHOLE - complete, with its own aspect - because a cropped picture was the defect
+    // the cap replaced.
+    await J("MF.go('road');0"); await sl(700);
+    const picDeal = await J(`(()=>{
+      const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
+      let best=null;
+      for(const c of cats) for(let t=0;t<3;t++){ const pool=B[c][T[t]]||[];
+        pool.forEach((p,i)=>{ const q=String(p.q||'').trim(); if(!(p.imgs&&p.imgs.length)) return;
+          if(!best||q.length>best.q) best={q:q.length,i,t,c,pics:p.imgs.length}; }); }
+      if(!best) return JSON.stringify({err:'no picture row reached the road bank'});
+      const idx=cats.indexOf(best.c); const orig=Math.random; let k=0;
+      Math.random=()=>{k++; if(k===1) return (idx+0.5)/n; if(k===2) return (best.i+0.5)/((B[best.c][T[best.t]]||[]).length); return orig();};
+      const t=[...document.querySelectorAll('#roadhost .fq-road-tier')]; if(!t[best.t]){Math.random=orig;return JSON.stringify({err:'no tier'})}
+      t[best.t].click(); Math.random=orig;
+      return JSON.stringify(best)})()`);
+    await sl(1200);
+    const P2 = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
+      const host=panelEl.querySelector('.fq-road-root')||panelEl;
+      const sc=panelEl.querySelector('.fq-road-scroll')||host;
+      const opts=[...panelEl.querySelectorAll('.fq-road-opt')];
+      const imgs=[...panelEl.querySelectorAll('.fq-road-pics img')];
+      const strip=panelEl.querySelector('.fq-road-more');
+      const sr=sc.getBoundingClientRect();
+      const portBottom=sr.bottom-(parseFloat(getComputedStyle(sc).paddingBottom)||0);
+      return JSON.stringify({over:host.classList.contains('fq-road-over'),
+        stripShown:!!strip&&getComputedStyle(strip).display!=='none',
+        pastPort:opts.map(o=>Math.round((o.getBoundingClientRect().bottom-portBottom)*10)/10),
+        minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10,
+        scrollable:sc.scrollHeight-sc.clientHeight,
+        pics:imgs.map(i=>{const r=i.getBoundingClientRect();
+          const box=(i.closest('.fq-road-pics')||i).getBoundingClientRect();
+          return {w:Math.round(r.width),h:Math.round(r.height),ok:i.complete&&i.naturalWidth>0,
+            fit:getComputedStyle(i).objectFit,clipped:Math.round((r.bottom-box.bottom)*10)/10,
+            min:Math.round(Math.min(r.width,r.height)*10)/10};})});})()`));
+    const pd = JSON.parse(picDeal);
+    if (pd.err) {
+      ok(W + 'x' + H + ': the worst picture row is dealt and measured (' + pd.err + ')', false, pd.err);
+    } else {
+      const anyPast = P2.pastPort.some((v) => v > 0.5);
+      let reach = { ok: true, said: 'no scroll needed' };
+      if (anyPast) {
+        const S2 = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
+          const sc=panelEl.querySelector('.fq-road-scroll');
+          sc.scrollTop=sc.scrollHeight;
+          const opts=[...panelEl.querySelectorAll('.fq-road-opt')];
+          const last=opts[opts.length-1].getBoundingClientRect();
+          const sr=sc.getBoundingClientRect();
+          const portBottom=sr.bottom-(parseFloat(getComputedStyle(sc).paddingBottom)||0);
+          return JSON.stringify({lastBottom:Math.round(last.bottom*10)/10,portBottom:Math.round(portBottom*10)/10,h:Math.round(last.height*10)/10})})()`));
+        reach = { ok: P2.over && P2.stripShown && P2.scrollable > 0 && S2.lastBottom <= S2.portBottom + 1,
+          said: 'last answer ' + (S2.portBottom - S2.lastBottom) + ' px inside the port after scrolling to the end, at ' + S2.h + ' px tall, strip ' + (P2.stripShown ? 'shown' : 'HIDDEN') };
+      }
+      ok(W + 'x' + H + ': the worst picture row (' + pd.q + ' chars, ' + pd.pics + ' pictures, ' + pd.c + ') puts answers ' + P2.pastPort.join('/') + ' px past the port and ' + reach.said,
+        reach.ok, 'an answer is out of reach, or the panel does not say so');
+      ok(W + 'x' + H + ': every answer on the worst picture row is at least 44 px tall (' + P2.minAnswerH + ')', P2.minAnswerH >= 43.5, '');
+      const drawn = P2.pics.length > 0 && P2.pics.every((p) => p.ok);
+      const whole = P2.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 40);
+      ok(W + 'x' + H + ': the picture on the worst row is drawn whole - ' + (P2.pics.length ? P2.pics.map((p) => p.w + 'x' + p.h + (p.ok ? '' : ' NOT LOADED') + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min).join('; ') : 'no picture element'),
+        drawn && whole, drawn ? 'a picture is cropped by its box, stretched, or under 40 px' : 'a picture did not load');
+    }
+    await b.close();
+  }
+  // 1101: THE PICTURE CAP ONLY FIRES WHERE THE CARD OVERFLOWS, so the sizes above - all portrait - never squeeze a
+  // picture and the "drawn whole" assertion has no teeth there. Short landscape does squeeze it: at 640x360 the card
+  // does not fit and the picture gives up its height. This is the one case where a cropped picture would show, so it
+  // is the case that proves the assertion can fail.
+  {
+    const W = 640, H = 360;
+    const b = await launch(W, H, PAGE, true);
+    const J = b.ev;
+    await sl(1500);
+    await J("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
+    await sl(400);
+    await J("MF.close();miniOpen();MF.go('road');0");
+    await sl(700);
+    const deal = await J(`(()=>{
+      const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
+      let best=null;
+      for(const c of cats) for(let t=0;t<3;t++){ const pool=B[c][T[t]]||[];
+        pool.forEach((p,i)=>{ const q=String(p.q||'').trim(); if(!(p.imgs&&p.imgs.length)) return;
+          if(!best||q.length>best.q) best={q:q.length,i,t,c,pics:p.imgs.length}; }); }
+      if(!best) return JSON.stringify({err:'no picture row reached the road bank'});
+      const idx=cats.indexOf(best.c); const orig=Math.random; let k=0;
+      Math.random=()=>{k++; if(k===1) return (idx+0.5)/n; if(k===2) return (best.i+0.5)/((B[best.c][T[best.t]]||[]).length); return orig();};
+      const t=[...document.querySelectorAll('#roadhost .fq-road-tier')]; if(!t[best.t]){Math.random=orig;return JSON.stringify({err:'no tier'})}
+      t[best.t].click(); Math.random=orig;
+      return JSON.stringify(best)})()`);
+    await sl(1200);
+    const M = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
+      const host=panelEl.querySelector('.fq-road-root')||panelEl;
+      const sc=panelEl.querySelector('.fq-road-scroll')||host;
+      const imgs=[...panelEl.querySelectorAll('.fq-road-pics img')];
+      const opts=[...panelEl.querySelectorAll('.fq-road-opt')];
+      const strip=panelEl.querySelector('.fq-road-more');
+      return JSON.stringify({over:host.classList.contains('fq-road-over'),
+        stripShown:!!strip&&getComputedStyle(strip).display!=='none',
+        scrollable:sc.scrollHeight-sc.clientHeight,
+        minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10,
+        pics:imgs.map(i=>{const r=i.getBoundingClientRect();
+          const box=(i.closest('.fq-road-pics')||i).getBoundingClientRect();
+          return {w:Math.round(r.width),h:Math.round(r.height),ok:i.complete&&i.naturalWidth>0,
+            fit:getComputedStyle(i).objectFit,clipped:Math.round((r.bottom-box.bottom)*10)/10,
+            min:Math.round(Math.min(r.width,r.height)*10)/10};})});})()`));
+    const d = JSON.parse(deal);
+    if (d.err) { ok('640x360: the squeezed picture row is dealt (' + d.err + ')', false, d.err); }
+    else {
+      const drawn = M.pics.length > 0 && M.pics.every((p) => p.ok);
+      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 40);
+      ok('640x360: the squeezed picture row (' + d.q + ' chars) draws its pictures whole while the card overflows - ' + (M.pics.length ? M.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min).join('; ') : 'no picture element'),
+        drawn && whole, drawn ? 'a picture is cropped by its box, stretched, or under 40 px' : 'a picture did not load');
+      ok('640x360: the same row reports the scroll it needs - strip ' + (M.stripShown ? 'shown' : 'HIDDEN') + ', scrollable ' + M.scrollable + ' px, answers ' + M.minAnswerH + ' px tall',
+        M.stripShown && M.scrollable > 0 && M.minAnswerH >= 43.5, 'no visible cue, or the answers are under 44 px');
+    }
     await b.close();
   }
   console.log(fails ? 'ROAD FIT FAILED ' + fails : 'ROAD FIT ALL PASSED');
