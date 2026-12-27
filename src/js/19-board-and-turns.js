@@ -60,6 +60,10 @@ function hintExcluded(q, noGuard) {
       // pictures arrived after the recorder was installed). BB.snap is that parsed bank.
       let b = typeof BB !== 'undefined' && BB && BB.snap ? BB.snap : null;
       if (!b) {
+        // 1099: this fallback is inert by design now. The page carries a version stamp, not the bank, so this parse
+        // succeeds and yields an object with no cats, the loop below skips, and the hint counts stay empty - which only
+        // happens when BB.snap is missing, i.e. when there is no bank at all and therefore no board to hint on. Kept as
+        // a guard rather than deleted, because a page from before the extraction may still be in a device's cache.
         const el = document.getElementById('bbemb');
         b = el ? JSON.parse(el.textContent) : null;
       }

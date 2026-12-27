@@ -62,6 +62,34 @@ function bankMeta() {
 // Order is unchanged: the saved copy on this device first, then the file, and a device that has never seen either shows
 // the honest empty state rather than a board that cannot deal.
 const BANK_FILE = 'bank.json';
+// 1099: A LATE ARRIVAL MAY ADVANCE A WAITING PLAYER. IT MAY NOT MOVE ONE WHO HAS ALREADY MOVED. A bank can land by two
+// roads - the boot file fetch, or a refresh through bankSync - and BOTH have to honour a tap the player made while there
+// was nothing to deal. t500 found the second road: the boot attempt times out, the retry lands the bank, and the kept tap
+// sat on the flag with home still up, waiting forever. The flag carries the place it was made (keepDeal, 15-home.js), so
+// the deal runs only when the player is still standing there: same flow counter, same view, home still up. A player who
+// has walked into the setup flow keeps the screen they are on and the topics they have chosen.
+function resumeKeptDeal() {
+  try {
+    const w = window.__fqWaitDeal;
+    window.__fqWaitDeal = null;
+    if (!w) return;
+    const p = typeof w === 'object' ? w : { a: w, nav: 0, view: null };
+    const nav = typeof W !== 'undefined' && W ? W.nav || 0 : 0;
+    const view = typeof S !== 'undefined' && S ? S.view : null;
+    const home = !!document.getElementById('home');
+    const moved = nav !== p.nav || (p.view !== null && view !== p.view) || !home;
+    if (moved) {
+      diag('16-bank-sync.js:arrival-after-move', { nav: nav, was: p.nav, view: view, home: home });
+      return;
+    }
+    // the kept tap has to land where the immediate tap lands, and the immediate tap closes home first
+    // (15-home.js: closeHome() then hNewGame()). Measured on 1098: without this the deal ran behind a home screen that
+    // was still on top, so the player who tapped and waited saw home and nothing else.
+    if (typeof closeHome === 'function') closeHome();
+    if (typeof hNewGame === 'function') hNewGame();
+    else if (typeof hGo === 'function') hGo(p.a || 'new');
+  } catch (e) { diag('16-bank-sync.js:boot-resume', e); }
+}
 function bankBootFile() {
   if (BB.snap && BB.snap.cats && BB.snap.cats.length) return; // the device already has one, from cache
   BB.busy = true;
@@ -90,33 +118,7 @@ function bankBootFile() {
       BB.busy = false;
       bankStatusRender(true);
       try { if (typeof render === 'function') render(); } catch (e) { diag('16-bank-sync.js:boot-render', e); }
-      // 1099: A LATE ARRIVAL MAY ADVANCE A WAITING PLAYER. IT MAY NOT MOVE ONE WHO HAS ALREADY MOVED. The kept tap
-      // carries the place it was made (keepDeal, 15-home.js), so the deal runs only when the player is still standing
-      // there: same flow counter, same view, home still up. A player who has already walked into the setup flow keeps
-      // the screen they are on and the topics they have chosen, and the arrival only fills in what was missing - the
-      // re-render above is what turns the waiting card into the topic list.
-      try {
-        const w = window.__fqWaitDeal;
-        window.__fqWaitDeal = null;
-        if (w) {
-          const p = typeof w === 'object' ? w : { a: w, nav: 0, view: null };
-          const nav = typeof W !== 'undefined' && W ? W.nav || 0 : 0;
-          const view = typeof S !== 'undefined' && S ? S.view : null;
-          const home = !!document.getElementById('home');
-          const moved = nav !== p.nav || (p.view !== null && view !== p.view) || !home;
-          if (!moved) {
-            // 1099: the kept tap has to land where the immediate tap lands, and the immediate tap closes home first
-            // (15-home.js: closeHome() then hNewGame()). Without this the deal ran behind a home screen that was still
-            // on top, so the player who tapped and waited saw home and nothing else. Measured on 1098: home present and
-            // visible (offsetHeight > 0) after the resume; on 1096's immediate tap it is removed.
-            if (typeof closeHome === 'function') closeHome();
-            if (typeof hNewGame === 'function') hNewGame();
-            else if (typeof hGo === 'function') hGo(p.a || 'new');
-          } else {
-            diag('16-bank-sync.js:arrival-after-move', { nav: nav, was: p.nav, view: view, home: home });
-          }
-        }
-      } catch (e) { diag('16-bank-sync.js:boot-resume', e); }
+      resumeKeptDeal();
     })
     .catch(() => {
       clearTimeout(tm);
@@ -179,6 +181,9 @@ function bankSync(manual) {
         );
       } catch (e) { diag('16-bank-sync.js:79', e); }
       if (manual) toast(STR('sync.toast.updated'));
+      // 1099: a bank that lands through a refresh is still an arrival, and a tap made while the file was on its way is
+      // still a promise. Same guard, same landing.
+      resumeKeptDeal();
     })
     .catch(() => {
       BB.fail = true;

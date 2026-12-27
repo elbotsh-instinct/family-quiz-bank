@@ -64,15 +64,28 @@ const TXT="(function(){var e=document.getElementById('fupd');return e?e.innerTex
  const r2=await b.ev("(function(){var d=document.getElementById('probe2');return d?d.innerText.replace(/\\n/g,' '):'gone'})()");
  ok('room row updates itself when the pack lands ('+r2+')',/غرفة بالصور/.test(r2)&&!/قريباً|بيتحمّل/.test(r2));
  await b.close();
- // 4. a slow bank: the first attempt times out, the retry lands it, and the game plays on the embedded
- //    bank while both are in flight
+ // 4. a slow bank: the first attempt times out and the retry lands it. 1099: THE BANK IS A FILE NOW, so there is no
+ //    embedded bank to play from while it is on its way. What has to hold instead is the arrival contract, and this is
+ //    where the old assertion was looking at the wrong place: with no bank a tap does not deal a board, it stays on home
+ //    and waits - so an assertion about boards proves nothing here. The two things that can go wrong, and that this now
+ //    checks, are (a) a tap that deals or opens setup with no bank behind it, and (b) an arrival that never resumes the
+ //    tap the player already made.
  VDELAY=0;BANKDELAY=2000;
  b=await launch(1280,800,BASE+'/index3.html',false);
  await sl(1200);
  await b.ev("try{localStorage.clear()}catch(e){}");
  await b.send('Page.reload');await sl(2000);
- const k0=await b.ev("({src:BB.src,ver:BB.snap?BB.snap.version:''})");
- ok('slow bank: plays from the embedded bank meanwhile ('+JSON.stringify(k0)+')',k0.src==='builtin'&&!!k0.ver);
+ const k0=await b.ev("({src:BB.src,snap:!!BB.snap,board:!!document.querySelector('.board'),q:!!document.querySelector('.q.q2')})");
+ ok('slow bank: no bank yet and nothing dealt ('+JSON.stringify(k0)+')',!k0.snap&&!k0.board&&!k0.q);
+ // (a) a tap made while the file is on its way: kept, home stays, nothing dealt, no setup screen opened behind it
+ await b.ev("(()=>{const el=[...document.querySelectorAll('#home button')].find(x=>/\u0644\u0639\u0628\u0629 \u062c\u062f\u064a\u062f\u0629/.test(x.textContent||''));if(el)el.click();return 1})()");
+ await sl(900);
+ const k1=await b.ev("({snap:!!BB.snap,board:!!document.querySelector('.board'),q:!!document.querySelector('.q.q2'),kept:!!window.__fqWaitDeal,home:!!document.getElementById('home')})");
+ ok('slow bank: a tap while it is on its way waits on home and deals nothing ('+JSON.stringify(k1)+')',!k1.snap&&!k1.board&&!k1.q&&k1.kept&&k1.home);
+ // (b) the arrival resumes that tap: the file lands, the tap is honoured once, and home is closed by the resume
+ let resumed=null;
+ for(let i=0;i<12;i++){await sl(1000);resumed=await b.ev("({snap:!!BB.snap,view:S.view,step:W.step,kept:!!window.__fqWaitDeal,home:!!document.getElementById('home')})");if(resumed.snap&&resumed.view==='setup')break;}
+ ok('slow bank: the arrival resumes the kept tap ('+JSON.stringify(resumed)+')',!!resumed&&resumed.snap&&resumed.view==='setup'&&resumed.step==='mode'&&!resumed.home);
  await b.ev("try{bankSync(true)}catch(e){}");
  let landed=null;
  for(let i=0;i<12;i++){await sl(1000);landed=await b.ev("({src:BB.src,saved:!!localStorage.getItem('fqebank'),fail:BB.fail})");if(landed.src==='online')break;}
