@@ -543,9 +543,16 @@
   .fq-road-panel .fq-road-who { font-size: 12px; }
   .fq-road-panel .fq-road-q { font-size: 15px; line-height: 1.45; }
   .fq-road-panel .fq-road-ans { gap: 5px; justify-content: flex-start; }
-  .fq-road-panel .fq-road-opt { font-size: 14px; min-height: 34px; padding: 4px 10px; }
+  /* 1100: 34 px WAS UNDER THE FLOOR. The answers are the only thing a player taps on a question, and this block drew
+     them at 34 px on a tablet in landscape - measured on the served 1096 and on 1100 at 915x412, four answers of a
+     picture row at 34, 34, 34, 34 against the 44 px target. The picture cap does not touch it: on that row the picture
+     was not capped at all (109 px, uncapped) and the answers were still 34. Raised to the floor; the cost is 40 px of
+     card height on a screen that already scrolls, which the strip already reports. */
+  .fq-road-panel .fq-road-opt { font-size: 14px; min-height: 44px; padding: 4px 10px; }
   .fq-road-panel .fq-road-dial { gap: 6px; justify-content: flex-start; }
-  .fq-road-panel .fq-road-tier { font-size: 14px; min-height: 36px; padding: 4px 10px; }
+  /* 1100: the dial's three buttons are tap targets too, and a mis-tap there costs more than a mis-tap on an answer:
+     it decides the risk for the whole question. 36 px was under the same 44 px floor. */
+  .fq-road-panel .fq-road-tier { font-size: 14px; min-height: 44px; padding: 4px 10px; }
   .fq-road-panel .fq-road-cost { font-size: 12px; }
   .fq-road-panel .fq-road-pics img { max-height: 13vh; }
   .fq-road-panel .fq-road-pics:has(img + img) img { max-height: 11vh; }

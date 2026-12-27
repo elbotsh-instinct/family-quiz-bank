@@ -139,3 +139,20 @@ jobs:
             fi
             grep -E '^(ALL CHECKS PASSED|SOME CHECKS FAILED|VERDICTS)' "$f" || true
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # 1101: A RED GATE MUST SAY WHY WHERE SOMETHING OTHER THAN A BROWSER CAN READ IT. The step summary above is
+      # rendered in the UI and nowhere else, and the job log endpoint answers 403 without admin rights, so the only
+      # machine-readable record of a red was the digest: the names of the failing tests, and nothing about what they
+      # said. That cost a whole session of digging through a virtual list that keeps about 400 lines in the DOM.
+      # This publishes showfail()'s own lines - the failing assertions by name, the exit code, and each test's last
+      # line - as one error annotation, which the checks API returns. Bounded, so it can never be cut off mid-list.
+      - name: failing assertions
+        if: failure()
+        run: |
+          f=/tmp/gate.out
+          if [ ! -f "$f" ]; then echo "::error title=failing assertions::no gate output was produced"; exit 0; fi
+          body=$(grep -E '^    FAIL |^  exit [0-9]|^  test.s last line: ' "$f" | sed -E 's/^ +//' | head -40 | tr '\n' '|')
+          if [ -z "$body" ]; then body=$(grep -E '^  EXIT [0-9]|GATE: NOT PASSED|failed: ' "$f" | head -8 | tr '\n' '|'); fi
+          if [ -z "$body" ]; then body=$(tail -12 "$f" | tr '\n' '|'); fi
+          body=${body:0:3800}
+          echo "::error title=failing assertions::$body"

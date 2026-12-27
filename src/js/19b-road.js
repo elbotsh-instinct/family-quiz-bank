@@ -83,20 +83,45 @@
     // 2.1 px past the port it pushed that answer to 30.4 px under. Fires only when the overflow beats its own footprint.
     const strip = last > fullBottom + STRIP_H;
     root.classList.toggle('fq-road-over', strip);
-    // 1099: THE ANSWERS TAKE THEIR SPACE FIRST, THE PICTURE GETS WHAT IS LEFT. A long question with a picture row at
-    // 320x568 put ALL FOUR answers below the bottom of the screen on the served 1096: the card was 609 tall in a 477
-    // port, the fourth answer sat at 609-653 against a 568 viewport, and a player saw a question and a picture and
-    // nothing to tap. The picture is decoration and the answers are the game, so decoration gives up its height first,
-    // down to PICS_FLOOR, and never the controls. Each pass shrinks further if the card still overflows; the element is
-    // new per deal, so a fresh card starts uncapped.
+    // 1099: THE ANSWERS TAKE THEIR SPACE FIRST, THE PICTURE GETS WHAT IS LEFT. The picture is the aid and the answers
+    // are the game, so the picture gives up its height first, down to PICS_FLOOR, and never the controls. Each pass
+    // shrinks further if the card still overflows; the element is new per deal, so a fresh card starts uncapped.
+    // WHAT THIS RULE IS NOT FOR (corrected in 1100). This comment used to say that a long picture row at 320x568 "put
+    // ALL FOUR answers below the bottom of the screen on the served 1096: the card was 609 tall in a 477 port". That
+    // state came from text injected into a card with no re-fit; the app's own deal of the same row on the same served
+    // build measures card 350, pictures 84, fourth answer 483-527 inside a port that ends at 568, no strip, no cue,
+    // stable at 0.7 s, 3.5 s and 6.5 s. The rule still earns its place where the card really does not fit - a picture
+    // row at 640x360 and at tablet landscape - but 320x568 portrait was never one of those cases and must not be
+    // quoted as one.
     const pics = card.querySelector('.fq-road-pics');
     if (pics) {
       const over = Math.ceil(last - fullBottom);
       const h = pics.getBoundingClientRect().height;
-      if (over > 0 && h > PICS_FLOOR) {
+      // 1100: A PICTURE BESIDE THE ANSWERS BUYS NOTHING BY SHRINKING. In the short-landscape layout the pictures and
+      // the answers sit in two columns of one row, so the card's height is the answers' height and the picture's box
+      // sits level with them. Measured at 915x412 with this rule still shrinking blind: the picture went 109 -> 40 and
+      // the card overflowed exactly as much as before. The test is whether the two boxes share a vertical band.
+      const _pr = pics.getBoundingClientRect();
+      const _ar = ans.length ? ans[0].getBoundingClientRect() : null;
+      const beside = !!_ar && _pr.bottom > _ar.top + 1 && _pr.top < _ar.bottom - 1;
+      if (over > 0 && h > PICS_FLOOR && !beside) {
         const nh = Math.max(PICS_FLOOR, Math.round(h - over));
         pics.style.maxHeight = nh + 'px';
         pics.style.overflow = 'hidden';
+        // 1100: SHRINK THE PICTURE, DO NOT CROP IT. Capping the box and hiding the overflow took the room off the
+        // bottom of the image, so a player at 1024x768 saw a cut-off picture - a worse defect than the scroll it
+        // bought, because the picture is the aid the question is asked with. The images take the same cap themselves,
+        // so they scale down whole and the box has nothing left to hide; object-fit keeps the aspect if another rule
+        // ever fixes a width. The pair floor is 40 px on the box and the pair rule's own readability floor is about
+        // 60 px, so a capped pair at 1024x768 lands at 69 px, inside both.
+        pics.querySelectorAll('img').forEach((im) => {
+          im.style.height = nh + 'px';
+          im.style.width = 'auto';
+          im.style.flex = '0 0 auto';
+          im.style.maxHeight = 'none';
+          im.style.maxWidth = '100%';
+          im.style.objectFit = 'contain';
+        });
       }
     }
     // 1091: MEASURE THE BOX THAT SCROLLS. 1088 asked the panel, overflow:hidden and 477/477 for ever, so the class never

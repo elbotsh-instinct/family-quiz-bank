@@ -166,6 +166,18 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     _bankout = os.path.join(out_dir, 'bank.json')
     if os.path.abspath(os.path.join(bank_path)) != os.path.abspath(_bankout):
         shutil.copyfile(bank_path, _bankout)
+    # 1100: A LOCAL BUILD HAS TO BE ABLE TO SHOW A PICTURE. The page paints every picture from img/ beside the page,
+    # through img/index.json. The site serves the repo root, where img/ already sits, so no build ever needed to copy
+    # it - and dist/ never had one. Every local measurement of a picture row therefore ran on a build whose pictures
+    # could not load: picIndex() returned null and the card painted the "picture unavailable" box, which reads as a
+    # content problem and is not one. Copied whole, index included, so the ids the bank names resolve in a build. The
+    # guard is the same shape as bank.json's: a build into the repo root is already sitting on the source.
+    _imgsrc = os.path.join(HERE, 'img')
+    _imgout = os.path.join(out_dir, 'img')
+    if os.path.isdir(_imgsrc) and os.path.abspath(_imgsrc) != os.path.abspath(_imgout):
+        if os.path.isdir(_imgout):
+            shutil.rmtree(_imgout)
+        shutil.copytree(_imgsrc, _imgout)
     for p in glob.glob(os.path.join(SRC, 'static', '*')):
         if p.endswith('.webmanifest'):
             with open(os.path.join(out_dir, os.path.basename(p)), 'w', encoding='utf-8', newline='') as f:
