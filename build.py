@@ -158,6 +158,14 @@ def build(bank_path, out_dir, keep_stage1=False, protect=False):
     if os.path.abspath(out_dir) != os.path.abspath(HERE) and not a.no_root:
         with open(os.path.join(HERE, 'version.json'), 'w', encoding='utf-8', newline='') as f:
             f.write(vj)
+    # 1099: THE PAGE FETCHES ITS QUESTIONS FROM A FILE, SO THE FILE SHIPS BESIDE IT. The site serves the repo root,
+    # where bank.json already sits, but a build into any other directory is not self-contained without this - the page
+    # comes up and has nothing to deal. On a clean checkout that is exactly what the gate found: dist/ had no bank.json,
+    # because it had only ever been put there by hand. One file, copied from the same --bank the page's stamp is read
+    # from, so the stamp and the bytes cannot disagree.
+    _bankout = os.path.join(out_dir, 'bank.json')
+    if os.path.abspath(os.path.join(bank_path)) != os.path.abspath(_bankout):
+        shutil.copyfile(bank_path, _bankout)
     for p in glob.glob(os.path.join(SRC, 'static', '*')):
         if p.endswith('.webmanifest'):
             with open(os.path.join(out_dir, os.path.basename(p)), 'w', encoding='utf-8', newline='') as f:
