@@ -309,18 +309,12 @@ const MEASURE = `(()=>{
       // there is more below.
       const p0 = M.pics[0] || {};
       const drawn = M.pics.length > 0 && M.pics.every((p) => p.ok);
-      // 1105: ASSERT THE PROPERTY, NOT THE NUMBER. The cap's job is legibility plus a card that fits: either the card is
-      // inside the panel and the picture is at least 55 on its smaller side, or nothing is capped, the picture is whole at
-      // its natural size, and the cue says there is more. Pinning 111 px here made a correct change look like a regression.
-      const received = M.capOn ? M.pics.every((p) => p.computedMaxH === M.capVar) : true;
-      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1);
-      const fits = M.overflow <= 8;                 // the scroller still carries the verdict row under a fitted card
-      const readable = M.pics.every((p) => p.min >= 54.5);
-      const honest = M.cue || M.strip;
-      const prop = M.capOn ? (readable && fits) : (M.overflow <= 0 || honest);
-      ok('320x568 single picture (' + d.q + ' chars, ' + d.c + '): capped ' + (M.capOn ? 'yes at ' + M.capVar : 'no') + ', image computes ' + (p0.computedMaxH || '?') + ', drawn ' + (p0.w || '?') + 'x' + (p0.h || '?') + ' fit ' + (p0.fit || '?') + ', clipped ' + p0.clipped + ' px, card overflow ' + M.overflow + ' px, cue ' + (M.cue ? 'shown' : 'none') + ', answers ' + M.minAnswerH + ' px',
-        drawn && whole && received && prop && M.minAnswerH >= 43.5,
-        drawn ? (received ? (prop ? 'the picture is cropped or stretched' : (M.capOn ? 'a cap produced a picture under 55 or a card still past the edge' : 'nothing capped the card, it overflows, and no cue says so')) : 'the box published a cap the image never received, so the box is doing the cropping') : 'the picture did not load');
+      // 1102/1105: AT 640x360 THE CARD SCROLLS WHATEVER THE PICTURE DOES, so the cap must not fire here at all. The
+      // picture keeps its size, stays whole, and the strip says there is more below.
+      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 60);
+      ok('640x360: the picture row keeps its picture while the card overflows - ' + (M.pics.length ? M.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min + ', capped ' + (p.capOn ? 'yes at ' + p.capVar : 'no')).join('; ') : 'no picture element'),
+        drawn && whole && !M.capOn && M.minAnswerH >= 43.5,
+        drawn ? (M.capOn ? 'the picture is capped on a card that scrolls whatever it does' : 'the picture is cropped, stretched or under 60 px') : 'the picture did not load');
     }
     await b.close();
   }
@@ -392,8 +386,11 @@ const MEASURE = `(()=>{
     else {
       const drawn = L.pics.length > 0 && L.pics.every((p) => p.ok);
       const whole = L.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 40);
-      ok('1024x768 late picture: a picture put back into a capped box after the cap ran still draws whole - ' + (L.pics.length ? L.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min).join('; ') : 'no picture element') + ' (' + (rein.n || 0) + ' re-inserted into a box whose cap was ' + (rein.emptied ? 'set' : 'NOT SET') + ')',
-        drawn && whole && !rein.err && rein.emptied && rein.n > 0, rein.err ? rein.err : (drawn ? 'the late picture is cropped by its box, stretched, or under 40 px' : 'the late picture did not load'));
+      // 1105: the box need not be capped any more - under the 55 rule this row keeps its picture at natural size - but
+      // whichever way it went, the picture must draw whole and a cap, if there is one, must have reached the image.
+      const capReached = L.pics.every((p) => !p.capOn || p.computedMaxH === p.capVar);
+      ok('1024x768 late picture: a picture put back into a capped box after the cap ran still draws whole - ' + (L.pics.length ? L.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min).join('; ') : 'no picture element') + ' (' + (rein.n || 0) + ' re-inserted into a box whose cap was ' + (rein.emptied ? 'set' : 'not set, and need not be') + ')',
+        drawn && whole && capReached && !rein.err && rein.n > 0, rein.err ? rein.err : (drawn ? 'the late picture is cropped by its box, stretched, or under 40 px' : 'the late picture did not load'));
       // the same floor as the rest of the file: inside the port, or the panel saying so and the last answer reachable
       const inside = L.pastPort.every((v) => v <= 0.5);
       let reach = { ok: true, said: 'no scroll needed' };
@@ -458,17 +455,26 @@ const MEASURE = `(()=>{
           return {w:Math.round(r.width),h:Math.round(r.height),fit:cs.objectFit,computedMaxH:cs.maxHeight,
             ok:i.complete&&i.naturalWidth>0,clipped:br?Math.round((r.bottom-br.bottom)*10)/10:null,
             min:Math.round(Math.min(r.width,r.height)*10)/10};}),
-        minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10})})()`));
+        minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10,
+        overflow:(()=>{const sc=panelEl.querySelector('.fq-road-scroll'); return sc?sc.scrollHeight-sc.clientHeight:0})(),
+        cue:(()=>{const r=panelEl.querySelector('.fq-road-root'); return !!r&&r.className.indexOf('fq-road-scrolls')>=0})(),
+        strip:(()=>{const m=panelEl.querySelector('.fq-road-more'); return !!m&&getComputedStyle(m).display!=='none'})()})})()`));
     const d = JSON.parse(deal);
     if (d.err) { ok('320x568 single picture: the row is dealt (' + d.err + ')', false, d.err); }
     else {
       const p0 = M.pics[0] || {};
       const drawn = M.pics.length > 0 && M.pics.every((p) => p.ok);
-      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 60);
+      // 1105: ASSERT THE PROPERTY, NOT THE NUMBER. Either the cap fired and produced a picture at least 55 px on its
+      // smaller side with the card inside the panel edge, or nothing capped, the picture is whole at its natural size,
+      // and the cue says there is more. Pinning 111 px here made a correct change look like a regression.
+      const whole = M.pics.every((p) => p.fit === 'contain' && p.clipped <= 1);
       const received = M.capOn ? M.pics.every((p) => p.computedMaxH === M.capVar) : true;
-      ok('320x568 single picture (' + d.q + ' chars, ' + d.c + '): capped ' + (M.capOn ? 'yes at ' + M.capVar : 'no') + ', image computes ' + (p0.computedMaxH || '?') + ', drawn ' + (p0.w || '?') + 'x' + (p0.h || '?') + ' fit ' + (p0.fit || '?') + ', clipped ' + p0.clipped + ' px, answers ' + M.minAnswerH + ' px',
-        drawn && whole && received && M.minAnswerH >= 43.5,
-        drawn ? (received ? 'the picture is cropped, stretched or under 60 px' : 'the box published a cap the image never received, so the box is doing the cropping') : 'the picture did not load');
+      const readable = M.pics.every((p) => p.min >= 54.5);
+      const honest = M.cue || M.strip;
+      const prop = M.capOn ? (readable && M.overflow <= 8) : (M.overflow <= 0 || honest);
+      ok('320x568 single picture (' + d.q + ' chars, ' + d.c + '): capped ' + (M.capOn ? 'yes at ' + M.capVar : 'no') + ', image computes ' + (p0.computedMaxH || '?') + ', drawn ' + (p0.w || '?') + 'x' + (p0.h || '?') + ' fit ' + (p0.fit || '?') + ', clipped ' + p0.clipped + ' px, overflow ' + M.overflow + ' px, cue ' + (M.cue ? 'shown' : 'none') + ', answers ' + M.minAnswerH + ' px',
+        drawn && whole && received && prop && M.minAnswerH >= 43.5,
+        drawn ? (received ? (prop ? 'the picture is cropped or stretched' : (M.capOn ? 'a cap produced a picture under 55 or a card still past the edge' : 'nothing capped the card, it overflows, and no cue says so')) : 'the box published a cap the image never received, so the box is doing the cropping') : 'the picture did not load');
     }
     await b.close();
   }
