@@ -294,6 +294,93 @@ const MEASURE = `(()=>{
     }
     await b.close();
   }
+  // 1101: THE PICTURE ARRIVES LATE, AND THE FIX MUST HOLD WHEN IT DOES. Every measurement above loads from a served
+  // directory where the file is in hand almost immediately - and that is the condition that hid the real defect: the
+  // cap styled the images at fit time, qPics() swapped the img in afterwards, and on a slow load the box was capped
+  // while the picture kept its size and was cut by 41 px. So the fetch for img/ is delayed here, the deal runs while the
+  // picture is still missing, and the same three things are asserted after it lands: whole, contain, not clipped by its
+  // box, and the answers still at 44 px and inside the port.
+  {
+    const W = 640, H = 360;
+    const b = await launch(W, H, PAGE, true);
+    const J = b.ev;
+    await sl(1500);
+    await J("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
+    await sl(400);
+    await J("MF.close();miniOpen();MF.go('road');0");
+    await sl(700);
+    const deal = await J(`(()=>{
+      const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
+      let best=null;
+      for(const c of cats) for(let t=0;t<3;t++){ const pool=B[c][T[t]]||[];
+        pool.forEach((p,i)=>{ const q=String(p.q||'').trim(); if(!(p.imgs&&p.imgs.length)) return;
+          if(!best||q.length>best.q) best={q:q.length,i,t,c,pics:p.imgs.length}; }); }
+      if(!best) return JSON.stringify({err:'no picture row reached the road bank'});
+      const idx=cats.indexOf(best.c); const orig=Math.random; let k=0;
+      Math.random=()=>{k++; if(k===1) return (idx+0.5)/n; if(k===2) return (best.i+0.5)/((B[best.c][T[best.t]]||[]).length); return orig();};
+      const t=[...document.querySelectorAll('#roadhost .fq-road-tier')]; if(!t[best.t]){Math.random=orig;return JSON.stringify({err:'no tier'})}
+      t[best.t].click(); Math.random=orig;
+      return JSON.stringify(best)})()`);
+    await sl(900);
+    // THE LATE ARRIVAL ITSELF. qPics() paints a placeholder and puts the img in when the file lands, which is what a
+    // slow load does for real; here the pictures are taken out of the capped box and put back, so the box is measured
+    // with a picture that arrived after the cap. A build that only styles the images it can see at fit time - which is
+    // what 1101 shipped - fails here with the picture cut by the box.
+    const rein = JSON.parse(await J(`(()=>{const p=document.getElementById('roadhost').querySelector('.fq-road-pics');
+      if(!p) return JSON.stringify({err:'no picture box'});
+      const host=p.querySelector('.pics')||p;
+      const imgs=[...p.querySelectorAll('img')];
+      if(!imgs.length) return JSON.stringify({err:'no img to re-insert'});
+      const capped=p.dataset.cap==='1';
+      const copies=imgs.map(i=>i.cloneNode(true));
+      imgs.forEach(i=>i.remove());
+      copies.forEach(n=>host.appendChild(n));
+      return JSON.stringify({n:copies.length,emptied:capped})})()`));
+    await sl(600);
+    const L = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
+      const host=panelEl.querySelector('.fq-road-root')||panelEl;
+      const sc=panelEl.querySelector('.fq-road-scroll')||host;
+      const imgs=[...panelEl.querySelectorAll('.fq-road-pics img')];
+      const opts=[...panelEl.querySelectorAll('.fq-road-opt')];
+      const sr=sc.getBoundingClientRect();
+      const portBottom=sr.bottom-(parseFloat(getComputedStyle(sc).paddingBottom)||0);
+      return JSON.stringify({delayed:window.__delayed||0,
+        pastPort:opts.map(o=>Math.round((o.getBoundingClientRect().bottom-portBottom)*10)/10),
+        minAnswerH:Math.round(Math.min.apply(null,opts.map(o=>o.getBoundingClientRect().height))*10)/10,
+        pics:imgs.map(i=>{const r=i.getBoundingClientRect();
+          const box=(i.closest('.fq-road-pics')||i).getBoundingClientRect();
+          return {w:Math.round(r.width),h:Math.round(r.height),ok:i.complete&&i.naturalWidth>0,
+            fit:getComputedStyle(i).objectFit,clipped:Math.round((r.bottom-box.bottom)*10)/10,
+            min:Math.round(Math.min(r.width,r.height)*10)/10};})});})()`));
+    const d = JSON.parse(deal);
+    if (d.err) { ok('640x360 late picture: the row is dealt (' + d.err + ')', false, d.err); }
+    else {
+      const drawn = L.pics.length > 0 && L.pics.every((p) => p.ok);
+      const whole = L.pics.every((p) => p.fit === 'contain' && p.clipped <= 1 && p.min >= 40);
+      ok('640x360 late picture: a picture put back into a capped box after the cap ran still draws whole - ' + (L.pics.length ? L.pics.map((p) => p.w + 'x' + p.h + ' fit ' + p.fit + ', clipped ' + p.clipped + ' px, smaller side ' + p.min).join('; ') : 'no picture element') + ' (' + (rein.n || 0) + ' re-inserted into a box whose cap was ' + (rein.emptied ? 'set' : 'NOT SET') + ')',
+        drawn && whole && !rein.err && rein.emptied && rein.n > 0, rein.err ? rein.err : (drawn ? 'the late picture is cropped by its box, stretched, or under 40 px' : 'the late picture did not load'));
+      // the same floor as the rest of the file: inside the port, or the panel saying so and the last answer reachable
+      const inside = L.pastPort.every((v) => v <= 0.5);
+      let reach = { ok: true, said: 'no scroll needed' };
+      if (!inside) {
+        const S3 = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
+          const sc=panelEl.querySelector('.fq-road-scroll'); sc.scrollTop=sc.scrollHeight;
+          const opts=[...panelEl.querySelectorAll('.fq-road-opt')];
+          const last=opts[opts.length-1].getBoundingClientRect();
+          const sr=sc.getBoundingClientRect();
+          const portBottom=sr.bottom-(parseFloat(getComputedStyle(sc).paddingBottom)||0);
+          const strip=panelEl.querySelector('.fq-road-more');
+          return JSON.stringify({lastBottom:Math.round(last.bottom*10)/10,portBottom:Math.round(portBottom*10)/10,
+            h:Math.round(last.height*10)/10,stripShown:!!strip&&getComputedStyle(strip).display!=='none',
+            scrollable:sc.scrollHeight-sc.clientHeight})})()`));
+        reach = { ok: S3.stripShown && S3.scrollable > 0 && S3.lastBottom <= S3.portBottom + 1,
+          said: 'the strip is ' + (S3.stripShown ? 'shown' : 'HIDDEN') + ' and scrolling to the end puts the last answer ' + (S3.portBottom - S3.lastBottom) + ' px inside the port at ' + S3.h + ' px tall' };
+      }
+      ok('640x360 late picture: the answers are still 44 px and reachable once it lands - ' + L.pastPort.join('/') + ' px past the port, smallest answer ' + L.minAnswerH + ' px, ' + reach.said,
+        L.minAnswerH >= 43.5 && reach.ok, 'an answer moved out of reach when the picture landed, or is under 44 px');
+    }
+    await b.close();
+  }
   console.log(fails ? 'ROAD FIT FAILED ' + fails : 'ROAD FIT ALL PASSED');
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log('FAIL t617 crashed: ' + ((e && e.message) || e)); process.exit(1); });
