@@ -571,6 +571,8 @@
     'flow.topic_many': 'مواضيع',
     'flow.questions_per_team': 'أسئلة كل فريق: {n}',
     'flow.next': 'التالي',
+    // 1104: the empty card's door. The status chip already had a refresh; the card the player is actually looking at did not.
+    'flow.retry': 'جرّب تنزيل الأسئلة تاني',
     'flow.paste.added': 'اتحط أسئلة: {n}.',
     'flow.paste.bad_lines': ' {n} سطر مش مفهوم، اكتبوا فيه السؤال وبعده علامة استفهام وبعدها الإجابة.',
     'flow.paste.extra': ' {n} زيادة عن المطلوب.',

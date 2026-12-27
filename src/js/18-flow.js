@@ -128,7 +128,8 @@ function fTopics() {
     // is the same rule as the loading line, one screen deeper: waiting looks like waiting, not like an empty list. When
     // the file lands, the arrival re-renders this same step (16-bank-sync.js) and the real list appears in place.
     b: need
-      ? `<div class="fcard1"><b>${STR('flow.first_time_title')}</b><span>${STR('flow.first_time_note')}</span>${BB.msg && !BB.ok ? `<p class="ferr">${E(BB.msg)}</p>` : ''}</div>`
+      ? `<div class="fcard1"><b>${STR('flow.first_time_title')}</b><span>${STR('flow.first_time_note')}</span>${BB.msg && !BB.ok ? `<p class="ferr">${E(BB.msg)}</p>` : ''}` +
+        `<button type="button" class="fpri" onclick="bankSync(true)">${STR('flow.retry')}</button></div>`
       : `<div class="ftall"><button type="button" class="flink" onclick="fAll()">${STR('flow.select_all')}</button></div><div class="ftgrid">${cards}</div>`,
     f: `<span class="fsel"><b>${A.length}</b> ${A.length === 1 ? STR('flow.topic_one') : STR('flow.topic_many')} ${STR('flow.selected')}<small>${STR('flow.questions_per_team', {n: TOT()})}</small></span><button type="button" class="fpri" ${need ? 'disabled' : ''} onclick="${ready ? "flowGo('teams')" : "W.i=0;flowGo('wiz')"}">${STR('flow.next')}</button>`,
   };
@@ -467,7 +468,18 @@ const RM = () => {
     if (last !== null && k !== last && document.startViewTransition && !RM()) {
       last = k;
       try {
-        document.startViewTransition(go);
+        // 1104: A TRANSITION THAT IS SKIPPED REJECTS, AND A try/catch CANNOT SEE IT. When a second transition starts
+        // before the first finishes, the browser rejects the first one's ready/finished promises with "Transition was
+        // skipped. New ViewTransition started". Nothing caught those, so every slow round raised an unhandled rejection
+        // on the served page - measured by the playtester on 1102, three rounds, every slow one. The update callback has
+        // already run by then, so swallowing the skip is right: the screen is where it should be, only the animation was
+        // dropped. The catch below still covers the synchronous throw.
+        const vt = document.startViewTransition(go);
+        if (vt) {
+          if (vt.ready && vt.ready.catch) vt.ready.catch(() => {});
+          if (vt.updateCallbackDone && vt.updateCallbackDone.catch) vt.updateCallbackDone.catch(() => {});
+          if (vt.finished && vt.finished.catch) vt.finished.catch(() => {});
+        }
       } catch (e) {
         go();
       }

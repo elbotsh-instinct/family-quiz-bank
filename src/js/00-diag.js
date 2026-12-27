@@ -8,6 +8,24 @@ function diag(where, e) {
     if (DIAG.list.length > DIAG.max) DIAG.list.splice(0, DIAG.list.length - DIAG.max);
   } catch (_) {}
 }
+// 1104: THE DIAG ONLY EVER SAW ITS OWN PROBES. Every error the browser reported for itself - an unhandled promise
+// rejection from a transition, a listener that threw - went to the console and nowhere else, so a JS error on the served
+// page was invisible to the one channel built to show it: the playtester's slow-network pass found the transition
+// rejection in the browser console while DIAG held only two room-layer entries. This is the hook that closes that.
+try {
+  addEventListener('unhandledrejection', function (e) {
+    try {
+      var r = e && e.reason;
+      diag('unhandledrejection', (r && (r.message || r)) || 'unknown');
+    } catch (_) {}
+  });
+  addEventListener('error', function (e) {
+    try {
+      if (!e || !e.message) return;
+      diag('window.onerror', e.message + (e.filename ? ' @ ' + String(e.filename).split('/').pop() + ':' + e.lineno : ''));
+    } catch (_) {}
+  });
+} catch (_) {}
 function diagClock(t) {
   var d = new Date(t);
   return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);

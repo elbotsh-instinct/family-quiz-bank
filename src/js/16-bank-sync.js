@@ -62,12 +62,17 @@ function bankMeta() {
 // Order is unchanged: the saved copy on this device first, then the file, and a device that has never seen either shows
 // the honest empty state rather than a board that cannot deal.
 const BANK_FILE = 'bank.json';
-// 1099: A LATE ARRIVAL MAY ADVANCE A WAITING PLAYER. IT MAY NOT MOVE ONE WHO HAS ALREADY MOVED. A bank can land by two
-// roads - the boot file fetch, or a refresh through bankSync - and BOTH have to honour a tap the player made while there
-// was nothing to deal. t500 found the second road: the boot attempt times out, the retry lands the bank, and the kept tap
-// sat on the flag with home still up, waiting forever. The flag carries the place it was made (keepDeal, 15-home.js), so
-// the deal runs only when the player is still standing there: same flow counter, same view, home still up. A player who
-// has walked into the setup flow keeps the screen they are on and the topics they have chosen.
+// 1099/1104: A LATE ARRIVAL MAY CARRY A WAITING PLAYER INTO THE FLOW. IT MAY NOT MOVE ONE WHO HAS ALREADY MOVED, AND IT
+// DOES NOT DEAL A BOARD BY ITSELF. A bank can land by two roads - the boot file fetch, or a refresh through bankSync - and
+// both have to honour a tap the player made while there was nothing to deal. t500 found the second road: the boot attempt
+// timed out, the retry landed the bank, and the kept tap sat on the flag with home still up, waiting forever. The flag
+// carries the place it was made (keepDeal, 15-home.js), so this runs only when the player is still standing there: same
+// flow counter, same view, home still up.
+// WHAT IT ACTUALLY DOES, corrected in 1104: it closes home and calls hNewGame(), which opens the SETUP FLOW - the same
+// place the new-game button goes. It does not start a board and does not deal a question. A player who taps new game with
+// no bank and then waits lands on the topics step with the topics loaded, and still chooses what to play. The earlier
+// wording here said a late bank "advances a waiting player" and that a tap was "still a promise", which reads as a board
+// starting on its own at an entry point where nothing of the sort happens.
 function resumeKeptDeal() {
   try {
     const w = window.__fqWaitDeal;
@@ -122,6 +127,16 @@ function bankBootFile() {
     })
     .catch(() => {
       clearTimeout(tm);
+      // 1104: A FIRST VISIT ON A FLAKY LINK GETS THREE TRIES, NOT ONE. The bank used to arrive with the HTML, so a page
+      // that painted had questions; now it is a second request, and one dropped request landed the player on the empty
+      // card with a disabled next button and no way out but a reload they had to think of. Two more tries with a short
+      // backoff cost nothing when the link is fine and often remove the dead end when it is not. The retry control on
+      // the card covers the case where all three fail.
+      BB.tries = (BB.tries || 0) + 1;
+      if (BB.tries < 3) {
+        setTimeout(() => { try { bankBootFile(); } catch (e) { diag('16-bank-sync.js:boot-retry', e); } }, BB.tries === 1 ? 800 : 2000);
+        return;
+      }
       BB.busy = false;
       BB.fail = true;
       bankStatusRender(true);
