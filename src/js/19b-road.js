@@ -194,32 +194,13 @@
           // picture that has not decoded yet and therefore lays out at nothing.
           const laid = x.im.getBoundingClientRect().height;
           const roomH = laid > 1 ? laid : Math.min(x.h, containerW / ratio);
-          // 1108: A CAP THAT CANNOT REACH THE FLOOR IS NOT A CAP, IT IS A SHRINK. Main's criterion, 05:59 EET: the
-          // picture must be at least as large as 1106 gives today AND at least PIC_MIN on its smaller side, both. When
-          // the room cannot hold even the floor, shrinking buys a little scroll and pays for it with a much smaller
-          // picture - measured at 1280x800 on c17-0542, where the room is -1: 1106 shows 288x192 and overflows 197,
-          // and a floor-sized 83x55 still overflows 32. The 32 px of scroll is not worth a picture a third the size, so
-          // below the floor the picture keeps its own size and the card scrolls exactly as it does today.
-          // SO THE CAP APPLIES ONLY WHEN IT CAN LAND AT OR ABOVE THE FLOOR. If it can, the budget decides and the picture
-          // still fits. If it cannot, the picture is left exactly as the stylesheet draws it - which is today's picture -
-          // and the card scrolls as it does today. The one thing never done is trading a big picture for a small one to
-          // buy back a little scroll: measured at 1280x800 on c17-0542 the room is -1 px, 1106 shows 288x192 and
-          // overflows 197, and a floor-sized 83x55 would still overflow 32.
-          // AND WHAT THE PICTURE IS TODAY. 1106 fits a row by shrinking the picture to the overflow, and refuses the cap
-          // when the result would be under 40 px tall, leaving the picture at its own size. So today's height is the
-          // fitting height when that clears 40, and roomH when it does not. It is written here only to compare against -
-          // it is the build this one replaces, and the criterion is stated against it.
-          const fitH = Math.min(roomH, budget);
-          const todayH = budget >= 40 ? fitH : roomH;
-          // THE FLOOR WINS ONLY WHERE IT BEATS TODAY. If the room holds the floor, the picture fits and stays at or above
-          // it. If it does not, the floor is taken when it is BIGGER than today's picture - the row gains legibility and
-          // pays in scroll, which is Main's rule for a width under 55 - and when the floor is SMALLER than today's
-          // picture it is refused, because that trade is the one Main ruled out at 1024: 1106's 193x108 does not become
-          // 55x55 to buy back 81 px of scroll.
-          let h;
-          if (budget >= minH) h = fitH;
-          else if (minH > todayH) h = Math.min(roomH, minH);
-          else h = roomH;
+          // THE LARGEST PICTURE THAT FITS, AND THE FLOOR WHEN THE ROOM CANNOT HOLD IT. That is the whole rule, on Main's
+          // instruction at 07:05 EET: it replaces an earlier branch that compared against what the picture used to be and
+          // refused the cap when the floor was smaller, which made this code depend on the old build's own quirk - a
+          // build that carries the previous build's behaviour inside it as a constant can never be understood without
+          // it, and would preserve a bug on the day the quirk was the bug. A picture smaller than it needs to be is a
+          // failure; a picture smaller than it was, in exchange for the card fitting, is the fix working.
+          let h = Math.min(roomH, Math.max(budget, minH));
           if (h > roomH) h = roomH;                                // never upscale past the picture itself
           if (Math.round(h) >= Math.round(roomH)) return;           // nothing to take back: leave the stylesheet's picture alone
           x.im.style.width = Math.round(h * ratio) + 'px';
