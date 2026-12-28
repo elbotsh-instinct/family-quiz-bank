@@ -279,10 +279,18 @@
    Removing the 44 outright was wrong and t617 caught it at once: at 320 the answers fell to 40 px and, with the room that
    freed, the picture grew to 72 px on a card that then scrolled 7 px - a smaller tap target bought a bigger picture. */
 .fq-road-ans .fq-road-opt { min-height: 44px; }
-/* 1106: max(44px, min-content) does not work - Chromium resolves the intrinsic keyword to nothing inside max(), and the
-   answers went back to 57 px with 11 px spilling at 1024x768. So the content floor is scoped to the sizes where the
-   two-column grid is in play and the card is tall: at 640x360 and 915x412 the answers are already 50 and 53 with nothing
-   spilling, and applying it there shrank them to 30 and 44 - a smaller tap target for a defect those sizes do not have. */
+/* 1106: THE FLOOR IS UNCONDITIONAL AND THE CONTENT HEIGHT IS ADDITIVE ON TOP OF IT. A fix that removes a floor to make
+   room is not a fix: my first version replaced the 44 px with the content height, and at 320 the answers fell to 40 px,
+   which freed room the picture took - it grew to 72 on a card that then scrolled 7 px. A smaller tap target bought a bigger
+   picture, and t617 caught it in one run. That is why the two rules are separate lines and not one expression.
+   DO NOT REACH FOR max(44px, min-content): Chromium resolves the intrinsic keyword to nothing inside max(), so the
+   declaration looks right, parses, and does nothing - measured, the answers went back to 57 px with 11 px spilling at
+   1024x768. It is a trap that will be reached for again, which is why it is written down here.
+   THE BOUNDARY IS MEASURED, NOT PRINCIPLED. min-width 500 and min-height 521 is exactly the set of sizes that carry the
+   defect - 1024x768 and 1280x800 - and 320x568, 390x844, 640x360 and 915x412 stay out of it because they already have
+   0 px of spill and applying it there shrinks their answers for nothing. Do not widen this to "tablets": 915x412 is a
+   tablet in landscape and it must not change. */
+.fq-road-ans .fq-road-opt { min-height: 44px; }
 @media (min-width: 500px) and (min-height: 521px) {
   .fq-road-ans .fq-road-opt { min-height: min-content; }
 }
