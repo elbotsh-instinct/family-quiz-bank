@@ -136,11 +136,38 @@
       // exactly, so the cap gives one more than the need and the card lands at zero or a pixel inside it.
       const boxCap = Math.round(natural - need) - 1;
       const imgCap = boxCap - PICS_MARGIN;
-      if (!beside && need > 0 && imgCap >= PIC_MIN) {
+      // 1108: THE CAP IS A WIDTH, AND THE HEIGHT COMES FROM THE PICTURE'S OWN RATIO. A max-height plus width:auto lets the
+      // browser satisfy the cap by shrinking the width, which is how a 514x1024 portrait rendered 36.6 px wide at 320 while
+      // the floor checked the HEIGHT and passed it. Written as a width, the floor is structural: the smallest a picture may
+      // be is PIC_MIN wide, and its height follows from the ratio, so no portrait can slip under the floor.
+      // The ratios come from PIC_SIZES, a static table measured from the image files (t621 fails the gate if it drifts), so
+      // the size is a function of the row and the viewport - not of which answers were drawn or when the card was measured.
+      const rowImgs = [...pics.querySelectorAll('img')];
+      const sizes = rowImgs.map((im) => {
+        const id = im.dataset && im.dataset.pid;
+        const sz = typeof PIC_SIZES !== 'undefined' && id ? PIC_SIZES[id] : null;
+        return sz && sz[0] > 0 && sz[1] > 0 ? { im, w: sz[0], h: sz[1] } : null;
+      });
+      // nothing-then-once: an id the table does not know reserves nothing at all, and is never guessed at and corrected.
+      const known = rowImgs.length > 0 && sizes.every(Boolean);
+      if (!beside && need > 0 && known) {
+        sizes.forEach((x) => {
+          const ratio = x.w / x.h;
+          // THE FLOOR IS ON THE SMALLER SIDE, whichever side that is. For a landscape picture the smaller side is its
+          // height, so the height may not fall under 55; for a portrait the smaller side is its width, so the height must
+          // be at least 55 / ratio. Flooring the WIDTH alone let a 1024x682 landscape render 55x37 - 37 on its smaller
+          // side - which is the same defect wearing the other orientation.
+          const minH = ratio >= 1 ? PIC_MIN : PIC_MIN / ratio;
+          const h = Math.max(imgCap, minH);
+          const width = Math.round(h * ratio);
+          x.im.style.width = width + 'px';
+          x.im.style.height = Math.round(h) + 'px';
+          x.im.style.maxWidth = 'none';
+          x.im.style.maxHeight = 'none';
+        });
         pics.dataset.cap = '1';
-        pics.style.setProperty('--fq-pics-cap', imgCap + 'px');
-        pics.style.maxHeight = boxCap + 'px';
-        pics.style.overflow = 'hidden';
+        pics.style.maxHeight = 'none';
+        pics.style.overflow = 'visible';
       }
     }
     const lastF = lastOf();
@@ -464,7 +491,7 @@
       // It re-measures until the card's height has held still for two checks, at most twelve times.
       let passes = 0, prevH = -1, still = 0;
       const remeasure = () => {
-        if (!card.isConnected || passes > 12) return;
+        if (!card.isConnected || passes >= 6) return;
         passes++;
         const h = card.getBoundingClientRect().height;
         fitRoad(root, card, false);
@@ -472,12 +499,13 @@
         // still for two checks while the row's picture had not arrived, stop, and never fit again - measured at 320x568
         // on c16-0542, where the picture landed at 136 px into a box that had been fitted as a placeholder and the card
         // sat 39 px past the port with no cap. While any picture in the row has no natural size, the loop keeps going.
-        const picsNow = card.querySelector('.fq-road-pics');
-        const waiting =
-          !!picsNow && Array.prototype.some.call(picsNow.querySelectorAll('img'), (i) => !i.naturalWidth);
-        if (waiting) { still = 0; prevH = -1; }
-        else if (Math.abs(h - prevH) < 0.5) still++;
-        else { still = 0; prevH = h; }
+        // 1108: THE LOOP STOPS ON A FIXED PASS COUNT, NOT ON THE CARD'S HEIGHT. The height is an OUTPUT of the cap, so
+        // "stable for two checks" was the cap's own result deciding whether the cap ran again: when the two candidate
+        // states differ by 7 px the test never holds twice, the loop runs to its twelve-pass ceiling and locks on whichever
+        // pass happened to be number twelve. That is why one session settled at 81 px and another at 73 on the same row,
+        // with the question re-wrapping under the player about a second and a half after the deal. Six passes at 120 ms
+        // is a decision that cannot move with the thing it decides, and the fonts.ready and image-load refits below still
+        // cover the arrivals that come later.
         if (still < 2) setTimeout(remeasure, 120);
       };
       setTimeout(remeasure, 60);
