@@ -134,17 +134,14 @@
       // capped to 42 and 43. The old 40 px floor is gone with it; there is nothing left to reconcile.
       // The extra pixel: rounding left 1 px of scroll on the pair at 320x568 (478 against 477) when the cap was the need
       // exactly, so the cap gives one more than the need and the card lands at zero or a pixel inside it.
-      // 1108: THE PICTURE'S BUDGET IS COMPUTED ONCE, FROM THE THINGS THE PICTURE CANNOT MOVE.
-      // The loop existed because need was measured as scroller overflow and the scroller contains the picture, so the
-      // picture's height fed the number that decided the picture's height. That is circular, and no pass count fixes a
-      // circle - a fixed count just picks a point on it, which is why one session settled at 81 and another at 73 on the
-      // same row. But the picture changes nothing else in the card: the question sits above it and the answers below it,
-      // and neither re-wraps because the picture got bigger. So measure everything that is not the picture, subtract it
-      // from the port, and the remainder is the picture's budget. One pass, nothing to oscillate.
-      // THE MISSING TERM WAS THE CARD'S OWN GAP. Instrumented at 1280x800 on c17-0542: card 540.3 = children 424.4 +
-      // padding 44 + five 14 px gaps 70. Summing children, margins and padding and forgetting the gap understated the
-      // budget by 70 px and the picture then overshot by that much plus rounding - the constant error that made every row
-      // overflow by about the same amount.
+      // 1108: WHAT THE CAP DOES, AND WHAT IT DOES NOT DO. It is still 1107's rule: clear the cap, measure the scroller's
+      // overflow with the picture at the size the stylesheet gives it (need), and give back exactly that much, no more.
+      // need therefore still comes from the picture's own height, because the scroller contains the picture - there is no
+      // budget computed independently of it. Two things changed: the fire condition below now tests the picture's SMALLER
+      // SIDE rather than its height, and the loop's stopping value is the cap rather than the card's height.
+      // An independent budget - port height minus everything that is not the picture - was written, measured and removed
+      // on Main's call at 07:07 EET. It could not have worked on the rows that matter: at 1024x768 everything except the
+      // picture already measures 669 px of a 699 px port, so there is no room to budget for and the floor decides instead.
       // 1108: THE CAP FIRES ONLY IF THE PICTURE IT PRODUCES IS AT LEAST PIC_MIN ON ITS SMALLER SIDE.
       // 1107 asked whether the capped HEIGHT cleared PIC_MIN. A height is not legibility: a 514x1024 portrait capped to
       // 55 tall is 27.6 px wide, which is how a 28x55 picture reached a player at 1280. The test is the smaller side of
