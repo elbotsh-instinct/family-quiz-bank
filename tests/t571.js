@@ -87,7 +87,10 @@ const plant=PLANT==='picshrink'
   const T=JSON.parse(await J("(()=>{const t=document.querySelector('.q.q2 .qtext');if(!t)return JSON.stringify({n:0});const cs=getComputedStyle(t);return JSON.stringify({n:1,fs:parseFloat(cs.fontSize),txt:(t.textContent||'').trim().length})})()"));
   // this reads the size the CSS drives, which is what the 20 px floor protects. It is not a promise that every
   // question is 20 px: the next assertion covers the size a long question is shrunk to.
-  ok(W+'x'+H+': the question text is at least 20 px where the CSS sets it ('+(T.n?T.fs+'px':'no text element')+')',T.n===1&&T.fs>=20);
+  // 1110s: THE CSS SETS 20, SO THE MARGIN IS ZERO BY DEFINITION, NOT BY LUCK. A computed 19.98 px is the same promise
+  // as 20.0 and a runner's rounding should not redden a gate; 0.5 px is small enough that a real change to 18 or 19 is
+  // still caught, which is what this assertion exists for.
+  ok(W+'x'+H+': the question text is at least 20 px where the CSS sets it ('+(T.n?T.fs+'px':'no text element')+')',T.n===1&&T.fs>=20-0.5);
   await J("(()=>{S.bank[S.turn][0][0].q="+JSON.stringify(LONG)+";render();if(typeof fitCard==='function')fitCard();return 0})()");await sl(700);
   const T2=JSON.parse(await J("(()=>{const t=document.querySelector('.q.q2 .qtext');if(!t)return JSON.stringify({n:0});const cs=getComputedStyle(t);return JSON.stringify({n:1,fs:parseFloat(cs.fontSize),inline:t.style.fontSize||''})})()"));
   ok(W+'x'+H+': a question long enough to shrink never goes under 16 px ('+(T2.n?T2.fs+'px'+(T2.inline?', set inline':', CSS size'):'no text element')+')',T2.n===1&&T2.fs>=16);
@@ -106,6 +109,7 @@ const plant=PLANT==='picshrink'
     return JSON.stringify({n:1,rowH:rr?Math.round(rr.height):0,iw:ir?Math.round(ir.width):0,ih:ir?Math.round(ir.height):0,
       nw:nw,nh:nh,fit:fit,
       chip:shown,chipW:chipR?Math.round(chipR.width):0,chipH:chipR?Math.round(chipR.height):0,
+      chipWr:chipR?chipR.width:0,chipHr:chipR?chipR.height:0,
       chipHit:!!(hit&&chip&&(hit===chip||chip.contains(hit)))})})()`));
   // the drawn picture: object-fit contain lays the whole image inside the box at its own ratio, so the drawn size is
   // the natural size scaled by whichever side runs out first. The box's own ratio says nothing (a short box
@@ -120,11 +124,23 @@ const plant=PLANT==='picshrink'
     ok(W+'x'+H+': the picture is drawn whole, not stretched ('+P.fit+', box '+P.iw+'x'+P.ih+', picture '+Math.round(cw)+'x'+Math.round(chh)+')',P.fit==='contain');
     ok(W+'x'+H+': the drawn picture is at least '+FLOOR+' px on its smaller side ('+small+' px)',small>=FLOOR);
   } else {
-    ok(W+'x'+H+': with no room for a picture, the chip opens it ('+(P.chip?'chip '+P.chipW+'x'+P.chipH+', top element '+(P.chipHit?'yes':'no'):'no chip')+')',P.chip&&P.chipW>=44&&P.chipH>=44&&P.chipHit);
+    // 1110s: THE CHIP IS 44 px BY CSS, SO ITS MARGIN IS ZERO BY CONSTRUCTION. Measured on 1109 it is 64x44, 328x44,
+    // 342x44 and 64x44 - exactly on the floor. The old test rounded the box to whole pixels and then demanded 44, so a
+    // 43.6 px box rounded to 44 and passed, and a 43.4 rounded to 43 and failed, on the same design. Compared unrounded
+    // with a 0.5 px tolerance: a chip that really shrank is still caught, and sub-pixel rounding is not a red gate.
+    const chipOK = P.chip && P.chipWr >= 44-0.5 && P.chipHr >= 44-0.5 && P.chipHit;
+    ok(W+'x'+H+': with no room for a picture, the chip opens it ('+(P.chip?'chip '+P.chipW+'x'+P.chipH+' ('+Math.round(P.chipWr*10)/10+'x'+Math.round(P.chipHr*10)/10+'), top element '+(P.chipHit?'yes':'no'):'no chip')+')',chipOK);
   }
   // BAR: the action bar inside the card
-  const B=JSON.parse(await J("(()=>{const c=document.querySelector('.q.q2'),a=document.querySelector('.q.q2 .btns.act');if(!c||!a)return JSON.stringify({n:0});const cr=c.getBoundingClientRect(),ar=a.getBoundingClientRect();return JSON.stringify({n:1,cardT:Math.round(cr.top),cardB:Math.round(cr.bottom),barT:Math.round(ar.top),barB:Math.round(ar.bottom)})})()"));
-  ok(W+'x'+H+': the action bar sits inside the card ('+JSON.stringify(B)+')',B.n===1&&B.barB<=B.cardB+1&&B.barT>=B.cardT-1);
+  const B=JSON.parse(await J("(()=>{const c=document.querySelector('.q.q2'),a=document.querySelector('.q.q2 .btns.act');if(!c||!a)return JSON.stringify({n:0});const cr=c.getBoundingClientRect(),ar=a.getBoundingClientRect();return JSON.stringify({n:1,cardT:cr.top,cardB:cr.bottom,barT:ar.top,barB:ar.bottom,barH:ar.height})})()"));
+  // 1110s: THE BAR IS FLUSH BY DESIGN, SO THE ASSERTION SAYS SO INSTEAD OF HIDING IT BEHIND A ROUNDED 0. The action bar's
+  // bottom edge is meant to sit ON the card's bottom edge - measured on 1109 at 562/562, 434/434, 607/607, 827/827,
+  // 909/909, 1174/1174 and 1074/1074 - so a margin of zero is the promise, not a miss. What must never happen is the bar
+  // leaving the card, and the old test rounded both edges to whole pixels first, which turned a 0.4 px difference into a
+  // whole pixel of apparent error and made the result depend on a runner's font metrics. The edges are now compared
+  // unrounded with a 1.5 px tolerance: enough for sub-pixel layout, far too small to hide a bar that has left the card.
+  const barOK = B.n===1 && B.barH>0 && B.barB<=B.cardB+1.5 && B.barT>=B.cardT-1.5;
+  ok(W+'x'+H+': the action bar sits inside the card ('+JSON.stringify({cardT:Math.round(B.cardT*10)/10,cardB:Math.round(B.cardB*10)/10,barT:Math.round(B.barT*10)/10,barB:Math.round(B.barB*10)/10,flush:Math.round((B.cardB-B.barB)*10)/10})+')',barOK);
   // TAP: the four controls a player touches on every question, at least 44 px at every phone width (<=420), because a
   // family leaning over a table misses a 36 px target on a 360 screen as easily as on a 320 one. The floor is the
   // same at every height: measured at 320x568, 360x440, 360x640 and 390x844, all four controls are 44 and the page

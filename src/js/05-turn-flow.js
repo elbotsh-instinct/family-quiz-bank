@@ -221,7 +221,12 @@ function tileTap(c, d) {
   pick(c, d);
 }
 function pick(c, d) {
-  if (S.view !== 'board' || S.used[S.turn][c][d]) return;
+  // 1110s: THE GUARD IS THE FUNCTION'S OWN, NOT ITS CALLERS'. `S.used[S.turn][c][d]` threw "Cannot read properties of
+  // undefined" when pick() was called while no game was started - S.used exists only after doStart(), and a restored
+  // game is validated by loadState(). The real tap path could never reach it (tileTap only exists on the board, and the
+  // view check returns before the array is read), but a test drive or a future caller could, and a function that
+  // depends on caller ordering is a trap. The same early return, one condition earlier.
+  if (!S || !S.used || !S.used[S.turn] || S.view !== 'board' || S.used[S.turn][c][d]) return;
   if (S.changing) {
     const o = S.cur;
     if (c !== o.cat || (c === o.cat && d === o.d)) return;

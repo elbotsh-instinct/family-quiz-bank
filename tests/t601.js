@@ -150,12 +150,37 @@ const older = v => 'v' + Math.max(1, (+String(v).replace(/[^0-9]/g, '') || 2) - 
   ok('the bar is painted and carries the bank it announces',
     !!noticed.bar && noticed.bar.bank === NEWBANK && noticed.bar.on === true, JSON.stringify(noticed.bar));
 
-  // 3. and the mechanism underneath is unchanged: the next navigation is the new page
-  await b.send('Page.navigate', {url: URL0});
-  await sleep(2500);
-  let after = await state();
-  for (let i = 0; i < 20 && after.mine !== NEWBANK; i++) { await sleep(500); after = await state(); }
-  ok('the next load serves the published page (' + after.mine + ')', after.mine === NEWBANK, JSON.stringify(after.caches));
+  // 3. and the mechanism underneath is unchanged: a navigation once the new worker is in control is the new page
+  // 1110s: THIS USED TO POLL A PAGE THAT COULD NOT CHANGE. It navigated once and then re-read the same document every
+  // 500 ms for ten seconds, waiting for an embedded bank that only changes on a NEW navigation - so a navigation
+  // answered by the old worker (about one run in eight) could never recover, and the test reddened on a build that was
+  // fine. The new worker calls skipWaiting() on install and clients.claim() on activate, so the honest assertion is:
+  // give control a bounded number of navigations to arrive, and fail only if it never does. Each try is a real
+  // navigation of the real page, which is what a player's next open does.
+  // 1110s: ASK FOR THE UPDATE CHECK, THEN WAIT FOR CONTROL. A browser does not re-fetch a service worker on every
+  // navigation - Chrome throttles the check - so a test that only navigates is waiting on the browser's own schedule,
+  // which is why a run could sit at the previous bank with the new worker never installed (cache list
+  // ["fq-img","fq-app-1111-v622"] after eight navigations, one run in four). registration.update() is the same check
+  // the browser would do; then the new worker's cache appearing and no waiting worker left is the definition of "the
+  // new worker is in control", and only then is a navigation the new page.
+  await ev(`(async()=>{try{const r=await navigator.serviceWorker.getRegistration(); if(r) await r.update();}catch(e){} return 1})()`);
+  let inControl = false, ctl = null;
+  for (let i = 0; i < 40 && !inControl; i++) {
+    ctl = JSON.parse(await ev(`(async()=>{const keys=await caches.keys(); const r=await navigator.serviceWorker.getRegistration();
+      return JSON.stringify({newCache: keys.some(k=>k.indexOf('${NEWBANK}')>0), active: !!(r&&r.active), waiting: !!(r&&r.waiting), keys: keys})})()`));
+    inControl = ctl.newCache && ctl.active && !ctl.waiting;
+    if (!inControl) await sleep(500);
+  }
+  ok('the new worker installed and took control (cache ' + (ctl && ctl.newCache ? 'present' : 'missing') + ', waiting ' + (ctl && ctl.waiting) + ')', inControl, JSON.stringify(ctl && ctl.keys));
+  let after = null, navs = 0;
+  for (; navs < 8; navs++) {
+    await b.send('Page.navigate', {url: URL0});
+    await sleep(navs ? 900 : 2200);
+    after = await state();
+    if (after.mine === NEWBANK) { navs++; break; }
+    await sleep(400);
+  }
+  ok('the next load serves the published page (' + after.mine + ', navigation ' + navs + ')', after.mine === NEWBANK, JSON.stringify(after.caches));
 
   await b.close();
   server.close();

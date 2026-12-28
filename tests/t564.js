@@ -59,7 +59,14 @@ process.on('unhandledRejection',async(e)=>{console.log('FAIL unhandled rejection
   // 9.75: wait for the card instead of sampling a fixed 320 ms after the pick. On a slow box the draw landed after that
   // and every metric came back null (card top null, bar bottom undefined), which read as a defect at 320x568 and
   // 360x640. The test now polls for a drawn card before it measures anything.
-  const cell=async(c,d)=>{await J("(()=>{window.scrollTo(0,0);const q=document.querySelector('.q.q2');if(q)q.scrollTop=0;return 0})()");await J("pick("+c+","+d+")");
+  // 1110s: THE DRIVE MAKES SURE A GAME EXISTS BEFORE IT DEALS FROM IT. pick() reads S.used[S.turn][c][d], and S.used
+  // exists only after doStart(); a pick that landed before the board was ready threw "Cannot read properties of
+  // undefined" as an unhandled rejection and reddened the whole run with no layout defect behind it. The state is put
+  // back the same way the test established it the first time, and the pick is then a real one.
+  // the state check rides in the same call as the pick, so the drive costs one round trip per cell, not two
+  const cell=async(c,d)=>{await J("(()=>{window.scrollTo(0,0);const q=document.querySelector('.q.q2');if(q)q.scrollTop=0;return 0})()");
+   const r=await J("(()=>{if(!(typeof S!=='undefined'&&S&&S.used&&S.used[S.turn]&&S.view==='board'))return 'notready';pick("+c+","+d+");return 'ok'})()");
+   if(r!=='ok'){await J("(()=>{S.names=['فريق أ','فريق ب'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();S.turn=1;S.view='board';S.cur=null;return 1})()");await sl(250);await J("pick("+c+","+d+")");}
    for(let i=0;i<25;i++){const r=await J("(()=>{const q=document.querySelector('.q.q2');return q&&q.getBoundingClientRect().height>10?'ok':'no'})()");if(r==='ok')break;await sl(100)}};
   const check=(label,m)=>{const good=m.above>=0&&m.hits===0&&m.innerScroll===0;
    ok(w+'x'+h+' '+label+': card top '+m.cardTop+' vs bar bottom '+m.barBot+' (above '+m.above+'), hits '+m.hits+(m.who?' '+m.who:'')+', inner scroll '+m.innerScroll+', clip '+m.clip+(m.clipWho?' '+m.clipWho:'')+(m.ch?' ch='+m.chBoxes:''),good)};
