@@ -132,14 +132,19 @@ function bankBootFile() {
       // card with a disabled next button and no way out but a reload they had to think of. Two more tries with a short
       // backoff cost nothing when the link is fine and often remove the dead end when it is not. The retry control on
       // the card covers the case where all three fail.
+      // 1105 FIX FOR 1104's REGRESSION: THE DOOR OPENS ON THE FIRST FAILURE, NOT THE THIRD. 1104 retried twice before it
+      // set BB.fail, which left the app with no bank AND no failure for about 2.8 s. The gate caught it: eighteen groups
+      // failed on fe68d45 with S.used[S.turn] undefined in pick() and S.lf[0] undefined in topbar(), because a game started
+      // in that window builds an empty board. The retry is still worth having - a flaky link often recovers without the
+      // player doing anything - but it must not hold the failure state hostage. So the card says what happened at once,
+      // and a retry that succeeds clears it through the render in the .then above.
       BB.tries = (BB.tries || 0) + 1;
-      if (BB.tries < 3) {
-        setTimeout(() => { try { bankBootFile(); } catch (e) { diag('16-bank-sync.js:boot-retry', e); } }, BB.tries === 1 ? 800 : 2000);
-        return;
-      }
       BB.busy = false;
       BB.fail = true;
       bankStatusRender(true);
+      if (BB.tries < 3) {
+        setTimeout(() => { try { bankBootFile(); } catch (e) { diag('16-bank-sync.js:boot-retry', e); } }, BB.tries === 1 ? 800 : 2000);
+      }
     });
 }
 // The bank fetch has its own budget, longer than the update check: nothing on screen waits for it, so a
