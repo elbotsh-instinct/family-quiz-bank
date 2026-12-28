@@ -22,3 +22,27 @@ never run, and the gate exits non-zero unless every test in check.sh reported PA
 
 It resumes: a group that already passed against the same tree is skipped, and any change to the tree (a commit, an
 uncommitted edit, a different bank) wipes the recorded results, so a stale pass can never be reused.
+
+## A landing check compares the artefact against the version it claims, not only against itself
+
+The build number is not a label. It is the cache key: `sw.js` derives its cache name from `APP_BUILD`, and an
+installed client only fetches new files when that name changes. A second build shipped under the number already
+served does not reach anyone - the service worker keeps answering from its cache - while every instrument we have
+says the new build is live.
+
+It nearly happened on 1106. The branch changed CSS and JS, built clean, and passed the gate 99 of 99, and it still
+carried `APP_BUILD=1105` because the bump was never made. A clean-worktree rebuild matched the committed
+`index.html` byte for byte, so the tree was consistent - and the five-number read-back would have agreed with the
+stale page, because the stale page also said 1105. Everything green, nobody refreshed.
+
+So before any push to `main`, check all of these, and stop the push if any one of them fails:
+
+- the committed `APP_BUILD` in `src/js/17-app-update.js`, `sw.js`'s `BUILD`, and `version.json`'s `build` are all
+  the same number, and that number is the build being landed;
+- that number is greater than the build the site is serving right now (`version.json` on the live site);
+- the committed `index.html` matches a rebuild from the same commit (`md5sum`), which proves the tree is consistent;
+- after the push, the served `index.html`, `sw.js` and `version.json` all report the new number, read separately with
+  a cache-busting query, and the served `index.html` md5 equals the local rebuild's.
+
+The md5 check alone proves the tree is consistent. It does not prove the build reaches anyone. The number is the
+part that does that, which is why it is a check and not a habit.
