@@ -129,7 +129,7 @@ function fTopics() {
     // the file lands, the arrival re-renders this same step (16-bank-sync.js) and the real list appears in place.
     b: need
       ? `<div class="fcard1"><b>${STR('flow.first_time_title')}</b><span>${STR('flow.first_time_note')}</span>${BB.msg && !BB.ok ? `<p class="ferr">${E(BB.msg)}</p>` : ''}` +
-        `<button type="button" class="fpri" onclick="bankSync(true)">${STR('flow.retry')}</button></div>`
+        `<button type="button" class="fpri" data-fq-retry="1">${STR('flow.retry')}</button></div>`
       : `<div class="ftall"><button type="button" class="flink" onclick="fAll()">${STR('flow.select_all')}</button></div><div class="ftgrid">${cards}</div>`,
     f: `<span class="fsel"><b>${A.length}</b> ${A.length === 1 ? STR('flow.topic_one') : STR('flow.topic_many')} ${STR('flow.selected')}<small>${STR('flow.questions_per_team', {n: TOT()})}</small></span><button type="button" class="fpri" ${need ? 'disabled' : ''} onclick="${ready ? "flowGo('teams')" : "W.i=0;flowGo('wiz')"}">${STR('flow.next')}</button>`,
   };

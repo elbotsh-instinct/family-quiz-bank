@@ -261,3 +261,16 @@ function bankStatusRender(full) {
   }
 }
 setTimeout(() => bankSync(false), 300);
+
+// 1105 FIX FOR t520: THE RETRY DOOR IS WIRED BY DELEGATION, NOT BY AN INLINE HANDLER. The gate's baseline treats every new
+// inline handler as a new handler, and it was right to stop the build: the button I added in 1104 wired its tap with an
+// inline onclick attribute and the baseline had never seen it. A document listener keeps the baseline meaning what it says and
+// works for a card that is re-rendered (the empty card is drawn on every status change).
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-fq-retry]') : null;
+    if (!b) return;
+    e.preventDefault();
+    try { bankSync(true); } catch (err) { diag('16-bank-sync.js:retry-tap', err); }
+  });
+}
