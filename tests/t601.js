@@ -82,6 +82,15 @@ const older = v => 'v' + Math.max(1, (+String(v).replace(/[^0-9]/g, '') || 2) - 
     // the page the player is holding, before this change: a bank-only signal is dropped
     const before = aHTML;
     aHTML = aHTML.replace('if (!buildUp && !bankUp) return;', 'if (!buildUp) return;');
+    // 1111: THE PLANT MUST BREAK EVERY ROUTE THAT ANNOUNCES, OR IT PROVES NOTHING. The page has grown a second path since
+    // this plant was written: it also fetches version.json on its own schedule (17-app-update.js chkFetch), so a page
+    // whose worker message handler is neutered still learned of the newer bank and the plant stopped reddening - measured
+    // on 3b985a1, where FQ_PLANT=oldgate passed all three announcement assertions. The fetch is now neutered too, with a
+    // promise that never settles, so the announcement can only come from the worker message this test is about. With
+    // both broken the page learns of the newer bank by no route at all: AU.st='busy', bank null, and the three
+    // assertions fail as they should. That the worker message is the only path that fires without waiting for the page's
+    // own check is the finding, and it is written here so a later reader does not have to rediscover it.
+    aHTML = aHTML.replace('function chkFetch() {', 'function chkFetch() { return new Promise(()=>{});');
     // 10.3 (1068): the plant proves it landed through the same guard every other plant uses, and the assertion that used
     // to do this job by hand is kept, so the log says both what changed and that the change is the one the plant claims
     PG.assertPlanted(before, aHTML, 'oldgate');
