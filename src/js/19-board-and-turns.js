@@ -174,7 +174,10 @@ function boardView() {
       '</div>';
   });
   enter = false;
-  return h + '</div>';
+  // 1110: the board's overflow cue. It is a sibling AFTER the board so the band it takes is below the grid, never over
+  // a tile; fqBoardCue() (18b-mode-board.js) sets .fq-board-x on the board from the measured overflow and the CSS shows
+  // this element only then.
+  return h + '</div><div class="fq-board-cue" aria-hidden="true"></div>';
 }
 const IPAU =
     '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>',

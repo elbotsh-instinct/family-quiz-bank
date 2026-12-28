@@ -567,6 +567,49 @@ h1 {
   flex-direction: column;
   gap: 8px;
 }
+/* 1110: THE BOARD'S OVERFLOW CUE. Above 8 categories the board switches to the wide grid, whose columns carry an
+   86 px minimum; 21 categories at 3 rows measure 1,986 px inside a 1,246 px box at 1280x800 and nothing said so - no
+   scrollbar renders and the only hint was an 18 px sliver of a cut column. This is the road cue's own language: the
+   same 46x20 gold pill, the same chevron, pointed LEFT because in an RTL board the rest of the categories are to the
+   left. It takes its own 20 px band as a flex item UNDER the board, so it can never cover a tappable tile, and it is
+   shown only while the board measurably overflows (.fq-board-x is set from scrollWidth vs clientWidth in
+   18b-mode-board.js), never from a breakpoint or a category count. The scroll behaviour is untouched: RTL already
+   reaches both ends, scrollLeft 0 to -(scrollWidth - clientWidth). */
+#app .fq-board-cue {
+  display: none;
+  position: relative;
+  flex: 0 0 20px;
+  height: 20px;
+}
+#app .board.fq-board-x + .fq-board-cue {
+  display: block;
+}
+#app .fq-board-cue::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 46px;
+  height: 20px;
+  border-radius: 999px 999px 0 0;
+  background: rgba(255, 236, 200, 0.42);
+  border: 1px solid rgba(255, 236, 200, 0.62);
+  border-bottom: 0;
+  box-sizing: border-box;
+}
+#app .fq-board-cue::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  width: 11px;
+  height: 11px;
+  margin-left: -6px;
+  border-left: 2px solid var(--fq-road-gold, var(--gold, var(--fq-sand)));
+  border-bottom: 2px solid var(--fq-road-gold, var(--gold, var(--fq-sand)));
+  transform: rotate(-45deg);
+}
 
 .tile {
   padding: 4px 8px;

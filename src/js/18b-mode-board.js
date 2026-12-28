@@ -27,14 +27,27 @@ function fqRow() {
 // The first measurement can land before the board has its final width (the screen settles a frame or two after the
 // render), and a stale 86 px chip would leave the type at the phone size on a tablet. So the board is measured again
 // on the next frames, on resize, and whenever its own box changes.
+// 1110: THE BOARD'S OVERFLOW CUE IS DRIVEN BY THE MEASUREMENT. When «اختار الكل» deals all 21 categories the board is
+// 1,986 px wide inside a 1,246 px box at 1280x800 (21 x 86 + 20 gaps x 8 + 20 padding) and nothing on the screen said
+// so: no scrollbar renders and the only hint was an 18 px sliver of a cut column. The class is set from scrollWidth
+// against clientWidth, so it is true exactly when the board really overflows - never from a breakpoint or a count -
+// and the cue is hidden again the moment the board fits. The scroll itself is left alone: it already reaches both
+// ends in RTL (scrollLeft 0 to -(scrollWidth-clientWidth)).
+function fqBoardCue() {
+  const b = document.querySelector('#app .board');
+  if (!b) return;
+  b.classList.toggle('fq-board-x', b.scrollWidth - b.clientWidth > 1);
+}
 function fqRowWatch() {
   const b = document.querySelector('#app .board');
   if (!b) return;
   fqRow();
+  fqBoardCue();
   requestAnimationFrame(() => {
     fqRowKey = '';
     fqRow();
-    requestAnimationFrame(fqRow);
+    fqBoardCue();
+    requestAnimationFrame(() => { fqRow(); fqBoardCue(); });
   });
   if (window.ResizeObserver && b.__fqRO !== true) {
     b.__fqRO = true;
@@ -49,6 +62,7 @@ if (!window.__fqRowResize) {
   addEventListener('resize', () => {
     fqRowKey = '';
     fqRow();
+    fqBoardCue();
   });
 }
 FQ.modes.define('board', {
