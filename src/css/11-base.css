@@ -584,6 +584,11 @@ h1 {
 #app .board.fq-board-x + .fq-board-cue {
   display: block;
 }
+/* the player has reached the last category: there is nothing further in the direction the cue points, so the pill goes.
+   The band stays (visibility, not display) so the grid does not jump 20 px under the thumb mid-swipe. */
+#app .board.fq-board-end + .fq-board-cue {
+  visibility: hidden;
+}
 /* 1110: NO NATIVE SCROLLBAR. With the board scrolling sideways the browser drew a full-width track with a thumb across
    the bottom of the grid - a desktop scrollbar in a family game, and a second affordance saying what the cue already
    says. Hidden only while the board actually overflows (the same measured class the cue uses), so a board that fits is

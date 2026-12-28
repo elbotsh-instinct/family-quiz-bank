@@ -36,7 +36,16 @@ function fqRow() {
 function fqBoardCue() {
   const b = document.querySelector('#app .board');
   if (!b) return;
-  b.classList.toggle('fq-board-x', b.scrollWidth - b.clientWidth > 1);
+  const max = b.scrollWidth - b.clientWidth;
+  const over = max > 1;
+  // 1110: THE CUE IS POSITION-AWARE, NOT PRESENCE-AWARE. In RTL the content runs leftward: scrollLeft sits at 0 at the
+  // first category and reaches -(scrollWidth - clientWidth) at the last, so Math.abs() is how far along the board the
+  // player is. The cue shows only while there is still content in the direction it points - at the far end it hides,
+  // and it comes back when the player scrolls back. A cue that stays after the end is reached is telling a player there
+  // is more when there is not. The band itself stays reserved while the board overflows (that is .fq-board-x), so the
+  // grid does not reflow by 20 px every time the pill appears and disappears mid-swipe; only the pill is hidden.
+  b.classList.toggle('fq-board-x', over);
+  b.classList.toggle('fq-board-end', over && max - Math.abs(b.scrollLeft) <= 2);
 }
 function fqRowWatch() {
   const b = document.querySelector('#app .board');
@@ -52,6 +61,8 @@ function fqRowWatch() {
   if (window.ResizeObserver && b.__fqRO !== true) {
     b.__fqRO = true;
     new ResizeObserver(() => fqRow()).observe(b);
+    // the cue is about where the player is, so it is re-read as they move
+    b.addEventListener('scroll', fqBoardCue, { passive: true });
   }
 }
 // MODE: the question board. Nothing is moved here: every function below already existed and is registered as
