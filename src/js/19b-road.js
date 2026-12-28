@@ -147,6 +147,12 @@
     // 1088: THE STRIP MAY NOT CREATE THE CONDITION IT REPORTS: it takes 28 px off the scroller (477 to 449), so on a row
     // 2.1 px past the port it pushed that answer to 30.4 px under. Fires only when the overflow beats its own footprint.
     // 1105: read AFTER the picture decision above, so the cue describes the card the player will actually see.
+    // 1106: TWO CUES, AND THE SPLIT IS THE STRIP'S OWN HEIGHT - DO NOT TUNE IT BACK TO ZERO. The chevron carries a small
+    // overflow and this strip carries a large one, because the strip costs 28 px of the port: fire it on a 19 px overflow
+    // and the answer ends 47 px under instead of 19, which is a louder label on a worse screen. Measured at 915x412 on
+    // c09-0104: the fourth answer 19.3 px past the edge, the chevron on screen at 30x18, the strip correctly silent. A
+    // playtester reading the strip alone called that "no cue"; the chevron was there. If the chevron is judged too small to
+    // be the only cue, the fix is the chevron's size and contrast, not this threshold.
     const strip = lastF > fullBottom + STRIP_H;
     root.classList.toggle('fq-road-over', strip);
     // 1091: MEASURE THE BOX THAT SCROLLS. 1088 asked the panel, overflow:hidden and 477/477 for ever, so the class never
