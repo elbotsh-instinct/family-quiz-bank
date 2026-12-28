@@ -22,6 +22,7 @@ const PLANT = process.env.FQ_PLANT || '';
 const PG = require('./plantguard.js');
 PG.guardEnv('FQ_PLANT', PLANT);
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+const { settle } = require('./settle');
 const PAGE = process.argv[2];
 let fails = 0;
 const ok = (n, c, extra) => {
@@ -112,9 +113,24 @@ const PAINT = `(() => {
       await sl(400);
       if (PLANT === 'noclip') { await J("document.head.insertAdjacentHTML('beforeend','<style>.fq-bus-letter{overflow:visible!important;line-height:1!important}</style>');0"); }
       const scrolled = [];
+      // 1113: WAIT FOR THE STATE, DO NOT SLEEP AT IT. Each of these ten states was reached by driving the panel and then
+      // sleeping 500 ms before measuring. On the gate's runner that sleep expired before the panel settled and the
+      // measurement read a panel mid-render. Timed on this box with FQ_SETTLE_LOG=1: 30 settles across the three sizes, the
+      // slowest 497 ms (the rest 244-497), and with the CPU deliberately saturated (8 spinners on a 1-core box) 96 settles,
+      // slowest 767 ms. The bound below is 6000 ms, about eight times the slowest settle measured under saturation, and a
+      // state that does not arrive inside it is reported as not reached rather than measured.
       for (const [name, open] of STATES) {
         await J(open + ';0');
-        await sl(500);
+        await settle(J, `(() => {
+          const m = document.getElementById('mini');
+          if (!m) return '__NOTREADY__';
+          const inner = m.querySelector('.mmenu') || m.querySelector('.mc') || m;
+          // 1113: THE SIGNATURE CARRIES THE FONT STATE. Under a saturated CPU this test settled on a panel that then grew
+          // 1-8 px as the face finished loading, so a signature made of geometry alone went stable before the layout that
+          // produces the geometry did. document.fonts.status is in the signature now: the panel has not settled until the
+          // face it is drawn in has.
+          return [m.getAttribute('data-g') || '', document.fonts ? document.fonts.status : '-', m.scrollWidth, m.scrollHeight, inner.scrollHeight, inner.querySelectorAll('*').length].join('|');
+        })()`, W + 'x' + H + ' state ' + name, { timeout: 6000 });
         const s = JSON.parse(await J(SCROLL));
         if (s.err) { scrolled.push(name + ': ' + s.err); continue; }
         if (s.w > 0 || s.h > 0) scrolled.push(name + ' scrolls ' + s.w + 'x' + s.h);
@@ -134,13 +150,16 @@ const PAINT = `(() => {
         // Settle before measuring: the letter arrives on a transition, and a measurement taken mid-animation reads a
         // smaller size than the page settles at, which would let both assertions below pass on a paint that is still
         // moving. Poll the letter's computed size until two reads 80 ms apart agree, then measure the page at rest.
-        let prev = '';
-        for (let i = 0; i < 12; i++) {
-          const cur = await J("(()=>{const e=document.querySelector('#mini .fq-bus-letter');return e?getComputedStyle(e).fontSize+'|'+e.getBoundingClientRect().width:'gone'})()");
-          if (cur === prev) break;
-          prev = cur;
-          await sl(80);
-        }
+        // 1113: THE LETTER IS SETTLED THE SAME WAY, AND IT WAS THE LAST SLEEP-BASED WAIT IN THIS FILE. Two reads 80 ms
+        // apart agreeing was not enough under a saturated CPU: the canvas/DOM agreement assertion reddened at 320x568 and
+        // 390x844 with the letter measured mid-transition (د canvas 240 dom 229.5). The signature now carries the font
+        // state, the computed size and the drawn box, and it must hold for three consecutive reads.
+        await settle(J, `(() => {
+          const e = document.querySelector('#mini .fq-bus-letter');
+          if (!e) return '__NOTREADY__';
+          const r = e.getBoundingClientRect();
+          return [document.fonts ? document.fonts.status : '-', getComputedStyle(e).fontSize, Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10].join('|');
+        })()`, W + 'x' + H + ' letter ' + L, { timeout: 6000, stable: 3 });
         const p = JSON.parse(await J(PAINT));
         const s = JSON.parse(await J(SCROLL));
         if (s.h > 0 || s.w > 0) scrolling.push(L + ' ' + s.w + 'x' + s.h);
@@ -156,6 +175,8 @@ const PAINT = `(() => {
     console.log(fails ? 'MINI PANEL FAILED ' + fails : 'MINI PANEL NEVER SCROLLS ALL PASSED');
     process.exit(fails ? 1 : 0);
   } catch (e) {
+    // 1113: a state that never settled is a FAIL with its own words, not a crash and not a pass
+    if (e && e.name === 'NotReached') { console.log('FAIL ' + e.message); process.exit(1); }
     console.log('CRASH ' + (e && e.stack || e));
     process.exit(1);
   }

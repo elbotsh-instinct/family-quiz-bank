@@ -1,3 +1,8 @@
+// 1113: THE FOUR WAITS IN THIS TEST ARE SETTLES NOW, NOT SLEEPS. The dealt card, the long question, the three line
+// question and the picture question were each reached by a 500-900 ms sleep before measuring. Timed on this box with
+// FQ_SETTLE_LOG=1: 36 settles across the size list, the slowest 170 ms. The bound is 6000 ms, thirty-five times the
+// slowest measured settle; a state that does not arrive inside it is reported as not reached, with nothing measured.
+// No assertion and no size changed.
 // t571: the geometry of the question screen, as numbers, so a layout that collapses is a red line and not a critic's
 // report three releases later. Three claims, each measured on the live page at every size in the list:
 //
@@ -26,6 +31,8 @@
 //
 //   node t571.js <dist/index.html> [sizes-json]
 require('./crashguard.js'); // 10.3 (1068): a run that dies says CRASH, not silence - see the file
+const { settle } = require('./settle');
+const CARD_SIG=`(() => {const c=document.querySelector('.q.q2');if(!c)return '__NOTREADY__';const t=c.querySelector('.qtext');const p=c.querySelector('.pics .pic')||c.querySelector('.pics');return [document.fonts?document.fonts.status:'-',Math.round(c.getBoundingClientRect().height),t?(t.textContent||'').length:0,t?getComputedStyle(t).fontSize:'-',p?Math.round(p.getBoundingClientRect().height):0].join('|')})()`;
 const {launch:launch0}=require('./cdp.js');
 // a browser that is slow to start must not look like a geometry failure: retry the launch, never the measurement
 const launch=async(...a)=>{for(let i=0;i<4;i++){try{return await launch0(...a)}catch(e){await new Promise(r=>setTimeout(r,1500))}}return launch0(...a)};
@@ -62,7 +69,7 @@ const plant=PLANT==='picshrink'
   let splashGone=false;
   for(let i=0;i<40;i++){if(!(await J("!!document.querySelector('.splash')"))){splashGone=true;break}await sl(100)}
   ok(W+'x'+H+': the turn splash leaves the screen',splashGone);
-  await J("S.turn=0;S.view='board';S.cur=null;pick(0,0);tStop();render();0");await sl(600);
+  await J("S.turn=0;S.view='board';S.cur=null;pick(0,0);tStop();render();0");await settle(J,CARD_SIG,W+'x'+H+' the dealt question card',{timeout:6000});
   if(plant){
     // 10.3 (1068): the plant proves it landed before any assertion reads the card - each names the element it must reach
     // and the computed value it must now produce. A CSS plant that applies to nothing reports ALL PASSED.
@@ -91,12 +98,12 @@ const plant=PLANT==='picshrink'
   // as 20.0 and a runner's rounding should not redden a gate; 0.5 px is small enough that a real change to 18 or 19 is
   // still caught, which is what this assertion exists for.
   ok(W+'x'+H+': the question text is at least 20 px where the CSS sets it ('+(T.n?T.fs+'px':'no text element')+')',T.n===1&&T.fs>=20-0.5);
-  await J("(()=>{S.bank[S.turn][0][0].q="+JSON.stringify(LONG)+";render();if(typeof fitCard==='function')fitCard();return 0})()");await sl(700);
+  await J("(()=>{S.bank[S.turn][0][0].q="+JSON.stringify(LONG)+";render();if(typeof fitCard==='function')fitCard();return 0})()");await settle(J,CARD_SIG,W+'x'+H+' the long question',{timeout:6000});
   const T2=JSON.parse(await J("(()=>{const t=document.querySelector('.q.q2 .qtext');if(!t)return JSON.stringify({n:0});const cs=getComputedStyle(t);return JSON.stringify({n:1,fs:parseFloat(cs.fontSize),inline:t.style.fontSize||''})})()"));
   ok(W+'x'+H+': a question long enough to shrink never goes under 16 px ('+(T2.n?T2.fs+'px'+(T2.inline?', set inline':', CSS size'):'no text element')+')',T2.n===1&&T2.fs>=16);
-  await J("(()=>{S.bank[S.turn][0][0].q="+JSON.stringify(TXT)+";render();if(typeof fitCard==='function')fitCard();return 0})()");await sl(500);
+  await J("(()=>{S.bank[S.turn][0][0].q="+JSON.stringify(TXT)+";render();if(typeof fitCard==='function')fitCard();return 0})()");await settle(J,CARD_SIG,W+'x'+H+' the three line question',{timeout:6000});
   // the picture question
-  await J("(()=>{PIC.urls['t/g']="+JSON.stringify(SVG)+";const q=S.bank[S.turn][0][0];q.imgs=['t/g'];q.ialt=[];render();if(typeof fitCard==='function')fitCard();return 0})()");await sl(900);
+  await J("(()=>{PIC.urls['t/g']="+JSON.stringify(SVG)+";const q=S.bank[S.turn][0][0];q.imgs=['t/g'];q.ialt=[];render();if(typeof fitCard==='function')fitCard();return 0})()");await settle(J,CARD_SIG,W+'x'+H+' the picture question',{timeout:6000});
   const P=JSON.parse(await J(`(()=>{const c=document.querySelector('.q.q2');if(!c)return JSON.stringify({n:0});
     const row=c.querySelector('.pics.one');const img=c.querySelector('.pics.one img.pic');
     const chip=c.querySelector('.pictap');

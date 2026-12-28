@@ -11,12 +11,18 @@
 // says FAIL <assertion> or CRASH <where>. Silence is no longer a possible outcome.
 //
 // Ordering: this is the first require in the file, before anything that can throw while it is being set up.
+// 1113: A STATE THAT NEVER SETTLED IS A VERDICT, NOT A CRASH. settle.js throws NotReached when the state a test
+// measures does not arrive inside its bound; that is an assertion about the screen (it did not settle), so it is
+// reported as FAIL with its own sentence rather than as CRASH, and it still exits 1. Anything else stays a CRASH.
+const notReached = (e) => e && e.name === 'NotReached';
 process.on('uncaughtException', (e) => {
+  if (notReached(e)) { console.log('FAIL ' + e.message); process.exit(1); }
   const stack = String((e && e.stack) || e).split('\n').slice(0, 6).join('\n    ');
   console.log('CRASH ' + (process.argv[1] || 'this test') + ' before it finished:\n    ' + stack);
   process.exit(1);
 });
 process.on('unhandledRejection', (e) => {
+  if (notReached(e)) { console.log('FAIL ' + e.message); process.exit(1); }
   const stack = String((e && e.stack) || e).split('\n').slice(0, 6).join('\n    ');
   console.log('CRASH ' + (process.argv[1] || 'this test') + ' on a rejected promise:\n    ' + stack);
   process.exit(1);
