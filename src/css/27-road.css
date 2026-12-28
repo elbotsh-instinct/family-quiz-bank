@@ -677,16 +677,28 @@
 /* 1091: the cue for a row that is cut but too small for the strip: a gold chevron on a soft pill, withdrawn at the
    end. pointer-events:none keeps every answer tappable under it. */
 .fq-road-panel { position: relative; }
+/* 1107: THE CUE GETS A BAND OF ITS OWN, SO OVERLAP IS IMPOSSIBLE BY CONSTRUCTION. Until now it was absolutely positioned
+   at the panel's bottom 3 px and floated over the scrollport: measured on 1105 at 915x412 on c09-0104 it sat at y 391-409
+   while the last answer row ran 387-431, so it covered the top 18 px of the row it was telling the player to scroll past,
+   and its left edge sat 13 px inside that button. A cue that overlaps the thing it points at is a cue that hides the thing
+   it points at. The panel now reserves a band for it the same way it reserves 28 px for the strip, and the scrollport ends
+   above the band, so no answer can be under it at any size or row height - which matters more now that the answer box can
+   change height between rows at tablet sizes. The pill is lighter than the card instead of the same darkness (measured
+   1.30:1 against the card before), and the glyph is bigger so it can be seen at arm's length rather than being a 7 px
+   shape carrying 4 per cent of a 30x18 box. It stays an indicator: pointer-events none, no 44 px touch floor. */
 .fq-road-cue {
   display: none;
   position: absolute;
   left: 50%;
-  bottom: 3px;
+  bottom: 0;
   transform: translateX(-50%);
-  width: 30px;
-  height: 18px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.5);
+  width: 46px;
+  height: 20px;
+  border-radius: 999px 999px 0 0;
+  background: rgba(255, 236, 200, 0.34);
+  border: 1px solid rgba(255, 236, 200, 0.55);
+  border-bottom: 0;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
   pointer-events: none;
@@ -694,14 +706,17 @@
 }
 .fq-road-cue::before {
   content: '';
-  width: 7px;
-  height: 7px;
-  margin-top: -4px;
+  width: 11px;
+  height: 11px;
+  margin-top: -6px;
   /* the cue sits on the PANEL, above the root that carries --fq-road-gold: fall back to the theme's own gold */
   border-right: 2px solid var(--fq-road-gold, var(--gold, var(--fq-sand)));
   border-bottom: 2px solid var(--fq-road-gold, var(--gold, var(--fq-sand)));
   transform: rotate(45deg);
 }
+/* 1107: the band. The scrollport gives up the cue's 20 px exactly when the cue is showing and the strip is not, so the two
+   never claim the same space and neither can be painted over an answer. */
+.fq-road-panel:has(.fq-road-root.fq-road-scrolls:not(.fq-road-over)) .fq-road-scroll { flex: 0 0 auto; height: calc(100% - 20px); }
 .fq-road-panel:has(.fq-road-root.fq-road-scrolls:not(.fq-road-over)) .fq-road-cue { display: flex; }
 /* the same shape as the show rule, or :not() in it out-weighs this one */
 .fq-road-panel:has(.fq-road-root.fq-road-scrolls.fq-road-end) .fq-road-cue { display: none; }
