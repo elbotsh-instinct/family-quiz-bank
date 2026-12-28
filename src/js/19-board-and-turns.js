@@ -153,7 +153,7 @@ function boardView() {
   h += ch
     ? `<div class="turn banner">${STR('board.pick_alt', {cat: CATS[S.cur.cat]})} <button onclick="cancelChange()" class="sm">${STR('settings.button.cancel')}</button></div>`
     : `<div class="turn">${STR('board.turn_on')} <b class="tn${t}">${bn(t)}</b> — ${E(player(t))} ${STR('board.picks')}</div>`;
-  h += `<div class="board fq-board ${enter ? 'enter' : ''} ${ACT().length > 8 ? 'wide' : ''} ${NR() > 3 ? 'dense' : ''}" style="--nc:${ACT().length};--nr:${NR()}">`;
+  h += `<div class="fq-board-frame"><div class="board fq-board ${enter ? 'enter' : ''} ${ACT().length > 8 ? 'wide' : ''} ${NR() > 3 ? 'dense' : ''}" style="--nc:${ACT().length};--nr:${NR()}">`;
   ACT().forEach((c) => {
     const cn = CATS[c];
     const dis = ch && c !== S.cur.cat;
@@ -177,7 +177,7 @@ function boardView() {
   // 1110: the board's overflow cue. It is a sibling AFTER the board so the band it takes is below the grid, never over
   // a tile; fqBoardCue() (18b-mode-board.js) sets .fq-board-x on the board from the measured overflow and the CSS shows
   // this element only then.
-  return h + '</div><div class="fq-board-cue" aria-hidden="true"></div>';
+  return h + '</div></div><div class="fq-board-cue" aria-hidden="true"></div>';
 }
 const IPAU =
     '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>',

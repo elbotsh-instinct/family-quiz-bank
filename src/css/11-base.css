@@ -581,12 +581,12 @@ h1 {
   flex: 0 0 20px;
   height: 20px;
 }
-#app .board.fq-board-x + .fq-board-cue {
+#app .fq-board-frame.fq-board-x + .fq-board-cue {
   display: block;
 }
 /* the player has reached the last category: there is nothing further in the direction the cue points, so the pill goes.
    The band stays (visibility, not display) so the grid does not jump 20 px under the thumb mid-swipe. */
-#app .board.fq-board-end + .fq-board-cue {
+#app .fq-board-frame.fq-board-end + .fq-board-cue {
   visibility: hidden;
 }
 /* 1110: NO NATIVE SCROLLBAR. With the board scrolling sideways the browser drew a full-width track with a thumb across
@@ -754,19 +754,41 @@ body::before {
 .tn1 {
   color: var(--t1);
 }
+/* 1112: THE 10 PX INSET IS A FRAME, NOT PADDING ON THE SCROLLER. When the board overflows it scrolls sideways, and
+   padding on a scroll container scrolls with the content: the cut column slid over the 10 px inset and painted itself
+   against the border, so the board's edge looked broken rather than clipped. The inset now lives on .fq-board-frame,
+   which does not scroll, so the cut column is clipped at the padding edge at every scroll position and the inset stays
+   a real margin. The frame carries the padding AND the paint, so the grid's content box is the same 1,226 px it was
+   and every tile, gap and row measures what it measured on 1111 - the padding still costs the same 10 px, it just
+   stops scrolling. */
+#app .fq-board-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  background: linear-gradient(180deg, #0f1a4a, #0a1030);
+  border: 2px solid #3b4ea6;
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 4px #0a1030,
+    0 0 40px #3b4ea655,
+    0 12px 40px var(--fq-k65);
+}
 #app .board {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   grid-template-rows: auto 1fr 1fr 1fr;
   gap: 8px;
-  padding: 10px;
   flex: 1;
-  background: linear-gradient(180deg, #0f1a4a, #0a1030);
-  border: 2px solid #3b4ea6;
-  box-shadow:
-    0 0 0 4px #0a1030,
-    0 0 40px #3b4ea655,
-    0 12px 40px var(--fq-k65);
+  min-height: 0;
+  /* the frame owns the inset and the paint now, so the grid itself draws nothing: the generic .board box (12 px padding,
+     1 px border, radius) would otherwise come back on the scroller and shrink the content box the tiles are measured in */
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 .col {
   display: grid;
@@ -1052,10 +1074,12 @@ body::before {
   }
 }
 @media (max-width: 900px) {
+  #app .fq-board-frame {
+    padding: 8px;
+  }
   #app .board {
     grid-template-columns: 1fr;
     grid-template-rows: none;
-    padding: 8px;
     gap: 6px;
   }
   .col {

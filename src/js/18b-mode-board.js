@@ -46,6 +46,15 @@ function fqBoardCue() {
   // grid does not reflow by 20 px every time the pill appears and disappears mid-swipe; only the pill is hidden.
   b.classList.toggle('fq-board-x', over);
   b.classList.toggle('fq-board-end', over && max - Math.abs(b.scrollLeft) <= 2);
+  // 1112: the cue is a sibling of the board's frame, not of the board, because the frame is what carries the non-scrolling
+  // inset the cut column is clipped at. The same two classes are mirrored onto the frame so the cue's CSS needs no :has()
+  // (an old Android WebView without it would simply never show the cue), and the measurement above is untouched: it still
+  // reads the scroller itself, so the overflow threshold is the same one 1110 shipped.
+  const fr = b.closest('.fq-board-frame');
+  if (fr) {
+    fr.classList.toggle('fq-board-x', over);
+    fr.classList.toggle('fq-board-end', over && max - Math.abs(b.scrollLeft) <= 2);
+  }
 }
 function fqRowWatch() {
   const b = document.querySelector('#app .board');

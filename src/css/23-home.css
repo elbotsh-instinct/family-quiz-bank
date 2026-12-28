@@ -576,7 +576,7 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .col 
 html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) .vs2 {
   background: var(--bg);
 }
-html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) #app .board {
+html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern']) #app .fq-board-frame {
   background: var(--card2) !important;
   border: 1px solid var(--line) !important;
   box-shadow: 0 10px 30px var(--fq-k40) !important;

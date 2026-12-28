@@ -43,7 +43,7 @@ html[data-theme='warm'] .team.t0 .sc {
 html[data-theme='warm'] .team.t1 .sc {
   color: var(--fq-mint);
 }
-html[data-theme='warm'] #app .board,
+html[data-theme='warm'] #app .fq-board-frame,
 html[data-theme='warm'] .board {
   background: linear-gradient(180deg, var(--fq-ink-700), var(--fq-ink-950));
   border-color: #4a505a;
@@ -355,7 +355,7 @@ html[data-theme='tiles'] .team.t0 .sc {
 html[data-theme='tiles'] .team.t1 .sc {
   color: #6cc3c0;
 }
-html[data-theme='tiles'] #app .board,
+html[data-theme='tiles'] #app .fq-board-frame,
 html[data-theme='tiles'] .board {
   background: linear-gradient(180deg, var(--fq-ink-700), var(--fq-ink-950));
   border-color: #4a505a;
@@ -667,7 +667,7 @@ html[data-theme='lantern'] .team.t0 .sc {
 html[data-theme='lantern'] .team.t1 .sc {
   color: #7fd0c0;
 }
-html[data-theme='lantern'] #app .board,
+html[data-theme='lantern'] #app .fq-board-frame,
 html[data-theme='lantern'] .board {
   background: linear-gradient(180deg, var(--fq-ink-700), var(--fq-ink-950));
   border-color: #4a505a;
