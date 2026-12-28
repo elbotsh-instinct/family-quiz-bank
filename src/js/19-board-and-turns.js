@@ -134,6 +134,17 @@ function setupView() {
   return PRE === null ? flowView() : hiddenSetup();
 }
 function boardView() {
+  // 1106: A BOARD WITH NO QUESTIONS IS NOT A BOARD. pick() reads S.used[S.turn][c][d] and topbar() reads S.lf[0], so a game
+  // that starts before any bank is in hand does not render an empty grid - it throws, twice, and takes the screen with it.
+  // That is exactly what happened on 1104: the boot retry held BB.fail back for 2.8 s, a game started in the window, and
+  // eighteen test groups died on an undefined entry. The retry timing is fixed, but the crash was never the retry's fault:
+  // any empty bank - a bad pack, a schema change, a future path that starts a game early - lands here. So the board refuses
+  // to draw without one and sends the player to the card that says why, instead of throwing.
+  if (typeof BB !== 'undefined' && BB && !BB.snap) {
+    try { if (typeof flowGo === 'function') flowGo('topics'); } catch (e) { diag('19-board-and-turns.js:no-bank', e); }
+    return `<div class="fcard1"><b>${STR('flow.first_time_title')}</b><span>${STR('flow.first_time_note')}</span>` +
+      `<button type="button" class="fpri" data-fq-retry="1">${STR('flow.retry')}</button></div>`;
+  }
   // The board is the last moment before a picture question can be dealt, so the round's pictures are fetched here.
   setTimeout(() => { if (typeof picWarm === 'function') picWarm(); }, 0);
   const t = S.turn,

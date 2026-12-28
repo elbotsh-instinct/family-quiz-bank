@@ -269,7 +269,15 @@
    threshold and the threshold is named below. */
 .fq-road-ans { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1 1 auto; min-height: 0; }
 /* 1080: basis 0 with a 30 px floor, not auto with a 40 px floor. */
-.fq-road-ans .fq-road-opt { min-height: 44px; }
+/* 1106: THE ANSWER BOX GREW OUT OF A FIXED HEIGHT IT NEVER HAD. The 44 px floor is right; what was wrong is that the box
+   was being held at a height smaller than its own label - 57 px holding two lines of 27.9 px, so 11 px of text painted
+   below the box and only the 14 px gap kept it off the next button. Measured on c09-0200, c09-0130, c09-0179 and c09-0201
+   at 1024x768: every one 57 px tall with scrollHeight 66 against clientHeight 55. `min-height: min-content` lets the box
+   take its content's height (74 px there, card 477 -> 544) and nothing is painted outside it. It is a floor, not a height,
+   which is what the 44 was meant to be. */
+@media (min-width: 500px) {
+  .fq-road-ans .fq-road-opt { min-height: min-content; }
+}
 .fq-road-opt {
   min-height: 46px;
   padding: 8px 12px;
