@@ -275,7 +275,15 @@
    at 1024x768: every one 57 px tall with scrollHeight 66 against clientHeight 55. `min-height: min-content` lets the box
    take its content's height (74 px there, card 477 -> 544) and nothing is painted outside it. It is a floor, not a height,
    which is what the 44 was meant to be. */
-@media (min-width: 500px) {
+/* 1106: THE 44 px FLOOR STAYS FOR EVERY SIZE; the content floor is added only where the answers are the two-column grid.
+   Removing the 44 outright was wrong and t617 caught it at once: at 320 the answers fell to 40 px and, with the room that
+   freed, the picture grew to 72 px on a card that then scrolled 7 px - a smaller tap target bought a bigger picture. */
+.fq-road-ans .fq-road-opt { min-height: 44px; }
+/* 1106: max(44px, min-content) does not work - Chromium resolves the intrinsic keyword to nothing inside max(), and the
+   answers went back to 57 px with 11 px spilling at 1024x768. So the content floor is scoped to the sizes where the
+   two-column grid is in play and the card is tall: at 640x360 and 915x412 the answers are already 50 and 53 with nothing
+   spilling, and applying it there shrank them to 30 and 44 - a smaller tap target for a defect those sizes do not have. */
+@media (min-width: 500px) and (min-height: 521px) {
   .fq-road-ans .fq-road-opt { min-height: min-content; }
 }
 .fq-road-opt {
