@@ -134,14 +134,17 @@
       // capped to 42 and 43. The old 40 px floor is gone with it; there is nothing left to reconcile.
       // The extra pixel: rounding left 1 px of scroll on the pair at 320x568 (478 against 477) when the cap was the need
       // exactly, so the cap gives one more than the need and the card lands at zero or a pixel inside it.
-      const boxCap = Math.round(natural - need) - 1;
-      const imgCap = boxCap - PICS_MARGIN;
-      // 1108: THE CAP IS A WIDTH, AND THE HEIGHT COMES FROM THE PICTURE'S OWN RATIO. A max-height plus width:auto lets the
-      // browser satisfy the cap by shrinking the width, which is how a 514x1024 portrait rendered 36.6 px wide at 320 while
-      // the floor checked the HEIGHT and passed it. Written as a width, the floor is structural: the smallest a picture may
-      // be is PIC_MIN wide, and its height follows from the ratio, so no portrait can slip under the floor.
-      // The ratios come from PIC_SIZES, a static table measured from the image files (t621 fails the gate if it drifts), so
-      // the size is a function of the row and the viewport - not of which answers were drawn or when the card was measured.
+      // 1108: THE PICTURE'S BUDGET IS COMPUTED ONCE, FROM THE THINGS THE PICTURE CANNOT MOVE.
+      // The loop existed because need was measured as scroller overflow and the scroller contains the picture, so the
+      // picture's height fed the number that decided the picture's height. That is circular, and no pass count fixes a
+      // circle - a fixed count just picks a point on it, which is why one session settled at 81 and another at 73 on the
+      // same row. But the picture changes nothing else in the card: the question sits above it and the answers below it,
+      // and neither re-wraps because the picture got bigger. So measure everything that is not the picture, subtract it
+      // from the port, and the remainder is the picture's budget. One pass, nothing to oscillate.
+      // THE MISSING TERM WAS THE CARD'S OWN GAP. Instrumented at 1280x800 on c17-0542: card 540.3 = children 424.4 +
+      // padding 44 + five 14 px gaps 70. Summing children, margins and padding and forgetting the gap understated the
+      // budget by 70 px and the picture then overshot by that much plus rounding - the constant error that made every row
+      // overflow by about the same amount.
       const rowImgs = [...pics.querySelectorAll('img')];
       const sizes = rowImgs.map((im) => {
         const id = im.dataset && im.dataset.pid;
@@ -150,24 +153,82 @@
       });
       // nothing-then-once: an id the table does not know reserves nothing at all, and is never guessed at and corrected.
       const known = rowImgs.length > 0 && sizes.every(Boolean);
-      if (!beside && need > 0 && known) {
+      if (!beside && known) {
+        // 1108: RESET TO THE ROW'S OWN LAYOUT BEFORE MEASURING. The picture's size under the stylesheet alone - 24vh for a
+        // single, 14vh for a pair, with the width caps beside them - IS today's picture, and it is what "never smaller
+        // than 1106" means on a row the cap does not have to touch. Measuring it after a previous pass had written inline
+        // sizes would ratchet, which is the failure this whole change exists to remove: so every pass clears its own
+        // inline styles first, forces a layout, and measures from there. The clear is not visible - no paint happens
+        // between these two statements.
+        sizes.forEach((x) => {
+          x.im.style.width = '';
+          x.im.style.height = '';
+          x.im.style.maxWidth = '';
+          x.im.style.maxHeight = '';
+        });
+        delete pics.dataset.cap;
+        pics.style.removeProperty('--fq-pics-cap');
+        pics.style.maxHeight = 'none';
+        pics.style.overflow = 'visible';
+        void pics.offsetHeight;
+        // THE PORT, WITHOUT MIXING COORDINATE SPACES: the scroller's client height is the height the card can occupy.
+        const portH = scroller ? scroller.clientHeight : fullBottom - card.getBoundingClientRect().top;
+        // 1108: THE BUDGET IS ONE SUBTRACTION, NOT A LIST OF TERMS TO REMEMBER. Everything in the scroller that is not
+        // the picture is scrollHeight minus the pictures box, so the room for a picture is clientHeight minus that. The
+        // sum above is kept only as the fallback when there is no scroller to ask. Instrumented at 1280x800 on c17-0542:
+        // scrollHeight 932 with the picture at 224, so others 708, port 703 - and the card was 229 over, which is the
+        // picture's 224 plus that 5. The sum had missed the rule strip (22.5), the answer lanes (160) and the scroller's
+        // own 20 px of padding: 206.9 of constant error, which is the shape Main predicted a missing term would have.
+        const picsBox = pics.getBoundingClientRect().height
+          + (parseFloat(getComputedStyle(pics).marginTop) || 0) + (parseFloat(getComputedStyle(pics).marginBottom) || 0);
+        // no scroller to ask: the card's own height minus the picture is the same quantity, one level down
+        const othersMeasured = scroller ? scroller.scrollHeight - picsBox
+          : Math.max(0, card.getBoundingClientRect().height - picsBox);
+        const budget = portH - othersMeasured;
+        const containerW = pics.getBoundingClientRect().width || pr0.width;
+        let capped = false;
         sizes.forEach((x) => {
           const ratio = x.w / x.h;
-          // THE FLOOR IS ON THE SMALLER SIDE, whichever side that is. For a landscape picture the smaller side is its
-          // height, so the height may not fall under 55; for a portrait the smaller side is its width, so the height must
-          // be at least 55 / ratio. Flooring the WIDTH alone let a 1024x682 landscape render 55x37 - 37 on its smaller
-          // side - which is the same defect wearing the other orientation.
-          const minH = ratio >= 1 ? PIC_MIN : PIC_MIN / ratio;
-          const h = Math.max(imgCap, minH);
-          const width = Math.round(h * ratio);
-          x.im.style.width = width + 'px';
+          const minH = ratio >= 1 ? PIC_MIN : PIC_MIN / ratio;   // height that keeps the SMALLER side at PIC_MIN
+          // THE ROW'S OWN HEIGHT FOR THIS PICTURE, from the stylesheet alone. The table's size is the fallback for a
+          // picture that has not decoded yet and therefore lays out at nothing.
+          const laid = x.im.getBoundingClientRect().height;
+          const roomH = laid > 1 ? laid : Math.min(x.h, containerW / ratio);
+          // 1108: A CAP THAT CANNOT REACH THE FLOOR IS NOT A CAP, IT IS A SHRINK. Main's criterion, 05:59 EET: the
+          // picture must be at least as large as 1106 gives today AND at least PIC_MIN on its smaller side, both. When
+          // the room cannot hold even the floor, shrinking buys a little scroll and pays for it with a much smaller
+          // picture - measured at 1280x800 on c17-0542, where the room is -1: 1106 shows 288x192 and overflows 197,
+          // and a floor-sized 83x55 still overflows 32. The 32 px of scroll is not worth a picture a third the size, so
+          // below the floor the picture keeps its own size and the card scrolls exactly as it does today.
+          // SO THE CAP APPLIES ONLY WHEN IT CAN LAND AT OR ABOVE THE FLOOR. If it can, the budget decides and the picture
+          // still fits. If it cannot, the picture is left exactly as the stylesheet draws it - which is today's picture -
+          // and the card scrolls as it does today. The one thing never done is trading a big picture for a small one to
+          // buy back a little scroll: measured at 1280x800 on c17-0542 the room is -1 px, 1106 shows 288x192 and
+          // overflows 197, and a floor-sized 83x55 would still overflow 32.
+          // AND WHAT THE PICTURE IS TODAY. 1106 fits a row by shrinking the picture to the overflow, and refuses the cap
+          // when the result would be under 40 px tall, leaving the picture at its own size. So today's height is the
+          // fitting height when that clears 40, and roomH when it does not. It is written here only to compare against -
+          // it is the build this one replaces, and the criterion is stated against it.
+          const fitH = Math.min(roomH, budget);
+          const todayH = budget >= 40 ? fitH : roomH;
+          // THE FLOOR WINS ONLY WHERE IT BEATS TODAY. If the room holds the floor, the picture fits and stays at or above
+          // it. If it does not, the floor is taken when it is BIGGER than today's picture - the row gains legibility and
+          // pays in scroll, which is Main's rule for a width under 55 - and when the floor is SMALLER than today's
+          // picture it is refused, because that trade is the one Main ruled out at 1024: 1106's 193x108 does not become
+          // 55x55 to buy back 81 px of scroll.
+          let h;
+          if (budget >= minH) h = fitH;
+          else if (minH > todayH) h = Math.min(roomH, minH);
+          else h = roomH;
+          if (h > roomH) h = roomH;                                // never upscale past the picture itself
+          if (Math.round(h) >= Math.round(roomH)) return;           // nothing to take back: leave the stylesheet's picture alone
+          x.im.style.width = Math.round(h * ratio) + 'px';
           x.im.style.height = Math.round(h) + 'px';
           x.im.style.maxWidth = 'none';
           x.im.style.maxHeight = 'none';
+          capped = true;
         });
-        pics.dataset.cap = '1';
-        pics.style.maxHeight = 'none';
-        pics.style.overflow = 'visible';
+        if (capped) pics.dataset.cap = '1';
       }
     }
     const lastF = lastOf();
