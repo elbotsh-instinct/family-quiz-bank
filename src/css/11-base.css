@@ -584,12 +584,30 @@ h1 {
 #app .board.fq-board-x + .fq-board-cue {
   display: block;
 }
+/* 1110: NO NATIVE SCROLLBAR. With the board scrolling sideways the browser drew a full-width track with a thumb across
+   the bottom of the grid - a desktop scrollbar in a family game, and a second affordance saying what the cue already
+   says. Hidden only while the board actually overflows (the same measured class the cue uses), so a board that fits is
+   untouched, and only visually: the scroll itself is unchanged, by touch, wheel or keyboard. */
+#app .board.fq-board-x {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#app .board.fq-board-x::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
 #app .fq-board-cue::before {
   content: '';
   position: absolute;
-  left: 50%;
+  /* 1110: THE CUE SITS AT THE LEFT END OF ITS BAND, NOT IN THE MIDDLE. The road cue is centred because what it points at
+     is directly below it; this one points at a horizontal continuation, and on a 1,248 px board a left chevron in the
+     middle points at nothing in particular. The board is RTL, so the categories that are off-screen are off the LEFT
+     edge: the pill goes there, 22 px in, and the chevron inside it points the same way. It is still in the road cue's
+     language - the same 46x20 pill, the same gold, the same rounded top - only its anchor differs, because the axis
+     differs. */
+  left: 22px;
   bottom: 0;
-  transform: translateX(-50%);
   width: 46px;
   height: 20px;
   border-radius: 999px 999px 0 0;
@@ -601,11 +619,10 @@ h1 {
 #app .fq-board-cue::after {
   content: '';
   position: absolute;
-  left: 50%;
+  left: 39px;
   bottom: 5px;
   width: 11px;
   height: 11px;
-  margin-left: -5.5px;
   /* the chevron is DRAWN, not built from rotated borders. Two attempts at the border trick pointed the wrong way or
      lost an arm: an L of borders rotated renders as a single stroke at some angles, which is how the first build shipped
      a chevron pointing down when the cue means "to the left". An inline SVG is exact at 11 px and has no angle to get
