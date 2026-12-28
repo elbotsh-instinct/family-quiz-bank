@@ -67,8 +67,15 @@ process.on('unhandledRejection',async(e)=>{console.log('FAIL unhandled rejection
   const cell=async(c,d)=>{await J("(()=>{window.scrollTo(0,0);const q=document.querySelector('.q.q2');if(q)q.scrollTop=0;return 0})()");
    const r=await J("(()=>{if(!(typeof S!=='undefined'&&S&&S.used&&S.used[S.turn]&&S.view==='board'))return 'notready';pick("+c+","+d+");return 'ok'})()");
    if(r!=='ok'){await J("(()=>{S.names=['فريق أ','فريق ب'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();S.turn=1;S.view='board';S.cur=null;return 1})()");await sl(250);await J("pick("+c+","+d+")");}
-   for(let i=0;i<25;i++){const r=await J("(()=>{const q=document.querySelector('.q.q2');return q&&q.getBoundingClientRect().height>10?'ok':'no'})()");if(r==='ok')break;await sl(100)}};
-  const check=(label,m)=>{const good=m.above>=0&&m.hits===0&&m.innerScroll===0;
+   for(let i=0;i<40;i++){const r=await J("(()=>{const q=document.querySelector('.q.q2');return q&&q.getBoundingClientRect().height>10?'ok':'no'})()");if(r==='ok')break;await sl(120)}};
+  // 1113: A NULL CARD IS NOT A VERDICT. In the gate this test failed at 915x412 with "card top null vs bar bottom
+  // undefined (above undefined), hits undefined" - the card had not been drawn, so there was no geometry to judge, and
+  // the line read as a layout defect when it was a state that was never reached. The drive now polls for the card
+  // before anything is measured, and when it cannot be drawn the test says exactly that and fails on that ground. The
+  // geometry assertion itself is unchanged: card top at or below the bar bottom, no descendant intersecting the bar,
+  // no inner scroll.
+  const noCard=(label)=>ok(w+'x'+h+' '+label+': the card was not drawn, so the state was not reached and there is no geometry to judge',false);
+  const check=(label,m)=>{if(!m||m.cardTop==null){noCard(label);return}const good=m.above>=0&&m.hits===0&&m.innerScroll===0;
    ok(w+'x'+h+' '+label+': card top '+m.cardTop+' vs bar bottom '+m.barBot+' (above '+m.above+'), hits '+m.hits+(m.who?' '+m.who:'')+', inner scroll '+m.innerScroll+', clip '+m.clip+(m.clipWho?' '+m.clipWho:'')+(m.ch?' ch='+m.chBoxes:''),good)};
   // plain
   await cell(0,0);await sl(320);let m=JSON.parse(await J(METRICS));check('plain',m);
@@ -80,7 +87,7 @@ process.on('unhandledRejection',async(e)=>{console.log('FAIL unhandled rejection
   let conf=0,fourM=null;
   for(let c=0;c<3&&!fourM;c++)for(let d=0;d<3;d++){if(c||d){await cell(c,d);await sl(260)}
    conf=await lfPress();const mm=JSON.parse(await J(METRICS));if(conf===1&&mm.chBoxes===4){fourM=mm;break}}
-  ok(w+'x'+h+' the lifeline dialog confirmed and drew the choice row',!!fourM);
+  ok(w+'x'+h+' the lifeline dialog confirmed and drew the choice row'+(fourM?'':', the state was not reached so there is no geometry to judge'),!!fourM);
   if(fourM)check('four choices',fourM);
   // picture question: scan the board until a picture row is live
   let picM=null;
