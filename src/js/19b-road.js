@@ -145,71 +145,31 @@
       // padding 44 + five 14 px gaps 70. Summing children, margins and padding and forgetting the gap understated the
       // budget by 70 px and the picture then overshot by that much plus rounding - the constant error that made every row
       // overflow by about the same amount.
+      // 1108: THE CAP FIRES ONLY IF THE PICTURE IT PRODUCES IS AT LEAST PIC_MIN ON ITS SMALLER SIDE.
+      // 1107 asked whether the capped HEIGHT cleared PIC_MIN. A height is not legibility: a 514x1024 portrait capped to
+      // 55 tall is 27.6 px wide, which is how a 28x55 picture reached a player at 1280. The test is the smaller side of
+      // the picture the cap would produce, and the ratio it needs comes from the table: a capped height h gives
+      // min(h, h * ratio). If that is under PIC_MIN the cap does not fire at all and the picture stays exactly as the
+      // stylesheet draws it - Main's call at 07:07 EET: a big picture with the scroll the row already had beats a smudge
+      // that fits, and shrinking a row that cannot fit anyway buys nothing. Nothing else about the cap changes: it is
+      // still the auditor's rule, give back exactly the overflow, no more.
       const rowImgs = [...pics.querySelectorAll('img')];
       const sizes = rowImgs.map((im) => {
         const id = im.dataset && im.dataset.pid;
         const sz = typeof PIC_SIZES !== 'undefined' && id ? PIC_SIZES[id] : null;
         return sz && sz[0] > 0 && sz[1] > 0 ? { im, w: sz[0], h: sz[1] } : null;
       });
-      // nothing-then-once: an id the table does not know reserves nothing at all, and is never guessed at and corrected.
+      // nothing-then-once: an id the table does not know has no ratio, so the smaller side cannot be computed and the cap
+      // does not fire. It is never guessed at and corrected later.
       const known = rowImgs.length > 0 && sizes.every(Boolean);
-      if (!beside && known) {
-        // 1108: RESET TO THE ROW'S OWN LAYOUT BEFORE MEASURING. The picture's size under the stylesheet alone - 24vh for a
-        // single, 14vh for a pair, with the width caps beside them - IS today's picture, and it is what "never smaller
-        // than 1106" means on a row the cap does not have to touch. Measuring it after a previous pass had written inline
-        // sizes would ratchet, which is the failure this whole change exists to remove: so every pass clears its own
-        // inline styles first, forces a layout, and measures from there. The clear is not visible - no paint happens
-        // between these two statements.
-        sizes.forEach((x) => {
-          x.im.style.width = '';
-          x.im.style.height = '';
-          x.im.style.maxWidth = '';
-          x.im.style.maxHeight = '';
-        });
-        delete pics.dataset.cap;
-        pics.style.removeProperty('--fq-pics-cap');
-        pics.style.maxHeight = 'none';
-        pics.style.overflow = 'visible';
-        void pics.offsetHeight;
-        // THE PORT, WITHOUT MIXING COORDINATE SPACES: the scroller's client height is the height the card can occupy.
-        const portH = scroller ? scroller.clientHeight : fullBottom - card.getBoundingClientRect().top;
-        // 1108: THE BUDGET IS ONE SUBTRACTION, NOT A LIST OF TERMS TO REMEMBER. Everything in the scroller that is not
-        // the picture is scrollHeight minus the pictures box, so the room for a picture is clientHeight minus that. The
-        // sum above is kept only as the fallback when there is no scroller to ask. Instrumented at 1280x800 on c17-0542:
-        // scrollHeight 932 with the picture at 224, so others 708, port 703 - and the card was 229 over, which is the
-        // picture's 224 plus that 5. The sum had missed the rule strip (22.5), the answer lanes (160) and the scroller's
-        // own 20 px of padding: 206.9 of constant error, which is the shape Main predicted a missing term would have.
-        const picsBox = pics.getBoundingClientRect().height
-          + (parseFloat(getComputedStyle(pics).marginTop) || 0) + (parseFloat(getComputedStyle(pics).marginBottom) || 0);
-        // no scroller to ask: the card's own height minus the picture is the same quantity, one level down
-        const othersMeasured = scroller ? scroller.scrollHeight - picsBox
-          : Math.max(0, card.getBoundingClientRect().height - picsBox);
-        const budget = portH - othersMeasured;
-        const containerW = pics.getBoundingClientRect().width || pr0.width;
-        let capped = false;
-        sizes.forEach((x) => {
-          const ratio = x.w / x.h;
-          const minH = ratio >= 1 ? PIC_MIN : PIC_MIN / ratio;   // height that keeps the SMALLER side at PIC_MIN
-          // THE ROW'S OWN HEIGHT FOR THIS PICTURE, from the stylesheet alone. The table's size is the fallback for a
-          // picture that has not decoded yet and therefore lays out at nothing.
-          const laid = x.im.getBoundingClientRect().height;
-          const roomH = laid > 1 ? laid : Math.min(x.h, containerW / ratio);
-          // THE LARGEST PICTURE THAT FITS, AND THE FLOOR WHEN THE ROOM CANNOT HOLD IT. That is the whole rule, on Main's
-          // instruction at 07:05 EET: it replaces an earlier branch that compared against what the picture used to be and
-          // refused the cap when the floor was smaller, which made this code depend on the old build's own quirk - a
-          // build that carries the previous build's behaviour inside it as a constant can never be understood without
-          // it, and would preserve a bug on the day the quirk was the bug. A picture smaller than it needs to be is a
-          // failure; a picture smaller than it was, in exchange for the card fitting, is the fix working.
-          let h = Math.min(roomH, Math.max(budget, minH));
-          if (h > roomH) h = roomH;                                // never upscale past the picture itself
-          if (Math.round(h) >= Math.round(roomH)) return;           // nothing to take back: leave the stylesheet's picture alone
-          x.im.style.width = Math.round(h * ratio) + 'px';
-          x.im.style.height = Math.round(h) + 'px';
-          x.im.style.maxWidth = 'none';
-          x.im.style.maxHeight = 'none';
-          capped = true;
-        });
-        if (capped) pics.dataset.cap = '1';
+      const boxCap = Math.round(natural - need) - 1;
+      const imgCap = boxCap - PICS_MARGIN;
+      const readable = known && sizes.every((x) => Math.min(imgCap, imgCap * (x.w / x.h)) >= PIC_MIN);
+      if (!beside && need > 0 && imgCap > 0 && readable) {
+        pics.dataset.cap = '1';
+        pics.style.setProperty('--fq-pics-cap', imgCap + 'px');
+        pics.style.maxHeight = boxCap + 'px';
+        pics.style.overflow = 'hidden';
       }
     }
     const lastF = lastOf();
@@ -531,23 +491,27 @@
       // later, so fq-road-over stayed false and nothing was on screen. A timer, not requestAnimationFrame or a
       // ResizeObserver, because neither of those fires in a hidden or background tab and a harness is a hidden tab.
       // It re-measures until the card's height has held still for two checks, at most twelve times.
-      let passes = 0, prevH = -1, still = 0;
+      let passes = 0, prevCap = null, still = 0;
       const remeasure = () => {
-        if (!card.isConnected || passes >= 6) return;
+        if (!card.isConnected || passes > 12) return;
         passes++;
-        const h = card.getBoundingClientRect().height;
         fitRoad(root, card, false);
         // 1105: A PICTURE STILL ON ITS WAY IS NOT A SETTLED CARD. The loop's own stability test could see the card hold
         // still for two checks while the row's picture had not arrived, stop, and never fit again - measured at 320x568
         // on c16-0542, where the picture landed at 136 px into a box that had been fitted as a placeholder and the card
         // sat 39 px past the port with no cap. While any picture in the row has no natural size, the loop keeps going.
-        // 1108: THE LOOP STOPS ON A FIXED PASS COUNT, NOT ON THE CARD'S HEIGHT. The height is an OUTPUT of the cap, so
-        // "stable for two checks" was the cap's own result deciding whether the cap ran again: when the two candidate
-        // states differ by 7 px the test never holds twice, the loop runs to its twelve-pass ceiling and locks on whichever
-        // pass happened to be number twelve. That is why one session settled at 81 px and another at 73 on the same row,
-        // with the question re-wrapping under the player about a second and a half after the deal. Six passes at 120 ms
-        // is a decision that cannot move with the thing it decides, and the fonts.ready and image-load refits below still
-        // cover the arrivals that come later.
+        // 1108: THE LOOP STOPS ON THE CAP, NOT ON THE CARD'S HEIGHT. The card's height is an output of the cap, so
+        // "stable for two checks" let the cap's own result decide whether the cap ran again: when the two candidate
+        // states differed by 7 px the test never held twice, the loop ran to its ceiling and locked on whichever pass
+        // happened to be the last - one session settled at 81 px and another at 73 on the same row. The cap is the thing
+        // being decided, so the cap is the thing that must hold still; the twelve-pass ceiling stays only as a backstop.
+        const picsNow = card.querySelector('.fq-road-pics');
+        const waiting =
+          !!picsNow && Array.prototype.some.call(picsNow.querySelectorAll('img'), (i) => !i.naturalWidth);
+        const capNow = picsNow ? picsNow.style.getPropertyValue('--fq-pics-cap') || '' : '';
+        if (waiting) { still = 0; prevCap = null; }
+        else if (capNow === prevCap) still++;
+        else { still = 0; prevCap = capNow; }
         if (still < 2) setTimeout(remeasure, 120);
       };
       setTimeout(remeasure, 60);
