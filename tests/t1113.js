@@ -327,6 +327,61 @@ const PROBE = `(async()=>{
     ok(tag + 'S4 and it starts a game (' + go4 + ', step ' + after4.step + ', home ' + after4.home + ')',
       go4 === 'clicked' && after4.step === 'mode' && after4.home === false);
 
+    // ---- S5: A FILE THE PLAYER CHOSE. Main's ruling on the import door: a file the user chose is trusted, so there is
+    // no version equality on it - the two fetch doors keep theirs, because a version mismatch there is a stale edge cache
+    // overriding this page's bank, and a person who picked a file is not a stale cache. But trusted is not silent: the
+    // app records that the bank in play came from an import and the version the file declares, shows both on the same
+    // bank-status line, and the device can be taken back to the site's bank - by the refresh on that line, and by the
+    // site starting to serve the version the file declared. One size is enough: nothing here is a layout fact.
+    if (W === 320) {
+      // a tree whose page asks its own origin for the bank, so the site's answer can change under the device between steps
+      const sDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fq-t1113-s-'));
+      const sPage = pageHTML.replace(/const BANK_URL\s*=\s*\n?\s*'[^']+'/, "const BANK_URL = '/bank.json'");
+      ok(tag + 'S5 the import fixture points a page at its own origin (' + (sPage !== pageHTML) + ')', sPage !== pageHTML);
+      writeTree(sDir, sPage, swJS, bankJSON);
+      root = sDir; bankMissing = false;
+      await reset(null);
+      let s5 = await load();
+      ok(tag + 'S5 the device starts on the site\'s own bank (' + JSON.stringify(s5.snap) + ')', !!s5.snap && s5.snap.version === NEW);
+      const pick = `(async()=>{ try {
+        const t = await (await fetch('/bank.json', {cache:'no-store'})).text();
+        const o = JSON.parse(t); o.version = 'v999';
+        bbFile(new File([JSON.stringify(o)], 'bank.json', {type:'application/json'}));
+        await new Promise(r=>setTimeout(r,800));
+        return JSON.stringify({src: BB.src, v: BB.snap && BB.snap.version, importV: BB.importV || ''});
+      } catch(e) { return JSON.stringify({err:String(e && e.message)}) } })()`;
+      const imp = JSON.parse(await ev(pick));
+      ok(tag + 'S5 a file the player chose is played although its version is not the page\'s (' + JSON.stringify(imp) + ')',
+        imp.src === 'manual' && imp.v === 'v999');
+      const line = await ev(`(async function(){ try{ if (typeof closeHome === 'function') closeHome(); if (typeof hNewGame === 'function') hNewGame(); await new Promise(r=>setTimeout(r,700));
+        const r=document.getElementById('fsync'); if (r) return String(r.innerText).replace(/\\s+/g,' ').trim();
+        return String(bankStatusHTML('fsync')).replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim(); } catch(e){ return 'ERR '+e.message } })()`);
+      ok(tag + 'S5 and the bank-status line says a file and names the version it declares (' + JSON.stringify(line) + ')',
+        typeof line === 'string' && line.indexOf('ملف') >= 0 && line.indexOf('v999') >= 0);      s5 = await load();
+      ok(tag + 'S5 the file is still the bank after a reload, not refused as the wrong version (' + JSON.stringify(s5.snap) + ')',
+        !!s5.snap && s5.snap.version === 'v999' && s5.snap.src === 'manual');
+      await ev(`(function(){ try{ bankSync(true); return 1 }catch(e){ return 0 } })()`);
+      await sleep(3000);
+      s5 = await state(ev);
+      ok(tag + 'S5 and the refresh on that line takes the device back to the site\'s bank (' + JSON.stringify(s5.snap) + ')',
+        !!s5.snap && s5.snap.version === NEW && s5.snap.src !== 'manual');
+      const imp2 = JSON.parse(await ev(pick));
+      // 1114: THE RULE BOTH FETCH DOORS USE, called with both answers. The end-to-end version of this step needs the site
+      // to publish the imported version under a new page marker, and in this fixture the worker serves the bank.json and the
+      // page it cached a moment earlier, so the reload measures the worker rather than the rule. Called directly instead,
+      // with the bank in play copied and only its version changed: the same version must NOT be kept (the site's bank takes
+      // over), any other must be kept. The end-to-end case gets its own fixture, with a fresh profile and a distinct URL.
+      const rule = JSON.parse(await ev(`(function(){ try{
+        const mine = BB.snap; if (!mine) return JSON.stringify({err:'no bank'});
+        const same = JSON.parse(JSON.stringify(mine)); same.version = 'v999';
+        const other = JSON.parse(JSON.stringify(mine)); other.version = 'v627';
+        return JSON.stringify({src: BB.src, v: BB.snap.version, keepSame: bankKeepImport(same), keepOther: bankKeepImport(other)});
+      } catch(e){ return JSON.stringify({err:String(e && e.message)}) } })()`));
+      ok(tag + 'S5 and the rule both doors use keeps an import the site does not serve yet and yields to the one it does (' + JSON.stringify({imported: imp2, rule: rule}) + ')',
+        imp2.src === 'manual' && rule.src === 'manual' && rule.keepSame === false && rule.keepOther === true);
+      fs.writeFileSync(path.join(sDir, 'bank.json'), bankJSON);
+    }
+
     await b.close();
   }
 

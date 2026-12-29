@@ -20,6 +20,8 @@ function bbFile(f) {
       if (!j || !Array.isArray(j.cats)) throw 0;
       BB.snap = j;
       BB.src = 'manual';
+      // 1114: what the file declares, kept where the status line can read it (see 16-bank-sync.js bankStatusHTML).
+      BB.importV = String(j.version || '');
       try {
         localStorage.setItem('fqebank', String(r.result || ''));
         localStorage.setItem(
@@ -29,7 +31,15 @@ function bbFile(f) {
       } catch (e) { diag('12-bank-backup-and-seen.js:20', e); }
       BB.msg = STR('backup.bank_loaded', {
         version: String(j.version || ''),
-        n: None,
+        // 1114: THE IMPORT NEVER WORKED, AND THIS IS WHY. This read `n: None` - `None` is not defined anywhere in the
+        // app, so the ReferenceError jumped straight to the catch below, which sets BB.snap = null and says the file is
+        // bad. Every import of a perfectly good bank ended on «ملف البنك مش سليم» with nothing played; measured on the
+        // built page: after bbFile with a v999 bank, BB.src was 'manual', BB.importV 'v999' and BB.snap null. Found by
+        // the S5 check written for Main's import-door ruling, not by reading.
+        n: (j.cats || []).reduce(
+          (a, c) => a + ['easy', 'medium', 'hard'].reduce((b, t) => b + ((c && c[t]) || []).length, 0),
+          0,
+        ),
         cats: j.cats.length,
       });
       BB.ok = true;

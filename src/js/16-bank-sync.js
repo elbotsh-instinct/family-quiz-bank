@@ -37,6 +37,14 @@ function bankIsMine(j) {
   if (!pv) return true; // no marker in the page: nothing to compare against, so behave as before
   return !!(j && j.version === pv);
 }
+// 1114: THE WAY BACK FROM AN IMPORT, in one place for both fetch doors (the boot file fetch and the refresh). A bank the
+// player chose stays in play while the site serves a different one; the moment the site serves the version the file
+// declares - which is what happens when that content publishes - the site's own bank takes over. That is the "normal
+// update" half of Main's ruling; the refresh on the status line is the explicit half, and it works because an explicit
+// press replaces the import with whatever the site serves, which is the mine-bank path just above.
+function bankKeepImport(j) {
+  return !!(BB.src === 'manual' && BB.snap && String(BB.snap.version || '') !== String((j && j.version) || ''));
+}
 function bankMeta() {
   try {
     return JSON.parse(localStorage.getItem('fqebankmeta') || '{}');
@@ -59,9 +67,17 @@ function bankMeta() {
     const x = localStorage.getItem('fqebank');
     if (x) {
       const k = JSON.parse(x);
-      if (bankOk(k) && bankIsMine(k)) {
+      // 1114: A FILE THE PLAYER CHOSE IS TRUSTED, ACROSS RELOADS TOO. The two fetch doors compare versions because the
+      // version is how a stale edge cache is caught overriding this page's bank; a person who picked a file is not a
+      // stale cache. The saved copy is accepted when it came from an import, whatever version it declares, and the
+      // declared version is recorded so the status line can say it. Before this, an imported bank was played until the
+      // next reload and then refused as the wrong version - the door opened once and closed behind the player.
+      const meta = bankMeta();
+      const imported = meta.src === 'manual';
+      if (bankOk(k) && (imported || bankIsMine(k))) {
         j = k;
-        src = bankMeta().src === 'manual' ? 'manual' : 'cache';
+        src = imported ? 'manual' : 'cache';
+        if (imported) BB.importV = String((k && k.version) || meta.v || '');
       } else if (bankOk(k)) {
         // 1114: THE DEVICE HOLDS A BANK, JUST NOT THIS PAGE'S. That is the "out of date" case, and it is a different
         // sentence from "there are no questions on this device" - a family with 5,734 questions must not be told they
@@ -133,7 +149,11 @@ function resumeKeptDeal() {
   } catch (e) { diag('16-bank-sync.js:boot-resume', e); }
 }
 function bankBootFile() {
-  if (BB.snap && BB.snap.cats && BB.snap.cats.length) return; // the device already has one, from cache
+  // 1114: AN IMPORT IS THE PLAYER'S CHOICE, AND THE REQUEST STILL GOES OUT. Skipping the fetch when a bank is already in
+  // play is what kept an imported bank from ever being replaced by the site's - the one-way door Main ruled against. The
+  // fetch runs anyway and may take the device back only when the site now serves the bank the file declared (the keep in
+  // the success path below); until then the import stands.
+  if (BB.snap && BB.snap.cats && BB.snap.cats.length && BB.src !== 'manual') return; // the device already has one, from cache
   BB.busy = true;
   bankStatusRender();
   const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -152,6 +172,17 @@ function bankBootFile() {
       const j = JSON.parse(t);
       if (!bankOk(j)) throw 'refused';
       if (!bankIsMine(j)) throw 'refused'; // 1114: refused, but the device does not hold it - see BB.stale above
+      // 1114: THE WAY BACK FROM AN IMPORT. A bank the player chose stays in play while the site serves a different one,
+      // so a deliberate import is not silently undone on the next load; the moment the site serves the version the file
+      // declares - which is what happens when that content publishes - the site's own bank takes over. That is the
+      // "normal update" half of the ruling; the refresh on the status line is the explicit half.
+      if (bankKeepImport(j)) {
+        diag('16-bank-sync.js:import-kept', { imported: BB.snap.version, site: j.version });
+        clearTimeout(tm);
+        BB.busy = false;
+        bankStatusRender(true);
+        return;
+      }
       BB.snap = j;
       BB.stuck = false;
       BB.retrying = false;
@@ -242,6 +273,15 @@ function bankSync(manual) {
       const j = JSON.parse(t);
       if (!bankOk(j)) throw 'refused';
       if (!bankIsMine(j)) throw 'refused'; // 1114: refused, but the device does not hold it - see BB.stale above
+      // 1114: THE SECOND FETCH DOOR KEEPS AN IMPORT TOO - UNLESS THE PLAYER PRESSED THE REFRESH. There are two doors: the
+      // boot file fetch and this refresh, and the refresh fires 300 ms after load by itself. Measured before this: a v999
+      // import was played, and one reload later the device was on the site's v627 - the import survived the file fetch and
+      // was wiped by the timer. A press is different: it is the explicit way back to the site's bank, so it always takes
+      // what the site serves.
+      if (!manual && bankKeepImport(j)) {
+        diag('16-bank-sync.js:import-kept-sync', { imported: BB.snap.version, site: j.version });
+        return;
+      }
       BB.snap = j;
       BB.stuck = false;
       BB.retrying = false;
@@ -309,9 +349,13 @@ function bankStatusHTML(id, quiet) {
     cls = 'ok';
     txt = bankWhen();
   } else if (BB.src === 'manual') {
-    txt = STR('sync.src.manual');
+    // 1114: A BANK FROM A FILE SAYS SO, AND SAYS WHICH. The version a file declares is the one fact a family needs when
+    // someone sends them a bank: without it the line reads "a file you chose" and leaves them unable to tell whether the
+    // file they loaded is the one they meant. Measured on the imported state: the line read «ملف اخترتوه بإيدكم» with no
+    // version anywhere on it, while BB.snap.version held v999.
+    txt = STR('sync.src.manual') + v;
   } else if (BB.src === 'cache') {
-    txt = STR('sync.src.cache');
+    txt = STR('sync.src.cache') + v;
   } else {
     txt = STR('sync.src.embedded');
   }
