@@ -359,7 +359,7 @@ function bankStatusHTML(id, quiet) {
     // someone sends them a bank: without it the line reads "a file you chose" and leaves them unable to tell whether the
     // file they loaded is the one they meant. Measured on the imported state: the line read «ملف اخترتوه بإيدكم» with no
     // version anywhere on it, while BB.snap.version held v999.
-    txt = STR('sync.src.manual') + v;
+    txt = STR('sync.src.manual') + v + STR('sync.src.manual_warn');
   } else if (BB.src === 'cache') {
     txt = STR('sync.src.cache') + v;
   } else {

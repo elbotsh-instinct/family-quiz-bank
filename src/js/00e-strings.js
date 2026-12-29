@@ -389,7 +389,11 @@
     // telling that family they have none is the same lie as a toast that says "loading" for a load that already failed.
     'sync.status.stale': 'الأسئلة على الجهاز قديمة ومحتاجة نت مرة واحدة',
     'sync.toast.failed': 'تحميل الأسئلة فشل، جرّب تاني',
-    'sync.src.manual': 'ملف اخترتوه بإيدكم',
+    'sync.src.manual': 'ملف اخترتوه',
+    // 1116: AND NOBODY CHECKED THESE QUESTIONS. The served bank is gated by the bank auditor's assertions; a file handed
+    // to the family is not, and the line used to name the door and the version and stop there - which reads as though the
+    // questions were as checked as any other. Short on purpose: this row is one line at 320 wide.
+    'sync.src.manual_warn': ' · الأسئلة مش متدقّقة',
     'sync.src.cache': 'نسخة محفوظة على الجهاز (من غير نت)',
     'sync.src.embedded': 'الأسئلة المدمجة في اللعبة (من غير نت)',
     'sync.button.refresh': 'تحديث',

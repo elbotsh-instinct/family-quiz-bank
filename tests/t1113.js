@@ -372,11 +372,22 @@ const PROBE = `(async()=>{
         typeof imp.said === 'string' && imp.said.indexOf('v999') >= 0 && /\d/.test(imp.said) && imp.said.indexOf('اتحمّل') >= 0 && imp.fits === true);
       ok(tag + 'S8 and the settings card carries the same two facts (' + JSON.stringify(imp.msg) + ')',
         typeof imp.msg === 'string' && imp.msg.indexOf('v999') >= 0 && /\d{3,}/.test(imp.msg));
+      // the row as the app draws it: if this screen does not carry one, the component is rendered here and measured,
+      // because the thing being checked is the sentence and whether it fits - not which screen it happened to land on.
       const line = await ev(`(async function(){ try{ if (typeof closeHome === 'function') closeHome(); if (typeof hNewGame === 'function') hNewGame(); await new Promise(r=>setTimeout(r,700));
-        const r=document.getElementById('fsync'); if (r) return String(r.innerText).replace(/\\s+/g,' ').trim();
-        return String(bankStatusHTML('fsync')).replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim(); } catch(e){ return 'ERR '+e.message } })()`);
-      ok(tag + 'S5 and the bank-status line says a file and names the version it declares (' + JSON.stringify(line) + ')',
-        typeof line === 'string' && line.indexOf('ملف') >= 0 && line.indexOf('v999') >= 0);      s5 = await load();
+        let r = document.getElementById('fsync'), injected = false;
+        if (!r) { const host = document.querySelector('.fwrap') || document.body; host.insertAdjacentHTML('afterbegin', bankStatusHTML('fsync')); r = document.getElementById('fsync'); injected = true; }
+        const sp = r ? r.querySelector('span') : null;
+        const h = sp ? Math.round(sp.getBoundingClientRect().height) : null;
+        const text = r ? String(r.innerText).replace(/\\s+/g,' ').trim() : '';
+        if (injected && r) r.remove();
+        return JSON.stringify({text: text, h: h, injected: injected}); } catch(e){ return JSON.stringify({err:String(e && e.message)}) } })()`).then(JSON.parse);
+      // 1116: THE LINE MUST NOT NAME THE VERSION AND STOP. A file the family was handed is outside every content check the
+      // served bank goes through, and the player holding the phone is the only one who can know that - so the warning is
+      // part of the same sentence, and this assertion fails if the version ever appears without it. The row also has to
+      // stay one line at 320 wide: measured height, not a guess.
+      ok(tag + 'S5 and the bank-status line says a file, names the version, and says the questions were not checked (' + JSON.stringify(line) + ')',
+        !!line && typeof line.text === 'string' && line.text.indexOf('ملف') >= 0 && line.text.indexOf('v999') >= 0 && line.text.indexOf('متدقّقة') >= 0 && line.h !== null && line.h <= 30);      s5 = await load();
       ok(tag + 'S5 the file is still the bank after a reload, not refused as the wrong version (' + JSON.stringify(s5.snap) + ')',
         !!s5.snap && s5.snap.version === 'v999' && s5.snap.src === 'manual');
       await ev(`(function(){ try{ bankSync(true); return 1 }catch(e){ return 0 } })()`);
