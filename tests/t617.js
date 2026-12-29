@@ -16,6 +16,17 @@
 //
 //   node t617.js <index.html>
 require('./crashguard.js');
+const { settle } = require('./settle');
+// 1113: THE ROAD CARD IS WAITED FOR, NOT SLEPT AT. This test had the widest window in the suite: 4 launches, 3 sizes,
+// 20 sleep-then-measure points, with 300-900 ms sleeps behind an animated panel (MF.go('road') runs the sheetup
+// transition and the card pops). On a loaded runner those sleeps expire mid-animation and the card is measured while it
+// is still moving - the same shape that reddened t615 and t571. The signatures below are the card's own geometry and the
+// page's own state plus the font state, so a measurement only runs once the thing being measured has stopped changing;
+// a state that does not arrive in 6000 ms is reported as not reached and nothing is measured. The bound is measured, not
+// chosen: with FQ_SETTLE_LOG=1 these settles take 210-560 ms on this box, so 6000 ms is more than ten times the slowest.
+const PAGE_SIG=`(() => {if(typeof S==='undefined'||!document.body)return '__NOTREADY__';return [document.fonts?document.fonts.status:'-',document.body.scrollHeight,document.querySelectorAll('*').length].join('|')})()`;
+const CHOOSER_SIG=`(() => {const host=document.getElementById('roadhost');if(!host)return '__NOTREADY__';const rule=host.querySelector('.fq-road-rule');const tiers=host.querySelectorAll('.fq-road-tier');if(!rule||!tiers.length)return '__NOTREADY__';return [document.fonts?document.fonts.status:'-',Math.round(rule.getBoundingClientRect().height),(rule.textContent||'').length,tiers.length,host.querySelectorAll('*').length].join('|')})()`;
+const ROAD_SIG=`(() => {const host=document.getElementById('roadhost');if(!host)return '__NOTREADY__';const card=host.querySelector('.fq-road-card');const q=host.querySelector('.fq-road-q');if(!card||!q)return '__NOTREADY__';const cr=card.getBoundingClientRect();return [document.fonts?document.fonts.status:'-',Math.round(cr.width),Math.round(cr.height),(q.textContent||'').length,host.querySelectorAll('.fq-road-opt').length,host.querySelectorAll('.fq-road-tier').length].join('|')})()`;
 const { launch } = require('./cdp.js');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 // 1101: THE PAGE THE GATE SERVES, WHEN IT SERVES ONE. check.sh exports FQ_PAGE_URL (an http URL) beside the path,
@@ -61,11 +72,11 @@ const MEASURE = `(()=>{
   for (const [W, H] of SIZES) {
     const b = await launch(W, H, PAGE, true);
     const J = b.ev;
-    await sl(1500);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the page', { timeout: 8000 });
     await J("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
-    await sl(400);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the dealt board', { timeout: 8000 });
     await J("MF.close();miniOpen();MF.go('road');0");
-    await sl(700);
+    await settle(J, CHOOSER_SIG, W + 'x' + H + ' the road chooser', { timeout: 6000 });
     const chooser = JSON.parse(await J(`(()=>{const r=document.querySelector('#roadhost .fq-road-rule');
       if(!r) return JSON.stringify({err:'no rule line on the chooser'});
       const b=r.getBoundingClientRect(); const cs=getComputedStyle(r);
@@ -76,13 +87,13 @@ const MEASURE = `(()=>{
     // bytes failed one run and passed the next because the deal moved. The seed is fixed per size, so the same card is
     // dealt on every run, and the two worst rows below are dealt explicitly, so the dice never decide the worst case.
     await J("(()=>{const orig=Math.random;let s=" + (W * 7919 + H) + ";Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};const t=[...document.querySelectorAll('#roadhost .fq-road-tier')];if(t[1])t[1].click();Math.random=orig;return 1})()");
-    await sl(900);
+    await settle(J, ROAD_SIG, W + 'x' + H + ' the dealt card', { timeout: 6000 });
     const rows = [];
     for (const label of ['dealt', 'short', 'long']) {
       if (label !== 'dealt') {
         const txt = label === 'short' ? SHORT : LONG;
         await J("(()=>{const q=document.querySelector('#roadhost .fq-road-q');if(q)q.textContent=" + JSON.stringify(txt) + ";return 1})()");
-        await sl(300);
+        await settle(J, ROAD_SIG, W + 'x' + H + ' the retitled question', { timeout: 6000 });
       }
       const r = JSON.parse(await J(MEASURE));
       if (r.err) { rows.push({ label, err: r.err }); continue; }
@@ -119,7 +130,8 @@ const MEASURE = `(()=>{
     // that were never asserted: no answer's bottom past the card's, and no answer's bottom past the screen's - unless the
     // card is measured to overflow, in which case the panel must SAY so (fq-road-over plus a visible strip) instead of
     // scrolling silently while answers sit off the screen. Red on 1080: no class, no strip, two answers 150 px below.
-    await J("MF.go('road');0"); await sl(700);
+    await J("MF.go('road');0");
+    await settle(J, CHOOSER_SIG, W + 'x' + H + ' the road chooser', { timeout: 6000 });
     const worstDeal = await J(`(()=>{
       const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
       let best=null;
@@ -131,7 +143,7 @@ const MEASURE = `(()=>{
       const t=[...document.querySelectorAll('#roadhost .fq-road-tier')]; if(!t[best.t]){Math.random=orig;return JSON.stringify({err:'no tier'})}
       t[best.t].click(); Math.random=orig;
       return JSON.stringify({m:best.m, cat:best.c, q:(document.querySelector('#roadhost .fq-road-q')||{}).textContent||''})})()`);
-    await sl(600);
+    await settle(J, ROAD_SIG, W + 'x' + H + ' the worst option card', { timeout: 6000 });
     const W2 = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
       const host=(panelEl&&panelEl.querySelector('.fq-road-root'))||panelEl;
       const card=host.querySelector('.fq-road-card'); const panel=host;
@@ -184,7 +196,8 @@ const MEASURE = `(()=>{
     // every answer inside the port, or the panel saying so with the strip and scrolling to reach the last one; answers
     // at 44 px; and the picture drawn WHOLE - complete, with its own aspect - because a cropped picture was the defect
     // the cap replaced.
-    await J("MF.go('road');0"); await sl(700);
+    await J("MF.go('road');0");
+    await settle(J, CHOOSER_SIG, W + 'x' + H + ' the road chooser', { timeout: 6000 });
     const picDeal = await J(`(()=>{
       const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
       let best=null;
@@ -265,11 +278,11 @@ const MEASURE = `(()=>{
     const W = 640, H = 360;
     const b = await launch(W, H, PAGE, true);
     const J = b.ev;
-    await sl(1500);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the page', { timeout: 8000 });
     await J("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
-    await sl(400);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the dealt board', { timeout: 8000 });
     await J("MF.close();miniOpen();MF.go('road');0");
-    await sl(700);
+    await settle(J, CHOOSER_SIG, W + 'x' + H + ' the road chooser', { timeout: 6000 });
     const deal = await J(`(()=>{
       const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
       let best=null;
@@ -330,11 +343,11 @@ const MEASURE = `(()=>{
     const W = 1024, H = 768;
     const b = await launch(W, H, PAGE, true);
     const J = b.ev;
-    await sl(1500);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the page', { timeout: 8000 });
     await J("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
-    await sl(400);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the dealt board', { timeout: 8000 });
     await J("MF.close();miniOpen();MF.go('road');0");
-    await sl(700);
+    await settle(J, CHOOSER_SIG, W + 'x' + H + ' the road chooser', { timeout: 6000 });
     const deal = await J(`(()=>{
       const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
       let best=null;
@@ -347,7 +360,7 @@ const MEASURE = `(()=>{
       const t=[...document.querySelectorAll('#roadhost .fq-road-tier')]; if(!t[best.t]){Math.random=orig;return JSON.stringify({err:'no tier'})}
       t[best.t].click(); Math.random=orig;
       return JSON.stringify(best)})()`);
-    await sl(900);
+    await settle(J, ROAD_SIG, W + 'x' + H + ' the dealt card', { timeout: 6000 });
     // THE LATE ARRIVAL ITSELF. qPics() paints a placeholder and puts the img in when the file lands, which is what a
     // slow load does for real; here the pictures are taken out of the capped box and put back, so the box is measured
     // with a picture that arrived after the cap. A build that only styles the images it can see at fit time - which is
@@ -362,7 +375,7 @@ const MEASURE = `(()=>{
       imgs.forEach(i=>i.remove());
       copies.forEach(n=>host.appendChild(n));
       return JSON.stringify({n:copies.length,emptied:capped})})()`));
-    await sl(600);
+    await settle(J, ROAD_SIG, W + 'x' + H + ' the worst option card', { timeout: 6000 });
     const L = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
       const host=panelEl.querySelector('.fq-road-root')||panelEl;
       const sc=panelEl.querySelector('.fq-road-scroll')||host;
@@ -426,11 +439,11 @@ const MEASURE = `(()=>{
     const W = 320, H = 568;
     const b = await launch(W, H, PAGE, true);
     const J = b.ev;
-    await sl(1500);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the page', { timeout: 8000 });
     await J("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
-    await sl(400);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the dealt board', { timeout: 8000 });
     await J("MF.close();miniOpen();MF.go('road');0");
-    await sl(700);
+    await settle(J, CHOOSER_SIG, W + 'x' + H + ' the road chooser', { timeout: 6000 });
     const deal = await J(`(()=>{
       const B=roadBank(); const cats=Object.keys(B); const n=cats.length; const T=['easy','medium','hard'];
       let best=null;
@@ -443,7 +456,7 @@ const MEASURE = `(()=>{
       const t=[...document.querySelectorAll('#roadhost .fq-road-tier')]; if(!t[best.t]){Math.random=orig;return JSON.stringify({err:'no tier'})}
       t[best.t].click(); Math.random=orig;
       return JSON.stringify(best)})()`);
-    await sl(1500);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the page', { timeout: 8000 });
     const M = JSON.parse(await J(`(()=>{const panelEl=document.getElementById('roadhost');
       const box=panelEl.querySelector('.fq-road-pics');
       const imgs=[...panelEl.querySelectorAll('.fq-road-pics img')];
