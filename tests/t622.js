@@ -24,6 +24,10 @@
 //   FQ_PLANT=longq|sixopts|badpic injects a defect into the first row, to prove the pass can fail.
 const { launch } = require('./cdp.js');
 const { settle } = require('./settle');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const net = require('net');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PLANT = process.env.FQ_PLANT || '';
@@ -83,9 +87,49 @@ const MEASURE = `(() => {
 
 (async () => {
   const page = process.argv[2];
+  if (!page) { console.log('FAIL no page given: node t622.js <index.html>'); process.exit(1); }
+  // 1113: THE PASS LOADS ITS BANK FROM THE TREE IT WAS GIVEN, NOT FROM THE INTERNET. It used to open the page straight
+  // off disk, where the boot fetch of bank.json cannot succeed, so BB.snap arrived from the page's own refresh against
+  // raw.githubusercontent.com - the DEPLOYED bank, whatever version that happened to be. Invisible while the page and the
+  // deployed bank agreed; it broke the moment the 1113 guard refused a bank that was not the page's. Measured on the v627
+  // tree: the page (v627) was handed the deployed v626 bank, correctly refused it, BB.snap stayed null and this pass
+  // crashed reading BB.snap.cats. The tree is served here and the page's refresh URL points at the same server, so the
+  // pass measures the bank it was asked about and nothing else.
+  let treeDir = path.dirname(path.resolve(page));
+  for (let i = 0; i < 4; i++) {
+    if (fs.existsSync(path.join(treeDir, 'bank.json')) && fs.existsSync(path.join(treeDir, 'version.json'))) break;
+    treeDir = path.dirname(treeDir);
+  }
+  const pageDir = path.dirname(path.resolve(page));
+  let rawPage = fs.readFileSync(path.resolve(page), 'utf8');
+  let server = null, BASE = null, pageHTML = null;
+  const send = (res, f) => {
+    fs.readFile(f, (e, b) => {
+      if (e) { res.writeHead(404); res.end('no'); return; }
+      const t = f.endsWith('.html') ? 'text/html; charset=utf-8' : f.endsWith('.js') ? 'application/javascript' : f.endsWith('.png') ? 'image/png' : f.endsWith('.webmanifest') ? 'application/manifest+json' : 'application/json';
+      res.writeHead(200, {'Content-Type': t, 'Cache-Control': 'no-cache'});
+      res.end(b);
+    });
+  };
+  await new Promise((resolve) => {
+    server = http.createServer((req, res) => {
+      const p = new URL(req.url, 'http://x').pathname;
+      const rel = p === '/' ? '/index.html' : p;
+      if (rel === '/index.html') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache'}); res.end(pageHTML); return; }
+      const a = path.join(pageDir, rel);
+      fs.access(a, fs.constants.R_OK, (e) => { if (!e) return send(res, a); send(res, path.join(treeDir, rel)); });
+    });
+    const probe = net.createServer();
+    probe.listen(0, '127.0.0.1', () => {
+      const port = probe.address().port;
+      probe.close(() => server.listen(port, '127.0.0.1', () => { BASE = 'http://127.0.0.1:' + port; resolve(); }));
+    });
+  });
+  pageHTML = rawPage.replace(/const BANK_URL\s*=\s*\n?\s*'[^']+'/, "const BANK_URL = '" + BASE + "/bank.json'");
+  if (pageHTML === rawPage) { console.log('FAIL the page\'s refresh URL could not be pointed at this run - the pass would measure the deployed bank, not the one it was given'); process.exit(1); }
   let dealt = 0, notCovered = 0;
   for (const [W, H] of SIZES) {
-    const b = await launch(W, H, page, true);
+    const b = await launch(W, H, BASE + '/index.html', true);
     const J = b.ev;
     await settle(J, `(() => { if (typeof S === 'undefined' || !document.body) return '__NOTREADY__';
       return [document.fonts ? document.fonts.status : '-', document.body.scrollHeight, document.querySelectorAll('*').length].join('|'); })()`,
@@ -205,6 +249,7 @@ const MEASURE = `(() => {
     }
     await b.close();
   }
+  try { server.close(); } catch (e) {}
   if (notCovered) console.log('INFO ' + notCovered + ' row/size combinations are in categories this pass does not deal - named above, not silently skipped');
   console.log('BANK RENDER ' + (fails ? 'FAILED ' + fails : 'ALL PASSED') + ' (' + dealt + ' rows rendered, plain and four-choice' + (PLANT ? ', planted ' + PLANT : '') + ')');
   process.exit(fails ? 1 : 0);
