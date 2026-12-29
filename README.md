@@ -102,6 +102,29 @@ while the site itself was current. It is not a source of truth for a current-fil
 were right: the live Pages URL (`https://elbotsh-instinct.github.io/family-quiz-bank/<file>?cb=<random>`), the GitHub API
 for metadata and commit contents, and the release asset downloaded from the URL `content.json` names.
 
+### The `?cb=` cache-buster does not make that read fresh - check the headers, and say when you cannot
+
+The live URL is the right source, but `?cb=<random>` does not do what it looks like it does. Measured on 2026-12-29:
+`curl -sS -D headers.txt "https://elbotsh-instinct.github.io/family-quiz-bank/sw.js?cb=$RANDOM$RANDOM"` returned
+`x-cache: HIT` with `age: 98`, and the same for `version.json` with `age: 231`, under `cache-control: max-age=600`. The
+edge does not key its cache on the query string, so a random buster buys nothing there and a read can be answered from
+an object cached ten minutes earlier.
+
+That is not a theory: on the v624 publish an outside check read `sw.js` inside that window, got the pre-publish bytes,
+and concluded the publish had left `BANKV` at `'v623'`. The committed blob had moved to `'v624'` in `6d0291c` and the
+cache name with it; only the edge was behind. A digest on its own cannot tell a landing from a stale edge, so a readback
+is three facts:
+
+1. the served digest equals the digest of the blob in the tree at the commit being landed (`git show <sha>:<path>`);
+2. `last-modified` on the response is at or after that commit's push;
+3. `age` is reported, so a HIT of a ten-minute-old object is visible rather than implied.
+
+`python3 served.py <commit-sha>` does all three for `version.json`, `sw.js`, `index.html` and `bank.json`, retries on a
+bounded budget (default 6 attempts, 120 s apart - the edge window is 600 s), and when the three cannot be satisfied it
+prints `READBACK FAILED` and exits non-zero. It never falls back to the bytes it happened to see: a landing we cannot
+verify is a landing we do not claim. When the served bytes equal the parent commit's blob it says so, because "the edge
+is one deploy behind" and "the file is wrong" are different problems.
+
 ### Verify the pack a few minutes after the dispatch, and retry once
 
 A release asset is not downloadable the instant the upload step finishes. On v624 the asset URL answered 404 with 9 bytes seconds after the dispatch and the same URL returned the real 11,091,304 bytes three minutes later, so a check run immediately after a dispatch can read a healthy pack as a broken one. Verify no earlier than a few minutes after the dispatch, and retry the fetch once before calling it a 404. A phone that checks inside that window is not harmed - a failed check is retried at once rather than throttled - but a person verifying is.
