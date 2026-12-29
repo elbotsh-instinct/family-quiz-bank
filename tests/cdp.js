@@ -22,7 +22,13 @@ const forget=c=>{const i=LIVE.indexOf(c);if(i>=0)LIVE.splice(i,1)};
 process.on('exit',()=>{reap();for(const q of PROFILES){try{fs.rmSync(q,{recursive:true,force:true})}catch(e){}}});
 for(const sig of ['SIGINT','SIGTERM','SIGHUP'])process.on(sig,()=>{reap();process.exit(130)});
 process.on('uncaughtException',(e)=>{reap();console.error((e&&e.stack)||e);process.exit(1)});
+// 1114: the tree a page belongs to - the directory holding bank.json, walking up from the page the way the tests do.
+const bankFileFor=file=>{const p0=path.resolve(String(file).replace(/^file:\/\//,''));
+ let d=path.dirname(p0);
+ for(let i=0;i<4;i++){const f=path.join(d,'bank.json');if(fs.existsSync(f))return f;d=path.dirname(d)}
+ return path.join(path.dirname(p0),'bank.json')};
 exports.launch=async function(w,h,file,mobile){
+ const BANK_FILE=bankFileFor(file);
  let port=await freePort();
  if(!port) port=9300+Math.floor(Math.random()*500);
  // A fresh profile directory per launch, deleted on close. The old name was fq-chrome-<random port>, so two
@@ -39,7 +45,28 @@ exports.launch=async function(w,h,file,mobile){
  LIVE.push(ch);
  let j;for(let i=0;i<50;i++){try{j=await (await fetch(`http://127.0.0.1:${port}/json`)).json();if(j.find(x=>x.type==='page'))break}catch(e){}await new Promise(r=>setTimeout(r,200))}
  const ws=new WebSocket(j.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
- let id=0;const pend={};ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id]}};
+ let id=0;const pend={};
+ // 1114: THE PAGE'S BANK COMES FROM THE TREE UNDER TEST, NOT FROM THE DEPLOYED SITE. A test that fetches its subject from
+ // the internet measures the wrong subject: t622 had it alone, the render pass had it, and on v627 the whole suite had it -
+ // every bank-dependent test lost its bank the moment the 1113 guard refused the deployed v626 bank for a v627 page, and
+ // about thirty went red for a reason that had nothing to do with what they were testing.
+ // Deliberately narrow: only the page's own refresh URL is fulfilled, with THIS tree's bank.json. The file:// page, the
+ // absence of a service worker and every request a test makes on purpose are untouched; a test that wants a foreign bank
+ // still points BANK_URL at its own server and never reaches this path.
+ // AND IT PROVES IT FIRED: rawServed counts what it served, and close() prints the count, because a fix that silently
+ // applies to nothing looks exactly like a fix that works.
+ const RAW_RE=/^https:\/\/raw\.githubusercontent\.com\/elbotsh-instinct\/family-quiz-bank\//;
+ const INTERCEPT=process.env.FQ_NO_BANK_INTERCEPT?false:true;
+ const rawServed=[];
+ ws.onmessage=m=>{const d=JSON.parse(m.data);
+  if(d.method==='Fetch.requestPaused'){const q=d.params||{};const url=(q.request&&q.request.url)||'';
+   if(INTERCEPT&&RAW_RE.test(url)&&/bank\.json/.test(url)){
+    try{const bb=fs.readFileSync(BANK_FILE);rawServed.push(url);
+     send('Fetch.fulfillRequest',{requestId:q.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json; charset=utf-8'},{name:'Cache-Control',value:'no-store'},{name:'Access-Control-Allow-Origin',value:'*'}],body:Buffer.from(bb).toString('base64')});
+     return}catch(e){}
+   }
+   send('Fetch.continueRequest',{requestId:q.requestId});return}
+  if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id]}};
  // 9.62: every call has a deadline. A Runtime.evaluate whose promise never settles used to hang the whole test with no
  // verdict at all: check.sh saw no PASS line, called the test failed, and the log stopped mid sentence (t533 in the
  // 9.62 gate). A hung call is now a loud failure that names the method and the expression, so a test can never die
@@ -68,7 +95,8 @@ exports.launch=async function(w,h,file,mobile){
      rej(new Error('cdp timeout '+TMO+'ms on '+method+(params&&params.expression?': '+String(params.expression).slice(0,120):'')+' :: '+hb))},TMO);
    pend[i]=d=>{clearTimeout(t);res(d)};ws.send(JSON.stringify({id:i,method,params}))});
  await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:!!mobile});
- await send('Page.enable'); // 9.72: nothing is injected into the page any more. The harness used to set a flag here that switched the first screen off, which is how every test skipped it.
+ await send('Page.enable');
+ if(INTERCEPT){try{await send('Fetch.enable',{patterns:[{urlPattern:'https://raw.githubusercontent.com/elbotsh-instinct/family-quiz-bank/*'}]})}catch(e){}} // 9.72: nothing is injected into the page any more. The harness used to set a flag here that switched the first screen off, which is how every test skipped it.
 await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});await new Promise(r=>setTimeout(r,800));
  // Wait for the app itself, not a fixed delay: a cold browser profile can take longer than the old 800 ms,
  // and a test that evaluates too early fails with "X is not defined" and looks like a broken build.
@@ -78,9 +106,10 @@ await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});
  // the page and a question test measures the page a user actually plays. A test that measures the first screen
  // itself sets KEEP_HOME=1 and gets it untouched.
  if(!process.env.KEEP_HOME){try{await send('Runtime.evaluate',{expression:"(()=>{const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));if(b){b.click();return 1}return 0})()",returnByValue:true});await new Promise(r=>setTimeout(r,400))}catch(e){}}
- return {send,ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
+ return {send,rawServed,ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
   shot:async(p,full)=>{await new Promise(r=>setTimeout(r,900));fs.mkdirSync(path.dirname(p),{recursive:true});let clip;if(full){const m=await send('Page.getLayoutMetrics');const c=m.result.cssContentSize;clip={x:0,y:0,width:c.width,height:Math.min(c.height,4000),scale:1}}const r=await send('Page.captureScreenshot',{format:'png',...(clip?{clip,captureBeyondViewport:true}:{})});fs.writeFileSync(p,Buffer.from(r.result.data,'base64'))},
   close:async()=>{
+   try{console.log('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){}
    // 9.72: closing has to leave nothing behind, on the happy path and on every other one. The old close closed the
    // socket and sent one kill to the parent process; every launch leaked its profile directory. After one night the
    // box carried 5314 of them (28 GB). Now the browser is asked to stop, waited for as a real event, killed as a
@@ -129,21 +158,44 @@ exports.launchBrowser = async function(){
       const j=await (await fetch(`http://127.0.0.1:${port}/json`)).json();
       const info=j.find(x=>x.id===tid)||j.find(x=>x.type==='page');
       const ws=new WebSocket(info.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
-      let id=0;const pend={};ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id]}};
+      const BANK_FILE=bankFileFor(file);
+      let id=0;const pend={};
+ // 1114: THE PAGE'S BANK COMES FROM THE TREE UNDER TEST, NOT FROM THE DEPLOYED SITE. A test that fetches its subject from
+ // the internet measures the wrong subject: t622 had it alone, the render pass had it, and on v627 the whole suite had it -
+ // every bank-dependent test lost its bank the moment the 1113 guard refused the deployed v626 bank for a v627 page, and
+ // about thirty went red for a reason that had nothing to do with what they were testing.
+ // Deliberately narrow: only the page's own refresh URL is fulfilled, with THIS tree's bank.json. The file:// page, the
+ // absence of a service worker and every request a test makes on purpose are untouched; a test that wants a foreign bank
+ // still points BANK_URL at its own server and never reaches this path.
+ // AND IT PROVES IT FIRED: rawServed counts what it served, and close() prints the count, because a fix that silently
+ // applies to nothing looks exactly like a fix that works.
+ const RAW_RE=/^https:\/\/raw\.githubusercontent\.com\/elbotsh-instinct\/family-quiz-bank\//;
+ const INTERCEPT=process.env.FQ_NO_BANK_INTERCEPT?false:true;
+ const rawServed=[];
+ ws.onmessage=m=>{const d=JSON.parse(m.data);
+  if(d.method==='Fetch.requestPaused'){const q=d.params||{};const url=(q.request&&q.request.url)||'';
+   if(INTERCEPT&&RAW_RE.test(url)&&/bank\.json/.test(url)){
+    try{const bb=fs.readFileSync(BANK_FILE);rawServed.push(url);
+     send('Fetch.fulfillRequest',{requestId:q.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json; charset=utf-8'},{name:'Cache-Control',value:'no-store'},{name:'Access-Control-Allow-Origin',value:'*'}],body:Buffer.from(bb).toString('base64')});
+     return}catch(e){}
+   }
+   send('Fetch.continueRequest',{requestId:q.requestId});return}
+  if(d.id&&pend[d.id]){pend[d.id](d);delete pend[d.id]}};
       const TMO=+(process.env.FQ_CDP_TIMEOUT||25000);
       const send=(method,params={})=>new Promise((res,rej)=>{const i=++id;
         const tt=setTimeout(()=>{delete pend[i];rej(new Error('cdp timeout '+TMO+'ms on '+method))},TMO);
         pend[i]=d=>{clearTimeout(tt);res(d)};ws.send(JSON.stringify({id:i,method,params}))});
       await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:!!mobile});
       await send('Page.enable');
+ if(INTERCEPT){try{await send('Fetch.enable',{patterns:[{urlPattern:'https://raw.githubusercontent.com/elbotsh-instinct/family-quiz-bank/*'}]})}catch(e){}}
       await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});
       await new Promise(r=>setTimeout(r,800));
       for(let i=0;i<40;i++){try{const q=await send('Runtime.evaluate',{expression:"typeof S!=='undefined'&&!!document.querySelector('.app,body')",returnByValue:true});if(q.result&&q.result.result&&q.result.result.value)break}catch(e){}await new Promise(r=>setTimeout(r,200))}
       if(!process.env.KEEP_HOME){try{await send('Runtime.evaluate',{expression:"(()=>{const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));if(b){b.click();return 1}return 0})()",returnByValue:true});await new Promise(r=>setTimeout(r,400))}catch(e){}}
-      return {send,
+      return {send,rawServed,
         ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
         shot:async(p,full)=>{await new Promise(r=>setTimeout(r,900));fs.mkdirSync(path.dirname(p),{recursive:true});let clip;if(full){const m=await send('Page.getLayoutMetrics');const cc=m.result.cssContentSize;clip={x:0,y:0,width:cc.width,height:Math.min(cc.height,4000),scale:1}}const r=await send('Page.captureScreenshot',{format:'png',...(clip?{clip,captureBeyondViewport:true}:{})});fs.writeFileSync(p,Buffer.from(r.result.data,'base64'))},
-        close:async()=>{try{ws.close()}catch(e){}
+        close:async()=>{try{console.log('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){} try{ws.close()}catch(e){}
           try{await bsend('Target.closeTarget',{targetId:tid})}catch(e){}
           try{await bsend('Target.disposeBrowserContext',{browserContextId:ctxId})}catch(e){}}};
     },

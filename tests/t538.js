@@ -1,6 +1,11 @@
 // The bank in the worker cache (9.53). An offline player must get the newest bank this device ever saw, not
 // the one baked into the page. What this proves: after one online load bank.json is in the build's cache, a
 // newer bank on the network replaces the cached copy, and with the network gone the cached bank is served.
+// 1114: THIS TEST SERVES ITS OWN BANK AND ITS OWN MARKER, so it opts out of the harness's bank interception. With the
+// interception on, the page's own refresh (BANK_URL) was answered from the tree and raced the worker's refresh over the
+// same cache, so the marker this test is about could be overwritten by a bank that is not part of the test. Hermetic does
+// not mean every test takes the same road: this one chooses its own server, which is the point of the opt-out.
+process.env.FQ_NO_BANK_INTERCEPT='1';
 const {launch}=require('./cdp.js');const http=require('http'),fs=require('fs'),path=require('path');
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
