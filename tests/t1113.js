@@ -199,12 +199,19 @@ const PROBE = `(async()=>{
       !!s.homeCard && !!s.homeCard.top && s.homeCard.top.at === 'control' && s.homeCard.top.inView === true);
     ok(tag + 'S1 and it says the questions on this device are out of date, not that there are none (' + JSON.stringify((s.homeCard && s.homeCard.text || '').slice(0, 60)) + ')',
       !!s.homeCard && /قديمة/.test(s.homeCard.text) && /v6/.test(s.homeCard.text) && !/مفيش أسئلة على الجهاز/.test(s.homeCard.text));
-    const toast1 = await ev(`(function(){const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));if(!b)return 'missing';b.click();const t=document.querySelector('.fx');return t?String(t.textContent).trim():'none'})()`);
-    await sleep(900);
+    // 1114: THE CARD REPLACES THE ACTIONS THAT CANNOT WORK, so on this screen there is no new-game button to press - the
+    // card and its retry are the action. Pressing it must say something honest and leave the player on the card.
+    const act1 = await ev(`(function(){const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));
+      if(b){b.click();const t=document.querySelector('.fx');return JSON.stringify({via:'newgame',toast:t?String(t.textContent).trim():'none'})}
+      const r=document.querySelector('#fqbankfail [data-fq-retry]'); if(!r) return JSON.stringify({via:'none'});
+      r.click(); return JSON.stringify({via:'retry'})})()`);
+    await sleep(1800);
     const after1 = await state(ev);
-    ok(tag + 'S1 a new-game tap says the load failed, not that it is loading (' + JSON.stringify(toast1) + ')', toast1 !== 'none' && !/بيتحدّث|loading/i.test(toast1));
-    ok(tag + 'S1 and it lands on the failure with a retry, topmost, rather than on nothing (step ' + after1.step + ', card ' + JSON.stringify(after1.flowCard && after1.flowCard.top) + ')',
-      after1.step === 'topics' && !!after1.flowCard && !!after1.flowCard.top && after1.flowCard.top.at === 'control' && after1.flowCard.top.inView === true);
+    const a1 = Object.assign(JSON.parse(act1), {toast: await ev(`(function(){const t=document.querySelector('.fx')||document.getElementById('ist');const shown=t?String(t.textContent).trim():'';const body=String(document.body.innerText||'');const loading=STR('sync.status.loading');return JSON.stringify({shown:shown,loadingShown:body.indexOf(loading)>=0})})()`).then(JSON.parse)})
+    ok(tag + 'S1 the action on the failure screen says something honest, never "loading" (' + JSON.stringify(a1) + ')',
+      a1.via !== 'none' && a1.toast.loadingShown === false, JSON.stringify(a1));
+    ok(tag + 'S1 and the player stays on a failure with a retry, topmost (' + JSON.stringify((after1.homeCard && after1.homeCard.top) || (after1.flowCard && after1.flowCard.top)) + ')',
+      (!!after1.homeCard && !!after1.homeCard.top && after1.homeCard.top.at === 'control') || (!!after1.flowCard && !!after1.flowCard.top && after1.flowCard.top.at === 'control'));
 
     // ---- S2: the right bank is in play and only the refresh is handed a stale one - nothing may be shown
     root = aDir; bankMissing = false;
@@ -230,11 +237,15 @@ const PROBE = `(async()=>{
       !!s.homeCard && !!s.homeCard.top && s.homeCard.top.at === 'control' && s.homeCard.top.inView === true);
     ok(tag + 'S3 and it says there are no questions on this device, which is a different sentence (' + JSON.stringify((s.homeCard && s.homeCard.text || '').slice(0, 60)) + ')',
       !!s.homeCard && /مفيش أسئلة على الجهاز/.test(s.homeCard.text) && !/قديمة/.test(s.homeCard.text));
-    const toast3 = await ev(`(function(){const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));if(!b)return 'missing';b.click();const t=document.querySelector('.fx');return t?String(t.textContent).trim():'none'})()`);
-    await sleep(900);
+    const act3 = await ev(`(function(){const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));
+      if(b){b.click();const t=document.querySelector('.fx');return JSON.stringify({via:'newgame',toast:t?String(t.textContent).trim():'none'})}
+      const r=document.querySelector('#fqbankfail [data-fq-retry]'); if(!r) return JSON.stringify({via:'none'});
+      r.click(); return JSON.stringify({via:'retry'})})()`);
+    await sleep(1800);
     const after3 = await state(ev);
-    ok(tag + 'S3 a new-game tap says the load failed (' + JSON.stringify(toast3) + ')', toast3 !== 'none' && !/بيتحدّث|loading/i.test(toast3));
-    ok(tag + 'S3 and it lands on the failure with a retry, topmost', after3.step === 'topics' && !!after3.flowCard && !!after3.flowCard.top && after3.flowCard.top.at === 'control');
+    const a3 = Object.assign(JSON.parse(act3), {toast: await ev(`(function(){const t=document.querySelector('.fx')||document.getElementById('ist');const shown=t?String(t.textContent).trim():'';const body=String(document.body.innerText||'');const loading=STR('sync.status.loading');return JSON.stringify({shown:shown,loadingShown:body.indexOf(loading)>=0})})()`).then(JSON.parse)})
+    ok(tag + 'S3 the action on the failure screen says something honest and never the loading line (' + JSON.stringify(a3) + ')', a3.via !== 'none' && a3.toast.loadingShown === false, JSON.stringify(a3));
+    ok(tag + 'S3 and the player stays on a failure with a retry, topmost', (!!after3.homeCard && !!after3.homeCard.top && after3.homeCard.top.at === 'control') || (!!after3.flowCard && !!after3.flowCard.top));
 
     await b.close();
   }

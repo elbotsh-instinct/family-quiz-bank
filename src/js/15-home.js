@@ -43,9 +43,9 @@ function hHome() {
     ['quick', STR('home.menu.quick_games'), 'quick'],
   ].concat(FQ.modes.has('ml') ? [['ml', FQ.modeName('ml'), 'studio']] : []);
   return `<div class="hmenu"><div class="hbrand">${HLOGO}<div><h1>${APP_NAME}</h1><p>${STR('home.tagline')}</p></div></div>
- ${(typeof BB !== 'undefined' && BB && BB.stuck && typeof bankFailCard === 'function') ? bankFailCard('fqbankfail') : ''}
  ${typeof APK !== 'undefined' && APK.st === 'new' ? `<button type="button" class="hbig sec" onclick="hGo('set')">${hIc('quick')}<span>${STR('home.button.app_update_ready')} <small>${E(APK.info.versionName)}</small></span></button>` : ''}
- ${l ? `<button type="button" class="hbig hero" onclick="hGo('cont')">${hIc('cont')}<span>${STR('home.button.continue_game')} <small>${E(hShort(S.names[0]))} <b>${S.score[0]}</b> - <b>${S.score[1]}</b> ${E(hShort(S.names[1]))}</small></span></button><button type="button" class="hbig sec" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>` : `<button type="button" class="hbig" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>`}
+ ${(typeof BB !== 'undefined' && BB && BB.stuck && typeof bankFailCard === 'function') ? bankFailCard('fqbankfail') : ''}
+ ${(typeof BB !== 'undefined' && BB && BB.stuck) ? '' : (l ? `<button type="button" class="hbig hero" onclick="hGo('cont')">${hIc('cont')}<span>${STR('home.button.continue_game')} <small>${E(hShort(S.names[0]))} <b>${S.score[0]}</b> - <b>${S.score[1]}</b> ${E(hShort(S.names[1]))}</small></span></button><button type="button" class="hbig sec" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>` : `<button type="button" class="hbig" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>`)}
  ${hLastCard()}<div class="hgrid">${T.map((x) => `<button type="button" class="htile" onclick="hGo('${x[0]}')">${hIc(x[2])}<span>${x[1]}</span></button>`).join('')}</div></div>`;
 }
 function hLastCard() {

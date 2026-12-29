@@ -320,6 +320,10 @@ function bankStatusRender(full) {
         // its centre at y=585 in a 568 px viewport, so elementFromPoint found nothing there at all
         const brand = h.querySelector('.hbrand');
         if (brand) brand.insertAdjacentHTML('afterend', bankFailCard('fqbankfail'));
+        // 1114: and the actions that cannot work go, rather than sitting half-drawn under the card at the fold - measured
+        // on 320x568, the new-game button started at the very bottom edge and was clipped, which reads as a broken screen
+        // rather than a deliberate message.
+        for (const el of h.querySelectorAll('.hbig')) el.remove();
       } else if (!BB.stuck && card) {
         card.remove();
       }

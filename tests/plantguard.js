@@ -1,3 +1,9 @@
+// AND A PLANT THAT APPLIES BUT CANNOT REDDEN IS THE SAME LIE IN A QUIETER FORM. 2026-12-29: t1113's oldsurface plant
+// rewrote every mention of BB.stuck, including the assignments, so it erased the very flag the surfaces keyed on and the
+// run printed ALL PASSED while proving nothing - the string had changed, so assertPlanted was satisfied. The rule that
+// came out of it, and the one to apply to every plant here: A PLANT MUST BE SHOWN TO REDDEN BEFORE ITS GREEN MEANS
+// ANYTHING. A plant that cannot redden is a finding about the plant, not a pass. Replace the reads, never the state the
+// code keeps, and refuse to run when the number of reads you expected to find is not the number there.
 // PLANT GUARD: A PLANT THAT DOES NOT APPLY MUST NOT REPORT AS A PASS.
 //
 // Why this exists. On Dec 24 a sweep of every plant in the harness found three that had stopped planting and were
