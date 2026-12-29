@@ -7,6 +7,23 @@
 // screen, tappable and above the bar at 635 px of stage and less, and that the header chip that opens the
 // pictures is tappable there. Not covered: themes other than the default, real devices.
 const {launch}=require('./cdp.js');
+const { settle } = require('./settle');
+// 1113: THE CARD IS WAITED FOR, NOT SLEPT AT, AND THE SIGNATURE CARRIES WHAT EACH ASSERTION READS. This test measured
+// geometry 300-700 ms after each card mutation, with the card animating in, so a loaded runner measured a card still
+// moving - the shape that reddened t615 and t571. Two things the first attempt got wrong and this one fixes:
+//   1. the turn splash sits over the card for about 2.3 s after a pick, and the lifeline assertion asks what is ON TOP at
+//      each lifeline's centre, so a card that has stopped moving under a splash is not the state that assertion is about.
+//      Measured: at +0 ms elementFromPoint at all three lifeline centres returned DIV.splash (hit:false); at +500 ms the
+//      splash was gone and all three returned the lifeline (hit:true). So a visible overlay is a NOT-READY state, not a
+//      value to include in a signature: a signature that merely contains the overlay count is perfectly stable for the
+//      2.3 s the splash sits there, which is what the first attempt after that change still measured.
+//   2. a 120 ms poll on a page drawing two inline SVGs pushed a Runtime.evaluate into the harness's 25 s timeout, which is
+//      evidence about the poll and not about the page. The picture settle below uses a 250 ms step.
+// The bound is measured, not chosen: with FQ_SETTLE_LOG=1 these settles take 240-2095 ms on this box - the slow one is a
+// state whose precondition is the turn splash leaving, which is a 2.3 s overlay, not a slow page - so the bound is 12000 ms,
+// nearly six times the slowest observed. No assertion, threshold or size list changed.
+const CARD_SIG=`(() => {if(document.querySelectorAll('.splash,.beat').length)return '__NOTREADY__';const q=document.querySelector('.q.q2');if(!q)return '__NOTREADY__';const t=q.querySelector('.qtext');const a=document.querySelector('.btns.act');if(!t||!a)return '__NOTREADY__';const r=q.getBoundingClientRect();return [document.fonts?document.fonts.status:'-',0,Math.round(r.height),Math.round(r.width),(t.textContent||'').length,Math.round(a.getBoundingClientRect().top),q.querySelectorAll('.pics img,.pics svg').length].join('|')})()`;
+const PICS_SIG=`(() => {if(document.querySelectorAll('.splash,.beat').length)return '__NOTREADY__';const q=document.querySelector('.q.q2');if(!q)return '__NOTREADY__';const lf=[].slice.call(q.querySelectorAll('.lfk'));const p=q.querySelector('.pics');if(!lf.length)return '__NOTREADY__';const r0=lf[0].getBoundingClientRect();return [document.fonts?document.fonts.status:'-',0,lf.length,Math.round(r0.top),Math.round(r0.height),p?Math.round(p.getBoundingClientRect().height):-1].join('|')})()`;
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
 let fails=0;const ok=(n,c)=>{console.log((c?'PASS ':'FAIL ')+n);if(!c)fails++};
 // 9.63: 820x1180 is the size the family's tablet reports, and it is the one this matrix does not cover. It was
@@ -26,15 +43,15 @@ const TXT='ما هي عاصمة الدولة التي فيها نهر النيل
 const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='"+c+"'/></svg>");
 (async()=>{
  for(const [w,h] of SIZES){
-  const b=await launch(w,h,process.argv[2],false);const J=b.ev;await sl(2500);
-  await J("window.__skipCount=1;S.names=['a','b'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();0");await sl(700);
-  await J("S.turn=0;S.view='board';S.cur=null;pick(0,0);tStop();render();0");await sl(500);
+  const b=await launch(w,h,process.argv[2],false);const J=b.ev;await settle(J, `(()=>{if(typeof S==='undefined'||!document.body)return '__NOTREADY__';return [document.fonts?document.fonts.status:'-',document.body.scrollHeight,document.querySelectorAll('*').length].join('|')})()`, w+'x'+h+' the page', {timeout:12000});
+  await J("window.__skipCount=1;S.names=['a','b'];S.cfg=normCfg({cats:[0,1,2],rows:3});bbApply();S.view='setup';start();0");await settle(J, `(()=>{if(typeof S==='undefined'||!S.cfg)return '__NOTREADY__';return [document.fonts?document.fonts.status:'-',document.body.scrollHeight,document.querySelectorAll('*').length].join('|')})()`, w+'x'+h+' the dealt board', {timeout:12000});
+  await J("S.turn=0;S.view='board';S.cur=null;pick(0,0);tStop();render();0");await settle(J, CARD_SIG, w+'x'+h+' the question card', {timeout:12000});
   // 9.65: the text is replaced after render, which changes the card's height. fitCard is what the app runs on a real
   // render, and without it the centring keeps the margin it computed for the shorter text, so the bands above and below
   // the card are unequal at 820x1180 for a reason the player never sees.
   const fix="(()=>{const t=document.querySelector('.q.q2 .qtext');t.textContent="+JSON.stringify(TXT)+";if(typeof fitCard==='function')fitCard();return 0})()";
   const M=`(()=>{const q=document.querySelector('.q.q2'),r=q.getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),l=document.querySelector('.lfk').getBoundingClientRect();return JSON.stringify({cardB:Math.round(r.bottom),barT:Math.round(a.top),barB:Math.round(a.bottom),vh:innerHeight,inner:q.scrollHeight-q.clientHeight,lfkB:Math.round(l.bottom),doc:document.scrollingElement.scrollHeight-innerHeight,cue:q.classList.contains('qmore')})})()`;
-  await J(fix);await sl(300);await J("typeof qScrollCue==='function'&&qScrollCue();0");
+  await J(fix);await settle(J, CARD_SIG, w+'x'+h+' the retitled card', {timeout:12000});await J("typeof qScrollCue==='function'&&qScrollCue();0");
   const P=JSON.parse(await J(M));const wide=w>600;
   // 9.60: the action bar is a row of the card, not a fixed overlay, so the card ends below the bar's top by
   // design. The contract is now the one that matters: the card and the bar both end inside the screen, and the
@@ -57,17 +74,17 @@ const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3
   const AO=JSON.parse(await J("(()=>{const a=document.querySelector('.q.q2 .ansrow button'),l=document.querySelector('.q.q2 .lfk');if(!a||!l)return JSON.stringify({ov:-1});const x=a.getBoundingClientRect(),y=l.getBoundingClientRect();return JSON.stringify({ov:Math.round(Math.max(0,Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top))*Math.max(0,Math.min(x.right,y.right)-Math.max(x.left,y.left))>0?Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top):0)})})()"));
   ok(w+'x'+h+' plain: the answer button does not overlap the lifelines (overlap '+AO.ov+'px)',AO.ov===0);
   // time is up: the message must not be drawn over the lifelines
-  await J("tmr.left=0;paintTimer();0");await sl(300);
+  await J("tmr.left=0;paintTimer();0");await settle(J, CARD_SIG, w+'x'+h+' the card', {timeout:12000});
   const Z=JSON.parse(await J("(()=>{const z=document.getElementById('tz').getBoundingClientRect(),l=document.querySelector('.lfk').getBoundingClientRect();return JSON.stringify({ov:Math.round(Math.max(0,Math.min(z.bottom,l.bottom)-Math.max(z.top,l.top)))})})()"));
   ok(w+'x'+h+' time up: the message does not overlap the lifelines (overlap '+Z.ov+'px)',Z.ov===0);
   await J("tmr.left=30;paintTimer();0");
   // "الاختيارات" opened: the four choices are the content, they must be inside the card, not under the bar
-  await J("S.cur.halved=true;render();document.querySelector('.q.q2 .qtext').textContent="+JSON.stringify(TXT)+";typeof qScrollCue==='function'&&qScrollCue();0");await sl(500);
+  await J("S.cur.halved=true;render();document.querySelector('.q.q2 .qtext').textContent="+JSON.stringify(TXT)+";typeof qScrollCue==='function'&&qScrollCue();0");await settle(J, CARD_SIG, w+'x'+h+' the card after the cue', {timeout:12000});
   const C=JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2'),c=document.querySelector('.ch').getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),r=q.getBoundingClientRect();return JSON.stringify({chB:Math.round(c.bottom),cardB:Math.round(r.bottom),barT:Math.round(a.top),cue:q.classList.contains('qmore'),inner:q.scrollHeight-q.clientHeight})})()"));
   ok(w+'x'+h+' choices open: the choices end inside the card and above the bar, or the cue shows ('+JSON.stringify(C)+')',wide?(C.chB<=C.cardB&&C.chB<=C.barT):(C.chB<=C.cardB||C.cue===true));
   await J("S.cur.halved=false;render();0");
   // picture question: two pictures inserted in the card
-  await J("PIC.urls['t/a']="+JSON.stringify(SVG('#c66'))+";PIC.urls['t/b']="+JSON.stringify(SVG('#6a6'))+";const t=document.querySelector('.q.q2 .qtext');t.insertAdjacentHTML('afterend',qPics({imgs:['t/a','t/b'],ops:['+']}));typeof qScrollCue==='function'&&qScrollCue();0");await sl(500);
+  await J("PIC.urls['t/a']="+JSON.stringify(SVG('#c66'))+";PIC.urls['t/b']="+JSON.stringify(SVG('#6a6'))+";const t=document.querySelector('.q.q2 .qtext');t.insertAdjacentHTML('afterend',qPics({imgs:['t/a','t/b'],ops:['+']}));typeof qScrollCue==='function'&&qScrollCue();0");await settle(J, PICS_SIG, w+'x'+h+' the two picture card', {timeout:12000, step:250});
   const Q=JSON.parse(await J(M));
   ok(w+'x'+h+' picture: the card holds the bar and both end inside the screen ('+JSON.stringify(Q)+')',!wide||(Q.cardB<=Q.vh&&Q.barB<=Q.vh&&Q.lfkB<=Q.barT));
   ok(w+'x'+h+' picture: more than fits means a cue',Q.inner<=2||Q.cue===true);
@@ -85,10 +102,10 @@ const SVG=c=>"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3
   // the leftover. It carries a cap, and a row on its cap is a fixed row: at 820x1180 the row sat on the cap with the
   // action bar 95 px above the card's bottom edge, and the slack collected under the buttons as empty card. The bar
   // has to end at the card's bottom edge here for the same 4 px the plain case allows.
-  await J("(()=>{const q=document.querySelector('.q.q2');const old=q.querySelector('.pics');if(old)old.remove();PIC.urls['t/a']="+JSON.stringify(SVG('#c66'))+";q.querySelector('.qtext').insertAdjacentHTML('afterend',qPics({imgs:['t/a']}));typeof fitCard==='function'&&fitCard();typeof qScrollCue==='function'&&qScrollCue();return 0})()");await sl(700);
+  await J("(()=>{const q=document.querySelector('.q.q2');const old=q.querySelector('.pics');if(old)old.remove();PIC.urls['t/a']="+JSON.stringify(SVG('#c66'))+";q.querySelector('.qtext').insertAdjacentHTML('afterend',qPics({imgs:['t/a']}));typeof fitCard==='function'&&fitCard();typeof qScrollCue==='function'&&qScrollCue();return 0})()");await settle(J, PICS_SIG, w+'x'+h+' the one picture card', {timeout:12000, step:250});
   const SP=JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2'),c=q.getBoundingClientRect(),a=document.querySelector('.btns.act').getBoundingClientRect(),p=q.querySelector('.pics.one'),x=p?p.getBoundingClientRect():null;return JSON.stringify({under:Math.round(c.bottom-a.bottom),cardB:Math.round(c.bottom),barB:Math.round(a.bottom),picsH:x?Math.round(x.height):null,inner:q.scrollHeight-q.clientHeight})})()"));
   ok(w+'x'+h+' one picture: the bar ends at the card bottom edge ('+JSON.stringify(SP)+')',!wide||(Math.abs(SP.under)<=4&&SP.inner<=2));
-  b.close();await sl(300);
+  b.close();await sl(300); // the browser is closed here: nothing to wait for, and a settle on a closed page can only time out
   // home: the title is inside the screen
   if(wide){const b2=await launch(w,h,process.argv[2],false);await sl(2500);await b2.ev('openHome();0');await sl(800);
    const H=JSON.parse(await b2.ev("(()=>{const t=document.querySelector('.home .hbrand h1').getBoundingClientRect();return JSON.stringify({top:Math.round(t.top)})})()"));
