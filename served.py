@@ -134,9 +134,14 @@ def preflight(sha, parent):
     pbuild, pbankv = identity(parent)
     page_moved = blob(sha, 'index.html') != blob(parent, 'index.html')
     bank_moved = blob(sha, 'bank.json') != blob(parent, 'bank.json')
-    if page_moved and build == pbuild:
-        bad.append('the page changed but APP_BUILD did not (%s): sw.js will be byte-identical, no worker will be '
-                   'installed, and every phone on build %s keeps the page it cached. Bump APP_BUILD.' % (build, build))
+    # 1118: THE PAIR IS (BUILD, BANKV), NOT BUILD ALONE. A bank-only publish moves BANKV and the #bbemb marker inside the
+    # page, and sw.js changes with it - C is 'fq-app-' + BUILD + '-' + BANKV - so a new worker installs and precaches the
+    # new page. That is the documented bank-only publish and it must pass; what must not pass is a page change with
+    # neither number moving, because then sw.js is byte-identical and nothing reaches a device that has that build.
+    if page_moved and build == pbuild and bankv == pbankv:
+        bad.append('the page changed but neither APP_BUILD nor BANKV did (%s/%s): sw.js will be byte-identical, no worker '
+                   'will be installed, and every phone on that pair keeps the page it cached. Bump one of them.'
+                   % (build, bankv))
     if bank_moved and bankv == pbankv:
         bad.append('bank.json changed but BANKV did not (%s): the cache key and the content pack name are both built '
                    'from BANKV, so the phone keeps the questions it had and the pack dispatch looks successful. '
