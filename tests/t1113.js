@@ -291,11 +291,12 @@ const PROBE = `(async()=>{
     ok(tag + 'S3 with nothing acceptable the page plays no bank (' + JSON.stringify(s.snap) + ')', s.snap === null);
     ok(tag + 'S3 the home screen carries the failure and the retry, topmost (' + JSON.stringify(s.homeCard && s.homeCard.top) + ')',
       !!s.homeCard && !!s.homeCard.top && s.homeCard.top.at === 'control' && s.homeCard.top.inView === true);
-    // 1116: THE REFUSED SENTENCE, not the first-visit one. A site with no bank for this build is a refusal, and the card
-    // must say the questions need updating - Main's ruling on S6's green, which read «أول مرة؟» and invited a wait that
-    // never ends. «قديمة» with the version is for a device that actually holds an older bank (S1).
-    ok(tag + 'S3 and it says the questions need updating, not that this is a first visit (' + JSON.stringify((s.homeCard && s.homeCard.text || '').slice(0, 60)) + ')',
-      !!s.homeCard && /محتاجة تحديث/.test(s.homeCard.text) && !/قديمة/.test(s.homeCard.text) && !/مفيش أسئلة على الجهاز/.test(s.homeCard.text) && !/مش عارف/.test(s.homeCard.text));
+    // 1119: A 404 IS NOT A MISMATCH. Main's ruling on the auditor's question: the site having no bank at all must not wear
+    // «حدّثوا اللعبة أو استنّوا النسخة الجديدة», because updating will not help and there is no new version coming. This
+    // state is a 404 - bankMissing makes the origin hold nothing - so it must carry the empty-site sentence, and neither
+    // the mismatch line nor the unreachable line. Red on the code before this change, which gave it the mismatch copy.
+    ok(tag + 'S3 a site with no bank says so and says to try again later, not that the questions need updating (' + JSON.stringify((s.homeCard && s.homeCard.text || '').slice(0, 70)) + ')',
+      !!s.homeCard && /مفيش أسئلة على الموقع/.test(s.homeCard.text) && /جرّبوا تاني/.test(s.homeCard.text) && !/مش مطابقة/.test(s.homeCard.text) && !/محتاجة تحديث/.test(s.homeCard.text) && !/مش عارف/.test(s.homeCard.text));
     const act3 = await ev(`(function(){const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));
       if(b){b.click();const t=document.querySelector('.fx');return JSON.stringify({via:'newgame',toast:t?String(t.textContent).trim():'none'})}
       const r=document.querySelector('#fqbankfail [data-fq-retry]'); if(!r) return JSON.stringify({via:'none'});

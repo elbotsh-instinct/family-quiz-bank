@@ -183,10 +183,14 @@ def main():
             print('\n'.join(lines))
             drift = []
             if before.get('index.html') and before['index.html'] != blob(sha, 'index.html'):
+                # the SAME pair the preflight uses: a bank-only publish moves the page (the #bbemb marker) and BANKV while
+                # APP_BUILD stays, so checking the build alone refuses a landing that is correct. It did, on d529201.
                 was = read_int(before['index.html'], r'const APP_BUILD=(\d+)')
                 now = read_int(blob(sha, 'index.html'), r'const APP_BUILD=(\d+)')
-                if was == now:
-                    drift.append('the page changed under the same APP_BUILD (%s) while this run watched it' % now)
+                wasv = read_int(before.get('sw.js'), r"BANKV='([^']+)'")
+                nowv = read_int(blob(sha, 'sw.js'), r"BANKV='([^']+)'")
+                if was == now and wasv == nowv:
+                    drift.append('the page changed under the same pair (%s/%s) while this run watched it' % (now, nowv))
             if before.get('bank.json') and before['bank.json'] != blob(sha, 'bank.json'):
                 was = read_int(before.get('sw.js'), r"BANKV='([^']+)'")
                 now = read_int(blob(sha, 'sw.js'), r"BANKV='([^']+)'")

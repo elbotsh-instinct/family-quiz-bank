@@ -165,7 +165,10 @@ function bankBootFile() {
     .then((r) => {
       // 1114: a server that answers 5xx is as transient as a dropped request; a 4xx is the site saying there is no bank
       // there, which no retry will change. Version and format refusals are conclusions for the same reason.
-      if (!r.ok) throw (r.status >= 500 ? 'transient' : 'refused');
+      // 1119: A SITE WITH NO BANK IS NOT A SITE SERVING THE WRONG BANK. A 404 is its own conclusion: there is nothing to
+      // update to and nothing to wait for, so it must not wear the mismatch sentence. 5xx stays transient, any other 4xx
+      // is the site answering "no" the way a version refusal does.
+      if (!r.ok) throw (r.status >= 500 ? 'transient' : r.status === 404 ? 'missing' : 'refused');
       return r.text();
     })
     .then((t) => {
@@ -206,6 +209,7 @@ function bankBootFile() {
       // the loading line rather than a failure: measured on a cold profile, the old rule showed «مفيش أسئلة على الجهاز»
       // for 3.2 s to a phone that then played perfectly.
       const refused = e === 'refused';
+      const missing = e === 'missing';
       // 1104: A FIRST VISIT ON A FLAKY LINK GETS THREE TRIES, NOT ONE. The bank used to arrive with the HTML, so a page
       // that painted had questions; now it is a second request, and one dropped request landed the player on the empty
       // card with a disabled next button and no way out but a reload they had to think of. Two more tries with a short
@@ -221,7 +225,13 @@ function bankBootFile() {
       BB.busy = false;
       BB.fail = true;
       BB.stuck = !BB.snap;
-      BB.why = refused ? 'refused' : (BB.why === 'refused' ? 'refused' : 'unreachable');
+      BB.why = refused
+        ? 'refused'
+        : missing
+          ? 'missing'
+          : BB.why === 'refused' || BB.why === 'missing'
+            ? BB.why
+            : 'unreachable';
       BB.retrying = !refused && BB.tries < 3;
       bankStatusRender(true);
       if (BB.retrying) {
@@ -308,8 +318,11 @@ function bankSync(manual) {
       // version set to v999, the app correctly refused and kept the card up, and the card said «مش عارف أوصل للأسئلة»
       // because this catch wrote 'unreachable' after the boot door had already concluded 'refused'. The last door to fail
       // decided the sentence, and the sentence is the only thing telling a family whether to wait or to stop waiting.
-      const refused = e === 'refused';
-      if (refused || BB.why !== 'refused') BB.why = refused ? 'refused' : 'unreachable';
+      // 1119: TWO CONCLUSIONS AND ONE GUESS. 'refused' and 'missing' are things the site told us; 'unreachable' is what
+      // we say when it told us nothing. A guess never overwrites a conclusion, and a conclusion replaces another
+      // conclusion because it is the later, more specific answer from a door that actually got one.
+      const concluded = e === 'refused' || e === 'missing';
+      if (concluded || (BB.why !== 'refused' && BB.why !== 'missing')) BB.why = concluded ? e : 'unreachable';
       BB.retrying = false;
       if (manual) toast(STR('sync.toast.offline'));
     })
@@ -381,14 +394,25 @@ function bankFailCard(id) {
   // never had questions, and only one of the two is worth waiting for. Main's ruling: the refused card says the questions
   // need updating; «قديمة» with the version stays for a device that actually holds an older bank.
   const refused = !stale && BB.why === 'refused';
-  const title = STR(stale ? 'flow.stale_title' : refused ? 'flow.refused_title' : unreachable ? 'flow.unreachable_title' : 'flow.first_time_title');
+  // 1119: the third conclusion - the site has no bank at all. Its own sentence, because the action is different: try
+  // again later, not update.
+  const missing = !stale && BB.why === 'missing';
+  const title = STR(
+    stale ? 'flow.stale_title'
+      : refused ? 'flow.refused_title'
+        : missing ? 'flow.missing_title'
+          : unreachable ? 'flow.unreachable_title'
+            : 'flow.first_time_title',
+  );
   const note = stale
     ? STR('flow.stale_note', { have: BB.stale, need: (typeof pageBankV === 'function' && pageBankV()) || '' })
     : refused
       ? STR('flow.refused_note')
-      : unreachable
-        ? STR('flow.unreachable_note')
-        : STR('flow.first_time_note');
+      : missing
+        ? STR('flow.missing_note')
+        : unreachable
+          ? STR('flow.unreachable_note')
+          : STR('flow.first_time_note');
   return `<div class="fcard1"${id ? ` id="${id}"` : ''}><b>${title}</b><span>${note}</span>` +
     `<button type="button" class="fpri" data-fq-retry="1">${STR('flow.retry')}</button></div>`;
 }

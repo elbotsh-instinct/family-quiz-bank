@@ -587,6 +587,11 @@
     // has no bank at all: either way what is missing is a bank for this build, not a first visit.
     'flow.refused_title': 'الأسئلة محتاجة تحديث',
     'flow.refused_note': 'الأسئلة اللي على الموقع مش مطابقة للنسخة اللي معاكم. حدّثوا اللعبة أو استنّوا النسخة الجديدة.',
+    // 1119: AND A SITE WITH NO BANK IS NOT A MISMATCH. «حدّثوا اللعبة أو استنّوا النسخة الجديدة» is a plausible sentence
+    // that is wrong when the site has nothing to serve: updating will not help and there is no new version coming. The
+    // action there is to try again later, so the copy says that and nothing else. Short on purpose, like the others.
+    'flow.missing_title': 'مفيش أسئلة على الموقع دلوقتي',
+    'flow.missing_note': 'الموقع مش نازّل أسئلة دلوقتي. جرّبوا تاني بعد شوية.',
     // 1114: the third variant, and the only one the retry path can produce. A family with no connection must not be told
     // their questions are old, or that they have none - both are false, and both blame the device for the link.
     'flow.unreachable_title': 'مش عارف أوصل للأسئلة',
