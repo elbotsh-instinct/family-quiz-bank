@@ -15,7 +15,12 @@ let bankMode='orig';
 const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.join(dir,u==='/'?'index.html':u);
  if(!fs.existsSync(p)){r.writeHead(404);return r.end('no')}
  const t=p.endsWith('.js')?'text/javascript':p.endsWith('.json')?'application/json':p.endsWith('.html')?'text/html':p.endsWith('.png')?'image/png':'application/octet-stream';
- if(u==='/bank.json'&&bankMode==='new'){const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version='vTEST-NEW';r.writeHead(200,{'content-type':t});return r.end(JSON.stringify(j))}
+ // 1113: A BANK IS ACCEPTED ONLY IF IT NAMES THE VERSION THIS PAGE DECLARES, so the "newer bank" here cannot be a
+ // made-up version any more - a real newer bank arrives with a new BANKV and a new worker, and within one build the only
+ // bank this page may play is its own. The marker proves the refresh still replaces the cached copy; the foreign-version
+ // mode proves the copy is now refused, which is the rule that keeps a stale edge from being cached as current.
+ if(u==='/bank.json'&&bankMode==='new'){const j=JSON.parse(fs.readFileSync(p,'utf8'));j.__t538='new';r.writeHead(200,{'content-type':t});return r.end(JSON.stringify(j))}
+ if(u==='/bank.json'&&bankMode==='foreign'){const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version='vTEST-NEW';r.writeHead(200,{'content-type':t});return r.end(JSON.stringify(j))}
  r.writeHead(200,{'content-type':t});r.end(fs.readFileSync(p))});
 (async()=>{
  // A free port for this run, not a fixed one: a server left over from an earlier run must not
@@ -30,11 +35,18 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];const p=path.joi
  ok('the worker has taken control',ctl===1);
  const inCache=await b.ev("(async()=>{const ks=await caches.keys();const k=ks.find(x=>x.indexOf('fq-app-')===0);if(!k)return 'nocache';const c=await caches.open(k);const m=await c.match('bank.json',{ignoreSearch:true});if(!m)return 'nobank';const t=await m.text();try{const j=JSON.parse(t);return j.cats&&j.cats.length?'ok:'+j.version:'bad'}catch(e){return 'bad'}})()");
  ok('bank.json sits in the build cache ('+inCache+')',/^ok:/.test(inCache));
+ const readCache=async()=>b.ev("(async()=>{const ks=await caches.keys();const k=ks.find(x=>x.indexOf('fq-app-')===0);const c=await caches.open(k);const m=await c.match('bank.json',{ignoreSearch:true});const t=await m.text();try{const j=JSON.parse(t);return (j.__t538||'-')+'|'+j.version}catch(e){return 'bad'}})()");
+ const pageV=await b.ev("(()=>{try{return JSON.parse(document.getElementById('bbemb').textContent).version}catch(e){return 'none'}})()");
  bankMode='new';
  await b.ev("fetch('bank.json?t='+Date.now()).then(r=>r.text()).then(()=>1)");
  await sl(2500);
- const after=await b.ev("(async()=>{const ks=await caches.keys();const k=ks.find(x=>x.indexOf('fq-app-')===0);const c=await caches.open(k);const m=await c.match('bank.json',{ignoreSearch:true});const t=await m.text();try{return JSON.parse(t).version}catch(e){return 'bad'}})()");
- ok('a newer bank on the network replaces the cached copy ('+after+')',after==='vTEST-NEW');
+ const after=await readCache();
+ ok('a newer copy of this page\'s bank on the network replaces the cached copy ('+after+')',after==='new|'+pageV);
+ bankMode='foreign';
+ await b.ev("fetch('bank.json?t='+Date.now()).then(r=>r.text()).then(()=>1)");
+ await sl(2500);
+ const kept=await readCache();
+ ok('a bank naming a different version does not replace the cached copy ('+kept+')',kept==='new|'+pageV);
  await new Promise(r=>srv.close(r));
  await sl(600);
  await b.send('Page.reload',{});
