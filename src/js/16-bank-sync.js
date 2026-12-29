@@ -143,13 +143,15 @@ function bankBootFile() {
   // dead zone throws just the same. Two builds died on that before the app's own diag named it.
   fetch(BANK_FILE + '?v=' + Date.now(), { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
     .then((r) => {
-      if (!r.ok) throw 0;
+      // 1114: a server that answers 5xx is as transient as a dropped request; a 4xx is the site saying there is no bank
+      // there, which no retry will change. Version and format refusals are conclusions for the same reason.
+      if (!r.ok) throw (r.status >= 500 ? 'transient' : 'refused');
       return r.text();
     })
     .then((t) => {
       const j = JSON.parse(t);
-      if (!bankOk(j)) throw 0;
-      if (!bankIsMine(j)) throw 0; // 1114: refused, but the device does not hold it - see BB.stale above
+      if (!bankOk(j)) throw 'refused';
+      if (!bankIsMine(j)) throw 'refused'; // 1114: refused, but the device does not hold it - see BB.stale above
       BB.snap = j;
       BB.stuck = false;
       BB.retrying = false;
@@ -165,8 +167,14 @@ function bankBootFile() {
       try { if (typeof render === 'function') render(); } catch (e) { diag('16-bank-sync.js:boot-render', e); }
       resumeKeptDeal();
     })
-    .catch(() => {
+    .catch((e) => {
       clearTimeout(tm);
+      // 1114: A REFUSAL CONCLUDES, A DROPPED REQUEST RETRIES. Retrying a refusal is pointless - a bank refused for its
+      // version, or a server answering 404, answers the same way on the second and third try - so the card can appear at
+      // once for those. Only a request that never got an answer is worth retrying, and while it retries the screen shows
+      // the loading line rather than a failure: measured on a cold profile, the old rule showed «مفيش أسئلة على الجهاز»
+      // for 3.2 s to a phone that then played perfectly.
+      const refused = e === 'refused';
       // 1104: A FIRST VISIT ON A FLAKY LINK GETS THREE TRIES, NOT ONE. The bank used to arrive with the HTML, so a page
       // that painted had questions; now it is a second request, and one dropped request landed the player on the empty
       // card with a disabled next button and no way out but a reload they had to think of. Two more tries with a short
@@ -182,7 +190,8 @@ function bankBootFile() {
       BB.busy = false;
       BB.fail = true;
       BB.stuck = !BB.snap;
-      BB.retrying = BB.tries < 3;
+      BB.why = refused ? 'refused' : 'unreachable';
+      BB.retrying = !refused && BB.tries < 3;
       bankStatusRender(true);
       if (BB.retrying) {
         setTimeout(() => { try { bankBootFile(); } catch (e) { diag('16-bank-sync.js:boot-retry', e); } }, BB.tries === 1 ? 800 : 2000);
@@ -231,11 +240,12 @@ function bankSync(manual) {
   }
   p.then((t) => {
       const j = JSON.parse(t);
-      if (!bankOk(j)) throw 0;
-      if (!bankIsMine(j)) throw 0; // 1114: refused, but the device does not hold it - see BB.stale above
+      if (!bankOk(j)) throw 'refused';
+      if (!bankIsMine(j)) throw 'refused'; // 1114: refused, but the device does not hold it - see BB.stale above
       BB.snap = j;
       BB.stuck = false;
       BB.retrying = false;
+      BB.why = '';
       BB.src = 'online';
       BB.at = Date.now();
       try {
@@ -253,6 +263,7 @@ function bankSync(manual) {
     .catch(() => {
       BB.fail = true;
       BB.stuck = !BB.snap;
+      BB.why = 'unreachable';
       BB.retrying = false;
       if (manual) toast(STR('sync.toast.offline'));
     })
@@ -279,13 +290,17 @@ function bankStatusHTML(id) {
   let cls = 'off',
     txt;
   const v = BB.snap && BB.snap.version ? ` (${E(BB.snap.version)})` : '';
-  if (BB.busy) {
+  if (BB.busy || BB.retrying) {
     cls = 'wait';
     txt = STR('sync.status.loading');
   } else if (!BB.snap) {
     // 1114: "no questions loaded" is true for a device that has none and false for one holding the wrong version
-    txt = BB.stuck && BB.stale ? STR('sync.status.stale') : STR('sync.status.empty');
-  } else if (BB.src === 'online') {
+    txt = bankDown() && BB.stale ? STR('sync.status.stale') : (bankDown() && BB.why === 'unreachable' ? STR('sync.status.unreachable') : STR('sync.status.empty'));
+  } else if (BB.src === 'online' || BB.src === 'file') {
+    // 1114: 'file' is the bank fetched from the site's own bank.json - the ordinary load since 1098 - and it used to fall
+    // through to the embedded label, so a normal first load told the player their questions came from inside the game with
+    // no internet. Measured on a clean load: the row read «الأسئلة المدمجة في اللعبة (من غير نت)» while playing v627 from
+    // the site. The embedded copy is gone from the page; nothing reaches that label any more.
     cls = 'ok';
     txt = bankWhen();
   } else if (BB.src === 'manual') {
@@ -302,11 +317,17 @@ function bankStatusHTML(id) {
 // [data-fq-retry] was not in the DOM at all and a real tap on new game changed nothing on screen. The home screen renders
 // this instead, and the flow renders the same card when the player is deeper in.
 function bankFailCard(id) {
-  const stale = !!(BB && BB.stuck && BB.stale);
-  const title = STR(stale ? 'flow.stale_title' : 'flow.first_time_title');
+  const stale = !!(bankDown() && BB.stale);
+  // 1114: THREE STATES, THREE SENTENCES. A refusal on a device holding an old bank, a refusal on a device holding
+  // nothing, and - the new one - a bank that could not be reached at all. Telling a family with no connection that their
+  // questions are old, or that they have none, is the same lie in a different direction.
+  const unreachable = !stale && BB.why === 'unreachable';
+  const title = STR(stale ? 'flow.stale_title' : unreachable ? 'flow.unreachable_title' : 'flow.first_time_title');
   const note = stale
     ? STR('flow.stale_note', { have: BB.stale, need: (typeof pageBankV === 'function' && pageBankV()) || '' })
-    : STR('flow.first_time_note');
+    : unreachable
+      ? STR('flow.unreachable_note')
+      : STR('flow.first_time_note');
   return `<div class="fcard1"${id ? ` id="${id}"` : ''}><b>${title}</b><span>${note}</span>` +
     `<button type="button" class="fpri" data-fq-retry="1">${STR('flow.retry')}</button></div>`;
 }
@@ -322,7 +343,7 @@ function bankStatusRender(full) {
     const h = document.getElementById('home');
     if (h) {
       const card = document.getElementById('fqbankfail');
-      if (BB.stuck && !card) {
+      if (bankDown() && !card) {
         // above the buttons, where a finger lands without scrolling - measured at 320x568 the card below the buttons had
         // its centre at y=585 in a 568 px viewport, so elementFromPoint found nothing there at all
         const brand = h.querySelector('.hbrand');
@@ -333,7 +354,7 @@ function bankStatusRender(full) {
         // 1114: hidden, not removed. Removing them was irreversible: when the retry landed the card went and the actions
         // never came back (measured: stuck:false, snap:true, zero .hbig, on all six sizes).
         for (const el of h.querySelectorAll('.hbig')) el.style.display = 'none';
-      } else if (!BB.stuck) {
+      } else if (!bankDown()) {
         if (card) card.remove();
         // 1114: AND THE RECOVERY PUTS THEM BACK. A failed attempt followed by a good one is the ordinary slow-link case,
         // not the failure case, and it must end on a home screen a player can start a game from.

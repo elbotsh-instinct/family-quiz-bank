@@ -38,7 +38,11 @@ function hHome() {
   // and the bank was good again, the card went and the new-game button never came back: a home screen with no way to
   // start a game, on every size. Measured on this tree: `stuck:false, snap:true` with zero `.hbig` in the page. A hidden
   // button can be shown again; a removed one cannot.
-  const sh = (typeof BB !== 'undefined' && BB && BB.stuck) ? ' style="display:none"' : '';
+  const sh = bankDown() ? ' style="display:none"' : '';
+  // 1114: AND THE WINDOW BEFORE THE CARD. A bank that is on its way - busy, or waiting out a retry - used to leave the
+  // home screen with nothing to say: measured on a cold profile, rows=[] for the whole 3.2 s window, so suppressing the
+  // card would have traded a false alarm for a home screen that looks normal and does nothing. The existing status row
+  // says «بيتحدّث...» and is already refreshed by bankStatusRender, so it is what fills that window.
   const l = hLive();
   const T = [
     ['hist', STR('home.menu.previous_games'), 'hist'],
@@ -50,7 +54,7 @@ function hHome() {
   ].concat(FQ.modes.has('ml') ? [['ml', FQ.modeName('ml'), 'studio']] : []);
   return `<div class="hmenu"><div class="hbrand">${HLOGO}<div><h1>${APP_NAME}</h1><p>${STR('home.tagline')}</p></div></div>
  ${typeof APK !== 'undefined' && APK.st === 'new' ? `<button type="button" class="hbig sec" onclick="hGo('set')">${hIc('quick')}<span>${STR('home.button.app_update_ready')} <small>${E(APK.info.versionName)}</small></span></button>` : ''}
- ${(typeof BB !== 'undefined' && BB && BB.stuck && typeof bankFailCard === 'function') ? bankFailCard('fqbankfail') : ''}
+ ${bankDown() && typeof bankFailCard === 'function' ? bankFailCard('fqbankfail') : ((typeof BB !== 'undefined' && BB && !BB.snap && (BB.busy || BB.retrying) && typeof bankStatusHTML === 'function') ? bankStatusHTML('fsynch') : '')}
  ${l ? `<button type="button" class="hbig hero"${sh} onclick="hGo('cont')">${hIc('cont')}<span>${STR('home.button.continue_game')} <small>${E(hShort(S.names[0]))} <b>${S.score[0]}</b> - <b>${S.score[1]}</b> ${E(hShort(S.names[1]))}</small></span></button><button type="button" class="hbig sec"${sh} onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>` : `<button type="button" class="hbig"${sh} onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>`}
  ${hLastCard()}<div class="hgrid">${T.map((x) => `<button type="button" class="htile" onclick="hGo('${x[0]}')">${hIc(x[2])}<span>${x[1]}</span></button>`).join('')}</div></div>`;
 }
@@ -272,7 +276,7 @@ function hGo(a) {
         keepDeal(a);
         return;
       }
-      if (typeof BB !== 'undefined' && BB && BB.stuck) {
+      if (typeof BB !== 'undefined' && BB && bankDown()) {
         // 1114: the failure is already in front of them on home; the tap must still take them somewhere with a retry,
         // and never into nothing. It lands on the topics step, where the same card renders.
         toast(STR('sync.toast.failed'));

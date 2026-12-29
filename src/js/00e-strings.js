@@ -574,6 +574,11 @@
     // holding the wrong version, which is the case the bank guard creates.
     'flow.stale_title': 'الأسئلة قديمة',
     'flow.stale_note': 'الأسئلة اللي على الجهاز ({have}) أقدم من اللي اللعبة محتاجاها ({need}). محتاجة نت مرة واحدة عشان تتحدّث.',
+    // 1114: the third variant, and the only one the retry path can produce. A family with no connection must not be told
+    // their questions are old, or that they have none - both are false, and both blame the device for the link.
+    'flow.unreachable_title': 'مش عارف أوصل للأسئلة',
+    'flow.unreachable_note': 'النت مش واصلة للأسئلة دلوقتي. جرّب تاني بعد شوية، أو افتح اللعبة وهي متصلة.',
+    'sync.status.unreachable': 'مش عارف أوصل للأسئلة دلوقتي',
     'flow.select_all': 'اختار الكل',
     'flow.topic_one': 'موضوع',
     'flow.topic_many': 'مواضيع',

@@ -284,15 +284,19 @@ const PROBE = `(async()=>{
     await b.send('Page.navigate', {url: URL0});
     for (let i = 0; i < 26; i++) {
       await sleep(200);
-      const x = JSON.parse(await ev(`(function(){const h=document.getElementById('home');return JSON.stringify({home:!!h,hbig:document.querySelectorAll('#home .hbig').length,stuck:(typeof BB!=='undefined'&&BB)?!!BB.stuck:null,snap:(typeof BB!=='undefined'&&BB)?!!BB.snap:null,card:!!document.getElementById('fqbankfail')})})()`));
+      const x = JSON.parse(await ev(`(function(){const h=document.getElementById('home');const r=document.getElementById('fsynch');return JSON.stringify({home:!!h,hbig:document.querySelectorAll('#home .hbig').length,stuck:(typeof BB!=='undefined'&&BB)?!!BB.stuck:null,snap:(typeof BB!=='undefined'&&BB)?!!BB.snap:null,card:!!document.getElementById('fqbankfail'),row:r?String(r.innerText).replace(/\s+/g,' ').trim():''})})()`));
       x.t = i * 200; seq.push(x);
     }
+    // 1114: THE ASSERTION CHANGED WHEN THE FLASH WAS FIXED, and this is the one that would have caught the flash: a load
+    // that fails and then recovers must show NO failure surface at any sample, while it does show the loading line. On the
+    // tree before this change the card was up for 3.2 s of this same sequence, telling the player they had no questions.
     const seenCard = seq.some(x => x.card === true);
-    const beforeCard = seq.findIndex(x => x.card === true);
-    const homeFirst = beforeCard > 0 && seq.slice(0, beforeCard).some(x => x.home === true);
-    ok(tag + 'S4 the ordering this test needs really happened: home on screen, then the failure card, then the arrival (' +
-      JSON.stringify(seq.filter((x, i) => i === 0 || i === beforeCard || i === seq.length - 1)) + ')',
-      seenCard === true && homeFirst === true);
+    const sawStuck = seq.some(x => x.stuck === true);
+    const sawLoading = seq.some(x => /بيتحدّث/.test(x.row || ''));
+    const firstHome = seq.findIndex(x => x.home === true);
+    ok(tag + 'S4 a load that fails and then recovers shows no failure surface at any sample (' +
+      JSON.stringify(seq.filter((x, i) => i === 0 || i === firstHome || x.stuck === true || i === seq.length - 1)) + ')',
+      firstHome >= 0 && sawStuck === true && seenCard === false && sawLoading === true);
     const fin = seq[seq.length - 1];
     ok(tag + 'S4 and it ends with the bank in play and no failure card (' + JSON.stringify(fin) + ')',
       fin.snap === true && fin.stuck === false && fin.card === false && fin.home === true);

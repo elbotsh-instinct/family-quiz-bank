@@ -2,6 +2,15 @@
 // Bank backup file, seen-question memory
 
 const BB = { snap: null, msg: '', ok: true, src: '', log: [], count: null };
+// 1114: THE SCREEN READS ONE THING, AND IT IS NOT BB.stuck. BB.stuck means "an attempt failed", and 1105 needs that the
+// moment it happens (a window with no bank and no failure let a game start on an empty board). But a bank that failed
+// once and is being retried is not a stuck player: measured on a cold profile with two failures then success, the card
+// said «مفيش أسئلة على الجهاز» for 3.2 s to a phone that then played perfectly. So the surfaces ask this instead: stuck
+// AND nothing on its way. Refusals conclude at once (a wrong version answers the same way three times), so the card
+// still appears immediately when the page is genuinely stuck.
+function bankDown() {
+  return !!(typeof BB !== 'undefined' && BB && BB.stuck && !BB.retrying);
+}
 function bbFile(f) {
   if (!f) return;
   const r = new FileReader();
