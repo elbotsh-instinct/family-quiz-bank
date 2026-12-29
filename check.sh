@@ -291,10 +291,29 @@ export FQ_PAGE_MD5=$(md5sum "$R/dist/index.html" | cut -d' ' -f1)
 # came out as t63's last line in CI and turned a passing test red: the instrument edited the reading. The harness now
 # writes its own lines to the file named by FQ_HARNESS_LOG, and this function prints that file to the log itself,
 # labelled with the test's name. Nothing the harness prints can reach a test's captured output.
-# The audit that came with this: of the 135 grep assertions over a test's captured output, one reads a POSITION (t63's
-# tail -1, the one that broke), one COUNTS lines (t340, `grep -c ' true$'` - it would fail open on an extra such line),
-# one requires the ABSENCE of a pattern anywhere (t74), and the other 132 are substring or line-anchored greps that an
-# extra line cannot disturb. No assertion needs the harness's lines in the capture; the log still gets them.
+# THE SHAPES. Audited 2026-12-29 over every assertion in this file that reads a test's captured output: 101 blocks,
+# 135 greps. Which shape an assertion has decides what an extra line can do to it, and in which direction:
+#
+#   shape                              n    an extra line can...                        so it fails
+#   reads a position (tail -1)         1    displace the line being read                CLOSED (a red)
+#   requires an absence (! grep -q)    1    contain the pattern that must not appear     CLOSED (a red)
+#   counts lines (grep -c ... -ge N)   1    satisfy the pattern once more               OPEN (a green)
+#   end-anchored grep (...$)           8    end with the same text                      OPEN (a green)
+#   start-anchored grep (^...)         1    start with the same text                    OPEN (a green)
+#   substring-anywhere grep          124    contain the same text                       OPEN (a green)
+#
+# TWO OF THESE ARE DANGEROUS. The other four are tolerable for one reason only: the text they need is a phrase the
+# test itself prints - a verdict sentence, `errors `, `PASS order:`, `slice=12` - so an extra line would have to quote
+# the test to satisfy them. The count was different, and that is the whole difference.
+#   (1) THE COUNT. `grep -c ' true$' -ge 5` needed only five lines ending in " true", and " true" is a suffix any
+#       line echoing a boolean carries. A floor with no ceiling is not a check; it is a number anything can help you
+#       clear, and it fails in the direction that hides a defect. t340 now prints a verdict and is asserted on that.
+#   (2) ANY POSITIVE GREP WHOSE PATTERN IS A GENERIC FRAGMENT rather than a phrase the test prints. `grep -q 'tf end'`
+#       is the shape to watch: a short fragment a harness line could contain by accident. The 124 substring greps are
+#       tolerable only because their patterns are whole verdict sentences, and a new one written as a fragment reopens
+#       the hole with nobody noticing. Write the verdict, then grep for all of it.
+# A positional read is fragile by nature, but it fails loudly, which is why t63's was found within one gate. The file
+# channel above means no harness line reaches the capture at all; this table is for the next person who adds one.
 run(){ wait_chrome_gone; local t0=$(date +%s); local hl=/tmp/fq-harness-$1.$$.log; : > "$hl"; r=$(cd $T && FQ_HARNESS_LOG="$hl" timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1); local rc=$?; RC=$rc; local t1=$(date +%s); echo "  DUR  $1  $((t1-t0))s  budget ${2:-110}s" >&2; [ -s "$hl" ] && sed "s/^/  HARNESS $1: /" "$hl" >&2; rm -f "$hl"; printf '  EXIT %s\n%s\n' "$rc" "$r"; }
 # A failing test prints its own reason. This used to be `tail -3` (or -6, -8) on the failing branch, and twice today
 # that threw away the only line that named the cause. The first line that looks like an error, then the last twelve
@@ -321,7 +340,7 @@ if want t63; then o=$(run t63); echo "$o" | tail -1 | grep -q '"v":"over"' && ec
 if want t66; then o=$(run t66); if echo "$o" | grep -q 'SKIP t66'; then if [ -n "$FQ_FINAL_BANK" ] || [ -n "$CI" ]; then bad "t66 final export: skipped, and a skip is not allowed here (FQ_FINAL_BANK=${FQ_FINAL_BANK:-unset} CI=${CI:-unset})"; else ok "t66 final export skipped: no bank file found (set FQ_FINAL_BANK)"; fi; elif { echo "$o" | grep -q 'played 42 over' && echo "$o" | grep -q 'e= done' && echo "$o" | grep -q 'edTab=false' && echo "$o" | grep -q 'txt=true' && echo "$o" | grep -qE 'slice=[0-9]{1,2}$' && echo "$o" | grep -q 'exporttwice identical apart from the state stamp' && echo "$o" | grep -q 'roundtrip refused by design true'; } ; then ok "t66 final export + play: exported copy opens, no editor tab, sample list emptied, 42 cells played, two exports identical, re-export refused with a reason"; else bad "t66 final export"; showfail "$o"; fi; fi
 if want t74; then o=$(run t74); echo "$o" | grep -q 'tf end' && ! echo "$o" | grep -q '"e":"[^"]' && ok "t74 mini games (buzz, tf)" || { bad "t74 mini games"; showfail "$o"; }; fi
 if want t330; then o=$(run t330); echo "$o" | grep -q '1d undo to board board n=0 hsv=0' && echo "$o" | grep -q '2a before {"a":"","ex":""' && echo "$o" | grep -q '2b after reveal {"a":true}' && echo "$o" | grep -q '3 pic صورة غير متاحة' && echo "$o" | grep -q '4 repeat ignored true' && echo "$o" | grep -q '6 saves in 10 ticks [012]$' && echo "$o" | grep -q '^errors $' && ok "t330 trust fixes (history, TV answer, pictures, keys, save rate)" || { bad "t330 trust fixes"; showfail "$o"; }; fi
-if want t340; then o=$(run t340); [ "$(echo "$o" | grep -c ' true$')" -ge 5 ] && ok "t340 name shows in title, home, about, settings, toolbar" || { bad "t340 name"; showfail "$o"; }; fi
+if want t340; then o=$(run t340); echo "$o" | grep -q "NAME ALL PASSED" && ok "t340 name shows in title, home, about, settings, toolbar" || { bad "t340 name"; showfail "$o"; }; fi
 if want t350; then o=$(run t350); echo "$o" | grep -q 'who end {"g":"who","ph":"end"' && echo "$o" | grep -q 'bus end {"g":"bus","ph":"end"' && echo "$o" | grep -q 'bus timed auto-stop score' && echo "$o" | grep -q '^errors $' && ok "t350 who + bus end to end (timers, scoring, end)" || { bad "t350 who/bus"; showfail "$o"; }; fi
 if want t360; then o=$(run t360); echo "$o" | grep -q 'tf pool .* dups 0' && echo "$o" | grep -q 'buzz pool [0-9]* dups 0' && echo "$o" | grep -q 'who ordering: first 4 words unused true' && echo "$o" | grep -q 'bus layout fits .* true' && echo "$o" | grep -q '^errors $' && ok "t360 quick-game seen memory + bus layout" || { bad "t360 seen memory"; showfail "$o"; }; fi
 if want t370; then o=$(run t370); echo "$o" | grep -q 'default off 1 left=60 | chal: left=60 tot=60' && echo "$o" | grep -q '10s on 1 left=60 | chal: left=10 tot=10' && echo "$o" | grep -q '^errors $' && ok "t370 steal timer (off = unchanged, 10 s = short)" || { bad "t370 steal timer"; showfail "$o"; }; fi
