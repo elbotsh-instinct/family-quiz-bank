@@ -180,6 +180,34 @@ if [ -z "$ALL" ]; then echo "GATE: no tests found in check.sh"; exit 1; fi
 
 okf() { grep -q "^ALL CHECKS PASSED" "$1"; }
 
+# 1114: THE TWO WAYS A LAST LINE IS NOT A VERDICT, kept apart because they send a reader to different places. "No
+# verdict anywhere" means the test broke and there is a crash to find. "A verdict, but not last" means the test
+# concluded and something else wrote to its stream afterwards - an instrument sharing the channel, which is what t63
+# was. This branch used to print the first message for both, so the one red that was an instrument read as a crash that
+# did not exist. It now looks for the test's own conclusion anywhere in the log and names the line that followed it.
+# A conclusion is the suite's own convention: a summary line ("... ALL PASSED", "... FAILED 3") or a state print
+# ({"v":"over",...}). The test's lines arrive here indented by four spaces by the tail below, which is what keeps
+# check.sh's own PASS/FAIL lines out of the search.
+sayverdict(){ local f="$1" vre='(PASSED|FAILED|"v":"[a-z]+")' last seg
+  # The group log holds every test the group ran, so the search is scoped to the LAST failure block in it: everything
+  # after the last line check.sh printed for a failed test ("FAIL  <what it was>"). Without that, a group of two tests
+  # would be diagnosed from the other one's block.
+  seg=$(awk '/^FAIL  /{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}' "$f")
+  last=$(printf '%s\n' "$seg" | grep "test's last line:" | tail -1 | sed "s/^  test's last line: //")
+  if printf '%s' "$last" | grep -qE "$vre"; then
+    echo "  verdict:   the test reached its own conclusion line, so it concluded something about the page:"
+    echo "             ${last:-<nothing>}"
+  elif printf '%s\n' "$seg" | grep -qE "^    .*$vre"; then
+    echo "  verdict:   the test DID conclude - its conclusion is in the log above - and something wrote after it:"
+    echo "             the last line was: ${last:-<nothing>}"
+    echo "             that is a second writer on the test's stream, so this red is the instrument, not the page"
+  elif printf '%s\n' "$seg" | grep -q "test's last line:"; then
+    echo "  verdict:   no conclusion anywhere in the block and the last line is not one - the test died partway"
+    echo "             through, so this red is the instrument, not the page"
+  else
+    echo "  verdict:   the test produced nothing at all. This is the instrument, not the page"
+  fi; }
+
 # 0. prepare once: build, bank pin, validators, static checks, and the release build. No tests.
 if [ -f "$OUT/prep.txt" ] && okf "$OUT/prep.txt"; then
   echo "PREP   cached (build and static checks already passed for this tree)"
@@ -248,13 +276,7 @@ run_group() { # $1 = group number, $2.. = tests
     # tonight's reds (t570, t573) were unreadable for this reason, and one of them was the harness all along.
     ex=$(grep '^  exit ' "$f" | tail -1 | sed 's/^  exit //')
     if [ -n "$ex" ]; then echo "  exit code: $ex"; else echo "  exit code: NOT RECORDED - check.sh never reached a failure block for this test"; fi
-    if grep -qE "test's last line: .*(ALL PASSED|FAILED [0-9]+)" "$f"; then
-      echo "  verdict:   the test reached its own summary line, so it concluded something about the page"
-    elif grep -q "test's last line:" "$f"; then
-      echo "  verdict:   the test's last line is not a verdict - it died partway through, so this red is the instrument"
-    else
-      echo "  verdict:   the test produced nothing at all. This is the instrument, not the page"
-    fi
+    sayverdict "$f"
     # 10.0: THE FAILING LINE ITSELF, NOT ONLY THE TAIL. The ^FAIL grep above runs on the group log, and a test whose
     # assertions are printed as "FAIL (4) ..." reaches this block with the line already there - but the summary that a
     # reader opens only kept lines indented by four spaces, so a red could arrive with its block and still not its line.
