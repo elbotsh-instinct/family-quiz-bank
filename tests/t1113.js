@@ -109,12 +109,16 @@ const PROBE = `(async()=>{
 
   // one server for every state: root decides what /bank.json is, /foreign.json is always the previous bank, and
   // bankMissing makes the origin hold nothing at all (the auditor's worst case)
-  let root = null, bankMissing = false;
+  let root = null, bankMissing = false, failBankLeft = 0;
   const server = http.createServer((req, res) => {
     const p = new URL(req.url, 'http://x').pathname;
     const json = (b) => { res.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-cache'}); res.end(b); };
     if (p === '/foreign.json') return json(bBank);
     if (p === '/bank.json' && bankMissing) { res.writeHead(404); res.end('no'); return; }
+    // S4: the next requests fail, each after a delay long enough for home to be on screen when the first one does.
+    // Two of them, because the page can ask twice before the first answer lands and a single failure is then absorbed
+    // by the other request's success - measured: with one, the card never appeared at either size.
+    if (p === '/bank.json' && failBankLeft > 0) { failBankLeft--; setTimeout(() => { res.writeHead(500); res.end('boom'); }, 400); return; }
     const f = path.join(root || '', p === '/' ? '/index.html' : p);
     fs.readFile(f, (e, b) => {
       if (e) { res.writeHead(404); res.end('no'); return; }
@@ -177,6 +181,10 @@ const PROBE = `(async()=>{
   // one browser per size; each state is entered from a page load with storage and caches reset, so "the device holds a
   // bank" and "the device holds none" are set up deliberately rather than inherited from the state before
   for (const [W, H] of [[320, 568], [412, 915]]) {
+    // 1114: THIS TEST SERVES EVERY BANK IT MEASURES, so the harness's interception must not answer for it. With the
+    // interception on, /bank.json came from the tree whatever this test's server decided, and S4's failed first attempt
+    // reached the page at one size and not at the other - a state that exists only sometimes is not a state.
+    process.env.FQ_NO_BANK_INTERCEPT = '1';
     const b = await launch(W, H, URL0, true);
     const ev = b.ev;
     const reset = async (seed) => {
@@ -246,6 +254,43 @@ const PROBE = `(async()=>{
     const a3 = Object.assign(JSON.parse(act3), {toast: await ev(`(function(){const t=document.querySelector('.fx')||document.getElementById('ist');const shown=t?String(t.textContent).trim():'';const body=String(document.body.innerText||'');const loading=STR('sync.status.loading');return JSON.stringify({shown:shown,loadingShown:body.indexOf(loading)>=0})})()`).then(JSON.parse)})
     ok(tag + 'S3 the action on the failure screen says something honest and never the loading line (' + JSON.stringify(a3) + ')', a3.via !== 'none' && a3.toast.loadingShown === false, JSON.stringify(a3));
     ok(tag + 'S3 and the player stays on a failure with a retry, topmost', (!!after3.homeCard && !!after3.homeCard.top && after3.homeCard.top.at === 'control') || (!!after3.flowCard && !!after3.flowCard.top));
+
+    // ---- S4: HOME DRAWN WHILE THE FAILURE WINDOW IS OPEN, then the bank arrives. This is not "failed then recovered"
+    // as an edge case: the app was opened while the bank was still arriving, the first attempt failed with home already
+    // on screen, the card went up and the actions went with it, and the retry landed afterwards. A family on mobile data
+    // meets that ordering on an ordinary first run. The end state must be a home screen with the actions back, VISIBLE
+    // and working - not a working game nobody can enter.
+    root = aDir; bankMissing = false; failBankLeft = 2;
+    await reset(null);
+    const seq = [];
+    await b.send('Page.navigate', {url: URL0});
+    for (let i = 0; i < 26; i++) {
+      await sleep(200);
+      const x = JSON.parse(await ev(`(function(){const h=document.getElementById('home');return JSON.stringify({home:!!h,hbig:document.querySelectorAll('#home .hbig').length,stuck:(typeof BB!=='undefined'&&BB)?!!BB.stuck:null,snap:(typeof BB!=='undefined'&&BB)?!!BB.snap:null,card:!!document.getElementById('fqbankfail')})})()`));
+      x.t = i * 200; seq.push(x);
+    }
+    const seenCard = seq.some(x => x.card === true);
+    const beforeCard = seq.findIndex(x => x.card === true);
+    const homeFirst = beforeCard > 0 && seq.slice(0, beforeCard).some(x => x.home === true);
+    ok(tag + 'S4 the ordering this test needs really happened: home on screen, then the failure card, then the arrival (' +
+      JSON.stringify(seq.filter((x, i) => i === 0 || i === beforeCard || i === seq.length - 1)) + ')',
+      seenCard === true && homeFirst === true);
+    const fin = seq[seq.length - 1];
+    ok(tag + 'S4 and it ends with the bank in play and no failure card (' + JSON.stringify(fin) + ')',
+      fin.snap === true && fin.stuck === false && fin.card === false && fin.home === true);
+    const btn = JSON.parse(await ev(`(function(){const b=[...document.querySelectorAll('#home .hbig')].find(x=>/لعبة جديدة/.test(x.textContent||''));
+      if(!b) return JSON.stringify({btn:false});
+      const r=b.getBoundingClientRect(); const el=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2);
+      return JSON.stringify({btn:true,w:Math.round(r.width),h:Math.round(r.height),hit:!!(el&&(el===b||b.contains(el)))})})()`));
+    // Nothing else on this screen is drawn from bank state: the card and the actions are the only two, and the card is
+    // gone here. A row check was written first and dropped - #fsynch is not on home at all, so it could never fail.
+    ok(tag + 'S4 the new-game button is back, visible and tappable (' + JSON.stringify(btn) + ')',
+      btn.btn === true && btn.h > 0 && btn.w > 0 && btn.hit === true);
+    const go4 = await ev(`(function(){const b=[...document.querySelectorAll('#home .hbig')].find(x=>/لعبة جديدة/.test(x.textContent||''));if(!b)return 'missing';b.click();return 'clicked'})()`);
+    await sleep(900);
+    const after4 = await state(ev);
+    ok(tag + 'S4 and it starts a game (' + go4 + ', step ' + after4.step + ', home ' + after4.home + ')',
+      go4 === 'clicked' && after4.step === 'mode' && after4.home === false);
 
     await b.close();
   }
