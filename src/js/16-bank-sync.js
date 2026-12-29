@@ -286,9 +286,14 @@ function bankWhen() {
     return STR('sync.when.now');
   }
 }
-function bankStatusHTML(id) {
+function bankStatusHTML(id, quiet) {
   let cls = 'off',
     txt;
+  // 1114: THE LOADING ROW IS A LINE, NOT A CONTROL. While a bank is on its way the refresh button is disabled, and it
+  // still set the row's height to the button's 44 px: measured on home at 915x412 the row pushed the first card to
+  // 367..415 in a panel that ends at 412, three pixels of card cut off, and at 320x568 the long idle text wrapped around
+  // it into a 77 px row. With the button out of the way the row is the line itself and fits both.
+  if (quiet === undefined) quiet = !BB.snap && (BB.busy || BB.retrying);
   const v = BB.snap && BB.snap.version ? ` (${E(BB.snap.version)})` : '';
   if (BB.busy || BB.retrying) {
     cls = 'wait';
@@ -310,7 +315,7 @@ function bankStatusHTML(id) {
   } else {
     txt = STR('sync.src.embedded');
   }
-  return `<div class="fsync" id="${id}"><i class="sdot ${cls}"></i><span>${txt}</span><button type="button" class="fref" ${BB.busy ? 'disabled' : ''} onclick="bankSync(true)">${STR('sync.button.refresh')}</button></div>`;
+  return `<div class="fsync" id="${id}"><i class="sdot ${cls}"></i><span>${txt}</span>${quiet ? '' : `<button type="button" class="fref" ${BB.busy ? 'disabled' : ''} onclick="bankSync(true)">${STR('sync.button.refresh')}</button>`}</div>`;
 }
 // 1114: ONE FAILURE SURFACE, IN ONE PLACE. The card used to exist only inside the topics step, and the auditor's
 // measurement of the real worst case found the consequence: with no acceptable bank the topics step never renders, so
@@ -343,6 +348,12 @@ function bankStatusRender(full) {
     const h = document.getElementById('home');
     if (h) {
       const card = document.getElementById('fqbankfail');
+      // 1114: THE LOADING ROW IS FOR THE WINDOW ONLY. It is rendered into the home template while a bank is on its way, and
+      // it has to leave when one arrives - otherwise home keeps a row it was not built with and grows taller than the
+      // panel: measured on the gated tree, t578 found the first card cut by the panel edge at 320x568 (525..593 against
+      // 568) and 915x412 (367..415 against 412) because the row stayed after the bank landed.
+      const row = document.getElementById('fsynch');
+      if (row && BB.snap) row.remove();
       if (bankDown() && !card) {
         // above the buttons, where a finger lands without scrolling - measured at 320x568 the card below the buttons had
         // its centre at y=585 in a 568 px viewport, so elementFromPoint found nothing there at all

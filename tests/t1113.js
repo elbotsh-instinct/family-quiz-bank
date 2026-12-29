@@ -40,6 +40,8 @@ const { launch } = require('./cdp.js');
 process.env.KEEP_HOME = '1';
 
 const PLANT = process.env.FQ_PLANT || '';
+// 1114: where the diagnostic shots go. /downloads is this machine's folder, not the gate's.
+const SHOT_DIR = process.env.FQ_SHOT_DIR || (fs.existsSync('/downloads') ? '/downloads' : os.tmpdir());
 const PG = require('./plantguard.js');
 PG.guardEnv('FQ_PLANT', PLANT);
 let fails = 0;
@@ -237,7 +239,13 @@ const PROBE = `(async()=>{
     // them sat on top of the card.
     ok(tag + 'S1 and no step heading is on screen behind the card (visible .fhead ' + stuckUI.stepHeads + ')', stuckUI.stepHeads === 0);
     ok(tag + "S1 and the step's own next/retry control is not on screen (fnext " + stuckUI.stepNext + ', bar ' + stuckUI.stepBar + ')', stuckUI.stepNext === false && stuckUI.stepBar === false);
-    await b.shot('/downloads/stuck-' + W + 'x' + H + '.png');
+    // 1114: THE DIAGNOSTIC MUST NOT DECIDE THE TEST. This shot is for a human to look at, and on the gate's machine
+    // /downloads does not exist: the helper mkdirs the parent, so the shot threw EACCES and turned a green S1 into a red
+    // t1113 (measured on 3ea8913 at 16:35:09Z: "FAIL t1113 threw: EACCES: permission denied, mkdir '/downloads'", while
+    // every S1 assertion above it had passed). It writes beside the test's own temp files when /downloads is absent, and a
+    // shot that cannot be taken says so instead of failing the run.
+    try { await b.shot(SHOT_DIR + '/stuck-' + W + 'x' + H + '.png'); }
+    catch (e) { console.log('NOTE  no screenshot for ' + W + 'x' + H + ' (a diagnostic cannot decide this test): ' + e.message); }
 
     // ---- S2: the right bank is in play and only the refresh is handed a stale one - nothing may be shown
     root = aDir; bankMissing = false;
@@ -305,7 +313,12 @@ const PROBE = `(async()=>{
       const r=b.getBoundingClientRect(); const el=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2);
       return JSON.stringify({btn:true,w:Math.round(r.width),h:Math.round(r.height),hit:!!(el&&(el===b||b.contains(el)))})})()`));
     // Nothing else on this screen is drawn from bank state: the card and the actions are the only two, and the card is
-    // gone here. A row check was written first and dropped - #fsynch is not on home at all, so it could never fail.
+    // gone here. The row IS drawn from bank state, and this is the check that was missing: home is written once, so the
+    // loading row bankStatusRender inserts when the bank fails was never taken out again when one arrived - measured on
+    // the gated tree as the first card cut by the panel edge at 320x568 (525..593 against 568) and 915x412 (367..415
+    // against 412), t578's red. The row must be gone once a bank is in play.
+    ok(tag + 'S4 and no loading row is left on home once the bank is in play (' + JSON.stringify(fin.row) + ')',
+      fin.row === '');
     ok(tag + 'S4 the new-game button is back, visible and tappable (' + JSON.stringify(btn) + ')',
       btn.btn === true && btn.h > 0 && btn.w > 0 && btn.hit === true);
     const go4 = await ev(`(function(){const b=[...document.querySelectorAll('#home .hbig')].find(x=>/لعبة جديدة/.test(x.textContent||''));if(!b)return 'missing';b.click();return 'clicked'})()`);
