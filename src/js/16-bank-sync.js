@@ -17,6 +17,26 @@ const bankOk = (j) =>
     j.cats.length &&
     j.cats.some((c) => ['easy', 'medium', 'hard'].some((t) => (c[t] || []).length && (c[t] || []).every(bankQ)))
   );
+// 1113: THE PAGE REFUSES A BANK THAT IS NOT ITS OWN. The worker now refuses to cache one, but a bank can still reach the
+// page by a path the worker does not control - the boot file fetch when the worker has nothing cached, a refresh, or the
+// copy this device saved earlier - and bankOk() only asks whether a bank has playable questions. The page declares its
+// own bank version in bbemb (the build writes it there, into sw.js's BANKV and into version.json's content, and pageguard
+// keeps the three equal), so a bank that names a different version is not the bank this page is built for. It is refused,
+// which lands in the same visible failure the app already has for "the bank did not arrive": the retry card, not a board
+// quietly dealt from an older bank.
+function pageBankV() {
+  try {
+    const el = document.getElementById('bbemb');
+    if (!el) return null;
+    const m = /"version"\s*:\s*"([^"]*)"/.exec(String(el.textContent).slice(0, 400));
+    return m ? m[1] : null;
+  } catch (e) { return null; }
+}
+function bankIsMine(j) {
+  const pv = pageBankV();
+  if (!pv) return true; // no marker in the page: nothing to compare against, so behave as before
+  return !!(j && j.version === pv);
+}
 function bankMeta() {
   try {
     return JSON.parse(localStorage.getItem('fqebankmeta') || '{}');
@@ -31,7 +51,7 @@ function bankMeta() {
     const x = localStorage.getItem('fqebank');
     if (x) {
       const k = JSON.parse(x);
-      if (bankOk(k)) {
+      if (bankOk(k) && bankIsMine(k)) {
         j = k;
         src = bankMeta().src === 'manual' ? 'manual' : 'cache';
       }
@@ -111,7 +131,7 @@ function bankBootFile() {
     })
     .then((t) => {
       const j = JSON.parse(t);
-      if (!bankOk(j)) throw 0;
+      if (!bankOk(j) || !bankIsMine(j)) throw 0;
       BB.snap = j;
       BB.src = 'file';
       BB.at = Date.now();
@@ -189,7 +209,7 @@ function bankSync(manual) {
   }
   p.then((t) => {
       const j = JSON.parse(t);
-      if (!bankOk(j)) throw 0;
+      if (!bankOk(j) || !bankIsMine(j)) throw 0;
       BB.snap = j;
       BB.src = 'online';
       BB.at = Date.now();

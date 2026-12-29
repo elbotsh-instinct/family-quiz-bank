@@ -1,15 +1,19 @@
-// build: 1112
+// build: 1113
 // Family quiz service worker. It opens the saved game offline AND is the main updater:
 // its bytes change every build, so the browser itself notices a new release even if the page code is broken.
 // 9.54: the question history is keyed by question id, so a question is never served again just because its text moved
 // 9.55: the cache name also carries the bank version (fq-app-<BUILD>-<bank version>), so a bank-only publish changes it too.
 // 9.53: the page cache is keyed by build (fq-app-<BUILD>), so a half-finished update can never mix two builds,
 // and bank.json lives in that same cache so an offline player gets the newest bank this device ever saw.
-const BUILD=1112,BANKV='v626',C='fq-app-'+BUILD+'-'+BANKV,P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
+const BUILD=1113,BANKV='v626',C='fq-app-'+BUILD+'-'+BANKV,P='fq-prev',SCOPE=self.registration.scope,INDEX=SCOPE+'index.html',BANK=SCOPE+'bank.json';
 const done=t=>t.length>200000&&t.lastIndexOf('</html>')>t.length-40;
 const good=t=>{const m=/const APP_BUILD=(\d+)/.exec(t);return done(t)&&!!m&&+m[1]===BUILD};
 const whole=t=>!!t&&done(t)&&t.indexOf('id="bbemb"')>=0;
-const goodBank=t=>{try{const j=JSON.parse(t);return !!(j&&j.cats&&j.cats.length)}catch(x){return false}};
+// 1113: A BANK THAT IS NOT THIS BUILD'S BANK IS NOT THIS BUILD'S BANK. This used to accept any parseable bank with
+// categories, so a page and worker fetched inside the CDN's ten-minute window could store the PREVIOUS deploy's bank
+// under the new cache name (fq-app-1112-v625 holding v624, measured) and then serve it as current. The bank names its
+// own version and the build writes the same one into BANKV, so the worker can tell.
+const goodBank=(t,want)=>{try{const j=JSON.parse(t);return !!(j&&j.cats&&j.cats.length&&j.version===want)}catch(x){return false}};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const putText=(c,u,t,ty)=>c.put(u,new Response(t,{headers:{'Content-Type':ty||'text/html; charset=utf-8'}}));
 async function getIndex(){
@@ -22,7 +26,7 @@ async function getIndex(){
 async function getBank(){
  for(let i=0;i<2;i++){
   try{const r=await fetch(BANK+'?b='+BUILD,{cache:'reload'});
-   if(r.ok){const x=await r.text();if(goodBank(x))return x}}catch(x){}
+   if(r.ok){const x=await r.text();if(goodBank(x,BANKV))return x}}catch(x){}
   if(!i)await wait(1500)}
  return null;
 }
@@ -52,7 +56,7 @@ async function bankRefresh(){
  if(bankBusy)return;bankBusy=true;
  try{
   const r=await fetch(BANK+'?b='+Date.now(),{cache:'no-store'});
-  if(r.ok){const x=await r.text();if(goodBank(x)){const c=await caches.open(C);await putText(c,BANK,x,'application/json; charset=utf-8')}}
+  if(r.ok){const x=await r.text();if(goodBank(x,BANKV)){const c=await caches.open(C);await putText(c,BANK,x,'application/json; charset=utf-8')}}
  }catch(x){}
  bankBusy=false;
 }
@@ -63,7 +67,7 @@ self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET')return;c
   const m=await c.match(BANK,{ignoreSearch:true});
   e.waitUntil(bankRefresh());
   if(m)return m;
-  try{const r=await fetch(q);if(r.ok){const x=await r.clone().text();if(goodBank(x))await putText(c,BANK,x,'application/json; charset=utf-8')}return r}catch(x){return new Response('',{status:503})}})());return}
+  try{const r=await fetch(q);if(r.ok){const x=await r.clone().text();if(goodBank(x,BANKV))await putText(c,BANK,x,'application/json; charset=utf-8')}return r}catch(x){return new Response('',{status:503})}})());return}
  if(q.mode!=='navigate'&&(u.pathname.endsWith('/index.html')||u.pathname.endsWith('/')))return;
  if(q.mode==='navigate'){e.respondWith((async()=>{
   const H={'Content-Type':'text/html; charset=utf-8'};
