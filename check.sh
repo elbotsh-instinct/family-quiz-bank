@@ -286,7 +286,16 @@ export FQ_PAGE_MD5=$(md5sum "$R/dist/index.html" | cut -d' ' -f1)
 # variable it sets - including RC - is set in a subshell and is gone by the time showfail reads it. showfail printed
 # "exit 0" for every failure in the tree's history, which is worse than printing nothing: it says the test exited
 # cleanly when it did not. The code now travels in the output itself, on its own first line, where the caller can read it.
-run(){ wait_chrome_gone; local t0=$(date +%s); r=$(cd $T && timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1); local rc=$?; RC=$rc; local t1=$(date +%s); echo "  DUR  $1  $((t1-t0))s  budget ${2:-110}s" >&2; printf '  EXIT %s\n%s\n' "$rc" "$r"; }
+# 1114: A TEST'S OUTPUT IS ITS OWN. run() captures the test with 2>&1 into a variable, so anything the harness prints
+# - on stdout or on stderr - lands in that capture, and the assertions below read the capture. `bank intercept: ...`
+# came out as t63's last line in CI and turned a passing test red: the instrument edited the reading. The harness now
+# writes its own lines to the file named by FQ_HARNESS_LOG, and this function prints that file to the log itself,
+# labelled with the test's name. Nothing the harness prints can reach a test's captured output.
+# The audit that came with this: of the 135 grep assertions over a test's captured output, one reads a POSITION (t63's
+# tail -1, the one that broke), one COUNTS lines (t340, `grep -c ' true$'` - it would fail open on an extra such line),
+# one requires the ABSENCE of a pattern anywhere (t74), and the other 132 are substring or line-anchored greps that an
+# extra line cannot disturb. No assertion needs the harness's lines in the capture; the log still gets them.
+run(){ wait_chrome_gone; local t0=$(date +%s); local hl=/tmp/fq-harness-$1.$$.log; : > "$hl"; r=$(cd $T && FQ_HARNESS_LOG="$hl" timeout ${2:-110} node $1.js "$R/dist/index.html" 2>&1); local rc=$?; RC=$rc; local t1=$(date +%s); echo "  DUR  $1  $((t1-t0))s  budget ${2:-110}s" >&2; [ -s "$hl" ] && sed "s/^/  HARNESS $1: /" "$hl" >&2; rm -f "$hl"; printf '  EXIT %s\n%s\n' "$rc" "$r"; }
 # A failing test prints its own reason. This used to be `tail -3` (or -6, -8) on the failing branch, and twice today
 # that threw away the only line that named the cause. The first line that looks like an error, then the last twelve
 # lines, then the exit code: a test that dies before printing its verdict is a failure with its exit code, never a
@@ -424,11 +433,13 @@ if want t565; then
   T565_SIZE_BUDGET=240
   o=""; allok=1; t565_t0=$(date +%s)
   for z in 412x915 412x934 390x844 360x640 320x568 820x1180 1920x1080 1056x660 915x412; do
-    s0=$(date +%s); r=$(timeout $T565_SIZE_BUDGET node tests/t565.js "$R/dist/index.html" --size $z 2>&1); rc=$?; pkill -f /opt/google/chrome/chrome 2>/dev/null
+    s0=$(date +%s); h565=/tmp/fq-harness-t565-$z.$$.log; : > "$h565"; r=$(FQ_HARNESS_LOG="$h565" timeout $T565_SIZE_BUDGET node tests/t565.js "$R/dist/index.html" --size $z 2>&1); rc=$?; pkill -f /opt/google/chrome/chrome 2>/dev/null
+    [ -s "$h565" ] && sed "s/^/  HARNESS t565 $z: /" "$h565" >&2; rm -f "$h565"
     echo "  DUR  t565 $z  $(( $(date +%s) - s0 ))s  budget ${T565_SIZE_BUDGET}s  exit $rc" >&2
     echo "$r" | grep -q "END SCREENS ALL PASSED" || { allok=0; o="$o"$'\n'"$z: $(echo "$r" | grep '^FAIL' | head -3)"; }
   done
-  s0=$(date +%s); r=$(timeout $T565_SIZE_BUDGET node tests/t565.js "$R/dist/index.html" --size 412x915 --full 2>&1); rc=$?; pkill -f /opt/google/chrome/chrome 2>/dev/null
+  s0=$(date +%s); h565f=/tmp/fq-harness-t565-full.$$.log; : > "$h565f"; r=$(FQ_HARNESS_LOG="$h565f" timeout $T565_SIZE_BUDGET node tests/t565.js "$R/dist/index.html" --size 412x915 --full 2>&1); rc=$?; pkill -f /opt/google/chrome/chrome 2>/dev/null
+  [ -s "$h565f" ] && sed "s/^/  HARNESS t565 full: /" "$h565f" >&2; rm -f "$h565f"
   echo "  DUR  t565 full play-through  $(( $(date +%s) - s0 ))s  budget ${T565_SIZE_BUDGET}s  exit $rc" >&2
   echo "  DUR  t565 total  $(( $(date +%s) - t565_t0 ))s  budget $(( 10 * T565_SIZE_BUDGET ))s" >&2
   echo "$r" | grep -q "END SCREENS ALL PASSED" || { allok=0; o="$o"$'\n'"full play-through: $(echo "$r" | grep '^FAIL' | head -3)"; }

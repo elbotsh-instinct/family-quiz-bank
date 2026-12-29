@@ -12,6 +12,15 @@ const net=require('net');
 const freePort=()=>new Promise(res=>{const s=net.createServer();s.unref();s.on('error',()=>res(0));
  s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p))})});
 const PROFILES=[];
+// 1114: THE HARNESS HAS ITS OWN CHANNEL, and a file is the only one it can have. check.sh captures a test's output
+// with 2>&1 into a variable, so "print it to stderr" is not a separate channel there: the line still lands in the
+// capture. That is how `bank intercept: ...` came to be t63's last line and turned a passing test red, and it is the
+// same mistake as the presence check that read a DOM query and called it reachability - an instrument that shares a
+// channel with its subject is not measuring it, it is editing it. These lines go to the file named by FQ_HARNESS_LOG;
+// run() in check.sh prints that file to the log itself, labelled with the test's name.
+// FQ_PLANT=harnessstream puts them back on the captured stream, which is the defect, and it must red t63.
+const HLOG=process.env.FQ_HARNESS_LOG||'';
+const note=m=>{const s=String(m)+'\n';try{ if(HLOG&&process.env.FQ_PLANT!=='harnessstream') fs.appendFileSync(HLOG,s); else process.stderr.write(s);}catch(e){}};
 // 9.87: every browser this process starts is registered here, and the process reaps all of them however it ends.
 // Why: a test that throws between launch and close left its browser running, the next test inherited a loaded box,
 // and the failure it produced looked like a page defect. Four tests did that in the 9.86 pass (t501, t548, t586,
@@ -120,8 +129,8 @@ await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});
   const rr=await send('Runtime.evaluate',{expression:"fetch('https://fq-hermetic-selftest.invalid/probe').then(()=>'reached').catch(()=>'blocked')",awaitPromise:true,returnByValue:true});
   const res=rr.result&&rr.result.result&&rr.result.result.value;
   const named=external.slice(before).some(u=>u.indexOf('fq-hermetic-selftest.invalid')>=0);
-  console.error('HERMETIC SELFTEST: '+(res==='blocked'&&named?'the blocker works - a known external URL was blocked and named':'FAILED - the probe returned '+res+' and named='+named));
- }catch(e){console.error('HERMETIC SELFTEST: FAILED - '+((e&&e.message)||e))}}
+  note('HERMETIC SELFTEST: '+(res==='blocked'&&named?'the blocker works - a known external URL was blocked and named':'FAILED - the probe returned '+res+' and named='+named));
+ }catch(e){note('HERMETIC SELFTEST: FAILED - '+((e&&e.message)||e))}}
 
  // 9.72: a person who opens this app starts on the first screen and presses «لعبة جديدة». The harness used to skip
  // that screen with a flag; now it does what a person does, one real click on the real button, so the screen leaves
@@ -131,7 +140,7 @@ await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});
  return {send,rawServed,ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
   shot:async(p,full)=>{await new Promise(r=>setTimeout(r,900));fs.mkdirSync(path.dirname(p),{recursive:true});let clip;if(full){const m=await send('Page.getLayoutMetrics');const c=m.result.cssContentSize;clip={x:0,y:0,width:c.width,height:Math.min(c.height,4000),scale:1}}const r=await send('Page.captureScreenshot',{format:'png',...(clip?{clip,captureBeyondViewport:true}:{})});fs.writeFileSync(p,Buffer.from(r.result.data,'base64'))},
   close:async()=>{
-   try{console.error('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){} try{const real=external.filter(u=>u.indexOf('fq-hermetic-selftest.invalid')<0);if(real.length)console.error('HERMETIC: blocked '+real.length+' external request(s) the test tried to make: '+real.slice(0,5).join(' '))}catch(e){}
+   try{note('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){} try{const real=external.filter(u=>u.indexOf('fq-hermetic-selftest.invalid')<0);if(real.length)note('HERMETIC: blocked '+real.length+' external request(s) the test tried to make: '+real.slice(0,5).join(' '))}catch(e){}
    // 9.72: closing has to leave nothing behind, on the happy path and on every other one. The old close closed the
    // socket and sent one kill to the parent process; every launch leaked its profile directory. After one night the
    // box carried 5314 of them (28 GB). Now the browser is asked to stop, waited for as a real event, killed as a
@@ -232,14 +241,14 @@ exports.launchBrowser = async function(){
   const rr=await send('Runtime.evaluate',{expression:"fetch('https://fq-hermetic-selftest.invalid/probe').then(()=>'reached').catch(()=>'blocked')",awaitPromise:true,returnByValue:true});
   const res=rr.result&&rr.result.result&&rr.result.result.value;
   const named=external.slice(before).some(u=>u.indexOf('fq-hermetic-selftest.invalid')>=0);
-  console.error('HERMETIC SELFTEST: '+(res==='blocked'&&named?'the blocker works - a known external URL was blocked and named':'FAILED - the probe returned '+res+' and named='+named));
- }catch(e){console.error('HERMETIC SELFTEST: FAILED - '+((e&&e.message)||e))}}
+  note('HERMETIC SELFTEST: '+(res==='blocked'&&named?'the blocker works - a known external URL was blocked and named':'FAILED - the probe returned '+res+' and named='+named));
+ }catch(e){note('HERMETIC SELFTEST: FAILED - '+((e&&e.message)||e))}}
 
       if(!process.env.KEEP_HOME){try{await send('Runtime.evaluate',{expression:"(()=>{const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));if(b){b.click();return 1}return 0})()",returnByValue:true});await new Promise(r=>setTimeout(r,400))}catch(e){}}
       return {send,rawServed,
         ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
         shot:async(p,full)=>{await new Promise(r=>setTimeout(r,900));fs.mkdirSync(path.dirname(p),{recursive:true});let clip;if(full){const m=await send('Page.getLayoutMetrics');const cc=m.result.cssContentSize;clip={x:0,y:0,width:cc.width,height:Math.min(cc.height,4000),scale:1}}const r=await send('Page.captureScreenshot',{format:'png',...(clip?{clip,captureBeyondViewport:true}:{})});fs.writeFileSync(p,Buffer.from(r.result.data,'base64'))},
-        close:async()=>{try{console.error('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){} try{const real=external.filter(u=>u.indexOf('fq-hermetic-selftest.invalid')<0);if(real.length)console.error('HERMETIC: blocked '+real.length+' external request(s) the test tried to make: '+real.slice(0,5).join(' '))}catch(e){} try{ws.close()}catch(e){}
+        close:async()=>{try{note('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){} try{const real=external.filter(u=>u.indexOf('fq-hermetic-selftest.invalid')<0);if(real.length)note('HERMETIC: blocked '+real.length+' external request(s) the test tried to make: '+real.slice(0,5).join(' '))}catch(e){} try{ws.close()}catch(e){}
           try{await bsend('Target.closeTarget',{targetId:tid})}catch(e){}
           try{await bsend('Target.disposeBrowserContext',{browserContextId:ctxId})}catch(e){}}};
     },
