@@ -355,6 +355,9 @@
     'settings.advanced.sample': 'أسئلة تجريبية',
     'settings.advanced.pick_ready': 'اختار ملف أسئلة جاهزة',
     'settings.toast.file_loaded': 'اتحمّل الملف',
+    // 1116: what an import says where it happens. Short enough for the island at 320 wide, and it carries the two facts
+    // that matter: which bank, and how many questions.
+    'settings.toast.bank_loaded': 'اتحمّل البنك ({v}) - {n} سؤال',
     'settings.advanced.export_final': 'حفظ نسخة نهائية (أسئلة مخفية)',
     'settings.button.back': 'رجوع ›',
 

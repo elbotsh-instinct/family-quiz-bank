@@ -354,12 +354,24 @@ const PROBE = `(async()=>{
         const t = await (await fetch('/bank.json', {cache:'no-store'})).text();
         const o = JSON.parse(t); o.version = 'v999';
         bbFile(new File([JSON.stringify(o)], 'bank.json', {type:'application/json'}));
-        await new Promise(r=>setTimeout(r,800));
-        return JSON.stringify({src: BB.src, v: BB.snap && BB.snap.version, importV: BB.importV || ''});
+        await new Promise(r=>setTimeout(r,350));
+        const el = document.getElementById('ist') || document.querySelector('.fx');
+        const rr = el ? el.getBoundingClientRect() : null;
+        const said = el ? String(el.textContent || '').trim() : '';
+        const fits = rr ? (rr.top >= 0 && rr.bottom <= innerHeight && rr.left >= 0 && rr.right <= innerWidth) : null;
+        await new Promise(r=>setTimeout(r,450));
+        return JSON.stringify({src: BB.src, v: BB.snap && BB.snap.version, said: said, fits: fits, msg: String(BB.msg || '').slice(0, 90)});
       } catch(e) { return JSON.stringify({err:String(e && e.message)}) } })()`;
       const imp = JSON.parse(await ev(pick));
       ok(tag + 'S5 a file the player chose is played although its version is not the page\'s (' + JSON.stringify(imp) + ')',
         imp.src === 'manual' && imp.v === 'v999');
+      // 1116: THE SENTENCE AN IMPORT PRODUCES WHERE IT HAPPENS. Main's playtester could not read it - its selector caught
+      // nothing - and nobody had: the toast said «اتحمّل الملف», a file had loaded and nothing about which bank. It now
+      // names the version the file declares and the question count, and the island has to fit the screen it appears on.
+      ok(tag + 'S8 a successful import says which bank loaded and how many questions came with it (' + JSON.stringify({said: imp.said, fits: imp.fits}) + ')',
+        typeof imp.said === 'string' && imp.said.indexOf('v999') >= 0 && /\d/.test(imp.said) && imp.said.indexOf('اتحمّل') >= 0 && imp.fits === true);
+      ok(tag + 'S8 and the settings card carries the same two facts (' + JSON.stringify(imp.msg) + ')',
+        typeof imp.msg === 'string' && imp.msg.indexOf('v999') >= 0 && /\d{3,}/.test(imp.msg));
       const line = await ev(`(async function(){ try{ if (typeof closeHome === 'function') closeHome(); if (typeof hNewGame === 'function') hNewGame(); await new Promise(r=>setTimeout(r,700));
         const r=document.getElementById('fsync'); if (r) return String(r.innerText).replace(/\\s+/g,' ').trim();
         return String(bankStatusHTML('fsync')).replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim(); } catch(e){ return 'ERR '+e.message } })()`);

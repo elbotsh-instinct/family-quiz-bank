@@ -20,8 +20,8 @@ function bbFile(f) {
       if (!j || !Array.isArray(j.cats)) throw 0;
       BB.snap = j;
       BB.src = 'manual';
-      // 1114: what the file declares, kept where the status line can read it (see 16-bank-sync.js bankStatusHTML).
-      BB.importV = String(j.version || '');
+      // 1116: no separate field for the declared version. BB.snap IS the file, so BB.snap.version is what the status line
+      // shows; a second copy written in two places and read nowhere is a fact that can drift from the one on screen.
       try {
         localStorage.setItem('fqebank', String(r.result || ''));
         localStorage.setItem(
@@ -29,6 +29,12 @@ function bbFile(f) {
           JSON.stringify({ at: Date.now(), v: j.version || '', src: 'manual' }),
         );
       } catch (e) { diag('12-bank-backup-and-seen.js:20', e); }
+      // 1116: THE COUNT, ONCE. It is what the player is told in the settings card and in the toast, and two counts from
+      // two places drift.
+      const nQ = (j.cats || []).reduce(
+        (a, c) => a + ['easy', 'medium', 'hard'].reduce((b, t) => b + ((c && c[t]) || []).length, 0),
+        0,
+      );
       BB.msg = STR('backup.bank_loaded', {
         version: String(j.version || ''),
         // 1114: THE IMPORT NEVER WORKED, AND THIS IS WHY. This read `n: None` - `None` is not defined anywhere in the
@@ -36,15 +42,15 @@ function bbFile(f) {
         // bad. Every import of a perfectly good bank ended on «ملف البنك مش سليم» with nothing played; measured on the
         // built page: after bbFile with a v999 bank, BB.src was 'manual', BB.importV 'v999' and BB.snap null. Found by
         // the S5 check written for Main's import-door ruling, not by reading.
-        n: (j.cats || []).reduce(
-          (a, c) => a + ['easy', 'medium', 'hard'].reduce((b, t) => b + ((c && c[t]) || []).length, 0),
-          0,
-        ),
+        n: nQ,
         cats: j.cats.length,
       });
       BB.ok = true;
       // the file pickers in the bank box and in settings both come through here, so the confirmation lives here
-      try { toast(STR('settings.toast.file_loaded')); } catch (e) { diag('12-bank-backup-and-seen.js:26', e); }
+      // 1116: «اتحمّل الملف» told the player a file had loaded and nothing about which bank it was, which is the one
+      // sentence an import produces on the screen where it happens. It now names the version the file declares and how
+      // many questions came with it - the same two facts the settings card carries, so the two cannot disagree.
+      try { toast(STR('settings.toast.bank_loaded', { v: String(j.version || ''), n: nQ })); } catch (e) { diag('12-bank-backup-and-seen.js:26', e); }
     } catch (e) {
       BB.snap = null;
       BB.msg = STR('backup.bad_bank');

@@ -70,14 +70,14 @@ function bankMeta() {
       // 1114: A FILE THE PLAYER CHOSE IS TRUSTED, ACROSS RELOADS TOO. The two fetch doors compare versions because the
       // version is how a stale edge cache is caught overriding this page's bank; a person who picked a file is not a
       // stale cache. The saved copy is accepted when it came from an import, whatever version it declares, and the
-      // declared version is recorded so the status line can say it. Before this, an imported bank was played until the
-      // next reload and then refused as the wrong version - the door opened once and closed behind the player.
+      // declared version is the one the status line shows, because BB.snap is the file itself. Before this, an imported
+      // bank was played until the next reload and then refused as the wrong version - the door opened once and closed
+      // behind the player.
       const meta = bankMeta();
       const imported = meta.src === 'manual';
       if (bankOk(k) && (imported || bankIsMine(k))) {
         j = k;
         src = imported ? 'manual' : 'cache';
-        if (imported) BB.importV = String((k && k.version) || meta.v || '');
       } else if (bankOk(k)) {
         // 1114: THE DEVICE HOLDS A BANK, JUST NOT THIS PAGE'S. That is the "out of date" case, and it is a different
         // sentence from "there are no questions on this device" - a family with 5,734 questions must not be told they
