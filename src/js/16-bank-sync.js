@@ -47,6 +47,11 @@ function bankMeta() {
 (function () {
   let j = null,
     src = '';
+  // 1114: these are set BEFORE the saved copy is read, because reading it is what fills BB.stale when the device holds a
+  // bank of the wrong version. Initialised after the read, they wiped the one fact the failure copy needs - measured: the
+  // card said "no questions on this device" to a device holding 5,754 of them.
+  BB.stale = '';
+  BB.stuck = false;
   try {
     const x = localStorage.getItem('fqebank');
     if (x) {
@@ -54,6 +59,11 @@ function bankMeta() {
       if (bankOk(k) && bankIsMine(k)) {
         j = k;
         src = bankMeta().src === 'manual' ? 'manual' : 'cache';
+      } else if (bankOk(k)) {
+        // 1114: THE DEVICE HOLDS A BANK, JUST NOT THIS PAGE'S. That is the "out of date" case, and it is a different
+        // sentence from "there are no questions on this device" - a family with 5,734 questions must not be told they
+        // have none. A fetched bank that is refused does NOT set this: the device does not hold it.
+        BB.stale = (k && k.version) || '';
       }
     }
   } catch (e) { diag('16-bank-sync.js:30', e); }
@@ -74,6 +84,10 @@ function bankMeta() {
   BB.at = bankMeta().at || 0;
   BB.busy = false;
   BB.fail = false;
+  // 1114: AND A REFUSED BANK IS NOT A STUCK PLAYER. BB.fail means "an attempt failed", which is also true when a good bank
+  // is playing and some other copy of it was refused - the auditor's case: same-origin v626 in play, raw serving v625,
+  // refused, game working. BB.stuck is the one flag the screen may read: no acceptable bank is in play. Every user-facing
+  // surface (the toast, the home card, the close-home decision, the card's second copy) reads this, never BB.fail.
 })();
 // 1098: THE BANK ARRIVES AS A FILE. The page used to carry the whole bank inline, which made the page grow with every
 // bank version and made a slow link pay for the whole bank before anything could paint. The bank is now bank.json, the
@@ -131,8 +145,10 @@ function bankBootFile() {
     })
     .then((t) => {
       const j = JSON.parse(t);
-      if (!bankOk(j) || !bankIsMine(j)) throw 0;
+      if (!bankOk(j)) throw 0;
+      if (!bankIsMine(j)) throw 0; // 1114: refused, but the device does not hold it - see BB.stale above
       BB.snap = j;
+      BB.stuck = false;
       BB.src = 'file';
       BB.at = Date.now();
       try {
@@ -161,6 +177,7 @@ function bankBootFile() {
       BB.tries = (BB.tries || 0) + 1;
       BB.busy = false;
       BB.fail = true;
+      BB.stuck = !BB.snap;
       bankStatusRender(true);
       if (BB.tries < 3) {
         setTimeout(() => { try { bankBootFile(); } catch (e) { diag('16-bank-sync.js:boot-retry', e); } }, BB.tries === 1 ? 800 : 2000);
@@ -209,8 +226,10 @@ function bankSync(manual) {
   }
   p.then((t) => {
       const j = JSON.parse(t);
-      if (!bankOk(j) || !bankIsMine(j)) throw 0;
+      if (!bankOk(j)) throw 0;
+      if (!bankIsMine(j)) throw 0; // 1114: refused, but the device does not hold it - see BB.stale above
       BB.snap = j;
+      BB.stuck = false;
       BB.src = 'online';
       BB.at = Date.now();
       try {
@@ -227,6 +246,7 @@ function bankSync(manual) {
     })
     .catch(() => {
       BB.fail = true;
+      BB.stuck = !BB.snap;
       if (manual) toast(STR('sync.toast.offline'));
     })
     .then(() => {
@@ -256,7 +276,8 @@ function bankStatusHTML(id) {
     cls = 'wait';
     txt = STR('sync.status.loading');
   } else if (!BB.snap) {
-    txt = STR('sync.status.empty');
+    // 1114: "no questions loaded" is true for a device that has none and false for one holding the wrong version
+    txt = BB.stuck && BB.stale ? STR('sync.status.stale') : STR('sync.status.empty');
   } else if (BB.src === 'online') {
     cls = 'ok';
     txt = bankWhen();
@@ -269,11 +290,41 @@ function bankStatusHTML(id) {
   }
   return `<div class="fsync" id="${id}"><i class="sdot ${cls}"></i><span>${txt}</span><button type="button" class="fref" ${BB.busy ? 'disabled' : ''} onclick="bankSync(true)">${STR('sync.button.refresh')}</button></div>`;
 }
+// 1114: ONE FAILURE SURFACE, IN ONE PLACE. The card used to exist only inside the topics step, and the auditor's
+// measurement of the real worst case found the consequence: with no acceptable bank the topics step never renders, so
+// [data-fq-retry] was not in the DOM at all and a real tap on new game changed nothing on screen. The home screen renders
+// this instead, and the flow renders the same card when the player is deeper in.
+function bankFailCard(id) {
+  const stale = !!(BB && BB.stuck && BB.stale);
+  const title = STR(stale ? 'flow.stale_title' : 'flow.first_time_title');
+  const note = stale
+    ? STR('flow.stale_note', { have: BB.stale, need: (typeof pageBankV === 'function' && pageBankV()) || '' })
+    : STR('flow.first_time_note');
+  return `<div class="fcard1"${id ? ` id="${id}"` : ''}><b>${title}</b><span>${note}</span>` +
+    `<button type="button" class="fpri" data-fq-retry="1">${STR('flow.retry')}</button></div>`;
+}
 function bankStatusRender(full) {
-  ['fsync', 'fsync2'].forEach((id) => {
+  ['fsync', 'fsync2', 'fsynch'].forEach((id) => {
     const e = document.getElementById(id);
     if (e) e.outerHTML = bankStatusHTML(id);
   });
+  // 1114: THE ROW CAN ARRIVE AFTER HOME WAS DRAWN. The home screen is built once, and the bank fails a second later, so
+  // the failure inserts the row rather than waiting for a redraw that never comes - measured: with the row written only
+  // into the home template, it never appeared, because the template ran before the first bank attempt had finished.
+  try {
+    const h = document.getElementById('home');
+    if (h) {
+      const card = document.getElementById('fqbankfail');
+      if (BB.stuck && !card) {
+        // above the buttons, where a finger lands without scrolling - measured at 320x568 the card below the buttons had
+        // its centre at y=585 in a 568 px viewport, so elementFromPoint found nothing there at all
+        const brand = h.querySelector('.hbrand');
+        if (brand) brand.insertAdjacentHTML('afterend', bankFailCard('fqbankfail'));
+      } else if (!BB.stuck && card) {
+        card.remove();
+      }
+    }
+  } catch (e) { diag('16-bank-sync.js:bankfail', e); }
   if (full && S.view === 'setup' && W.step === 'topics' && !document.getElementById('home')) {
     try {
       render();

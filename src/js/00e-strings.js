@@ -382,6 +382,10 @@
     'sync.when.now': 'الأسئلة اتحدّثت',
     'sync.status.loading': 'بيتحدّث...',
     'sync.status.empty': 'مفيش أسئلة محمّلة',
+    // 1114: A REFUSED BANK IS NOT AN EMPTY DEVICE. A device can hold thousands of questions of the wrong version, and
+    // telling that family they have none is the same lie as a toast that says "loading" for a load that already failed.
+    'sync.status.stale': 'الأسئلة على الجهاز قديمة ومحتاجة نت مرة واحدة',
+    'sync.toast.failed': 'تحميل الأسئلة فشل، جرّب تاني',
     'sync.src.manual': 'ملف اخترتوه بإيدكم',
     'sync.src.cache': 'نسخة محفوظة على الجهاز (من غير نت)',
     'sync.src.embedded': 'الأسئلة المدمجة في اللعبة (من غير نت)',
@@ -566,6 +570,10 @@
     'flow.your_topics': 'مواضيع أسئلتكم',
     'flow.first_time_title': 'أول مرة؟',
     'flow.first_time_note': 'مفيش أسئلة على الجهاز. جرّب تفتح اللعبة وهي متصلة بالنت مرة واحدة.',
+    // 1114: the second variant. The first-time copy is true for a device that has never had a bank and false for one
+    // holding the wrong version, which is the case the bank guard creates.
+    'flow.stale_title': 'الأسئلة قديمة',
+    'flow.stale_note': 'الأسئلة اللي على الجهاز ({have}) أقدم من اللي اللعبة محتاجاها ({need}). محتاجة نت مرة واحدة عشان تتحدّث.',
     'flow.select_all': 'اختار الكل',
     'flow.topic_one': 'موضوع',
     'flow.topic_many': 'مواضيع',

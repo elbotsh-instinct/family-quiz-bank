@@ -43,6 +43,7 @@ function hHome() {
     ['quick', STR('home.menu.quick_games'), 'quick'],
   ].concat(FQ.modes.has('ml') ? [['ml', FQ.modeName('ml'), 'studio']] : []);
   return `<div class="hmenu"><div class="hbrand">${HLOGO}<div><h1>${APP_NAME}</h1><p>${STR('home.tagline')}</p></div></div>
+ ${(typeof BB !== 'undefined' && BB && BB.stuck && typeof bankFailCard === 'function') ? bankFailCard('fqbankfail') : ''}
  ${typeof APK !== 'undefined' && APK.st === 'new' ? `<button type="button" class="hbig sec" onclick="hGo('set')">${hIc('quick')}<span>${STR('home.button.app_update_ready')} <small>${E(APK.info.versionName)}</small></span></button>` : ''}
  ${l ? `<button type="button" class="hbig hero" onclick="hGo('cont')">${hIc('cont')}<span>${STR('home.button.continue_game')} <small>${E(hShort(S.names[0]))} <b>${S.score[0]}</b> - <b>${S.score[1]}</b> ${E(hShort(S.names[1]))}</small></span></button><button type="button" class="hbig sec" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>` : `<button type="button" class="hbig" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>`}
  ${hLastCard()}<div class="hgrid">${T.map((x) => `<button type="button" class="htile" onclick="hGo('${x[0]}')">${hIc(x[2])}<span>${x[1]}</span></button>`).join('')}</div></div>`;
@@ -245,6 +246,19 @@ function hGo(a) {
     // it undefined and used to fall straight through to a board with no bank behind it. No bank means no bank, whether
     // the object is missing or empty.
     if (typeof BB === 'undefined' || !BB || !BB.snap) {
+      // 1114: A FAILED LOAD IS NOT A LOAD IN FLIGHT. Everything below this used to keep the player on home with a
+      // "loading" toast and a kept tap - right for a bank that is on its way, and a dead end for one that was refused:
+      // home never closed, the setup flow was drawn behind it, and the retry card the player needed sat in a step they
+      // could not reach. Measured on 1113 at 390x844 and 1280x800: the card was present, visible, and underneath home.
+      if (typeof BB !== 'undefined' && BB && BB.stuck) {
+        // 1114: the failure is already in front of them on home; the tap must still take them somewhere with a retry,
+        // and never into nothing. It lands on the topics step, where the same card renders.
+        toast(STR('sync.toast.failed'));
+        closeHome();
+        hNewGame();
+        try { W.step = 'topics'; render(); } catch (e) { diag('15-home.js:stuck-tap', e); }
+        return;
+      }
       if (typeof BB !== 'undefined' && BB && BB.busy) {
         toast(STR('sync.status.loading'));
         keepDeal(a);
