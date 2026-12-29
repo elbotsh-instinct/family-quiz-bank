@@ -574,6 +574,13 @@
     // holding the wrong version, which is the case the bank guard creates.
     'flow.stale_title': 'الأسئلة قديمة',
     'flow.stale_note': 'الأسئلة اللي على الجهاز ({have}) أقدم من اللي اللعبة محتاجاها ({need}). محتاجة نت مرة واحدة عشان تتحدّث.',
+    // 1116: THE FOURTH VARIANT, AND THE ONE A REFUSAL NEEDS. A refusal means the questions the site serves do not match
+    // this build - the device may hold nothing at all - so the first-time copy ("no questions on the device yet, open the
+    // game online once") invites exactly the wait that never ends. Main's ruling on the green of S6: a refused card must
+    // say the questions need updating, not that this is a first time. It has to be honest for a 404 too, where the site
+    // has no bank at all: either way what is missing is a bank for this build, not a first visit.
+    'flow.refused_title': 'الأسئلة محتاجة تحديث',
+    'flow.refused_note': 'الأسئلة اللي على الموقع مش مطابقة للنسخة اللي معاكم. حدّثوا اللعبة أو استنّوا النسخة الجديدة.',
     // 1114: the third variant, and the only one the retry path can produce. A family with no connection must not be told
     // their questions are old, or that they have none - both are false, and both blame the device for the link.
     'flow.unreachable_title': 'مش عارف أوصل للأسئلة',

@@ -89,6 +89,7 @@ const PROBE = `(async()=>{
     mine: mine, keys: keys, banks: banks,
     snap: (typeof BB !== 'undefined' && BB && BB.snap) ? {version: BB.snap.version, rows: rows(BB.snap), src: BB.src} : null,
     fail: (typeof BB !== 'undefined' && BB) ? !!BB.fail : null,
+    why: (typeof BB !== 'undefined' && BB) ? String(BB.why || '') : null,
     stuck: (typeof BB !== 'undefined' && BB) ? !!BB.stuck : null,
     stale: (typeof BB !== 'undefined' && BB) ? (BB.stale || '') : null,
     controlled: !!navigator.serviceWorker.controller,
@@ -111,11 +112,14 @@ const PROBE = `(async()=>{
 
   // one server for every state: root decides what /bank.json is, /foreign.json is always the previous bank, and
   // bankMissing makes the origin hold nothing at all (the auditor's worst case)
-  let root = null, bankMissing = false, failBankLeft = 0;
+  let root = null, bankMissing = false, failBankLeft = 0, foreignDown = false;
   const server = http.createServer((req, res) => {
     const p = new URL(req.url, 'http://x').pathname;
     const json = (b) => { res.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-cache'}); res.end(b); };
-    if (p === '/foreign.json') return json(bBank);
+    if (p === '/foreign.json') {
+      if (foreignDown) { res.writeHead(500); res.end('boom'); return; }
+      return json(bBank);
+    }
     if (p === '/bank.json' && bankMissing) { res.writeHead(404); res.end('no'); return; }
     // S4: the next requests fail, each after a delay long enough for home to be on screen when the first one does.
     // Two of them, because the page can ask twice before the first answer lands and a single failure is then absorbed
@@ -269,8 +273,11 @@ const PROBE = `(async()=>{
     ok(tag + 'S3 with nothing acceptable the page plays no bank (' + JSON.stringify(s.snap) + ')', s.snap === null);
     ok(tag + 'S3 the home screen carries the failure and the retry, topmost (' + JSON.stringify(s.homeCard && s.homeCard.top) + ')',
       !!s.homeCard && !!s.homeCard.top && s.homeCard.top.at === 'control' && s.homeCard.top.inView === true);
-    ok(tag + 'S3 and it says there are no questions on this device, which is a different sentence (' + JSON.stringify((s.homeCard && s.homeCard.text || '').slice(0, 60)) + ')',
-      !!s.homeCard && /مفيش أسئلة على الجهاز/.test(s.homeCard.text) && !/قديمة/.test(s.homeCard.text));
+    // 1116: THE REFUSED SENTENCE, not the first-visit one. A site with no bank for this build is a refusal, and the card
+    // must say the questions need updating - Main's ruling on S6's green, which read «أول مرة؟» and invited a wait that
+    // never ends. «قديمة» with the version is for a device that actually holds an older bank (S1).
+    ok(tag + 'S3 and it says the questions need updating, not that this is a first visit (' + JSON.stringify((s.homeCard && s.homeCard.text || '').slice(0, 60)) + ')',
+      !!s.homeCard && /محتاجة تحديث/.test(s.homeCard.text) && !/قديمة/.test(s.homeCard.text) && !/مفيش أسئلة على الجهاز/.test(s.homeCard.text) && !/مش عارف/.test(s.homeCard.text));
     const act3 = await ev(`(function(){const b=[...document.querySelectorAll('#home button')].find(x=>/لعبة جديدة/.test(x.textContent||''));
       if(b){b.click();const t=document.querySelector('.fx');return JSON.stringify({via:'newgame',toast:t?String(t.textContent).trim():'none'})}
       const r=document.querySelector('#fqbankfail [data-fq-retry]'); if(!r) return JSON.stringify({via:'none'});
@@ -380,6 +387,21 @@ const PROBE = `(async()=>{
       ok(tag + 'S5 and the rule both doors use keeps an import the site does not serve yet and yields to the one it does (' + JSON.stringify({imported: imp2, rule: rule}) + ')',
         imp2.src === 'manual' && rule.src === 'manual' && rule.keepSame === false && rule.keepOther === true);
       fs.writeFileSync(path.join(sDir, 'bank.json'), bankJSON);
+    }
+
+    // ---- S6: A REFUSAL IS NOT AN UNREACHABLE BANK. Main's playtester served the real bank with its version set to a
+    // version this page does not declare, the app correctly accepted no bank and kept the card up - and the card said
+    // «مش عارف أوصل للأسئلة». The boot door concludes 'refused'; the refresh door fires 300 ms later and its catch wrote
+    // 'unreachable' for everything, so the last door to fail decided the sentence. Here the boot door refuses and the
+    // refresh door cannot be reached at all: the refusal is the more informative of the two and must survive.
+    if (W === 320) {
+      root = bDir; bankMissing = false; foreignDown = true;
+      await reset(null);
+      const s6 = await load();
+      ok(tag + 'S6 the boot door refuses the wrong version while the refresh door cannot be reached, and the card still says refused (' +
+        JSON.stringify({snap: s6.snap, why: s6.why, card: ((s6.homeCard && s6.homeCard.text) || '').slice(0, 48)}) + ')',
+        s6.snap === null && s6.why === 'refused' && !!s6.homeCard && /محتاجة تحديث/.test(s6.homeCard.text) && !/مش عارف/.test(s6.homeCard.text) && !/أول مرة/.test(s6.homeCard.text));
+      foreignDown = false;
     }
 
     await b.close();

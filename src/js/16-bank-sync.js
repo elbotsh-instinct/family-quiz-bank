@@ -221,7 +221,7 @@ function bankBootFile() {
       BB.busy = false;
       BB.fail = true;
       BB.stuck = !BB.snap;
-      BB.why = refused ? 'refused' : 'unreachable';
+      BB.why = refused ? 'refused' : (BB.why === 'refused' ? 'refused' : 'unreachable');
       BB.retrying = !refused && BB.tries < 3;
       bankStatusRender(true);
       if (BB.retrying) {
@@ -300,10 +300,16 @@ function bankSync(manual) {
       // still a promise. Same guard, same landing.
       resumeKeptDeal();
     })
-    .catch(() => {
+    .catch((e) => {
       BB.fail = true;
       BB.stuck = !BB.snap;
-      BB.why = 'unreachable';
+      // 1116: THE MOST INFORMATIVE DOOR WINS. A refusal is a conclusion and an unreachable bank is a guess, so a guess
+      // never overwrites a conclusion. Main's playtester measured the failure: it served the real v627 bank with its
+      // version set to v999, the app correctly refused and kept the card up, and the card said «مش عارف أوصل للأسئلة»
+      // because this catch wrote 'unreachable' after the boot door had already concluded 'refused'. The last door to fail
+      // decided the sentence, and the sentence is the only thing telling a family whether to wait or to stop waiting.
+      const refused = e === 'refused';
+      if (refused || BB.why !== 'refused') BB.why = refused ? 'refused' : 'unreachable';
       BB.retrying = false;
       if (manual) toast(STR('sync.toast.offline'));
     })
@@ -371,12 +377,18 @@ function bankFailCard(id) {
   // nothing, and - the new one - a bank that could not be reached at all. Telling a family with no connection that their
   // questions are old, or that they have none, is the same lie in a different direction.
   const unreachable = !stale && BB.why === 'unreachable';
-  const title = STR(stale ? 'flow.stale_title' : unreachable ? 'flow.unreachable_title' : 'flow.first_time_title');
+  // 1116: A REFUSAL IS NOT A FIRST VISIT. The site refusing this build's bank is a different fact from a device that has
+  // never had questions, and only one of the two is worth waiting for. Main's ruling: the refused card says the questions
+  // need updating; «قديمة» with the version stays for a device that actually holds an older bank.
+  const refused = !stale && BB.why === 'refused';
+  const title = STR(stale ? 'flow.stale_title' : refused ? 'flow.refused_title' : unreachable ? 'flow.unreachable_title' : 'flow.first_time_title');
   const note = stale
     ? STR('flow.stale_note', { have: BB.stale, need: (typeof pageBankV === 'function' && pageBankV()) || '' })
-    : unreachable
-      ? STR('flow.unreachable_note')
-      : STR('flow.first_time_note');
+    : refused
+      ? STR('flow.refused_note')
+      : unreachable
+        ? STR('flow.unreachable_note')
+        : STR('flow.first_time_note');
   return `<div class="fcard1"${id ? ` id="${id}"` : ''}><b>${title}</b><span>${note}</span>` +
     `<button type="button" class="fpri" data-fq-retry="1">${STR('flow.retry')}</button></div>`;
 }
