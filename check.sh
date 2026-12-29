@@ -211,6 +211,16 @@ PY
 if [ -f bank_validate.py ]; then
   python3 bank_validate.py --bank "$BANK" >/tmp/chk_bank.txt 2>&1 && ok "bank validator: $(tail -1 /tmp/chk_bank.txt)" || { bad "bank validator"; tail -20 /tmp/chk_bank.txt; }
 else bad "bank validator: bank_validate.py is not in the tree"; fi
+
+# 1113: THE BANK-ONLY CLASSIFIER PROVES ITSELF ON EVERY RUN, BOTH WAYS. It decides whether a commit range may take the
+# reduced bank path instead of the full play suite, so a classifier that only ever runs on the reduced path would be a
+# guess whose failure is silent. bankonly_selftest.py builds a throwaway repo, makes one probe commit per case and
+# asserts BANK-ONLY for the real bank shape and FULL for a src change, a sw.js edit outside the stamp, a moved build, a
+# new file, a docs change, a deletion and an empty range. This does not switch the policy - the policy is still one full
+# gate for everything - it proves the instrument before anyone leans on it.
+if [ -f bankonly_selftest.py ]; then
+  python3 bankonly_selftest.py >/tmp/chk_bankonly.txt 2>&1 && ok "bank-only classifier: $(tail -1 /tmp/chk_bankonly.txt)" || { bad "bank-only classifier"; tail -20 /tmp/chk_bankonly.txt; }
+else echo "NOT RUN  bank-only classifier: bankonly_selftest.py is not in the tree"; fi
 # colours: no new hex outside the tokens file (ratchet, see hexcheck.py)
 python3 hexcheck.py || F=1
 # css ownership: new css files must be namespaced, and the unprefixed count may only go down (seam 3)
