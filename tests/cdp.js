@@ -57,9 +57,19 @@ exports.launch=async function(w,h,file,mobile){
  // applies to nothing looks exactly like a fix that works.
  const RAW_RE=/^https:\/\/raw\.githubusercontent\.com\/elbotsh-instinct\/family-quiz-bank\//;
  const INTERCEPT=process.env.FQ_NO_BANK_INTERCEPT?false:true;
+ // 1114: FQ_PROVE_HERMETIC=1 is the proof that the suite needs no internet, not just that it reads the tree. With it on,
+ // EVERY request is paused: the test's own local server is continued, the page's bank refresh is fulfilled from the tree,
+ // and anything else - the deployed site, a CDN, a font, an image from anywhere - is BLOCKED and named. A run under this
+ // flag that still goes green is a run that cannot reach the internet; a test that needs it says so by name.
+ const HERMETIC=!!process.env.FQ_PROVE_HERMETIC;
+ const external=[];
  const rawServed=[];
  ws.onmessage=m=>{const d=JSON.parse(m.data);
   if(d.method==='Fetch.requestPaused'){const q=d.params||{};const url=(q.request&&q.request.url)||'';
+   if(HERMETIC&&!/^(https?:\/\/)?(127\.0\.0\.1|localhost)([:\/]|$)/.test(url)&&!/^(file|data|blob|about|chrome):/.test(url)&&!(RAW_RE.test(url)&&/bank\.json/.test(url))){
+    external.push(url);
+    send('Fetch.failRequest',{requestId:q.requestId,errorReason:'InternetDisconnected'});
+    return}
    if(INTERCEPT&&RAW_RE.test(url)&&/bank\.json/.test(url)){
     try{const bb=fs.readFileSync(BANK_FILE);rawServed.push(url);
      send('Fetch.fulfillRequest',{requestId:q.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json; charset=utf-8'},{name:'Cache-Control',value:'no-store'},{name:'Access-Control-Allow-Origin',value:'*'}],body:Buffer.from(bb).toString('base64')});
@@ -96,7 +106,7 @@ exports.launch=async function(w,h,file,mobile){
    pend[i]=d=>{clearTimeout(t);res(d)};ws.send(JSON.stringify({id:i,method,params}))});
  await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:!!mobile});
  await send('Page.enable');
- if(INTERCEPT){try{await send('Fetch.enable',{patterns:[{urlPattern:'https://raw.githubusercontent.com/elbotsh-instinct/family-quiz-bank/*'}]})}catch(e){}} // 9.72: nothing is injected into the page any more. The harness used to set a flag here that switched the first screen off, which is how every test skipped it.
+ if(INTERCEPT||HERMETIC){try{await send('Fetch.enable',{patterns:[HERMETIC?{urlPattern:'*'}:{urlPattern:'https://raw.githubusercontent.com/elbotsh-instinct/family-quiz-bank/*'}]})}catch(e){}} // 9.72: nothing is injected into the page any more. The harness used to set a flag here that switched the first screen off, which is how every test skipped it.
 await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});await new Promise(r=>setTimeout(r,800));
  // Wait for the app itself, not a fixed delay: a cold browser profile can take longer than the old 800 ms,
  // and a test that evaluates too early fails with "X is not defined" and looks like a broken build.
@@ -109,7 +119,7 @@ await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});
  return {send,rawServed,ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
   shot:async(p,full)=>{await new Promise(r=>setTimeout(r,900));fs.mkdirSync(path.dirname(p),{recursive:true});let clip;if(full){const m=await send('Page.getLayoutMetrics');const c=m.result.cssContentSize;clip={x:0,y:0,width:c.width,height:Math.min(c.height,4000),scale:1}}const r=await send('Page.captureScreenshot',{format:'png',...(clip?{clip,captureBeyondViewport:true}:{})});fs.writeFileSync(p,Buffer.from(r.result.data,'base64'))},
   close:async()=>{
-   try{console.log('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){}
+   try{console.log('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){} try{if(external.length)console.log('HERMETIC: blocked '+external.length+' external request(s): '+external.slice(0,5).join(' '))}catch(e){}
    // 9.72: closing has to leave nothing behind, on the happy path and on every other one. The old close closed the
    // socket and sent one kill to the parent process; every launch leaked its profile directory. After one night the
    // box carried 5314 of them (28 GB). Now the browser is asked to stop, waited for as a real event, killed as a
@@ -171,9 +181,19 @@ exports.launchBrowser = async function(){
  // applies to nothing looks exactly like a fix that works.
  const RAW_RE=/^https:\/\/raw\.githubusercontent\.com\/elbotsh-instinct\/family-quiz-bank\//;
  const INTERCEPT=process.env.FQ_NO_BANK_INTERCEPT?false:true;
+ // 1114: FQ_PROVE_HERMETIC=1 is the proof that the suite needs no internet, not just that it reads the tree. With it on,
+ // EVERY request is paused: the test's own local server is continued, the page's bank refresh is fulfilled from the tree,
+ // and anything else - the deployed site, a CDN, a font, an image from anywhere - is BLOCKED and named. A run under this
+ // flag that still goes green is a run that cannot reach the internet; a test that needs it says so by name.
+ const HERMETIC=!!process.env.FQ_PROVE_HERMETIC;
+ const external=[];
  const rawServed=[];
  ws.onmessage=m=>{const d=JSON.parse(m.data);
   if(d.method==='Fetch.requestPaused'){const q=d.params||{};const url=(q.request&&q.request.url)||'';
+   if(HERMETIC&&!/^(https?:\/\/)?(127\.0\.0\.1|localhost)([:\/]|$)/.test(url)&&!/^(file|data|blob|about|chrome):/.test(url)&&!(RAW_RE.test(url)&&/bank\.json/.test(url))){
+    external.push(url);
+    send('Fetch.failRequest',{requestId:q.requestId,errorReason:'InternetDisconnected'});
+    return}
    if(INTERCEPT&&RAW_RE.test(url)&&/bank\.json/.test(url)){
     try{const bb=fs.readFileSync(BANK_FILE);rawServed.push(url);
      send('Fetch.fulfillRequest',{requestId:q.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'application/json; charset=utf-8'},{name:'Cache-Control',value:'no-store'},{name:'Access-Control-Allow-Origin',value:'*'}],body:Buffer.from(bb).toString('base64')});
@@ -187,7 +207,7 @@ exports.launchBrowser = async function(){
         pend[i]=d=>{clearTimeout(tt);res(d)};ws.send(JSON.stringify({id:i,method,params}))});
       await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:!!mobile});
       await send('Page.enable');
- if(INTERCEPT){try{await send('Fetch.enable',{patterns:[{urlPattern:'https://raw.githubusercontent.com/elbotsh-instinct/family-quiz-bank/*'}]})}catch(e){}}
+ if(INTERCEPT||HERMETIC){try{await send('Fetch.enable',{patterns:[HERMETIC?{urlPattern:'*'}:{urlPattern:'https://raw.githubusercontent.com/elbotsh-instinct/family-quiz-bank/*'}]})}catch(e){}}
       await send('Page.navigate',{url:(file.startsWith('http')?file:'file://'+file)});
       await new Promise(r=>setTimeout(r,800));
       for(let i=0;i<40;i++){try{const q=await send('Runtime.evaluate',{expression:"typeof S!=='undefined'&&!!document.querySelector('.app,body')",returnByValue:true});if(q.result&&q.result.result&&q.result.result.value)break}catch(e){}await new Promise(r=>setTimeout(r,200))}
@@ -195,7 +215,7 @@ exports.launchBrowser = async function(){
       return {send,rawServed,
         ev:async e=>{const r=await send('Runtime.evaluate',{expression:e,awaitPromise:true,returnByValue:true});if(r.result.exceptionDetails)throw new Error(JSON.stringify(r.result.exceptionDetails));return r.result.result.value},
         shot:async(p,full)=>{await new Promise(r=>setTimeout(r,900));fs.mkdirSync(path.dirname(p),{recursive:true});let clip;if(full){const m=await send('Page.getLayoutMetrics');const cc=m.result.cssContentSize;clip={x:0,y:0,width:cc.width,height:Math.min(cc.height,4000),scale:1}}const r=await send('Page.captureScreenshot',{format:'png',...(clip?{clip,captureBeyondViewport:true}:{})});fs.writeFileSync(p,Buffer.from(r.result.data,'base64'))},
-        close:async()=>{try{console.log('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){} try{ws.close()}catch(e){}
+        close:async()=>{try{console.log('bank intercept: '+rawServed.length+' request(s) served from '+BANK_FILE)}catch(e){} try{if(external.length)console.log('HERMETIC: blocked '+external.length+' external request(s): '+external.slice(0,5).join(' '))}catch(e){} try{ws.close()}catch(e){}
           try{await bsend('Target.closeTarget',{targetId:tid})}catch(e){}
           try{await bsend('Target.disposeBrowserContext',{browserContextId:ctxId})}catch(e){}}};
     },
