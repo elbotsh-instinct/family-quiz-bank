@@ -106,7 +106,7 @@ def main():
     print('commit %s committed %s; site %s; budget %d attempt(s), %ds apart'
           % (sha[:12], ts, BASE, attempts, interval))
     for n in range(1, attempts + 1):
-        settled, lines = attempt(sha, paths, parent, verbose=(n == attempts))
+        settled, lines = attempt(sha, paths, parent, verbose=True)
         if settled:
             print('\n'.join(lines))
             print('READBACK SETTLED on attempt %d: every path matches the tree at %s' % (n, sha[:12]))
