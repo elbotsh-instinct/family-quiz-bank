@@ -322,6 +322,12 @@ function hGo(a) {
 function closeHome() {
   const h = document.getElementById('home');
   if (h) h.remove();
+  // 1116: AND THE SCREEN LEFT BEHIND TAKES OVER THE FAILURE. While home is open the flow leaves its own card out (see
+  // 18-flow.js), so closing home with no acceptable bank must re-render the flow, or the player lands on a screen with no
+  // card and no retry - the class of defect this lane has already shipped once.
+  try {
+    if (typeof bankDown === 'function' && bankDown() && typeof render === 'function' && typeof S !== 'undefined' && S && S.view === 'setup') render();
+  } catch (e) { diag('15-home.js:closeHome', e); }
 }
 function openHome() {
   if (DISPLAY || PRE !== null || document.getElementById('home')) return;
@@ -335,6 +341,13 @@ function openHome() {
   document.body.appendChild(h);
   if (typeof roomApply === 'function') roomApply(h);
   hShow('main');
+  // 1116: AND THE FLOW BEHIND IT GIVES UP ITS FAILURE CARD. While home is open home owns the one failure surface (see
+  // 18-flow.js), but the flow may have drawn its own card a moment earlier - measured: with home opened over the topics
+  // step the DOM carried two [data-fq-retry], one of them reachable by anything that queries instead of pointing. A
+  // re-render is what makes the rule hold whichever order the two screens arrive in.
+  try {
+    if (typeof bankDown === 'function' && bankDown() && typeof render === 'function' && typeof S !== 'undefined' && S && S.view === 'setup') render();
+  } catch (e) { diag('15-home.js:openHome', e); }
 }
 (() => {
   const o = render;

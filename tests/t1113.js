@@ -248,6 +248,24 @@ const PROBE = `(async()=>{
     // t1113 (measured on 3ea8913 at 16:35:09Z: "FAIL t1113 threw: EACCES: permission denied, mkdir '/downloads'", while
     // every S1 assertion above it had passed). It writes beside the test's own temp files when /downloads is absent, and a
     // shot that cannot be taken says so instead of failing the run.
+    // 1116: TWO CARDS WHEN HOME SITS OVER THE FLOW. The pixel auditor found two [data-fq-retry] elements - the flow's
+    // card and the home card - and its point test read the covered one. Reproduced: with home opened over the topics step
+    // both cards were in the DOM, one of them reachable by anything that queries instead of pointing. The failure surface
+    // belongs to the screen on top, and closing home has to hand it to the flow rather than leave the player with nothing.
+    // stepped with a wait between them: the flow re-renders after a tap, and a count taken in the same tick measures a
+    // screen that is half-drawn rather than the state the player would see.
+    const CNT = `(function(){ const a=[...document.querySelectorAll('[data-fq-retry]')]; return JSON.stringify({n:a.length, home:!!document.getElementById('home')}); })()`;
+    // the ordinary new-game tap, which lands on the topics step - the step that draws the flow's own card. Then home is
+    // opened over it, which is the state the auditor measured.
+    await ev(`(function(){ try{ if (typeof hGo==='function') hGo('new'); return 1 }catch(e){ return 0 } })()`);
+    await sleep(600);
+    const flowOnly = JSON.parse(await ev(CNT));
+    await ev(`(function(){ try{ if (typeof openHome==='function') openHome(); return 1 }catch(e){ return 0 } })()`);
+    await sleep(600);
+    const withHome = JSON.parse(await ev(CNT));
+    const dup = { flowOnly: flowOnly, withHome: withHome };
+    ok(tag + 'S9 a failure with home open over the flow is one card in the DOM, not one visible and one covered (' + JSON.stringify(dup) + ')',
+      withHome.n === 1 && withHome.home === true);
     try { await b.shot(SHOT_DIR + '/stuck-' + W + 'x' + H + '.png'); }
     catch (e) { console.log('NOTE  no screenshot for ' + W + 'x' + H + ' (a diagnostic cannot decide this test): ' + e.message); }
 

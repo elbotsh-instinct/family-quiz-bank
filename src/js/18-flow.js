@@ -133,9 +133,14 @@ function fTopics() {
     // 1099: with no bank yet the topics are not known, so the step says so instead of drawing a wall of dead tiles. This
     // is the same rule as the loading line, one screen deeper: waiting looks like waiting, not like an empty list. When
     // the file lands, the arrival re-renders this same step (16-bank-sync.js) and the real list appears in place.
+    // 1116: ONE FAILURE SURFACE, AND IT BELONGS TO THE SCREEN ON TOP. Home is a full-screen layer over the flow, so when
+    // home is open it is what the player is looking at and its card is the one that counts; drawing this one as well left
+    // two [data-fq-retry] in the DOM - measured: with home opened over the topics step, two cards, one of them reachable
+    // by anything that queries instead of pointing (the pixel auditor's finding). When home is not open the flow owns the
+    // card, which is the case the card was built for.
     b: loading
       ? bankStatusHTML('fsync')
-      : need
+      : need && !document.getElementById('home')
         ? bankFailCard()
         : `<div class="ftall"><button type="button" class="flink" onclick="fAll()">${STR('flow.select_all')}</button></div><div class="ftgrid">${cards}</div>`,
     // 1114: WHILE STUCK THE STEP HAS NOTHING TO OFFER, so none of its chrome belongs on the screen. It used to keep the
