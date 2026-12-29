@@ -13,6 +13,15 @@
 //
 //   node t618.js <index.html>
 require('./crashguard.js');
+const { settle } = require('./settle');
+// 1113: THE MINI PANEL IS WAITED FOR, NOT SLEPT AT. This test measured the card 400-900 ms after each drive, with the
+// panel animating in, so a loaded runner measured it while it was still moving - the shape that reddened t615, t571 and
+// t617. Every sleep that stands between a drive and a measurement is now a settle on the panel's own state: its data-g,
+// its scroll sizes, the text it is drawing and that text's computed size, plus the font state. A visible splash or beat
+// overlay is a NOT-READY return rather than a value, because the assertion reads what is on top. The bound is 12000 ms,
+// measured with FQ_SETTLE_LOG=1 (see the commit for the numbers). No assertion, threshold or size list changed.
+const PAGE_SIG=`(() => {if(typeof S==='undefined'||!document.body)return '__NOTREADY__';return [document.fonts?document.fonts.status:'-',document.body.scrollHeight,document.querySelectorAll('*').length].join('|')})()`;
+const MINI_SIG=`(() => {if(document.querySelectorAll('.splash,.beat').length)return '__NOTREADY__';const m=document.getElementById('mini');if(!m)return '__NOTREADY__';const leaf=[...m.querySelectorAll('*')].filter(e=>!e.children.length&&(e.textContent||'').trim().length>0);const t=leaf.length?leaf[leaf.length-1]:null;return [document.fonts?document.fonts.status:'-',m.getAttribute('data-g')||'',m.scrollWidth,m.scrollHeight,m.querySelectorAll('*').length,t?t.textContent.trim().length:0,t?getComputedStyle(t).fontSize:'-'].join('|')})()`;
 const { launch } = require('./cdp.js');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const PAGE = process.argv[2];
@@ -77,13 +86,13 @@ const PILOT_IDX = `(()=>{
   for (const [W, H] of SIZES) {
     const b = await launch(W, H, PAGE, true);
     const J = b.ev;
-    await sl(1500);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the page', { timeout: 12000 });
     await J("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
-    await sl(400);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the dealt board', { timeout: 12000 });
     await J("MF.close();miniOpen();MF.go('road');0");
-    await sl(700);
+    await settle(J, MINI_SIG, W + 'x' + H + ' the chooser', { timeout: 12000 });
     const dealt = JSON.parse(await J(DEAL(-1, 0)));
-    await sl(800);
+    await settle(J, MINI_SIG, W + 'x' + H + ' the panel', { timeout: 12000 });
     const r = JSON.parse(await J(MEASURE));
     const tagOk = dealt.tag && dealt.tag.indexOf('إيموجي') >= 0;
     ok(W + 'x' + H + ': the dealt question is an emoji question and paints a stimulus element (' + (dealt.err || dealt.tag) + ')',
@@ -114,16 +123,16 @@ const PILOT_IDX = `(()=>{
   // sequence a width-based size has to survive.
   const b2 = await launch(320, 568, PAGE, true);
   const J2 = b2.ev;
-  await sl(1500);
+  await settle(J2, PAGE_SIG, '320x568 the page', { timeout: 12000 });
   await J2("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
-  await sl(400);
+  await settle(J2, PAGE_SIG, '320x568 the dealt board', { timeout: 12000 });
   await J2("MF.close();miniOpen();MF.go('road');0");
-  await sl(700);
+  await settle(J2, MINI_SIG, '320x568 the chooser', { timeout: 12000 });
   const pi = JSON.parse(await J2(PILOT_IDX));
   let pilot = { err: 'pilot question not in the easy pool' };
   if (pi.idx >= 0) {
     const d = JSON.parse(await J2(DEAL(pi.idx, pi.tier)));
-    await sl(800);
+    await settle(J2, MINI_SIG, '320x568 the panel', { timeout: 12000 });
     pilot = JSON.parse(await J2(MEASURE));
     pilot.dealt = d;
   }

@@ -15,6 +15,17 @@
 //
 //   node t616.js <index.html>
 require('./crashguard.js');
+const { settle } = require('./settle');
+// 1113: THE MINI PANEL IS WAITED FOR, NOT SLEPT AT. This test measured the card 400-900 ms after each drive, with the
+// panel animating in, so a loaded runner measured it while it was still moving - the shape that reddened t615, t571 and
+// t617. Every sleep that stands between a drive and a measurement is now a settle on the panel's own state: its data-g,
+// its scroll sizes, the text it is drawing and that text's computed size, the who card's own box (which is what the ink
+// share and the one-size-per-width assertions read, and which the first attempt left out - it settled on the text's size
+// while the card was still being fitted), plus the font state. A visible splash or beat
+// overlay is a NOT-READY return rather than a value, because the assertion reads what is on top. The bound is 12000 ms,
+// measured with FQ_SETTLE_LOG=1 (see the commit for the numbers). No assertion, threshold or size list changed.
+const PAGE_SIG=`(() => {if(typeof S==='undefined'||!document.body)return '__NOTREADY__';return [document.fonts?document.fonts.status:'-',document.body.scrollHeight,document.querySelectorAll('*').length].join('|')})()`;
+const MINI_SIG=`(() => {if(document.querySelectorAll('.splash,.beat').length)return '__NOTREADY__';const m=document.getElementById('mini');if(!m)return '__NOTREADY__';const leaf=[...m.querySelectorAll('*')].filter(e=>!e.children.length&&(e.textContent||'').trim().length>0);const t=leaf.length?leaf[leaf.length-1]:null;const card=m.querySelector('.fq-who-card');const cr=card?card.getBoundingClientRect():null;return [document.fonts?document.fonts.status:'-',m.getAttribute('data-g')||'',m.scrollWidth,m.scrollHeight,m.querySelectorAll('*').length,t?t.textContent.trim().length:0,t?getComputedStyle(t).fontSize:'-',cr?Math.round(cr.width*10)/10:0,cr?Math.round(cr.height*10)/10:0].join('|')})()`;
 const { launch } = require('./cdp.js');
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 const PAGE = process.argv[2];
@@ -51,11 +62,11 @@ const MEASURE = (w) => `(()=>{const card=document.querySelector('#mini .fq-who-c
   for (const [W, H] of SIZES) {
     const b = await launch(W, H, PAGE, true);
     const J = b.ev;
-    await sl(1500);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the page', { timeout: 12000 });
     await J("window.__skipCount=1;localStorage.clear();sample();S.names=['أ','ب'];start();0");
-    await sl(400);
+    await settle(J, PAGE_SIG, W + 'x' + H + ' the dealt board', { timeout: 12000 });
     await J("MF.close();miniOpen();MF.go('who');MF2.whostart();mStop();0");
-    await sl(800);
+    await settle(J, MINI_SIG, W + 'x' + H + ' the panel', { timeout: 12000 });
     const rows = [];
     const tight = [];
     const bands = [];
@@ -65,7 +76,7 @@ const MEASURE = (w) => `(()=>{const card=document.querySelector('#mini .fq-who-c
       const seen = [];
       for (let i = 0; i < 2; i++) {
         await J("M.t.words=[" + JSON.stringify(w) + "];M.t.wi=0;MF2.whook();0");
-        await sl(900);
+        await settle(J, MINI_SIG, W + 'x' + H + ' the word', { timeout: 12000 });
         const r = JSON.parse(await J(MEASURE(w)));
         if (r.err) { tight.push(w + ': ' + r.err); break; }
         seen.push(r);
