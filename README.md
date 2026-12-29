@@ -95,6 +95,13 @@ The page's own update check compares `version.json`'s `build` against `const APP
 
 **`BUILD` moves only when app code moves, and then `const APP_BUILD` in `src/js/17-app-update.js` moves in the same commit.** A bank-only publish changes `BANKV` and leaves `BUILD` alone - the cache key carries both, so the new bank still reaches every device. `version.json` never names a build that is not served. This is the rule `pageguard.py` enforces: the four places that hold the build number must agree, and src is one of them. Decided 2026-12-20, after six builds of app code reached the page and never reached src.
 
+### Verify a current file from the live URL, the API or the asset - never from raw.githubusercontent.com
+
+On the v625 release, raw.githubusercontent.com served badly stale copies of `bank.json` and `content.json` (v100 and v490)
+while the site itself was current. It is not a source of truth for a current-file check in this repo. The three that
+were right: the live Pages URL (`https://elbotsh-instinct.github.io/family-quiz-bank/<file>?cb=<random>`), the GitHub API
+for metadata and commit contents, and the release asset downloaded from the URL `content.json` names.
+
 ### Verify the pack a few minutes after the dispatch, and retry once
 
 A release asset is not downloadable the instant the upload step finishes. On v624 the asset URL answered 404 with 9 bytes seconds after the dispatch and the same URL returned the real 11,091,304 bytes three minutes later, so a check run immediately after a dispatch can read a healthy pack as a broken one. Verify no earlier than a few minutes after the dispatch, and retry the fetch once before calling it a 404. A phone that checks inside that window is not harmed - a failed check is retried at once rather than throttled - but a person verifying is.
