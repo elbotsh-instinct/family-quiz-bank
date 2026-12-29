@@ -52,6 +52,9 @@ function bankMeta() {
   // card said "no questions on this device" to a device holding 5,754 of them.
   BB.stale = '';
   BB.stuck = false;
+  // 1114: a retry that has been scheduled but has not started yet. The card is up (1105), and the tap must still be the
+  // slow-link tap - kept, waiting on home - until the retries are spent.
+  BB.retrying = false;
   try {
     const x = localStorage.getItem('fqebank');
     if (x) {
@@ -149,6 +152,7 @@ function bankBootFile() {
       if (!bankIsMine(j)) throw 0; // 1114: refused, but the device does not hold it - see BB.stale above
       BB.snap = j;
       BB.stuck = false;
+      BB.retrying = false;
       BB.src = 'file';
       BB.at = Date.now();
       try {
@@ -178,8 +182,9 @@ function bankBootFile() {
       BB.busy = false;
       BB.fail = true;
       BB.stuck = !BB.snap;
+      BB.retrying = BB.tries < 3;
       bankStatusRender(true);
-      if (BB.tries < 3) {
+      if (BB.retrying) {
         setTimeout(() => { try { bankBootFile(); } catch (e) { diag('16-bank-sync.js:boot-retry', e); } }, BB.tries === 1 ? 800 : 2000);
       }
     });
@@ -230,6 +235,7 @@ function bankSync(manual) {
       if (!bankIsMine(j)) throw 0; // 1114: refused, but the device does not hold it - see BB.stale above
       BB.snap = j;
       BB.stuck = false;
+      BB.retrying = false;
       BB.src = 'online';
       BB.at = Date.now();
       try {
@@ -247,6 +253,7 @@ function bankSync(manual) {
     .catch(() => {
       BB.fail = true;
       BB.stuck = !BB.snap;
+      BB.retrying = false;
       if (manual) toast(STR('sync.toast.offline'));
     })
     .then(() => {
@@ -323,9 +330,14 @@ function bankStatusRender(full) {
         // 1114: and the actions that cannot work go, rather than sitting half-drawn under the card at the fold - measured
         // on 320x568, the new-game button started at the very bottom edge and was clipped, which reads as a broken screen
         // rather than a deliberate message.
-        for (const el of h.querySelectorAll('.hbig')) el.remove();
-      } else if (!BB.stuck && card) {
-        card.remove();
+        // 1114: hidden, not removed. Removing them was irreversible: when the retry landed the card went and the actions
+        // never came back (measured: stuck:false, snap:true, zero .hbig, on all six sizes).
+        for (const el of h.querySelectorAll('.hbig')) el.style.display = 'none';
+      } else if (!BB.stuck) {
+        if (card) card.remove();
+        // 1114: AND THE RECOVERY PUTS THEM BACK. A failed attempt followed by a good one is the ordinary slow-link case,
+        // not the failure case, and it must end on a home screen a player can start a game from.
+        for (const el of h.querySelectorAll('.hbig')) el.style.display = '';
       }
     }
   } catch (e) { diag('16-bank-sync.js:bankfail', e); }

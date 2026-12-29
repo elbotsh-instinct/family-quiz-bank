@@ -33,6 +33,12 @@ const hShort = (n) => {
   return n.length > 9 ? n.slice(0, 8) + '…' : n;
 };
 function hHome() {
+  // 1114: THE ACTIONS ARE ALWAYS IN THE TEMPLATE, and a failed bank HIDES them rather than leaving them out. They used
+  // to be omitted while stuck, and the row that inserts the card also removed them from the DOM - so when a retry landed
+  // and the bank was good again, the card went and the new-game button never came back: a home screen with no way to
+  // start a game, on every size. Measured on this tree: `stuck:false, snap:true` with zero `.hbig` in the page. A hidden
+  // button can be shown again; a removed one cannot.
+  const sh = (typeof BB !== 'undefined' && BB && BB.stuck) ? ' style="display:none"' : '';
   const l = hLive();
   const T = [
     ['hist', STR('home.menu.previous_games'), 'hist'],
@@ -45,7 +51,7 @@ function hHome() {
   return `<div class="hmenu"><div class="hbrand">${HLOGO}<div><h1>${APP_NAME}</h1><p>${STR('home.tagline')}</p></div></div>
  ${typeof APK !== 'undefined' && APK.st === 'new' ? `<button type="button" class="hbig sec" onclick="hGo('set')">${hIc('quick')}<span>${STR('home.button.app_update_ready')} <small>${E(APK.info.versionName)}</small></span></button>` : ''}
  ${(typeof BB !== 'undefined' && BB && BB.stuck && typeof bankFailCard === 'function') ? bankFailCard('fqbankfail') : ''}
- ${(typeof BB !== 'undefined' && BB && BB.stuck) ? '' : (l ? `<button type="button" class="hbig hero" onclick="hGo('cont')">${hIc('cont')}<span>${STR('home.button.continue_game')} <small>${E(hShort(S.names[0]))} <b>${S.score[0]}</b> - <b>${S.score[1]}</b> ${E(hShort(S.names[1]))}</small></span></button><button type="button" class="hbig sec" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>` : `<button type="button" class="hbig" onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>`)}
+ ${l ? `<button type="button" class="hbig hero"${sh} onclick="hGo('cont')">${hIc('cont')}<span>${STR('home.button.continue_game')} <small>${E(hShort(S.names[0]))} <b>${S.score[0]}</b> - <b>${S.score[1]}</b> ${E(hShort(S.names[1]))}</small></span></button><button type="button" class="hbig sec"${sh} onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>` : `<button type="button" class="hbig"${sh} onclick="hGo('new')">${hIc('new')}<span>${STR('home.button.new_game')}</span></button>`}
  ${hLastCard()}<div class="hgrid">${T.map((x) => `<button type="button" class="htile" onclick="hGo('${x[0]}')">${hIc(x[2])}<span>${x[1]}</span></button>`).join('')}</div></div>`;
 }
 function hLastCard() {
@@ -250,6 +256,22 @@ function hGo(a) {
       // "loading" toast and a kept tap - right for a bank that is on its way, and a dead end for one that was refused:
       // home never closed, the setup flow was drawn behind it, and the retry card the player needed sat in a step they
       // could not reach. Measured on 1113 at 390x844 and 1280x800: the card was present, visible, and underneath home.
+      // 1114: A RETRY IN FLIGHT IS STILL A BANK ON ITS WAY. 1105 decided the card must say what happened on the FIRST
+      // failure rather than after the retries (a window with no bank and no failure let a game start on an empty board),
+      // so stuck is true while a retry is pending as well - and the tap then has to read the retry, not the failure:
+      // keeping it is what the player gets on a slow link, and the arrival resumes it. Measured on t500 with the stuck
+      // branch first: the tap walked into the flow instead of waiting, and the kept-tap promise broke.
+      if (typeof BB !== 'undefined' && BB && (BB.busy || BB.retrying)) {
+        // 1114: AND THE TAP STILL ASKS. A scheduled boot retry carries the same budget as the first attempt, so on a link
+        // that is merely slow it can time out again and again while the player waits - measured on t500 (a 2 s bank
+        // behind a 1.2 s budget): the boot gave up three times, the tap kept its deal, and nothing ever arrived. The sync
+        // has the longer second budget, so the tap asks for the bank itself, exactly as it does when nothing is in
+        // flight. The arrival still resumes the kept tap once, whichever request lands it.
+        toast(STR('sync.status.loading'));
+        try { bankSync(false); } catch (e) { diag('15-home.js:retrying-tap', e); }
+        keepDeal(a);
+        return;
+      }
       if (typeof BB !== 'undefined' && BB && BB.stuck) {
         // 1114: the failure is already in front of them on home; the tap must still take them somewhere with a retry,
         // and never into nothing. It lands on the topics step, where the same card renders.
@@ -257,11 +279,6 @@ function hGo(a) {
         closeHome();
         hNewGame();
         try { W.step = 'topics'; render(); } catch (e) { diag('15-home.js:stuck-tap', e); }
-        return;
-      }
-      if (typeof BB !== 'undefined' && BB && BB.busy) {
-        toast(STR('sync.status.loading'));
-        keepDeal(a);
         return;
       }
       toast(STR('sync.status.loading'));
