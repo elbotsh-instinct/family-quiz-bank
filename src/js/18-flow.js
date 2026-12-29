@@ -125,15 +125,21 @@ function fTopics() {
     return `<button type="button" class="ftc ${on ? 'on' : ''}" style="--h:${hueOf(c)}" aria-pressed="${on}" ${dis || need ? 'disabled' : ''} onclick="fTog(${c})"><u>${on ? '✓' : ''}</u><span class="ic">${iconOf(c)}</span><b>${E(n)}</b><small>${cnt}</small></button>`;
   }).join('');
   return {
-    h: fHead(ready ? STR('flow.pick_topics') : STR('flow.your_topics'), "flowGo('mode')"),
+    // 1114: and no step title either, for the same reason: the card's own title is the heading of this screen.
+    h: need ? '' : fHead(ready ? STR('flow.pick_topics') : STR('flow.your_topics'), "flowGo('mode')"),
     // 1099: with no bank yet the topics are not known, so the step says so instead of drawing a wall of dead tiles. This
     // is the same rule as the loading line, one screen deeper: waiting looks like waiting, not like an empty list. When
     // the file lands, the arrival re-renders this same step (16-bank-sync.js) and the real list appears in place.
     b: need
-      ? bankFailCard() +
-        `<button type="button" class="fpri" data-fq-retry="1">${STR('flow.retry')}</button></div>`
+      ? bankFailCard()
       : `<div class="ftall"><button type="button" class="flink" onclick="fAll()">${STR('flow.select_all')}</button></div><div class="ftgrid">${cards}</div>`,
-    f: `<span class="fsel"><b>${A.length}</b> ${A.length === 1 ? STR('flow.topic_one') : STR('flow.topic_many')} ${STR('flow.selected')}<small>${STR('flow.questions_per_team', {n: TOT()})}</small></span><button type="button" class="fpri" ${need ? 'disabled' : ''} onclick="${ready ? "flowGo('teams')" : "W.i=0;flowGo('wiz')"}">${STR('flow.next')}</button>`,
+    // 1114: WHILE STUCK THE STEP HAS NOTHING TO OFFER, so none of its chrome belongs on the screen. It used to keep the
+    // step title, the per-round count and its own next button - and the card was stacked on top of them, with a second
+    // retry appended after the card as well: two headings over each other and two retries, the step's one at full width
+    // (1230x430 at 1280x800). Exactly one heading and exactly one retry, both the card's.
+    f: need
+      ? ''
+      : `<span class="fsel"><b>${A.length}</b> ${A.length === 1 ? STR('flow.topic_one') : STR('flow.topic_many')} ${STR('flow.selected')}<small>${STR('flow.questions_per_team', {n: TOT()})}</small></span><button type="button" class="fpri" ${need ? 'disabled' : ''} onclick="${ready ? "flowGo('teams')" : "W.i=0;flowGo('wiz')"}">${STR('flow.next')}</button>`,
   };
 }
 // ---- smart paste

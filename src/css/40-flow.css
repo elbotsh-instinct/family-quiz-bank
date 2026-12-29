@@ -180,6 +180,11 @@ html:is([data-theme='warm'], [data-theme='tiles'], [data-theme='lantern'])
   flex-direction: column;
   gap: 8px;
   align-items: flex-start;
+  /* 1114: on a wide screen the card sat in the upper left with three quarters of the screen empty under it, which reads
+     as a fragment rather than a message. Capped and centred; on a phone the cap is wider than the screen, so nothing
+     moves there. */
+  max-width: 560px;
+  margin-inline: auto;
 }
 .fcard1 span {
   color: var(--mut);

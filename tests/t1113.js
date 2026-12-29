@@ -180,7 +180,7 @@ const PROBE = `(async()=>{
 
   // one browser per size; each state is entered from a page load with storage and caches reset, so "the device holds a
   // bank" and "the device holds none" are set up deliberately rather than inherited from the state before
-  for (const [W, H] of [[320, 568], [412, 915]]) {
+  for (const [W, H] of [[320, 568], [412, 915], [1280, 800]]) {
     // 1114: THIS TEST SERVES EVERY BANK IT MEASURES, so the harness's interception must not answer for it. With the
     // interception on, /bank.json came from the tree whatever this test's server decided, and S4's failed first attempt
     // reached the page at one size and not at the other - a state that exists only sometimes is not a state.
@@ -220,6 +220,24 @@ const PROBE = `(async()=>{
       a1.via !== 'none' && a1.toast.loadingShown === false, JSON.stringify(a1));
     ok(tag + 'S1 and the player stays on a failure with a retry, topmost (' + JSON.stringify((after1.homeCard && after1.homeCard.top) || (after1.flowCard && after1.flowCard.top)) + ')',
       (!!after1.homeCard && !!after1.homeCard.top && after1.homeCard.top.at === 'control') || (!!after1.flowCard && !!after1.flowCard.top && after1.flowCard.top.at === 'control'));
+    // 1114: REACHABLE IS NOT READABLE. The card was proven topmost and tappable while the step's own chrome sat under it:
+    // two headings over each other and the step's retry at full width below the card's (1230x430 at 1280x800). These three
+    // are the data invariants that would have caught it, counted rather than eyeballed.
+    const stuckUI = JSON.parse(await ev(`(function(){const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};
+      const retries=[...document.querySelectorAll('[data-fq-retry]')].filter(vis);
+      const heads=[...document.querySelectorAll('.fhead')].filter(vis).length;
+      const card=document.querySelector('.fcard1');
+      const fnext=document.getElementById('fnext'), bar=document.querySelector('.fbar');
+      return JSON.stringify({card:!!(card&&vis(card)), retries:retries.length, boxes:retries.map(e=>{const r=e.getBoundingClientRect();return Math.round(r.width)+'x'+Math.round(r.height)}), stepHeads:heads, stepNext:!!(fnext&&vis(fnext)), stepBar:!!(bar&&vis(bar))})})()`));
+    // The card has to be there for the three counts below to mean anything: a size where the stuck state never rendered
+    // would otherwise pass all three by having nothing on screen at all.
+    ok(tag + 'S1 the failure card is on screen, so the three counts below are about the stuck state (' + stuckUI.card + ')', stuckUI.card === true);
+    ok(tag + 'S1 exactly one retry control is visible while stuck (' + JSON.stringify(stuckUI.boxes) + ')', stuckUI.retries === 1);
+    // Any step header at all, not one title: the step's heading differs by source (مواضيعك / اختاروا المواضيع) and both of
+    // them sat on top of the card.
+    ok(tag + 'S1 and no step heading is on screen behind the card (visible .fhead ' + stuckUI.stepHeads + ')', stuckUI.stepHeads === 0);
+    ok(tag + "S1 and the step's own next/retry control is not on screen (fnext " + stuckUI.stepNext + ', bar ' + stuckUI.stepBar + ')', stuckUI.stepNext === false && stuckUI.stepBar === false);
+    await b.shot('/downloads/stuck-' + W + 'x' + H + '.png');
 
     // ---- S2: the right bank is in play and only the refresh is handed a stale one - nothing may be shown
     root = aDir; bankMissing = false;
