@@ -140,6 +140,14 @@ jobs:
             grep -hoE 'HARNESS t[0-9]+: HERMETIC SELFTEST: the blocker works' "$gdir"/group*.txt | sed 's/^HARNESS //;s/: HERMETIC.*//' | sort -u > /tmp/hs.txt
             bruns=$(grep -c . /tmp/hb.txt || true); hsel=$(grep -c . /tmp/hs.txt || true)
             unproven=$(comm -23 /tmp/hb.txt /tmp/hs.txt | tr '\n' ' ' | sed 's/ *$//')
+            # 1119: A ZERO DENOMINATOR IS A FAILURE, NOT A PASS. "0 of 95" is an honest red, but "0 of 0" would be a
+            # vacuous green: a tree whose groups never started a browser would print a clean fraction and prove nothing
+            # at all. Nothing to prove is the strongest possible reason to fail this step, not the weakest.
+            if [ "${bruns:-0}" -eq 0 ]; then
+              echo "::error title=hermetic::no browser test ran in this gate at all (0 of 0), so the hermetic proof is vacuous - that is a failure, not a pass"
+              echo "::notice title=gate digest::$head; hermetic: 0 of 0 browser tests, nothing to prove"
+              exit 1
+            fi
             head="$head; hermetic: $hsel of $bruns browser tests printed the selftest line"
             if [ -n "$unproven" ]; then
               echo "::error title=hermetic::browser tests that ran without the blocker's selftest line: $unproven"
