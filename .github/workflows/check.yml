@@ -134,10 +134,19 @@ jobs:
               echo "::notice title=gate digest::$head; hermetic: no group files under $gdir"
               exit 1
             fi
+            # A BROWSER TEST IS DEFINED BY ITS SOURCE, NOT BY THE LOG. A test whose file requires cdp.js opens a browser;
+            # the DUR line says only that the test ran, and four file-reading tests (t410, t554, t555, t621) were counted
+            # as browser tests by the first version of this rule and could never print a selftest. t565 launches the
+            # harness directly and prints no DUR, so it was missed the other way. The source list intersected with the
+            # tests that actually ran in this gate is the honest denominator.
+            grep -l 'cdp\.js' tests/t*.js 2>/dev/null | sed -e 's#^tests/##' -e 's#\.js$##' | sort -u > /tmp/hbrowser.txt
             { grep -hoE 'DUR  t[0-9]+' "$gdir"/group*.txt | awk '{print $2}'
-              grep -hoE 'HARNESS t[0-9]+:' "$gdir"/group*.txt | sed 's/^HARNESS //;s/:$//'
-            } | sort -u > /tmp/hb.txt
-            grep -hoE 'HARNESS t[0-9]+: HERMETIC SELFTEST: the blocker works' "$gdir"/group*.txt | sed 's/^HARNESS //;s/: HERMETIC.*//' | sort -u > /tmp/hs.txt
+              grep -hoE 'HARNESS t[0-9]+' "$gdir"/group*.txt | awk '{print $2}'
+            } | sort -u > /tmp/hran.txt
+            comm -12 /tmp/hbrowser.txt /tmp/hran.txt > /tmp/hb.txt
+            # t565 echoes its harness log with the size between the name and the colon ("HARNESS t565 412x915: ..."), so
+            # the name is taken as the first field and the trailing colon stripped rather than matched literally.
+            grep -hoE 'HARNESS t[0-9]+[^:]*: HERMETIC SELFTEST: the blocker works' "$gdir"/group*.txt | sed 's/^HARNESS //; s/:.*$//' | awk '{print $1}' | sort -u > /tmp/hs.txt
             bruns=$(grep -c . /tmp/hb.txt || true); hsel=$(grep -c . /tmp/hs.txt || true)
             unproven=$(comm -23 /tmp/hb.txt /tmp/hs.txt | tr '\n' ' ' | sed 's/ *$//')
             # 1119: A ZERO DENOMINATOR IS A FAILURE, NOT A PASS. "0 of 95" is an honest red, but "0 of 0" would be a
