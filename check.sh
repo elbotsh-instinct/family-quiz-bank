@@ -220,7 +220,10 @@ else bad "bank validator: bank_validate.py is not in the tree"; fi
 # gate for everything - it proves the instrument before anyone leans on it.
 if [ -f bankonly_selftest.py ]; then
   python3 bankonly_selftest.py >/tmp/chk_bankonly.txt 2>&1 && ok "bank-only classifier: $(tail -1 /tmp/chk_bankonly.txt)" || { bad "bank-only classifier"; tail -20 /tmp/chk_bankonly.txt; }
-else echo "NOT RUN  bank-only classifier: bankonly_selftest.py is not in the tree"; fi
+# 1119: A MISSING INSTRUMENT IS A RED, NOT A SKIP. The bank validator two lines up reddens when its file is gone; this
+# one printed "NOT RUN" and left F alone, so a deleted or renamed selftest silently dropped a check from the gate - the
+# exact shape of fail-open this pass exists to remove.
+else bad "bank-only classifier: bankonly_selftest.py is not in the tree"; fi
 # colours: no new hex outside the tokens file (ratchet, see hexcheck.py)
 python3 hexcheck.py || F=1
 # css ownership: new css files must be namespaced, and the unprefixed count may only go down (seam 3)
@@ -263,14 +266,25 @@ PAGE="$R/dist/index.html"; FQ_SRV_PID=""
 if [ "${FQ_SERVE:-1}" != "0" ] && [ -f "$R/dist/index.html" ]; then
   FQ_PORT=$(python3 -c 'import socket
 s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()' 2>/dev/null)
-  if [ -n "${FQ_PORT:-}" ]; then
+  # 1119: BOTH HALVES OF THIS USED TO BE SILENT. If the port pick failed, the block was skipped and every browser test
+  # silently ran against a file:// page - the very mode the comment above says breaks t599. If the server started but
+  # never answered, the loop gave up after two seconds and PAGE was set to a dead URL anyway, so the suite ran against
+  # nothing and reported whatever the tests make of a page that does not load. Neither can pass for a gate now.
+  if [ -z "${FQ_PORT:-}" ]; then
+    bad "http server: could not pick a free port, so the browser tests would have run against a file:// page instead of the http page the family loads"
+  else
     python3 -m http.server "$FQ_PORT" --bind 127.0.0.1 --directory "$R/dist" >/dev/null 2>&1 &
     FQ_SRV_PID=$!
+    SRV_UP=0
     for i in 1 2 3 4 5 6 7 8 9 10; do
-      python3 -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$FQ_PORT/index.html',timeout=1).read(1)" 2>/dev/null && break
+      python3 -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$FQ_PORT/index.html',timeout=1).read(1)" 2>/dev/null && { SRV_UP=1; break; }
       sleep 0.2
     done
-    PAGE="http://127.0.0.1:$FQ_PORT/index.html"
+    if [ "$SRV_UP" = "1" ]; then
+      PAGE="http://127.0.0.1:$FQ_PORT/index.html"
+    else
+      bad "http server: started on 127.0.0.1:$FQ_PORT but never answered, so the browser tests would have run against a dead URL"
+    fi
   fi
 fi
 export FQ_PAGE_URL="$PAGE"
@@ -566,7 +580,12 @@ if [ -n "$FQ_ZIP" ]; then python3 zipcheck.py "$FQ_ZIP" || F=1; else echo "NOT R
 # old mode looked for the zip in the tree and could only pass while every pack was also a file in the repo, which is
 # what we stopped doing. This fetches the zip from the url the manifest names, which is the read a phone makes, so a
 # manifest naming something that is not there is a red gate here instead of a broken download on a phone.
-if [ -f content.json ]; then python3 pack_check.py --remote || F=1; else echo "NOT RUN  content pack: no content.json in the tree"; fi
+# 1119: A MISSING MANIFEST IS A RED, NOT A SKIP. The comment above says a tree with no manifest is an older tag and "not a
+# pass", but the else branch only printed NOT RUN and left F alone - so a manifest deleted by accident would drop the whole
+# chain the phone depends on, quietly. An older tag can still say so on purpose, out loud, with FQ_ALLOW_NO_MANIFEST=1.
+if [ -f content.json ]; then python3 pack_check.py --remote || F=1;
+elif [ "${FQ_ALLOW_NO_MANIFEST:-}" = "1" ]; then echo "NOT RUN  content pack: no content.json in the tree (allowed by FQ_ALLOW_NO_MANIFEST=1)";
+else bad "content pack: no content.json in the tree, so the manifest a phone trusts and the asset it names were never checked (set FQ_ALLOW_NO_MANIFEST=1 only for a tree older than the manifest)"; fi
 # 9.65 (H6): the count invariant. A test that was wanted and never reported is a failure, and so is a run that wanted
 # nothing at all - the only exception is an explicit prepare-only run, which says so on its own line.
 if [ "${FQ_ONLY:-}" = "__none__" ]; then
