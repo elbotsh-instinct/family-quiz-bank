@@ -387,6 +387,11 @@
     // 1114: A REFUSED BANK IS NOT AN EMPTY DEVICE. A device can hold thousands of questions of the wrong version, and
     // telling that family they have none is the same lie as a toast that says "loading" for a load that already failed.
     'sync.status.stale': 'الأسئلة على الجهاز قديمة ومحتاجة نت مرة واحدة',
+    // 1120: AND THE OTHER TWO CONCLUSIONS SAY THEMSELVES. The line fell through to «مفيش أسئلة محمّلة» for a refused bank
+    // and for a site with no bank, so it contradicted the card drawn above it. Each sentence is the card's own claim in
+    // the row's shorter register, so the two surfaces agree in every combination.
+    'sync.status.refused': 'الأسئلة على الموقع محتاجة تحديث',
+    'sync.status.missing': 'الموقع مش نازّل أسئلة دلوقتي',
     'sync.toast.failed': 'تحميل الأسئلة فشل، جرّب تاني',
     'sync.src.manual': 'ملف اخترتوه',
     // 1116: AND NOBODY CHECKED THESE QUESTIONS. The served bank is gated by the bank auditor's assertions; a file handed

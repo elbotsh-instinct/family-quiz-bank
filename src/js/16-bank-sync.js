@@ -359,7 +359,22 @@ function bankStatusHTML(id, quiet) {
     txt = STR('sync.status.loading');
   } else if (!BB.snap) {
     // 1114: "no questions loaded" is true for a device that has none and false for one holding the wrong version
-    txt = bankDown() && BB.stale ? STR('sync.status.stale') : (bankDown() && BB.why === 'unreachable' ? STR('sync.status.unreachable') : STR('sync.status.empty'));
+    // 1120: AND THE LINE READS THE SAME VERDICT THE CARD READS. This branch handled stale and unreachable and then fell
+    // through to «مفيش أسئلة محمّلة» for everything else, so a refused bank drew the card «الأسئلة محتاجة تحديث» over a
+    // line saying nothing was loaded, and a site with no bank drew «مفيش أسئلة على الموقع دلوقتي» over the same wrong
+    // line. Measured in both states. Each verdict now has its own sentence, chosen by the same rule bankFailCopy() uses,
+    // so the two surfaces cannot disagree in any combination - and when one of them changes, this test is what says so.
+    txt = !bankDown()
+      ? STR('sync.status.empty')
+      : BB.stale
+        ? STR('sync.status.stale')
+        : BB.why === 'refused'
+          ? STR('sync.status.refused')
+          : BB.why === 'missing'
+            ? STR('sync.status.missing')
+            : BB.why === 'unreachable'
+              ? STR('sync.status.unreachable')
+              : STR('sync.status.empty');
   } else if (BB.src === 'online' || BB.src === 'file') {
     // 1114: 'file' is the bank fetched from the site's own bank.json - the ordinary load since 1098 - and it used to fall
     // through to the embedded label, so a normal first load told the player their questions came from inside the game with
@@ -384,19 +399,29 @@ function bankStatusHTML(id, quiet) {
 // measurement of the real worst case found the consequence: with no acceptable bank the topics step never renders, so
 // [data-fq-retry] was not in the DOM at all and a real tap on new game changed nothing on screen. The home screen renders
 // this instead, and the flow renders the same card when the player is deeper in.
-function bankFailCard(id) {
-  const stale = !!(bankDown() && BB.stale);
+// 1120: WHICH SENTENCE THE FAILURE OWNS, IN ONE PLACE. The card and the status line both read this, so they cannot drift
+// into disagreeing about the same failure - the defect that made a refused bank show «الأسئلة محتاجة تحديث» above
+// «مفيش أسئلة محمّلة». The order is the ruling: an old bank on the device is its own fact, then a conclusion the site
+// gave us (refused, missing), then a guess that the link is down, then a first visit.
+function bankFailKey() {
+  if (bankDown() && BB.stale) return 'stale';
+  const why = bankDown() ? BB.why : '';
+  return why === 'refused' || why === 'missing' || why === 'unreachable' ? why : 'first';
+}
+function bankFailCopy() {
+  const key = bankFailKey();
+  const stale = key === 'stale';
   // 1114: THREE STATES, THREE SENTENCES. A refusal on a device holding an old bank, a refusal on a device holding
   // nothing, and - the new one - a bank that could not be reached at all. Telling a family with no connection that their
   // questions are old, or that they have none, is the same lie in a different direction.
-  const unreachable = !stale && BB.why === 'unreachable';
+  const unreachable = key === 'unreachable';
   // 1116: A REFUSAL IS NOT A FIRST VISIT. The site refusing this build's bank is a different fact from a device that has
   // never had questions, and only one of the two is worth waiting for. Main's ruling: the refused card says the questions
   // need updating; «قديمة» with the version stays for a device that actually holds an older bank.
-  const refused = !stale && BB.why === 'refused';
+  const refused = key === 'refused';
   // 1119: the third conclusion - the site has no bank at all. Its own sentence, because the action is different: try
   // again later, not update.
-  const missing = !stale && BB.why === 'missing';
+  const missing = key === 'missing';
   const title = STR(
     stale ? 'flow.stale_title'
       : refused ? 'flow.refused_title'
@@ -413,8 +438,13 @@ function bankFailCard(id) {
         : unreachable
           ? STR('flow.unreachable_note')
           : STR('flow.first_time_note');
-  return `<div class="fcard1"${id ? ` id="${id}"` : ''}><b>${title}</b><span>${note}</span>` +
-    `<button type="button" class="fpri" data-fq-retry="1">${STR('flow.retry')}</button></div>`;
+  return { key, html: `<b>${title}</b><span>${note}</span>` + `<button type="button" class="fpri" data-fq-retry="1">${STR('flow.retry')}</button>` };
+}
+function bankFailCard(id) {
+  const c = bankFailCopy();
+  // data-why is how the drawn card says which sentence it is showing, so a later verdict can be compared with it rather
+  // than guessed at from the text.
+  return `<div class="fcard1"${id ? ` id="${id}"` : ''} data-why="${c.key}">${c.html}</div>`;
 }
 function bankStatusRender(full) {
   ['fsync', 'fsync2', 'fsynch'].forEach((id) => {
@@ -434,6 +464,14 @@ function bankStatusRender(full) {
       // 568) and 915x412 (367..415 against 412) because the row stayed after the bank landed.
       const row = document.getElementById('fsynch');
       if (row && BB.snap) row.remove();
+      if (row) row.style.display = bankDown() ? 'none' : '';
+      // 1119: THE CARD OWNS THE RETRY, SO THE ROW IS NOT DRAWN WHILE IT IS UP. The row is left over from the loading
+      // window (home emits it while a bank is on its way) and it survived the failure: measured at 320x568 with the
+      // bank answering 404, the card sat at 342..537 and the row at 537..581 in a 568 px viewport, so the row's
+      // refresh button was cut by the bottom edge and there were two retry controls one above the other. Main's ruling:
+      // hide the row rather than shrink the card, because the card is the surface that owns the retry. Hidden, not
+      // removed - a row that cannot come back is the defect this lane has already shipped once - and the line below
+      // decides it from the state on every render, so the row returns the moment the card is not the thing on screen.
       if (bankDown() && !card) {
         // above the buttons, where a finger lands without scrolling - measured at 320x568 the card below the buttons had
         // its centre at y=585 in a 568 px viewport, so elementFromPoint found nothing there at all
@@ -445,6 +483,19 @@ function bankStatusRender(full) {
         // 1114: hidden, not removed. Removing them was irreversible: when the retry landed the card went and the actions
         // never came back (measured: stuck:false, snap:true, zero .hbig, on all six sizes).
         for (const el of h.querySelectorAll('.hbig')) el.style.display = 'none';
+      } else if (card && bankDown()) {
+        // 1120: THE CARD FOLLOWS THE VERDICT. Nothing re-drew the card when the verdict changed: start unreachable and let
+        // the site answer a well-formed bank of the wrong version, and BB.why became 'refused' while the card still said
+        // «مش عارف أوصل للأسئلة». The card is redrawn IN PLACE - the same element, new copy, so there is no swap and no
+        // flash - and only when the sentence actually changed, which data-why records.
+        // AND NEVER THE OTHER DIRECTION: a guess may not overwrite a conclusion. bankFailKey() is the one rule both the
+        // card and the status line read, and BB.why already refuses to let 'unreachable' replace 'refused' or 'missing'
+        // (see the catch in bankBootFile), so a later dropped request cannot walk the card back to "can't reach it".
+        const k = bankFailKey();
+        if (card.getAttribute('data-why') !== k) {
+          card.innerHTML = bankFailCopy().html;
+          card.setAttribute('data-why', k);
+        }
       } else if (!bankDown()) {
         if (card) card.remove();
         // 1114: AND THE RECOVERY PUTS THEM BACK. A failed attempt followed by a good one is the ordinary slow-link case,
