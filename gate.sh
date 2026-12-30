@@ -154,7 +154,12 @@ fi
 # the gate did not do, which is the same fault this morning was spent killing in the tests, one level up. Every
 # variable that changes what a group actually runs now enters the stamp, so a trimmed pass can only ever satisfy a
 # trimmed call and the untrimmed one re-runs.
-TRIMVARS="FQ_T583_SIZES FQ_T583_COUNT FQ_T583_PLANT FQ_T570_SIZES FQ_T570_COUNT FQ_T570_PLANT FQ_T570_MIN_AIR FQ_GROUP_SIZE FQ_ONLY"
+# 1119: AND SO IS THE HERMETIC PROOF. A hermetic run on a tree that had already been gated came back "G1 cached" for
+# every group - the cached logs were written by an ordinary run, so they carry no selftest line and prove nothing about
+# the blocker. The digest caught it ("hermetic: 0 of 95 browser tests printed the selftest line", run 1108, 02:46Z) and
+# failed the step rather than let a cached green pass as a hermetic one, which is exactly what that check is for. With
+# the flag in the stamp a hermetic run can only ever be satisfied by a hermetic run.
+TRIMVARS="FQ_T583_SIZES FQ_T583_COUNT FQ_T583_PLANT FQ_T570_SIZES FQ_T570_COUNT FQ_T570_PLANT FQ_T570_MIN_AIR FQ_GROUP_SIZE FQ_ONLY FQ_PROVE_HERMETIC"
 TRIMFP=$(for v in $TRIMVARS; do eval "x=\${$v:-}"; [ -n "$x" ] && printf '%s=%s;' "$v" "$x"; done | sha1sum | cut -c1-8)
 [ -n "$TRIMFP" ] && [ "$TRIMFP" != "$(printf '' | sha1sum | cut -c1-8)" ] && STAMP="$STAMP-trim$TRIMFP"
 if [ -f "$OUT/stamp" ] && [ "$(cat "$OUT/stamp")" != "$STAMP" ]; then

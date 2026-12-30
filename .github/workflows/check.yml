@@ -114,18 +114,14 @@ jobs:
           failed=$(grep -E '^  failed:' "$f" | tail -1 | sed -E 's/^ +failed: *//')
           notrun=$(grep -E '^  not run:' "$f" | tail -1 | sed -E 's/^ +not run: *//')
           verd=$(grep -E '^VERDICTS' "$f" | tail -1 | tr -s ' ')
-          # 1119: the hermetic proof has to be countable from the log rather than taken on trust. Two sets, read from
-          # the same log: the browser tests that ran in this gate, and the browser tests whose harness printed the
-          # blocker's own line. A browser test is one that went through run() (which prints a DUR line) or wrote any
-          # harness line at all - t565 launches the harness directly and prints no DUR, and one test can open several
-          # browsers, so the sets are compared by test NAME, never by counting lines. A raw line count would read a
-          # test that opened four browsers as four proofs and a test that opened one as a quarter of one.
-          { grep -oE 'DUR  t[0-9]+' "$f" | awk '{print $2}'
-            grep -oE 'HARNESS t[0-9]+:' "$f" | sed 's/^HARNESS //;s/:$//'
-          } | sort -u > /tmp/hb.txt
-          grep -oE 'HARNESS t[0-9]+: HERMETIC SELFTEST: the blocker works' "$f" | sed 's/^HARNESS //;s/: HERMETIC.*//' | sort -u > /tmp/hs.txt
-          bruns=$(grep -c . /tmp/hb.txt || true); hsel=$(grep -c . /tmp/hs.txt || true)
-          unproven=$(comm -23 /tmp/hb.txt /tmp/hs.txt | tr '\n' ' ' | sed 's/ *$//')
+          # 1119: the hermetic proof has to be countable from the record rather than taken on trust, and the record is
+          # gate.sh's own per-group files, not this log: gate.sh prints a group's DUR line but not the harness lines, so
+          # a run that grepped the log would report zero proofs on a run that made all of them. Two sets, read from the
+          # group files: the browser tests that ran (a DUR line from run(), or any harness line at all - t565 launches
+          # the harness directly and prints no DUR) and the ones whose harness printed the blocker's own line. Compared
+          # by test NAME, never by counting lines: t578 opens four browsers under one DUR line, so a line count would
+          # read it as four proofs and a single-browser test as a quarter of one.
+          gdir=${FQ_GATE_OUT:-/tmp/gate}
           groups=$(grep -oE '^G[0-9]+ +(passed|FAILED|TIMEOUT) +\([^)]*\)' "$f" | tr -s ' ' | tr '\n' ';')
           head="${gate:-GATE: no verdict line}; tests/pass/fail/never-ran: $(echo $counts | tr '\n' ' '); FAILED: ${failed:-none}; NEVER RAN: ${notrun:-none}"
           [ -n "$verd" ] && head="$head; last verdicts line: $verd"
@@ -133,6 +129,17 @@ jobs:
           # INPUT, not the count: a hermetic run in which the blocker never armed must say "0 of 95", not stay silent and
           # read like an ordinary run - silence is the failure mode this whole pass exists to remove.
           if [ "${{ inputs.hermetic }}" = "true" ]; then
+            if ! ls "$gdir"/group*.txt >/dev/null 2>&1; then
+              echo "::error title=hermetic::no gate group files under $gdir, so the hermetic proof cannot be read at all"
+              echo "::notice title=gate digest::$head; hermetic: no group files under $gdir"
+              exit 1
+            fi
+            { grep -hoE 'DUR  t[0-9]+' "$gdir"/group*.txt | awk '{print $2}'
+              grep -hoE 'HARNESS t[0-9]+:' "$gdir"/group*.txt | sed 's/^HARNESS //;s/:$//'
+            } | sort -u > /tmp/hb.txt
+            grep -hoE 'HARNESS t[0-9]+: HERMETIC SELFTEST: the blocker works' "$gdir"/group*.txt | sed 's/^HARNESS //;s/: HERMETIC.*//' | sort -u > /tmp/hs.txt
+            bruns=$(grep -c . /tmp/hb.txt || true); hsel=$(grep -c . /tmp/hs.txt || true)
+            unproven=$(comm -23 /tmp/hb.txt /tmp/hs.txt | tr '\n' ' ' | sed 's/ *$//')
             head="$head; hermetic: $hsel of $bruns browser tests printed the selftest line"
             if [ -n "$unproven" ]; then
               echo "::error title=hermetic::browser tests that ran without the blocker's selftest line: $unproven"
