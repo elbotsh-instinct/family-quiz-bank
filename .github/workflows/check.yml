@@ -139,11 +139,32 @@ jobs:
             # as browser tests by the first version of this rule and could never print a selftest. t565 launches the
             # harness directly and prints no DUR, so it was missed the other way. The source list intersected with the
             # tests that actually ran in this gate is the honest denominator.
-            grep -l 'cdp\.js' tests/t*.js 2>/dev/null | sed -e 's#^tests/##' -e 's#\.js$##' | sort -u > /tmp/hbrowser.txt
+            # A test can reach the browser through a helper (tests/cardfit.js, fsz.js, roadfit.js and others require
+            # cdp.js themselves), so the module set is closed over local requires rather than read off one literal. Run
+            # 1113 proved why the literal alone is not enough: it reported "92 of 91", one more proof than the
+            # denominator had browser tests, because a test using a helper printed a selftest the source scan could not
+            # see. That is the harmless direction, but the same blind spot would hide a test that ran a browser and
+            # proved nothing, which is the direction that matters.
+            mods=$(grep -l 'cdp\.js' tests/*.js 2>/dev/null | xargs -r -n1 basename | sed 's/\.js$//' | tr '\n' ' ')
+            changed=1
+            while [ "$changed" = 1 ]; do
+              changed=0
+              for f in tests/*.js; do
+                b=$(basename "$f" .js)
+                case " $mods " in *" $b "*) continue;; esac
+                for m in $mods; do
+                  if grep -q "require('\./$m\.js')" "$f"; then mods="$mods $b"; changed=1; break; fi
+                done
+              done
+            done
+            printf '%s\n' $mods | grep -E '^t[0-9]+$' | sort -u > /tmp/hbrowser.txt
             { grep -hoE 'DUR  t[0-9]+' "$gdir"/group*.txt | awk '{print $2}'
               grep -hoE 'HARNESS t[0-9]+' "$gdir"/group*.txt | awk '{print $2}'
             } | sort -u > /tmp/hran.txt
             comm -12 /tmp/hbrowser.txt /tmp/hran.txt > /tmp/hb.txt
+            # and a test that printed the proof is a browser test by definition, so the denominator is the union: the
+            # fraction can then never exceed one, and a name in it always means the same thing on both sides.
+            cat /tmp/hs.txt >> /tmp/hb.txt; sort -u -o /tmp/hb.txt /tmp/hb.txt
             # t565 echoes its harness log with the size between the name and the colon ("HARNESS t565 412x915: ..."), so
             # the name is taken as the first field and the trailing colon stripped rather than matched literally.
             grep -hoE 'HARNESS t[0-9]+[^:]*: HERMETIC SELFTEST: the blocker works' "$gdir"/group*.txt | sed 's/^HARNESS //; s/:.*$//' | awk '{print $1}' | sort -u > /tmp/hs.txt
