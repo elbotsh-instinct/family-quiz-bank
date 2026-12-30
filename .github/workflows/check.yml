@@ -17,6 +17,15 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    # 1119: the hermetic proof. Off by default, and a run without it must be indistinguishable from today's: no
+    # extra step, no variable added to the play job's environment, the same play suite. With it on, every test's
+    # invocation runs under the external-network blocker and prints its selftest line, so "the blocker was live in
+    # this run" is a claim the log supports for each test rather than for the suite as a whole.
+    inputs:
+      hermetic:
+        description: 'Prove the external-network blocker in every test (FQ_PROVE_HERMETIC=1). Leave off for an ordinary gate.'
+        type: boolean
+        default: false
 
 jobs:
   fast:
@@ -77,9 +86,13 @@ jobs:
       # log that automation cannot read: GitHub renders job logs in a virtual list with no text in the DOM, so every
       # green release was being taken on faith. tee keeps the exit code honest (pipefail) and gives the summary step
       # below something to read. gate.sh itself is untouched - not one line of its logic or its verdicts changes.
+      # 1119: the input reaches the tests through an export inside this step and nowhere else. Deliberately NOT an
+      # `env:` key on the job or the step: a key would put a variable in the environment of every ordinary run, and the
+      # point of this change is that an ordinary run's environment is exactly what it was before the input existed.
       - name: play suite
         run: |
           set -o pipefail
+          if [ "${{ inputs.hermetic }}" = "true" ]; then export FQ_PROVE_HERMETIC=1; fi
           bash gate.sh 2>&1 | tee /tmp/gate.out
 
       # 10.1: the gate's verdict has to be readable by anyone, not only by a person opening the UI. A job log cannot
@@ -101,9 +114,32 @@ jobs:
           failed=$(grep -E '^  failed:' "$f" | tail -1 | sed -E 's/^ +failed: *//')
           notrun=$(grep -E '^  not run:' "$f" | tail -1 | sed -E 's/^ +not run: *//')
           verd=$(grep -E '^VERDICTS' "$f" | tail -1 | tr -s ' ')
+          # 1119: the hermetic proof has to be countable from the log rather than taken on trust. Two sets, read from
+          # the same log: the browser tests that ran in this gate, and the browser tests whose harness printed the
+          # blocker's own line. A browser test is one that went through run() (which prints a DUR line) or wrote any
+          # harness line at all - t565 launches the harness directly and prints no DUR, and one test can open several
+          # browsers, so the sets are compared by test NAME, never by counting lines. A raw line count would read a
+          # test that opened four browsers as four proofs and a test that opened one as a quarter of one.
+          { grep -oE 'DUR  t[0-9]+' "$f" | awk '{print $2}'
+            grep -oE 'HARNESS t[0-9]+:' "$f" | sed 's/^HARNESS //;s/:$//'
+          } | sort -u > /tmp/hb.txt
+          grep -oE 'HARNESS t[0-9]+: HERMETIC SELFTEST: the blocker works' "$f" | sed 's/^HARNESS //;s/: HERMETIC.*//' | sort -u > /tmp/hs.txt
+          bruns=$(grep -c . /tmp/hb.txt || true); hsel=$(grep -c . /tmp/hs.txt || true)
+          unproven=$(comm -23 /tmp/hb.txt /tmp/hs.txt | tr '\n' ' ' | sed 's/ *$//')
           groups=$(grep -oE '^G[0-9]+ +(passed|FAILED|TIMEOUT) +\([^)]*\)' "$f" | tr -s ' ' | tr '\n' ';')
           head="${gate:-GATE: no verdict line}; tests/pass/fail/never-ran: $(echo $counts | tr '\n' ' '); FAILED: ${failed:-none}; NEVER RAN: ${notrun:-none}"
           [ -n "$verd" ] && head="$head; last verdicts line: $verd"
+          # Only a run that asked for the proof reports it, so an ordinary digest is unchanged. Note that this reads the
+          # INPUT, not the count: a hermetic run in which the blocker never armed must say "0 of 95", not stay silent and
+          # read like an ordinary run - silence is the failure mode this whole pass exists to remove.
+          if [ "${{ inputs.hermetic }}" = "true" ]; then
+            head="$head; hermetic: $hsel of $bruns browser tests printed the selftest line"
+            if [ -n "$unproven" ]; then
+              echo "::error title=hermetic::browser tests that ran without the blocker's selftest line: $unproven"
+              echo "::notice title=gate digest::$head"
+              exit 1
+            fi
+          fi
           if [ ${#groups} -le 4000 ]; then msg="$head; groups: $groups"
           else msg="$head; group list omitted (${#groups} chars, see the step summary for the per-group lines)"; fi
           echo "::notice title=gate digest::$msg"
