@@ -72,11 +72,18 @@ def main():
     if not swok:
         return 1
 
+    # 1120: THE PAGE CARRIES A STAMP, NOT THE BANK. Since 1098 the page's #bbemb block holds only the bank's version -
+    # the questions are bank.json, fetched, so that a bank publish does not need a new page - and this check kept asking
+    # for the questions inside the page. It therefore failed on every current tree: on v629 the page carries
+    # {"version":"v629"} and the zip's bank.json carries 5,794 questions, so items() were 0 and 5,794 and the release
+    # script stopped at the artefact check. What must hold now is what the design says: the stamp names the same version
+    # as bank.json, and the bank in the zip is the one with the questions in it.
     bank = json.loads(z.read('bank.json').decode('utf-8'))
     emb = json.loads(re.search(r'id="bbemb">(.*?)</script>', html, re.S).group(1))
-    same_bank = emb.get('version') == bank.get('version') and items(emb) == items(bank)
-    print(('PASS' if same_bank else 'FAIL') + '  artefact: the page embeds bank %s (%d items) and the loose bank.json in the zip is %s (%d items)'
-          % (emb.get('version'), items(emb), bank.get('version'), items(bank)))
+    nbank = items(bank)
+    same_bank = emb.get('version') == bank.get('version') and nbank > 0 and (items(emb) in (0, nbank))
+    print(('PASS' if same_bank else 'FAIL') + '  artefact: the page stamps bank %s (%d items in the page) and the loose bank.json in the zip is %s (%d items)'
+          % (emb.get('version'), items(emb), bank.get('version'), nbank))
     if not same_bank:
         return 1
 

@@ -34,6 +34,32 @@ cp dist/manifest.webmanifest manifest.webmanifest
 # disagree - on 1085, 14 of 15 fitted by question length and 11 of 15 still overflowed by choice length - and only the
 # choice-length sample finds the rows that still break. A number about this card without the sample it came from will be
 # read as closed when it is not.
+# 1120: THE THREE NUMBERS ARE READ BACK HERE, NOT ONLY DESCRIBED ABOVE. Everything this script has said about the page,
+# the worker and version.json agreeing was prose: nothing in the script compared them, so a tree where one of the three
+# had been left behind shipped, and the only thing that noticed was a phone that kept playing the old build. This is the
+# refusal the comment promised.
+PAGE_B=$(grep -oE 'const APP_BUILD=[0-9]+' index.html | head -1 | cut -d= -f2)
+SW_B=$(grep -oE 'const BUILD=[0-9]+' sw.js | head -1 | cut -d= -f2)
+SW_V=$(grep -oE "BANKV='[^']*'" sw.js | head -1 | cut -d"'" -f2)
+VJ=$(python3 -c 'import json;d=json.load(open("version.json",encoding="utf-8"));print(d.get("build"),d.get("content"))')
+VJ_B=${VJ%% *}; VJ_C=${VJ#* }
+BANK_V=$(python3 -c 'import json;print(json.load(open("bank.json",encoding="utf-8")).get("version",""))')
+if [ -z "$PAGE_B" ] || [ -z "$SW_B" ] || [ -z "$VJ_B" ] || [ -z "$SW_V" ] || [ -z "$BANK_V" ]; then
+  echo "REFUSED: one of the numbers could not be read at all (page '$PAGE_B', worker build '$SW_B', version.json build '$VJ_B', worker bank '$SW_V', bank.json '$BANK_V')"; exit 1
+fi
+if [ "$PAGE_B" != "$SW_B" ] || [ "$SW_B" != "$VJ_B" ]; then
+  echo "REFUSED: the build number disagrees - page $PAGE_B, worker $SW_B, version.json $VJ_B. A browser that already has this site would not see the release."; exit 1
+fi
+if [ "$SW_V" != "$VJ_C" ] || [ "$VJ_C" != "$BANK_V" ]; then
+  echo "REFUSED: the bank version disagrees - worker BANKV '$SW_V', version.json content '$VJ_C', bank.json '$BANK_V'. A phone would be told about a bank that is not the one in the tree."; exit 1
+fi
+echo "release numbers agree: build $PAGE_B in the page, the worker and version.json; bank $BANK_V in the worker, version.json and bank.json"
 rm -f "/downloads/$NAME.zip"
 python3 pack_artifact.py "/downloads/$NAME.zip"
 python3 zipcheck.py "/downloads/$NAME.zip"
+# THE PHONE'S HALF IS NOT DONE BY THIS SCRIPT, and it now says so with the number in it rather than as a rule to remember:
+# the pack that moves an installed app is pack-publish, dispatched AFTER the landing, with this bank's own version and
+# publish_manifest true. Until that runs and its manifest is read back from outside, the site is released and the phone
+# is not.
+echo "PACK STEP STILL TO DO: pack-publish with version $BANK_V and publish_manifest true, after this tree has landed; then read the served content.json back and compare it with the asset."
+
