@@ -64,8 +64,12 @@ echo "$pg" | grep -E '^note ' || true
 if [ $pgrc -eq 0 ]; then ok "$(echo "$pg" | tail -1)"; else bad "page guard"; echo "$pg" | grep -E '^FAIL '; fi
 # 0a1b the page as it stands before the build, kept so 0a2 compares against what was committed and not
 # against a page this run has just written (build.py rewrites the root page, so a post-build compare proves nothing)
-cp index.html /tmp/chk_page_before.html 2>/dev/null
-cp version.json /tmp/chk_ver_before.json 2>/dev/null
+# 1120: THE SNAPSHOT MUST BE TAKEN, NOT ATTEMPTED. These two copies feed 0a2's comparison against the committed page.
+# With the failure swallowed, a missing index.html left an older /tmp/chk_page_before.html in place and 0a2 then compared
+# a page from a previous run - a stale file answering for a page that was never read, the same shape as the digest that
+# read a /tmp file it had not written yet. A snapshot that cannot be taken is a red with a reason, before the build.
+if ! cp index.html /tmp/chk_page_before.html 2>/dev/null; then bad "prep: could not snapshot index.html, so the root-page comparison would read a stale copy from an earlier run"; exit 1; fi
+if ! cp version.json /tmp/chk_ver_before.json 2>/dev/null; then bad "prep: could not snapshot version.json, so the version comparison would read a stale copy from an earlier run"; exit 1; fi
 python3 build.py --bank "$BANK" --out dist --keep-stage1 >/tmp/chk_build.txt 2>&1 && ok "build: $(tail -1 /tmp/chk_build.txt)" || { bad "build"; cat /tmp/chk_build.txt; exit 1; }
 # 0a2 the root page and the built page are the same file: the handover carries the root index.html and the site
 # serves dist/, so a tree where the two disagree ships one page and publishes another. build.py writes both from the
