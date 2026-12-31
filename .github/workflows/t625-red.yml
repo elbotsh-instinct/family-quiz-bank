@@ -14,7 +14,13 @@
 # inputs default to the case that matters: the page served as build 1120, and the test from whatever ref you run.
 name: t625-red-proof
 
+# TWO WAYS IN, because the workflow_dispatch button only exists once this file is on the default branch, and the
+# proof is wanted before that. A push to a t625-red-* branch runs it too, on a throwaway branch that never lands; the
+# instrument it tests is byte-identical to the one that does land.
 on:
+  push:
+    branches:
+      - 't625-red-*'
   workflow_dispatch:
     inputs:
       old_sha:
