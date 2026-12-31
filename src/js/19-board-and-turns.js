@@ -791,15 +791,70 @@ window.fqSettleCard = function (q, keepEl) {
     }
     if (!bands.length) return;
     const keepBottom = keepEl ? keepEl.getBoundingClientRect().bottom + st : null;
-    const ok = function (pos) {
-      if (pos < -0.5 || pos > max + 0.5) return false;
-      if (keepBottom !== null && keepBottom - pos > barTop + 0.5) return false;
+    // 1127: THE HINT MAY NOT BE BOUGHT WITH THE QUESTION. Until now the only thing the solver protected was the row it
+    // was handed, so on a short card the cheapest way to get the hint panel above the action bar was to scroll the
+    // question off the top - measured on the served 1125 build at 320x480, where the question's first line sat 119 px
+    // above the sticky edge and the player read a hint with no question above it. A hint you cannot connect to a
+    // question you cannot see is not a hint, so the hint move carries one more constraint: the question's own first
+    // line stays whole below the edge. If the card cannot hold both, the panel gives way and not the question - it is
+    // capped to the whole number of lines that fit above the bar and scrolls inside itself, which the panel already
+    // supports (drag, whole-line snap, the bottom cue).
+    const hintEl = keepEl && keepEl.classList && keepEl.classList.contains('hintbox') ? keepEl : null;
+    const qEl = q.querySelector('.text.qtext, .text');
+    let qFirst = null;
+    if (hintEl && qEl) {
+      const rq = document.createRange();
+      rq.selectNodeContents(qEl);
+      for (const b of rq.getClientRects()) {
+        if (b.height < 6) continue;
+        qFirst = { top: b.top + st, h: b.height };
+        break;
+      }
+    }
+    const inRange = function (pos) { return pos >= -0.5 && pos <= max + 0.5; };
+    const okFloor = function (pos) {
+      if (!inRange(pos)) return false;
       const e = edge + pos;
       for (const b of bands) {
         if (b.top < e - 0.5 && b.bot > e + 0.5) return b.bot - e >= b.h * 0.4;
       }
       return true;
     };
+    const okKeep = function (pos) { return keepBottom === null || keepBottom - pos <= barTop + 0.5; };
+    const okQ = function (pos) { return !qFirst || qFirst.top - pos >= edge - 0.5; };
+    // 1127: A LIFELINE HAS TO BE TAPPABLE IN EVERY STATE THE CARD CAN BE IN, NOT ONLY BEFORE A REVEAL. The auditor's
+    // report on the served 1125 found one row where, with the choices bought and the answer revealed at 320x568, the
+    // lifeline row sat under the answer sheet: the card settled at scrollTop 148 of 184, elementFromPoint at each chip's
+    // centre returned the sheet, and the chips only became reachable at the end of the range. The promise is about the
+    // state, not about that row, so it lives here with the other two: at the position the card is left in, the answer
+    // sheet's bottom must not be past the top of the lifeline row.
+    const lfpEl = q.querySelector('.lfp');
+    const ansBox = q.querySelector('.box.answer');
+    const lfpTop = lfpEl ? lfpEl.getBoundingClientRect().top : null;
+    // The sheet is measured to the LOWEST thing it paints, not to its own border box: the explanation inside it (.exn)
+    // is drawn past the box's bottom edge - measured at 360x640 on c05-0162, elementFromPoint at the chips' centres
+    // returned .exn while the box's own bottom was still above them, which is why a box-only measure said the lifeline
+    // was clear and the player found it covered.
+    let ansBottom = null;
+    if (ansBox) {
+      ansBottom = ansBox.getBoundingClientRect().bottom + st;
+      for (const el of ansBox.querySelectorAll('*')) {
+        const b = el.getBoundingClientRect();
+        if (b.height > 1 && b.bottom + st > ansBottom) ansBottom = b.bottom + st;
+      }
+    }
+    // THE MEASURE IS THE TAP, NOT THE RECT. A chip whose top few pixels sit under the sheet is still tappable - the tap
+    // lands on its centre - so the promise is that the chip's centre is clear, not that its whole box is. Measured at
+    // 360x640 on c05-0162, a box-clear rule refuses scrollTop 90 where elementFromPoint at the chip's centre returns the
+    // chip, and then has nowhere to go: the positions that clear the box (105 and beyond) all show a line under 40% at
+    // the top edge, so the rule would have reported an impossible trade that does not exist.
+    const chip = q.querySelector('.lfp .lfk');
+    const chipMid = chip ? chip.getBoundingClientRect().top + chip.getBoundingClientRect().height / 2 : null;
+    const okT = function (pos) {
+      if (chipMid === null || ansBottom === null) return true;
+      return ansBottom - pos <= chipMid + 0.5;
+    };
+    const ok = function (pos) { return okFloor(pos) && okKeep(pos) && okQ(pos) && okT(pos); };
     // 1125: THE ANSWER HAS TO SURVIVE THE NEXT FRAME. The ladder writes the card's content height and the panel's cap
     // after the passes that scroll it, so a position that satisfies both promises can be stale a frame later - measured
     // on c17-0542 at 320x568 with four options, where the question's first line ended up showing 5.8 of 37px after the
@@ -834,6 +889,36 @@ window.fqSettleCard = function (q, keepEl) {
         return;
       }
     }
+    // 1127: AND IF THE THREE CANNOT ALL HOLD, THE LIFELINE ROW IS THE ONE THAT MAY NOT BE TRADED. A covered lifeline is
+    // a thing the player cannot do; the mover's own row being a little further down is a scroll away. So the second
+    // pass holds the floor, the question and the lifeline, and lets the mover's row give way.
+    if (lfpTop !== null && ansBottom !== null) {
+      let p3 = null;
+      for (let pos = st + 1; pos <= max; pos++) { if (okFloor(pos) && okQ(pos) && okT(pos)) { p3 = pos; break; } }
+      if (p3 === null) for (let pos = st - 1; pos >= 0; pos--) { if (okFloor(pos) && okQ(pos) && okT(pos)) { p3 = pos; break; } }
+      if (p3 !== null && p3 !== st) {
+        q.scrollTop = p3;
+        again();
+        return;
+      }
+    }
+    if (hintEl && qFirst) {
+      let p2 = null;
+      for (let pos = st + 1; pos <= max; pos++) { if (okFloor(pos) && okQ(pos)) { p2 = pos; break; } }
+      if (p2 === null) for (let pos = st - 1; pos >= 0; pos--) { if (okFloor(pos) && okQ(pos)) { p2 = pos; break; } }
+      if (p2 !== null && p2 !== st) {
+        q.scrollTop = p2;
+        again();
+        return;
+      }
+    }
+    // 1127: NO POSITION HOLDS ALL THREE, AND THE PANEL IS NOT CAPPED FOR IT. Since 10.2 (1067) the panel is a flow row
+    // that is never capped: capHintPanel computes the room and writes nothing on purpose, because a capped panel cut the
+    // hint's own last line on hundreds of rows and told nobody (the chip said "more" and the row sat inside a card that
+    // already scrolls). So the reserve cannot be bought by capping the panel again - that would reopen 1067. The
+    // question is held and the panel runs past the bar, and the card's own scroll is what reaches it: measured at
+    // 320x480 on c15-0021, the panel's bottom sits 46 px below the bar with 168 px of the card's range still ahead of
+    // the position, so the hint is reachable by the same scroll the player already uses.
   } catch (e) {}
 };
 (function () {

@@ -220,6 +220,36 @@ function tileTap(c, d) {
   if (window.__beat) return;
   pick(c, d);
 }
+// 1127: THE PLAYTESTER CAN NAME A ROW. ?id=<question id> makes the card show that row, so a fix written for one row is
+// measured on that row instead of on a proxy the tester had to force by shrinking the window. The row is written into
+// the slot being dealt, which is the one place every later read of the question goes through (render, reveal, hint,
+// undo), so nothing else has to know about it. It is absent-safe by construction: no parameter, or an id that is not in
+// this bank, and pick() does exactly what it did before - there is no branch that can half-apply.
+const FQ_NAMED = (function () {
+  try {
+    const v = (new URLSearchParams(location.search).get('id') || '').trim();
+    return v || '';
+  } catch (e) { return ''; }
+})();
+function fqNamedRow(id) {
+  if (!id) return null;
+  try {
+    // S.bank is b[team][cat][row] - a flat row list per category, not a {easy,medium,hard} object. The tiered shape is
+    // handled too, because the raw bank file is that shape and a caller may hand one in.
+    for (const t of S.bank || []) {
+      for (const cat of t || []) {
+        if (!cat) continue;
+        const lists = Array.isArray(cat) ? [cat] : ['easy', 'medium', 'hard'].map((l) => cat[l] || []);
+        for (const list of lists) {
+          for (const it of list) {
+            if (it && it.id === id) return it;
+          }
+        }
+      }
+    }
+  } catch (e) {}
+  return null;
+}
 function pick(c, d) {
   // 1110s: THE GUARD IS THE FUNCTION'S OWN, NOT ITS CALLERS'. `S.used[S.turn][c][d]` threw "Cannot read properties of
   // undefined" when pick() was called while no game was started - S.used exists only after doStart(), and a restored
@@ -232,6 +262,10 @@ function pick(c, d) {
     if (c !== o.cat || (c === o.cat && d === o.d)) return;
     S.lf[o.team].chg--;
     S.changing = false;
+  }
+  if (FQ_NAMED) {
+    const named = fqNamedRow(FQ_NAMED);
+    if (named) S.bank[S.turn][c][d] = Object.assign({}, named, { alt: null });
   }
   S.cur = {
     team: S.turn,

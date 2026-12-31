@@ -84,14 +84,34 @@ const DESC = `(()=>{try{const c=S.cur;if(!c)return JSON.stringify({err:'nocur'})
     q:String(row.q||'').slice(0,44)});}catch(e){return JSON.stringify({err:'threw',m:String((e&&e.message)||e)});}})()`;
 // the measurement: the panel's drawn box against the pinned answer row's top, plus the card's scroll state so a card
 // that never needed a scroll is distinguishable from one that did
+// 1127: A PLANT FOR THE RE-POINTED ASSERTION. FQ_T609_PLANT=unreach pulls the card back to the top after the measurement
+// and asserts that the re-pointed promise FAILS there - the panel is under the answer row and its last line is beyond the
+// card's remaining range, so neither shape holds. Without a plant, a re-pointed assertion is a promise nobody has seen
+// bite.
+const PLANT = process.env.FQ_T609_PLANT || '';
 const MEASURE = `(()=>{try{const q=document.querySelector('html[data-view="q"] .q.q2');
   if(!q)return JSON.stringify({err:'noq'});
   const hb=q.querySelector('.box.hintbox'),ans=q.querySelector('.btns.ansrow'),hdr=q.querySelector('.qtop');
   if(!hb||!ans||!hdr)return JSON.stringify({err:'noparts',hb:!!hb,ans:!!ans,hdr:!!hdr});
   const R=e=>+e.getBoundingClientRect().top.toFixed(1),B=e=>+e.getBoundingClientRect().bottom.toFixed(1);
+  // 1127: the two numbers the re-pointed promise needs. qFirst is the question's own first line, sliver is the worst
+  // line at the top edge as a fraction of its height, and panelLast is the bottom of the panel's last text line - the
+  // thing a player has to reach when the panel no longer has to sit above the answer row.
+  let qFirst=null,sliver=null,panelLast=null;
+  const qt=q.querySelector('.text.qtext, .text');
+  if(qt){const rr=document.createRange();rr.selectNodeContents(qt);
+    for(const b of rr.getClientRects()){if(b.height<6)continue;qFirst=+b.top.toFixed(1);break;}}
+  const edge=B(hdr);
+  const els=[qt,...q.querySelectorAll('.ch > div')].filter(Boolean);
+  for(const el of els){const rr=document.createRange();rr.selectNodeContents(el);
+    for(const b of rr.getClientRects()){if(b.height<6)continue;
+      if(b.top<edge-0.5&&b.bottom>edge+0.5){const f=(b.bottom-edge)/b.height;if(sliver===null||f<sliver)sliver=+f.toFixed(3);}}}
+  const tx=hb.querySelector('.hinttx')||hb;
+  {const rr=document.createRange();rr.selectNodeContents(tx);
+   for(const b of rr.getClientRects()){if(b.height<6)continue;panelLast=+b.bottom.toFixed(1);}}
   return JSON.stringify({cap:hb.style.maxHeight||'',content:hb.scrollHeight,panelTop:R(hb),panelBottom:B(hb),
     ansTop:R(ans),hdrBottom:B(hdr),scroll:Math.round(q.scrollTop),max:Math.round(q.scrollHeight-q.clientHeight),
-    cardH:Math.round(q.getBoundingClientRect().height)});}catch(e){return JSON.stringify({err:'threw',m:String((e&&e.message)||e)});}})()`;
+    cardH:Math.round(q.getBoundingClientRect().height),qFirst:qFirst,sliver:sliver,panelLast:panelLast});}catch(e){return JSON.stringify({err:'threw',m:String((e&&e.message)||e)});}})()`;
 // two equal reads in a row means the card has stopped moving. The reveal runs its fit pass on the next frames, and a
 // measurement taken inside that window is a measurement of a card in motion.
 const SIG = `(()=>{const q=document.querySelector('html[data-view="q"] .q.q2');if(!q)return '{"q":0}';
@@ -225,7 +245,13 @@ async function settle(b, budget) {
       const m1 = JSON.parse(await J(MEASURE));
       if (m1.err) { ok(`${tag} the hint-only card can be measured (${JSON.stringify(m1)})`, false); break; }
       const c1 = +(m1.ansTop - m1.panelBottom).toFixed(1);
-      ok(`${tag} hint only: the panel ends above the pinned answer row at rest (panel ${m1.panelTop}-${m1.panelBottom}, answer row ${m1.ansTop}, clearance ${c1} px, content ${m1.content}, scroll ${m1.scroll} of ${m1.max}${s1.ok ? '' : ', still moving after ' + s1.waited + ' ms'})`, c1 >= 0);
+      // 1127: the same re-point as the both-lifelines assertion below, and for the same reason - on a short card the
+      // panel above the answer row and the question's first line in view cannot both hold, and the question was chosen.
+      const heldQ1 = m1.qFirst !== null && m1.qFirst >= m1.hdrBottom - 0.5;
+      const reachable1 = m1.panelLast !== null && m1.panelLast - m1.ansTop <= (m1.max - m1.scroll) + 0.5;
+      const ok1 = c1 >= 0 || (heldQ1 && !m1.sliver && reachable1);
+      const shape1 = c1 >= 0 ? 'above the answer row' : (ok1 ? 'below the row but reachable, question held' : 'NOT reachable');
+      ok(`${tag} hint only: the panel ends above the pinned answer row, or the question is held and the panel is reachable (panel ${m1.panelTop}-${m1.panelBottom}, answer row ${m1.ansTop}, clearance ${c1} px, question first line ${m1.qFirst} vs header ${m1.hdrBottom}, top-edge ${m1.sliver === null ? 'clean' : (m1.sliver * 100).toFixed(1) + '%'}, panel last line ${m1.panelLast}, room left ${m1.max - m1.scroll}, scroll ${m1.scroll} of ${m1.max}${s1.ok ? '' : ', still moving after ' + s1.waited + ' ms'}) -> ${shape1}`, ok1);
       // 2. the choices, bought through its own button (its label reads «اختيارات» with the ×2 in the corner)
       const pch = await pressControl(b, 'button.lfk', '/اختيارات/', { tries: 6 });
       await sl(900);
@@ -237,7 +263,51 @@ async function settle(b, budget) {
       const m2 = JSON.parse(await J(MEASURE));
       if (m2.err) { ok(`${tag} the both-lifelines card can be measured (${JSON.stringify(m2)})`, false); break; }
       const c2 = +(m2.ansTop - m2.panelBottom).toFixed(1);
-      ok(`${tag} BOTH LIFELINES: the panel ends above the pinned answer row at rest (panel ${m2.panelTop}-${m2.panelBottom}, answer row ${m2.ansTop}, clearance ${c2} px, content ${m2.content}, scroll ${m2.scroll} of ${m2.max}, card ${m2.cardH}, cap ${m2.cap || 'none'}${s2.ok ? '' : ', still moving after ' + s2.waited + ' ms'})`, c2 >= 0);
+      // 1127 RE-POINTS THIS ASSERTION, AND SAYS WHY. The panel above the answer row and the question's first line in
+      // view cannot both hold on these cards: the 1052 fix takes the card to the end of its range to clear the row, and
+      // 1127's rule pulls it back to keep the question visible, which puts the panel 18-38 px under the row. The
+      // question was chosen, because a hint you cannot connect to a question you cannot see is not a hint, and a panel
+      // whose last line is below the fold is still reachable by the scroll the player already uses. So the promise in
+      // this state is: the panel clears the row, OR the question is held and the panel's last line is reachable within
+      // the card's remaining range. It still reds on a card where neither holds, which is what the plant is for.
+      const heldQ = m2.qFirst !== null && m2.qFirst >= m2.hdrBottom - 0.5;
+      const reachable = m2.panelLast !== null && m2.panelLast - m2.ansTop <= (m2.max - m2.scroll) + 0.5;
+      const cleared = c2 >= 0;
+      const ok2 = cleared || (heldQ && !m2.sliver && reachable);
+      const shape = cleared ? 'above the answer row' : (ok2 ? 'below the row but reachable, question held' : 'NOT reachable');
+      ok(`${tag} BOTH LIFELINES: the panel ends above the pinned answer row, or the question is held and the panel is reachable (panel ${m2.panelTop}-${m2.panelBottom}, answer row ${m2.ansTop}, clearance ${c2} px, question first line ${m2.qFirst} vs header ${m2.hdrBottom}, top-edge ${m2.sliver === null ? 'clean' : (m2.sliver * 100).toFixed(1) + '%'}, panel last line ${m2.panelLast}, room left ${m2.max - m2.scroll}, scroll ${m2.scroll} of ${m2.max}, card ${m2.cardH}, cap ${m2.cap || 'none'}${s2.ok ? '' : ', still moving after ' + s2.waited + ' ms'}) -> ${shape}`, ok2);
+      if (PLANT === 'unreach' && c2 >= 0) {
+        // the plant only means something on a card where the trade exists: with the panel already above the answer row,
+        // pushing the question out leaves the first clause true and the assertion is not being tested
+        ok(`${tag} PLANT unreach: not applicable - the panel is ${c2} px above the answer row on this card, so there is no trade to plant`, true);
+      } else if (PLANT === 'unreach') {
+        // The plant is the state neither shape allows: the card pushed forward until the question's first line is out of
+        // view while the panel is still under the answer row. That is what the re-pointed assertion exists to refuse - a
+        // hint you cannot connect to a question you cannot see, with the panel still covered. (A longer hint does NOT
+        // plant it: the card's range grows with its content, so the panel stays reachable, which is why the reachability
+        // clause alone is weak and the question clause is what has to carry this assertion.)
+        // the solver's own 280 ms re-check would pull the card straight back, so the plant parks it first - otherwise the
+        // plant measures the product's answer instead of the state it is trying to create.
+        await b.ev(`(() => { const q=document.querySelector('html[data-view="q"] .q.q2');
+          window.fqSettleCard = function(){};
+          const hdr=q.querySelector('.qtop').getBoundingClientRect().bottom;
+          const ans=q.querySelector('.btns.ansrow').getBoundingClientRect().top;
+          const hb=q.querySelector('.box.hintbox');
+          const qt=q.querySelector('.text.qtext, .text');
+          const qTop=()=>{const r=document.createRange();r.selectNodeContents(qt);for(const b of r.getClientRects()){if(b.height>6)return b.top;}return null;};
+          const max=q.scrollHeight-q.clientHeight;
+          // walk forward in 4 px steps until the question's first line is out of view; stop there, which is the state
+          // the re-pointed assertion refuses whenever the panel is also still under the answer row
+          for(let i=0;i<20;i++){ q.scrollTop=Math.min(max,q.scrollTop+4); const t=qTop(); if(t!==null && t<hdr-0.5) break; }
+          return 1; })()`);
+        await sl(300);
+        const mp = JSON.parse(await J(MEASURE));
+        const cp = +(mp.ansTop - mp.panelBottom).toFixed(1);
+        const heldQp = mp.qFirst !== null && mp.qFirst >= mp.hdrBottom - 0.5;
+        const reachp = mp.panelLast !== null && mp.panelLast - mp.ansTop <= (mp.max - mp.scroll) + 0.5;
+        const okp = cp >= 0 || (heldQp && !mp.sliver && reachp);
+        ok(`${tag} PLANT unreach: with the card pushed until the question is out of view the re-pointed assertion fails (panel ${mp.panelTop}-${mp.panelBottom}, answer row ${mp.ansTop}, clearance ${cp}, question first line ${mp.qFirst} vs header ${mp.hdrBottom}, room left ${mp.max - mp.scroll})`, okp === false);
+      }
       measured.push(d0.id);
       if (m2.max > 0) scrolled.push(d0.id);
       // back to the board the way a host leaves a card
