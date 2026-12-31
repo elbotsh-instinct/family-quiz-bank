@@ -55,6 +55,18 @@ const MEASURE = `(() => {
   };
   addBands(q.querySelector('.text.qtext, .text'));
   for (const o of q.querySelectorAll('.ch > div')) addBands(o);
+  // A line that is scrolled out of the card is not on screen, and something pinned over where it would be has covered
+  // nothing a player can see. So every band is clipped to the card's own visible box first, and bands that end up
+  // empty are dropped. Without this the pinned rows read as overlays on content that is simply out of view.
+  {
+    const box = { top: qb.top, bot: qb.bottom };
+    const kept = [];
+    for (const L of lineBands) {
+      const top = Math.max(L.top, box.top), bot = Math.min(L.bot, box.bot);
+      if (bot - top > 1) kept.push(Object.assign({}, L, { top, bot }));
+    }
+    lineBands.length = 0; lineBands.push(...kept);
+  }
   const inter = (a, b) => {
     const v = Math.min(a.bot, b.bot) - Math.max(a.top, b.top);
     const h = Math.min(a.r, b.r) - Math.max(a.l, b.l);
@@ -92,7 +104,20 @@ const MEASURE = `(() => {
       if (worst > 0) bad.push({ what: (e.className || e.tagName).toString().split(' ')[0] + which, v: +worst.toFixed(1), box: [+top.toFixed(1), +(top + h).toFixed(1)] });
     }
   }
-  return { qmore: q.classList.contains('qmore'), scrollTop: +q.scrollTop.toFixed(1), bands: lineBands.length, bad };
+  // THE READABLE BAND. A scroll edge can only cut the topmost or bottommost visible line, so the edges are what
+  // matter: the card's content box top, the sticky header's bottom edge if one is pinned, and the action bar's top.
+  const head = q.querySelector('.qtop, .qside');
+  const hb = head ? head.getBoundingClientRect() : null;
+  const hs = head ? getComputedStyle(head) : null;
+  const act = q.querySelector('.btns.act');
+  const ab = act ? act.getBoundingClientRect() : null;
+  const edges = [{ y: qb.top + parseFloat(getComputedStyle(q).borderTopWidth || 0), what: 'card top' }];
+  if (hb && hs && hs.position === 'sticky' && hs.backgroundColor !== 'rgba(0, 0, 0, 0)') edges.push({ y: hb.bottom, what: 'header bottom' });
+  if (ab && ab.height) edges.push({ y: ab.top, what: 'action bar top' });
+  const cutEdges = [];
+  for (const L of lineBands) for (const e of edges) if (L.top < e.y - 0.5 && L.bot > e.y + 0.5) cutEdges.push({ edge: e.what, y: +e.y.toFixed(1), line: [+L.top.toFixed(1), +L.bot.toFixed(1)] });
+  const sheet = q.querySelector('.box.answer.rev');
+  return { qmore: q.classList.contains('qmore'), ans: !!(window.S && S.cur && S.cur.ans), beat: window.__beat, sheet: !!sheet, scrollTop: +q.scrollTop.toFixed(1), scrollH: q.scrollHeight, clientH: q.clientHeight, bands: lineBands.length, bad, cutEdges, edges };
 })()`;
 
 (async () => {
@@ -102,7 +127,7 @@ const MEASURE = `(() => {
       for (const ch of [false, true]) {
         const size = W + 'x' + H;
         let b;
-        try { b = await launch(W, H, PAGE); } catch (e) { out.push({ size, id: row.id, ch, err: 'launch: ' + (e && e.message ? e.message : e) }); continue; }
+        try { b = await launch(W, H, PAGE, !!process.env.FQ_MOBILE); } catch (e) { out.push({ size, id: row.id, ch, err: 'launch: ' + (e && e.message ? e.message : e) }); continue; }
         try {
           const built = await b.ev(`(() => { try {
             window.__skipCount = 1; window.__beat = 1;
@@ -129,8 +154,12 @@ const MEASURE = `(() => {
   for (const r of out) {
     if (r.err || r.none) { console.log('  ' + r.size + ' ' + r.id + ' ch=' + (r.ch ? 1 : 0) + ' not measurable ' + JSON.stringify(r)); bad++; continue; }
     const worst = r.bad.length ? Math.max(...r.bad.map((x) => x.v)) : 0;
-    if (worst > 0) bad++;
-    console.log('  ' + r.size.padEnd(9) + r.id.padEnd(10) + ('ch=' + (r.ch ? 1 : 0)).padEnd(6) + ('qmore=' + (r.qmore ? 1 : 0)).padEnd(9) + ('scroll ' + r.scrollTop).padEnd(11) + (worst > 0 ? 'OVERRUN ' + worst + 'px ' + JSON.stringify(r.bad) : 'clean'));
+    const cuts = (r.cutEdges || []).length;
+    if (worst > 0 || cuts > 0) bad++;
+    console.log('  ' + r.size.padEnd(9) + r.id.padEnd(10) + ('ch=' + (r.ch ? 1 : 0)).padEnd(6) + ('qmore=' + (r.qmore ? 1 : 0)).padEnd(9) + ('scroll ' + r.scrollTop).padEnd(11)
+      + (worst > 0 ? 'OVERRUN ' + worst + 'px ' + JSON.stringify(r.bad) + ' ' : '')
+      + (cuts > 0 ? 'CUT ' + JSON.stringify(r.cutEdges) : '')
+      + (worst > 0 || cuts > 0 ? '' : 'clean'));
   }
   console.log(bad ? 'CARD OVERPAINT FAILED ' + bad + ' of ' + out.length + ' covered' : 'CARD OVERPAINT PASSED');
   process.exit(bad ? 1 : 0);
