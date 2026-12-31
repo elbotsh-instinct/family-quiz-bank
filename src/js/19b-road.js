@@ -405,10 +405,61 @@
       });
     }
 
+    // ---- how many rows this bank can actually deal
+    const usableRows = function () {
+      let n = 0;
+      Object.keys(bank).forEach((c) => {
+        ORDER.forEach((t) => {
+          n += ((bank[c] && bank[c][t]) || []).length;
+        });
+      });
+      return n;
+    };
+
+    // ---- 1124: A BANK WITH NOTHING PLAYABLE IN IT SAYS SO, ON THE CARD
+    // The import door accepts any file that parses and has a cats array. roadBank() then drops every row it cannot
+    // play, and with nothing left deal() falls through to the dial - a card with no question on it and no sentence
+    // saying why. At a table that is the end of the evening, so the card says what happened, in the same surface it
+    // would have asked the question on, and it says the counts the file itself gives.
+    // 1124: ARABIC COUNTS THE NOUN, SO THE SENTENCE ASKS FOR THE BAND. The words themselves live in the strings table
+    // (mini.road.count.*), because a word the family reads belongs there and t552 holds this file to a ceiling on
+    // Arabic literals.
+    const roadSawal = function (n) {
+      if (n === 1) return STR('mini.road.count.one');
+      if (n === 2) return STR('mini.road.count.two');
+      if (n >= 3 && n <= 10) return STR('mini.road.count.few', { n: n });
+      if (n >= 11 && n <= 99) return STR('mini.road.count.many', { n: n });
+      if (n >= 100) return STR('mini.road.count.hundred', { n: n });
+      return STR('mini.road.count.zero');
+    };
+    function showEmpty() {
+      card.textContent = '';
+      if (over) return;
+      roadResetView(root);
+      const p = players[turn];
+      const who = el('div', 'fq-road-who');
+      who.innerHTML = `دور <b>${p.name}</b>`;
+      const box = el('div', 'fq-road-empty');
+      box.append(el('div', 'fq-road-empty-t', STR('mini.road.empty.title')));
+      const st = FQROAD.bankStats || {};
+      const kept = st.kept || 0,
+        dropped = st.dropped || 0;
+      const total = kept + dropped;
+      if (total > 0) {
+        box.append(el('div', 'fq-road-empty-n', STR('mini.road.empty.count', { total: roadSawal(total), kept: kept ? roadSawal(kept) : STR('mini.road.count.none_kept') })));
+      } else {
+        box.append(el('div', 'fq-road-empty-n', STR('mini.road.empty.none')));
+      }
+      box.append(el('div', 'fq-road-empty-h', STR('mini.road.empty.help')));
+      card.append(who, box);
+      paintTurn();
+    }
+
     // ---- the dial, every question, for every player
     function showDial() {
       card.textContent = '';
       if (over) return;
+      if (!usableRows()) return showEmpty();
       roadResetView(root);
       const p = players[turn];
       const who = el('div', 'fq-road-who');

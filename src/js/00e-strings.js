@@ -86,6 +86,28 @@
     'mini.name.bus': 'أتوبيس كومبليت',
     'mini.name.road': 'الطريق',
     'mini.road.more': 'فيه إجابات تحت - اسحب',
+    // 1124: A BANK WITH NOTHING PLAYABLE IN IT SAYS SO. The import door accepts a file that parses and has a cats
+    // array; roadBank() then drops every row that cannot be played, and deal() falls through to the dial - so a family
+    // that imported a file with the wrong field names got a card with no question on it and no sentence saying why.
+    // The counts are the file's own arithmetic, said out loud rather than left in FQROAD.bankStats where only a
+    // developer reads it.
+    'mini.road.empty.title': 'الملف اتقري، بس مفيش سؤال فيه ينفع يتلعب',
+    // 1124: AND THE COUNT IS INFLECTED, NOT GLUED. «من 3 سؤال» is only right for a total of one; Arabic wants أسئلة
+    // for 3-10 and سؤالًا from 11, and the common case is a file with several unusable rows - so the sentence is built
+    // from the number's own band by roadSawal() in 19b-road.js rather than from one string with a noun stuck on it.
+    'mini.road.empty.none': 'الملف مفيهوش ولا سؤال',
+    'mini.road.empty.count': 'كان فيه {total}، ونفع منهم {kept}',
+    'mini.road.empty.help': 'جرّبوا ملف تاني، أو العبوا بالأسئلة الجاهزة',
+    // 1124: THE COUNTED NOUN IS A STRING LIKE EVERY OTHER WORD THE FAMILY READS. Arabic inflects on the number, so
+    // each band is its own entry and the count is filled into it - which also keeps the Arabic out of 19b-road.js, where
+    // t552 holds a ceiling on Arabic literals for exactly this reason.
+    'mini.road.count.one': 'سؤال واحد',
+    'mini.road.count.two': 'سؤالين',
+    'mini.road.count.few': '{n} أسئلة',
+    'mini.road.count.many': '{n} سؤالًا',
+    'mini.road.count.hundred': '{n} سؤال',
+    'mini.road.count.zero': 'ولا سؤال',
+    'mini.road.count.none_kept': 'ولا واحد',
     'mini.cat.emoji': 'إيموجي',
     'mini.desc.bid': 'اذكر كام ... ؟ زايدوا على بعض ومين يقدر ينفذ',
     'mini.desc.mara': 'حاجة حاجة بالدور، اللي يكرر أو يتأخر يخسر',
