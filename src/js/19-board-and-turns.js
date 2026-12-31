@@ -738,20 +738,6 @@ function ansReveal() {
   // card's 84 px maximum, there is no position where the top edge falls in a gap: the edge is inside some band at all
   // of them. What is avoidable is a sliver, so the rule is: clear the bar, then if the line at the edge shows less
   // than 40% of its height, scroll forward just enough to hide it - forward only, because forward never costs the row.
-  const bands = function () {
-    const out = [];
-    const st = q.scrollTop;
-    const els = [q.querySelector('.text.qtext, .text'), ...q.querySelectorAll('.ch > div')].filter(Boolean);
-    for (const el of els) {
-      const r = document.createRange();
-      r.selectNodeContents(el);
-      for (const b of r.getClientRects()) {
-        if (b.height < 6) continue;
-        out.push({ top: b.top + st, bot: b.bottom + st, h: b.height });
-      }
-    }
-    return out;
-  };
   const run = function () {
     const qb = q.getBoundingClientRect(),
       sb = sh.getBoundingClientRect(),
@@ -762,36 +748,94 @@ function ansReveal() {
     let p = q.scrollTop;
     if (sb.bottom > bot) p += Math.round(sb.bottom - bot);
     else if (sb.top < qb.top + 4) p -= Math.round(qb.top + 4 - sb.top);
-    p = Math.max(0, Math.min(max, p));
-    q.scrollTop = p;
-    const edge = edgeOf();
-    const bs = bands();
-    const straddle = function (pos) {
-      const e = edge + pos;
-      for (const b of bs) if (b.top < e - 0.5 && b.bot > e + 0.5) return b;
-      return null;
-    };
-    // 1. the first position at or beyond the clearing one where the top edge falls in a gap: nothing cut at all.
-    for (let pos = p; pos <= max; pos++) {
-      if (!straddle(pos)) {
-        q.scrollTop = pos;
-        return;
-      }
-    }
-    // 2. no gap exists anywhere above the clearing position (the card's lines overlap, so this is the usual case on a
-    //    long question): the first position where the line at the edge still shows at least 40% of its height.
-    for (let pos = p; pos <= max; pos++) {
-      const b = straddle(pos);
-      if (b && b.bot - (edge + pos) >= b.h * 0.4) {
-        q.scrollTop = pos;
-        return;
-      }
-    }
+    q.scrollTop = Math.max(0, Math.min(max, p));
+    // 1125: THE PROMISES ARE KEPT IN ONE PLACE. Everything above is this path's own arithmetic - get the row into the
+    // window - and the two promises are then held by the shared solver, which is also what the hint insertion, the
+    // skip and any other mover calls. Before this, each mover that scrolled the card had to remember the rule, and the
+    // hint insertion did not: buying a hint grew the content by about 46px, the card scrolled by that amount, and the
+    // question's first line was left cut through its glyphs with nothing re-running the rule.
+    if (typeof window.fqSettleCard === 'function') window.fqSettleCard(q, sh);
   };
   run();
   setTimeout(run, 60);
   setTimeout(run, 240);
 }
+// 1125: ONE PLACE MOVES THE CARD, SO ONE PLACE HOLDS THE PROMISES. Every path that scrolls the question card - the
+// reveal, the hint insertion, skipping a question, anything that adds or removes height above the fold - ends here.
+// The promises, from 1123 and 1124: the row being read is whole above the action bar, and no line at the top edge shows
+// less than 40% of its height. The card's line bands overlap (37px bands on a 32px line box), so a clean gap does not
+// exist at every scroll; the solver looks for a clean position first and settles for the floor second, nearest position
+// first in both directions, and never takes a position that breaks the bottom promise.
+window.fqSettleCard = function (q, keepEl) {
+  try {
+    if (!q) return;
+    const head = q.querySelector('.qtop');
+    const edge = head && getComputedStyle(head).position === 'sticky'
+      ? head.getBoundingClientRect().bottom
+      : q.getBoundingClientRect().top + (parseFloat(getComputedStyle(q).borderTopWidth) || 0);
+    const act = q.querySelector('.btns.act');
+    const qb = q.getBoundingClientRect(),
+      ab = act ? act.getBoundingClientRect() : null;
+    const barTop = ab && ab.height && ab.top > qb.top + 40 ? ab.top : qb.bottom;
+    const max = Math.max(0, q.scrollHeight - q.clientHeight);
+    const st = q.scrollTop;
+    const els = [q.querySelector('.text.qtext, .text'), ...q.querySelectorAll('.ch > div')].filter(Boolean);
+    const bands = [];
+    for (const el of els) {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      for (const b of r.getClientRects()) {
+        if (b.height < 6) continue;
+        bands.push({ top: b.top + st, bot: b.bottom + st, h: b.height });
+      }
+    }
+    if (!bands.length) return;
+    const keepBottom = keepEl ? keepEl.getBoundingClientRect().bottom + st : null;
+    const ok = function (pos) {
+      if (pos < -0.5 || pos > max + 0.5) return false;
+      if (keepBottom !== null && keepBottom - pos > barTop + 0.5) return false;
+      const e = edge + pos;
+      for (const b of bands) {
+        if (b.top < e - 0.5 && b.bot > e + 0.5) return b.bot - e >= b.h * 0.4;
+      }
+      return true;
+    };
+    // 1125: THE ANSWER HAS TO SURVIVE THE NEXT FRAME. The ladder writes the card's content height and the panel's cap
+    // after the passes that scroll it, so a position that satisfies both promises can be stale a frame later - measured
+    // on c17-0542 at 320x568 with four options, where the question's first line ended up showing 5.8 of 37px after the
+    // solver had accepted the position. So the solver re-checks itself twice, and only twice: a card that keeps moving
+    // its own layout forever is a different defect, and a loop here would hide it.
+    const again = function () {
+      const n = (q.__fqSettleN || 0) + 1;
+      if (n > 2) return;
+      q.__fqSettleN = n;
+      setTimeout(() => {
+        q.__fqSettleN = 0;
+        window.fqSettleCard(q, keepEl);
+      }, 280);
+    };
+    if (ok(st)) {
+      again();
+      return;
+    }
+    // Forwards first and to the end of the range, because forwards never costs the row that is being read - it only
+    // raises it. Backwards is the fallback for a card whose last line is already at the bottom of its range.
+    for (let pos = st + 1; pos <= max; pos++) {
+      if (ok(pos)) {
+        q.scrollTop = pos;
+        again();
+        return;
+      }
+    }
+    for (let pos = st - 1; pos >= 0; pos--) {
+      if (ok(pos)) {
+        q.scrollTop = pos;
+        again();
+        return;
+      }
+    }
+  } catch (e) {}
+};
 (function () {
   if (typeof fitCard !== 'function' || fitCard.__fqCueWrapped) return;
   const fit = fitCard;

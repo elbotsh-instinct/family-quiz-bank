@@ -670,6 +670,11 @@ function revealHint() {
           if (over > 0.5) q.scrollTop += over;
         }
       }
+      // 1125: THE HINT IS A MOVE LIKE ANY OTHER, SO IT ENDS IN THE ONE SOLVER. Inserting the panel grows the content
+      // above the fold by about 46px and every branch above scrolls by whatever that arithmetic needs - which is how a
+      // host who paid 5 points for a hint ended up reading the question through a line cut across its glyphs. The
+      // panel is passed as the row that must stay above the bar, so the solver cannot buy the top edge with the hint.
+      if (typeof window.fqSettleCard === 'function') window.fqSettleCard(q, q.querySelector('.box.hintbox.flow') || q.querySelector('.box.hintbox'));
     } catch (e) {}
   };
   go();
@@ -685,6 +690,14 @@ function revealHint() {
     setTimeout(go, 60);
     setTimeout(go, 180);
     setTimeout(go, 360);
+    // 1125: AND ONCE AFTER EVERYTHING HAS SETTLED. The panel's own cap and the ladder's last rung both land inside the
+    // passes above, and the solver's answer depends on where the lines ended up - so the last word is a settle on the
+    // layout the player actually gets, not on an intermediate one.
+    const settleLast = () => {
+      if (typeof window.fqSettleCard === 'function') window.fqSettleCard(q, q.querySelector('.box.hintbox.flow') || q.querySelector('.box.hintbox'));
+    };
+    setTimeout(settleLast, 520);
+    setTimeout(settleLast, 900);
   } catch (e) {}
 }
 // 9.89: THE LADDER RUNS TO A FIXED POINT. A pass writes three things that change what the next pass measures - the
