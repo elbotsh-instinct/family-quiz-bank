@@ -1,0 +1,98 @@
+# THE INSTRUMENT'S RED PROOF, IN CI, FOR ONE TEST AND ONE TREE.
+#
+# Why this exists. t625 (the revealed answer must not cover the question or an option row) was proven both ways on
+# the machine it was written on: PASSED on the fixed page, FAILED 12 of 16 on the 1120 page. Then its first gate run
+# died before its first measurement, because it launched its own browser out of a path that machine had and the gate
+# did not. The harness said so in its own words - "the test died partway through, so this red is the instrument, not
+# the page" - and the lesson is that a red proof taken on one machine is a proof about that machine.
+#
+# So this workflow takes the test from the NEW tree and the page from the OLD one, and requires the sweep to redden.
+# It is the opposite of the gate: the gate wants green, this wants red, and it fails if it ever gets green, because a
+# check that cannot redden on the tree with the defect is not a check.
+#
+# Dispatch it on a branch that carries the test (the workflow file has to exist on the ref you dispatch). The two
+# inputs default to the case that matters: the page served as build 1120, and the test from whatever ref you run.
+name: t625-red-proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_sha:
+        description: 'The tree whose page has the defect (default: c5c8a03, the page served as build 1120)'
+        type: string
+        default: 'c5c8a034bb973b1a47598f86667ec5e803352136'
+      test_ref:
+        description: 'The commit that carries tests/t625.js (blank = the ref this run was dispatched on)'
+        type: string
+        default: ''
+
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: the old page
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.old_sha }}
+          path: old
+          fetch-depth: 0
+
+      - name: python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      # Node 22 is a hard requirement: tests/cdp.js uses the global WebSocket, which Node 20 does not have.
+      - name: node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: chrome
+        run: |
+          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq google-chrome-stable
+
+      # The instrument comes from the new tree; the subject comes from the old one. Both files, because t625 now goes
+      # through cdp.js and the old tree's copy may be older than the launcher the test was written against.
+      - name: the test from the new tree, the page from the old one
+        working-directory: old
+        env:
+          TEST_REF: ${{ inputs.test_ref }}
+          THIS_REF: ${{ github.sha }}
+        run: |
+          set -eu
+          REF="${TEST_REF:-$THIS_REF}"
+          git fetch --no-tags origin "$REF"
+          git show FETCH_HEAD:tests/t625.js > tests/t625.js
+          git show FETCH_HEAD:tests/cdp.js > tests/cdp.js
+          echo "instrument from $REF, subject from $(git rev-parse HEAD)"
+          git log -1 --format='page commit: %H %s'
+
+      - name: build the old page
+        working-directory: old
+        run: python3 build.py --bank bank.json --out dist --keep-stage1
+
+      # The assertion. Red is the expected answer: a non-zero exit AND the sweep's own verdict line saying it was
+      # covered. An exit code alone is not enough - a test that crashes also exits non-zero, which is exactly the red
+      # that started this - so the count has to be in the output.
+      - name: the sweep must redden on this tree
+        working-directory: old
+        run: |
+          set +e
+          node tests/t625.js "$PWD/dist/index.html" "$PWD/bank.json" 2>&1 | tee /tmp/t625-old.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "sweep exit code: $rc"
+          if [ "$rc" -eq 0 ]; then
+            echo "RED PROOF FAILED: the sweep passed on a tree with the defect, so it cannot catch it"
+            exit 1
+          fi
+          if ! grep -q 'ANSWER BOX SWEEP FAILED' /tmp/t625-old.log; then
+            echo "RED PROOF FAILED: it exited $rc without printing the sweep's verdict line, so this red is the instrument again, not the page"
+            exit 1
+          fi
+          echo "RED PROOF OK: $(grep 'ANSWER BOX SWEEP FAILED' /tmp/t625-old.log | tail -1)"

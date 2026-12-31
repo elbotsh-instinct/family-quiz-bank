@@ -15,16 +15,20 @@
 // What it cannot prove: how the card looks to a player, or a device font. It measures drawn geometry at rest, after the
 // reveal's own scroll.
 //
+// THE BROWSER IS THE SUITE'S, NOT THIS FILE'S. The first version launched playwright with executablePath
+// /usr/bin/google-chrome and required playwright-core out of a local editor's directory. It passed on the machine it was
+// written on and died in the gate before its first measurement - the harness said so in its own words ("the test died
+// partway through, so this red is the instrument, not the page"), which is a red that costs a full gate and measures
+// nothing. Every other browser test here goes through tests/cdp.js, which looks the browser up (CHROME_BIN, then the
+// usual names) and speaks raw CDP with no playwright at all. So does this one now.
+//
 //   node t625.js <absolute path to index.html> [bank.json]
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
-let pw;
-try { pw = require('/usr/share/code/resources/app/node_modules/playwright-core'); }
-catch (e) { pw = require('playwright-core'); }
+const { launch } = require('./cdp.js');
 const PAGE = process.argv[2];
 const BANK = process.argv[3] || path.join(__dirname, '..', 'bank.json');
-if (!PAGE) { console.log('usage: node sweep-ans.js <absolute path to index.html> [bank.json]'); process.exit(2); }
+if (!PAGE) { console.log('usage: node t625.js <absolute path to index.html> [bank.json]'); process.exit(2); }
 const SIZES = (process.env.FQ_SIZES || '320x568,1280x800').split(',').map((s) => s.trim().split('x').map(Number));
 const IDS = (process.env.FQ_ROWS || 'c05-0013,c01-0238,c09-0204,c05-0276').split(',').map((s) => s.trim());
 const bank = JSON.parse(fs.readFileSync(BANK, 'utf8'));
@@ -32,75 +36,73 @@ const byId = new Map();
 for (const c of bank.cats) for (const lvl of ['easy', 'medium', 'hard']) for (const it of c[lvl] || []) if (it && it.id) byId.set(it.id, it);
 const rows = IDS.map((id) => ({ id, it: byId.get(id) })).filter((r) => r.it);
 if (rows.length < 4) { console.log('FAIL need at least four rows to sweep, got ' + rows.length); process.exit(1); }
-const dir = path.dirname(path.resolve(PAGE)), file = path.basename(PAGE);
-const srv = http.createServer((req, res) => {
-  const want = path.basename(decodeURIComponent(req.url.split('?')[0])) || file;
-  const p = path.join(dir, want);
-  if (fs.existsSync(p) && fs.statSync(p).isFile()) {
-    const ext = path.extname(want);
-    res.writeHead(200, { 'content-type': ext === '.js' ? 'text/javascript' : ext === '.json' ? 'application/json' : ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'text/html; charset=utf-8' });
-    fs.createReadStream(p).pipe(res);
-  } else res.writeHead(404).end('no');
-});
+// The game is started by this test, not by the harness: the setup below replaces the row that is drawn, and it has to do
+// that before a question exists.
+process.env.KEEP_HOME = '1';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MEASURE = `(() => {
+  const q = document.querySelector('.q.q2');
+  if (!q) return { none: true };
+  const sh = q.querySelector('.box.answer.rev, .box.answer');
+  const qEl = q.querySelector('.text.qtext, .text');
+  const opts = [...q.querySelectorAll('.ch > div')];
+  if (!sh) return { missing: 'sheet' };
+  const R = (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bot: b.bottom, l: b.left, r: b.right, h: b.height }; };
+  const ov = (a, b) => {
+    const v = Math.min(a.bot, b.bot) - Math.max(a.top, b.top);
+    const hz = Math.min(a.r, b.r) - Math.max(a.l, b.l);
+    return v > 0 && hz > 0 ? v : 0;
+  };
+  const s = R(sh), qq = qEl ? R(qEl) : null, oo = opts.map(R);
+  return {
+    card: +(q.getBoundingClientRect().height).toFixed(1),
+    sheet: { top: +s.top.toFixed(1), bot: +s.bot.toFixed(1), h: +s.h.toFixed(1) },
+    qh: qq ? +qq.h.toFixed(1) : 0,
+    ovq: qq ? +ov(s, qq).toFixed(1) : 0,
+    ovo: oo.map((o) => +ov(s, o).toFixed(1)),
+    nopt: oo.length,
+  };
+})()`;
 (async () => {
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  const url = 'http://127.0.0.1:' + srv.address().port + '/' + file;
-  const browser = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const out = [];
   for (const [W, H] of SIZES) {
     for (const row of rows) {
       for (const ch of [false, true]) {
-        const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-        const p = await ctx.newPage();
-        p.on('pageerror', () => {});
-        await p.goto(url, { waitUntil: 'load', timeout: 60000 });
-        await p.waitForTimeout(1100);
-        const built = await p.evaluate((w) => {
-          try {
-            window.__skipCount = 1; window.__beat = 1;
-            S.names = ['فريق النجوم', 'الصقور'];
-            sample(); start();
-            S.bank[0][4][2] = Object.assign({}, w, { alt: null });
-            S.used[0][4][2] = false; S.turn = 0;
-            pick(4, 2);
-            return true;
-          } catch (e) { return String(e.message); }
-        }, row.it);
-        if (built !== true) { out.push({ size: W + 'x' + H, id: row.id, ch, err: built }); await ctx.close(); continue; }
-        for (let i = 0; i < 40; i++) { if (await p.evaluate(() => !!document.querySelector('.q.q2'))) break; await p.waitForTimeout(120); }
-        await p.waitForTimeout(400);
-        if (ch) { await p.evaluate(() => { S.cur.halved = true; render(); }); await p.waitForTimeout(600); }
-        await p.evaluate(() => { S.cur.ans = true; S.cur.rev = 1; render(); });
-        await p.waitForTimeout(1300);
-        const m = await p.evaluate(() => {
-          const q = document.querySelector('.q.q2');
-          if (!q) return { none: true };
-          const sh = q.querySelector('.box.answer.rev, .box.answer');
-          const qEl = q.querySelector('.text.qtext, .text');
-          const opts = [...q.querySelectorAll('.ch > div')];
-          if (!sh) return { missing: 'sheet' };
-          const R = (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bot: b.bottom, l: b.left, r: b.right, h: b.height }; };
-          const ov = (a, b) => {
-            const v = Math.min(a.bot, b.bot) - Math.max(a.top, b.top);
-            const hz = Math.min(a.r, b.r) - Math.max(a.l, b.l);
-            return v > 0 && hz > 0 ? v : 0;
-          };
-          const s = R(sh), qq = qEl ? R(qEl) : null, oo = opts.map(R);
-          return {
-            card: +(q.getBoundingClientRect().height).toFixed(1),
-            sheet: { top: +s.top.toFixed(1), bot: +s.bot.toFixed(1), h: +s.h.toFixed(1) },
-            qh: qq ? +qq.h.toFixed(1) : 0,
-            ovq: qq ? +ov(s, qq).toFixed(1) : 0,
-            ovo: oo.map((o) => +ov(s, o).toFixed(1)),
-            nopt: oo.length,
-          };
-        });
-        out.push(Object.assign({ size: W + 'x' + H, id: row.id, ch }, m));
-        await ctx.close();
+        const size = W + 'x' + H;
+        let b;
+        try {
+          b = await launch(W, H, PAGE);
+        } catch (e) {
+          out.push({ size, id: row.id, ch, err: 'launch: ' + (e && e.message ? e.message : e) });
+          continue;
+        }
+        try {
+          const built = await b.ev(`(() => {
+            try {
+              window.__skipCount = 1; window.__beat = 1;
+              S.names = ['فريق النجوم', 'الصقور'];
+              sample(); start();
+              S.bank[0][4][2] = Object.assign({}, ${JSON.stringify(row.it)}, { alt: null });
+              S.used[0][4][2] = false; S.turn = 0;
+              pick(4, 2);
+              return true;
+            } catch (e) { return String(e.message); }
+          })()`);
+          if (built !== true) { out.push({ size, id: row.id, ch, err: built }); continue; }
+          for (let i = 0; i < 40; i++) { if (await b.ev("!!document.querySelector('.q.q2')")) break; await sleep(120); }
+          await sleep(400);
+          if (ch) { await b.ev('(() => { S.cur.halved = true; render(); return 1; })()'); await sleep(600); }
+          await b.ev('(() => { S.cur.ans = true; S.cur.rev = 1; render(); return 1; })()');
+          await sleep(1300);
+          out.push(Object.assign({ size, id: row.id, ch }, await b.ev(MEASURE)));
+        } catch (e) {
+          out.push({ size, id: row.id, ch, err: (e && e.message ? e.message : String(e)).slice(0, 300) });
+        } finally {
+          try { await b.close(); } catch (e) {}
+        }
       }
     }
   }
-  await browser.close(); srv.close();
   let bad = 0;
   for (const r of out) {
     if (r.err || r.none || r.missing) { console.log('  ' + r.size + ' ' + r.id + ' ch=' + r.ch + ' not measurable ' + JSON.stringify(r)); bad++; continue; }
