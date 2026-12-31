@@ -725,29 +725,32 @@ function ansReveal() {
     if (head && getComputedStyle(head).position === 'sticky') return head.getBoundingClientRect().bottom;
     return q.getBoundingClientRect().top + (parseFloat(getComputedStyle(q).borderTopWidth) || 0);
   };
-  const cutLine = function (edge) {
+  // 1123: THE ROW MUST BE READABLE, AND THE TOP EDGE MUST NOT SHOW A SLIVER. 1122's snap() made a line whole at the
+  // top and never re-checked the bottom: on c05-0276 at 320x568 the arithmetic scroll put the answer row at
+  // 413.6..458.6, clear of the action bar at 518, and the snap then pulled the card back 37 px to make a line whole,
+  // which dropped the last 20.8 px of the row under the bar. That is the worse of the two faults - a cut edge reads as
+  // scrolling, a row under the bar reads as nothing having arrived - so the bottom promise is now absolute and the top
+  // edge is held to the thing that actually looks broken: a line showing only a few pixels of its glyph tops.
+  //
+  // WHY "NO LINE CUT AT ALL" IS NOT AVAILABLE HERE: the card's lines overlap. Measured on c05-0276 at 320x568, the
+  // question's line bands are 220.6..257.6, 252.6..289.6, 284.6..321.6 - 37 px bands on a 32 px line box, so
+  // consecutive bands share 5 px and the text block is continuous. Scanning every scroll position from 0 to the
+  // card's 84 px maximum, there is no position where the top edge falls in a gap: the edge is inside some band at all
+  // of them. What is avoidable is a sliver, so the rule is: clear the bar, then if the line at the edge shows less
+  // than 40% of its height, scroll forward just enough to hide it - forward only, because forward never costs the row.
+  const bands = function () {
+    const out = [];
+    const st = q.scrollTop;
     const els = [q.querySelector('.text.qtext, .text'), ...q.querySelectorAll('.ch > div')].filter(Boolean);
     for (const el of els) {
       const r = document.createRange();
       r.selectNodeContents(el);
       for (const b of r.getClientRects()) {
         if (b.height < 6) continue;
-        if (b.top < edge - 0.5 && b.bottom > edge + 0.5) return b;
+        out.push({ top: b.top + st, bot: b.bottom + st, h: b.height });
       }
     }
-    return null;
-  };
-  const snap = function () {
-    const edge = edgeOf();
-    const b = cutLine(edge);
-    if (!b) return;
-    const before = q.scrollTop;
-    const down = Math.round(b.bottom - edge);
-    if (down > 0) {
-      q.scrollTop = before + down;
-      if (Math.abs(q.scrollTop - (before + down)) < 1 && !cutLine(edgeOf())) return;
-    }
-    q.scrollTop = Math.max(0, before - Math.round(edge - b.top));
+    return out;
   };
   const run = function () {
     const qb = q.getBoundingClientRect(),
@@ -755,9 +758,35 @@ function ansReveal() {
       act = q.querySelector('.btns.act');
     const ab = act ? act.getBoundingClientRect() : null;
     const bot = ab && ab.height && ab.top > qb.top + 40 ? ab.top - 6 : qb.bottom - 6;
-    if (sb.bottom > bot) q.scrollTop += Math.round(sb.bottom - bot);
-    else if (sb.top < qb.top + 4) q.scrollTop -= Math.round(qb.top + 4 - sb.top);
-    snap();
+    const max = Math.max(0, q.scrollHeight - q.clientHeight);
+    let p = q.scrollTop;
+    if (sb.bottom > bot) p += Math.round(sb.bottom - bot);
+    else if (sb.top < qb.top + 4) p -= Math.round(qb.top + 4 - sb.top);
+    p = Math.max(0, Math.min(max, p));
+    q.scrollTop = p;
+    const edge = edgeOf();
+    const bs = bands();
+    const straddle = function (pos) {
+      const e = edge + pos;
+      for (const b of bs) if (b.top < e - 0.5 && b.bot > e + 0.5) return b;
+      return null;
+    };
+    // 1. the first position at or beyond the clearing one where the top edge falls in a gap: nothing cut at all.
+    for (let pos = p; pos <= max; pos++) {
+      if (!straddle(pos)) {
+        q.scrollTop = pos;
+        return;
+      }
+    }
+    // 2. no gap exists anywhere above the clearing position (the card's lines overlap, so this is the usual case on a
+    //    long question): the first position where the line at the edge still shows at least 40% of its height.
+    for (let pos = p; pos <= max; pos++) {
+      const b = straddle(pos);
+      if (b && b.bot - (edge + pos) >= b.h * 0.4) {
+        q.scrollTop = pos;
+        return;
+      }
+    }
   };
   run();
   setTimeout(run, 60);
