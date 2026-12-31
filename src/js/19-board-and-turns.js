@@ -704,6 +704,28 @@ function hintDock() {
     tail.style.marginBottom = Math.round(hb.offsetHeight) + 'px';
   }
 }
+// 1121: THE ANSWER IS A ROW OF THE CARD, SO THE REVEAL HAS TO BRING IT INTO VIEW. The sheet used to be a fixed box over
+// the card, so it was always on screen and nothing had to scroll to it. As a row of the flow it can land below the fold
+// on a card that overflows, and a player who just tapped «اظهر الإجابة» would see the button vanish and nothing arrive.
+// The window here is the card's own box less the pinned action bar, which is the band a row can actually be read in.
+function ansReveal() {
+  const q = document.querySelector('html[data-view="q"] .q.q2');
+  if (!q) return;
+  const sh = q.querySelector('.box.answer.rev');
+  if (!sh) return;
+  const run = function () {
+    const qb = q.getBoundingClientRect(),
+      sb = sh.getBoundingClientRect(),
+      act = q.querySelector('.btns.act');
+    const ab = act ? act.getBoundingClientRect() : null;
+    const bot = ab && ab.height && ab.top > qb.top + 40 ? ab.top - 6 : qb.bottom - 6;
+    if (sb.bottom > bot) q.scrollTop += Math.round(sb.bottom - bot);
+    else if (sb.top < qb.top + 4) q.scrollTop -= Math.round(qb.top + 4 - sb.top);
+  };
+  run();
+  setTimeout(run, 60);
+  setTimeout(run, 240);
+}
 (function () {
   if (typeof fitCard !== 'function' || fitCard.__fqCueWrapped) return;
   const fit = fitCard;

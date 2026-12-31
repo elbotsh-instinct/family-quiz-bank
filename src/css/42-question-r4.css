@@ -919,3 +919,27 @@ html.fq-lay[data-view='q'] .q.q2 .text.qtext {
 html.fq-lay[data-view='q'] .q.q2 .text.qtext.tld {
   line-height: 1.8;
 }
+/* 1121: THE ANSWER IS A ROW OF THE CARD, NOT A FIXED SHEET OVER IT. The sheet was `position: fixed` at a bottom offset
+   computed from the footer band, so its position came from the band and never from the card's own content: on some rows
+   it sat on the question, on others on the top option row, and on c09-0204 at 320x568 it drew above the card entirely,
+   from y=103.8 while the card starts at 211.4. Measured on the served 1120/v632 bytes at 320x568 and 1280x800, four
+   rows of different heights, it covered the question on c05-0013 (34 of 34 px) and c01-0238 (23.6 of 98), and the whole
+   top option row on c01-0238, c09-0204 and c05-0276. A fixed box cannot be made to agree with a flow it does not read.
+   The answer is already a child of `.btns.ansrow`, which is a row of the card's flow, so it needs no new markup: it
+   becomes an ordinary row there, the card scrolls when it does not fit, and the reveal brings it into view. */
+html.fq-lay[data-view='q'] .q.q2 .box.answer.rev {
+  position: static;
+  inset: auto;
+  width: auto;
+  max-width: none;
+  border-radius: var(--r2);
+  box-shadow: none;
+  backdrop-filter: none;
+  animation: none;
+}
+/* AND THE ROW IT SITS IN STOPS BEING PINNED WHILE IT IS THERE. A pinned row over a scroller is the same defect one level
+   up: the content passes underneath it, so a pinned answer would cover the options exactly as the fixed sheet did. The
+   action bar keeps its pin - صح and غلط are the one control that cannot be hunted for - and everything above it scrolls. */
+html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .btns.ansrow > .box.answer.rev) > .btns.ansrow {
+  position: static;
+}
