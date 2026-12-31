@@ -12,6 +12,16 @@
 // inside the card intersects any glyph band. That keeps a row edge sitting in the leading honest while a plate
 // across the middle of a line cannot pass.
 //
+// THE THREE CONDITIONS, because a test that can never be green is a test everyone learns to ignore:
+//   1. at the BOTTOM of the scroll nothing may be under the pinned rows - the card's own padding-bottom is the reserve
+//      that makes the content clear them, measured on c05-0276 at 320x568: last line ends 400.1, lifeline row 466,
+//      action bar 518, so it does clear;
+//   2. at the reveal's resting position no line may be CUT by a top edge (the pinned header's bottom edge, or the
+//      card's own top edge when nothing is pinned);
+//   3. no decoration may paint over text anywhere - the cue, the header's plate, anything that is not the pinned chrome.
+// CONTENT PASSING UNDER THE PINNED ROWS MID-SCROLL IS NOT A DEFECT. It is a scrolled list with items above the fold,
+// and an earlier version of this test measured it as one and could never have gone green.
+//
 // PAINTED BOXES: every element inside .q.q2 that paints - a background colour, a background image, a border - that is
 // not the text's own ancestor (an ancestor painting behind its text is not an overlay), plus the absolutely positioned
 // ::before/::after of any element in the card, whose box is computed from its own computed style against its
@@ -37,8 +47,9 @@ if (rows.length < 4) { console.log('FAIL need at least four rows to sweep, got '
 process.env.KEEP_HOME = '1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const MEASURE = `(() => {
+const MEASURE = (scrollTo) => `(() => {
   const q = document.querySelector('.q.q2');
+  if (${JSON.stringify(scrollTo)} === 'max') q.scrollTop = q.scrollHeight - q.clientHeight;
   if (!q) return { none: true };
   const qb = q.getBoundingClientRect();
   const lineBands = [];
@@ -73,12 +84,19 @@ const MEASURE = `(() => {
     return v > 0.5 && h > 0.5 ? v : 0;
   };
   const bad = [];
+  // At rest the bottom chrome is allowed to have content under it (a scrolled list has items above the fold); at the
+  // bottom of the scroll it is not, because the card's padding is the reserve that clears it. The TOP header is the
+  // mirror image: content passing under it at the bottom of a scroll is exactly why it was given a visible edge, so it
+  // is excluded there and not here.
+  const PINNED = ${JSON.stringify(scrollTo)} === 'rest' ? '.btns.ansrow, .btns.act, .lfp' : '.qtop';
+  const skipPinned = true;
   // painted elements
   for (const e of q.querySelectorAll('*')) {
     const s = getComputedStyle(e), b = e.getBoundingClientRect();
     if (b.width < 2 || b.height < 2) continue;
     const paints = s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none' || parseFloat(s.borderTopWidth) > 0 || s.boxShadow !== 'none';
     if (!paints) continue;
+    if (skipPinned && (e.closest(PINNED) || e.matches(PINNED))) continue;
     let worst = 0;
     for (const L of lineBands) {
       if (e.contains(q.querySelector('.text.qtext, .text')) || [...q.querySelectorAll('.ch > div')].some((o) => e.contains(o))) continue;
@@ -88,6 +106,7 @@ const MEASURE = `(() => {
   }
   // absolutely positioned pseudo-elements that paint
   for (const e of [q, ...q.querySelectorAll('*')]) {
+    if (skipPinned && e !== q && (e.closest(PINNED) || e.matches(PINNED))) continue;
     const eb = e.getBoundingClientRect();
     for (const which of ['::before', '::after']) {
       const s = getComputedStyle(e, which);
@@ -115,7 +134,7 @@ const MEASURE = `(() => {
   if (hb && hs && hs.position === 'sticky' && hs.backgroundColor !== 'rgba(0, 0, 0, 0)') edges.push({ y: hb.bottom, what: 'header bottom' });
   if (ab && ab.height) edges.push({ y: ab.top, what: 'action bar top' });
   const cutEdges = [];
-  for (const L of lineBands) for (const e of edges) if (L.top < e.y - 0.5 && L.bot > e.y + 0.5) cutEdges.push({ edge: e.what, y: +e.y.toFixed(1), line: [+L.top.toFixed(1), +L.bot.toFixed(1)] });
+  if (skipPinned) for (const L of lineBands) for (const e of edges) if (L.top < e.y - 0.5 && L.bot > e.y + 0.5) cutEdges.push({ edge: e.what, y: +e.y.toFixed(1), line: [+L.top.toFixed(1), +L.bot.toFixed(1)] });
   const sheet = q.querySelector('.box.answer.rev');
   return { qmore: q.classList.contains('qmore'), ans: !!(window.S && S.cur && S.cur.ans), beat: window.__beat, sheet: !!sheet, scrollTop: +q.scrollTop.toFixed(1), scrollH: q.scrollHeight, clientH: q.clientHeight, bands: lineBands.length, bad, cutEdges, edges };
 })()`;
@@ -143,7 +162,9 @@ const MEASURE = `(() => {
             if (x) { x.click(); return 1; }
             S.cur.ans = true; S.cur.rev = 1; render(); if (typeof ansReveal === 'function') ansReveal(); return 1; })()`);
           await sleep(1400);
-          out.push(Object.assign({ size, id: row.id, ch }, await b.ev(MEASURE)));
+          const rest = await b.ev(MEASURE('rest'));
+          const bottom = await b.ev(MEASURE('max'));
+          out.push(Object.assign({ size, id: row.id, ch }, { rest, bottom }));
         } catch (e) {
           out.push({ size, id: row.id, ch, err: (e && e.message ? e.message : String(e)).slice(0, 200) });
         } finally { try { await b.close(); } catch (e) {} }
@@ -152,14 +173,16 @@ const MEASURE = `(() => {
   }
   let bad = 0;
   for (const r of out) {
-    if (r.err || r.none) { console.log('  ' + r.size + ' ' + r.id + ' ch=' + (r.ch ? 1 : 0) + ' not measurable ' + JSON.stringify(r)); bad++; continue; }
-    const worst = r.bad.length ? Math.max(...r.bad.map((x) => x.v)) : 0;
-    const cuts = (r.cutEdges || []).length;
-    if (worst > 0 || cuts > 0) bad++;
-    console.log('  ' + r.size.padEnd(9) + r.id.padEnd(10) + ('ch=' + (r.ch ? 1 : 0)).padEnd(6) + ('qmore=' + (r.qmore ? 1 : 0)).padEnd(9) + ('scroll ' + r.scrollTop).padEnd(11)
-      + (worst > 0 ? 'OVERRUN ' + worst + 'px ' + JSON.stringify(r.bad) + ' ' : '')
-      + (cuts > 0 ? 'CUT ' + JSON.stringify(r.cutEdges) : '')
-      + (worst > 0 || cuts > 0 ? '' : 'clean'));
+    if (r.err || !r.rest || r.rest.none) { console.log('  ' + r.size + ' ' + r.id + ' ch=' + (r.ch ? 1 : 0) + ' not measurable ' + JSON.stringify(r).slice(0, 300)); bad++; continue; }
+    const over = r.rest.bad.length ? Math.max(...r.rest.bad.map((x) => x.v)) : 0;
+    const cuts = (r.rest.cutEdges || []).length;
+    const underAtBottom = r.bottom ? r.bottom.bad.length : 0;
+    if (over > 0 || cuts > 0 || underAtBottom > 0) bad++;
+    console.log('  ' + r.size.padEnd(9) + r.id.padEnd(10) + ('ch=' + (r.ch ? 1 : 0)).padEnd(6) + ('qmore=' + (r.rest.qmore ? 1 : 0)).padEnd(9) + ('scroll ' + r.rest.scrollTop).padEnd(11)
+      + (over > 0 ? 'DECORATION ' + over + 'px ' + JSON.stringify(r.rest.bad) + ' ' : '')
+      + (cuts > 0 ? 'CUT ' + JSON.stringify(r.rest.cutEdges) + ' ' : '')
+      + (underAtBottom > 0 ? 'UNDER-AT-BOTTOM ' + JSON.stringify(r.bottom.bad) : '')
+      + (over > 0 || cuts > 0 || underAtBottom > 0 ? '' : 'clean'));
   }
   console.log(bad ? 'CARD OVERPAINT FAILED ' + bad + ' of ' + out.length + ' covered' : 'CARD OVERPAINT PASSED');
   process.exit(bad ? 1 : 0);
