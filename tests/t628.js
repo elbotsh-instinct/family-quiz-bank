@@ -69,8 +69,48 @@ const READ = `(() => {
     const bad = await b.ev(READ);
     ok('t628 a bank with nothing playable says so on the card', !!bad.empty, JSON.stringify(bad));
     ok('t628 the empty card draws no tier buttons', bad.tiers === 0, 'tiers: ' + bad.tiers);
-    ok('t628 the message names the file\'s own arithmetic', /3/.test(bad.text || '') && /0/.test(bad.text || ''), bad.text || '');
+    ok('t628 the message names the file\'s own arithmetic', /3 أسئلة/.test(bad.text || ''), bad.text || '');
     ok('t628 the message is not an empty box', (bad.text || '').length > 10, bad.text || '');
+
+    // 1124: THE COUNT IS INFLECTED. Arabic counts the noun, so the sentence is asserted in every band the guard can
+    // produce - and 0 rows in the file has its own sentence, because "no question at all" is not a count.
+    const BANDS = [
+      { n: 1, want: 'سؤال واحد' },
+      { n: 2, want: 'سؤالين' },
+      { n: 3, want: '3 أسئلة' },
+      { n: 11, want: '11 سؤالًا' },
+      { n: 0, want: 'مفيهوش ولا سؤال' },
+    ];
+    for (const band of BANDS) {
+      const rows = [];
+      for (let i = 0; i < band.n; i++) rows.push({ q: '', a: '', ch: [] });
+      const bank = { version: 't628', cats: [{ name: 'ملف مكسور', easy: rows, medium: [], hard: [] }] };
+      const bb = await launch(320, 568, path.resolve(PAGE));
+      let got = '(no page)';
+      try {
+        await sleep(1200);
+        await bb.ev("window.__skipCount=1;localStorage.clear();S.names=['أ','ب'];sample();start();0");
+        await sleep(400);
+        await bb.ev(`(() => {
+          BB.snap = ${JSON.stringify(bank)};
+          window.__t628b = roadBank();
+          const host = document.createElement('div');
+          host.id = 't628host';
+          document.body.append(host);
+          FQROAD.mount(host, { bank: window.__t628b, players: ['c1', 'c2'] });
+          return 1;
+        })()`);
+        await sleep(600);
+        got = await bb.ev(`(() => {
+          const host = document.getElementById('t628host');
+          const box = host && host.querySelector('.fq-road-empty');
+          return box ? (box.innerText || '').split(String.fromCharCode(10)).join(' | ') : '(no message)';
+        })()`);
+      } finally {
+        try { await bb.close(); } catch (e) {}
+      }
+      ok('t628 the count for ' + band.n + ' row(s) reads «' + band.want + '»', String(got).indexOf(band.want) >= 0, got);
+    }
 
     await b.ev("document.getElementById('t628host').remove();1");
     await b.ev(MOUNT('window.__t628good'));

@@ -92,7 +92,11 @@
     // The counts are the file's own arithmetic, said out loud rather than left in FQROAD.bankStats where only a
     // developer reads it.
     'mini.road.empty.title': 'الملف اتقري، بس مفيش سؤال فيه ينفع يتلعب',
-    'mini.road.empty.count': 'من {total} سؤال نفع منهم {kept}',
+    // 1124: AND THE COUNT IS INFLECTED, NOT GLUED. «من 3 سؤال» is only right for a total of one; Arabic wants أسئلة
+    // for 3-10 and سؤالًا from 11, and the common case is a file with several unusable rows - so the sentence is built
+    // from the number's own band by roadSawal() in 19b-road.js rather than from one string with a noun stuck on it.
+    'mini.road.empty.none': 'الملف مفيهوش ولا سؤال',
+    'mini.road.empty.count': 'كان فيه {total}، ونفع منهم {kept}',
     'mini.road.empty.help': 'جرّبوا ملف تاني، أو العبوا بالأسئلة الجاهزة',
     'mini.cat.emoji': 'إيموجي',
     'mini.desc.bid': 'اذكر كام ... ؟ زايدوا على بعض ومين يقدر ينفذ',

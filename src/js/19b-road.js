@@ -421,6 +421,16 @@
     // play, and with nothing left deal() falls through to the dial - a card with no question on it and no sentence
     // saying why. At a table that is the end of the evening, so the card says what happened, in the same surface it
     // would have asked the question on, and it says the counts the file itself gives.
+    // 1124: ARABIC COUNTS THE NOUN, SO THE SENTENCE ASKS FOR THE BAND. 1 سؤال واحد, 2 سؤالين, 3-10 أسئلة,
+    // 11-99 سؤالًا, 100 and up سؤال; zero has its own sentence because "no question at all" is not a count.
+    const roadSawal = function (n) {
+      if (n === 1) return 'سؤال واحد';
+      if (n === 2) return 'سؤالين';
+      if (n >= 3 && n <= 10) return n + ' أسئلة';
+      if (n >= 11 && n <= 99) return n + ' سؤالًا';
+      if (n >= 100) return n + ' سؤال';
+      return 'ولا سؤال';
+    };
     function showEmpty() {
       card.textContent = '';
       if (over) return;
@@ -433,7 +443,12 @@
       const st = FQROAD.bankStats || {};
       const kept = st.kept || 0,
         dropped = st.dropped || 0;
-      if (kept + dropped > 0) box.append(el('div', 'fq-road-empty-n', STR('mini.road.empty.count', { total: kept + dropped, kept: kept })));
+      const total = kept + dropped;
+      if (total > 0) {
+        box.append(el('div', 'fq-road-empty-n', STR('mini.road.empty.count', { total: roadSawal(total), kept: kept ? roadSawal(kept) : 'ولا واحد' })));
+      } else {
+        box.append(el('div', 'fq-road-empty-n', STR('mini.road.empty.none')));
+      }
       box.append(el('div', 'fq-road-empty-h', STR('mini.road.empty.help')));
       card.append(who, box);
       paintTurn();
