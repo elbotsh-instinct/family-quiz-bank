@@ -1,7 +1,7 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='9.96';
+const VER='9.97';
 const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
 // The item the team is looking at right now: the swapped-in alternate question when one was used.
 const curItem = () => {
@@ -243,6 +243,10 @@ function toggleAns() {
         S.cur.hintShut = 1;
         save();
         render();
+        // 1121: THE REVEALED ANSWER IS A ROW OF THE CARD NOW, NOT A FIXED SHEET OVER IT, so on a card that scrolls the
+        // answer can land below the fold and a player who just tapped «اظهر الإجابة» would see nothing happen. The
+        // reveal brings it into view the way the hint's reveal does; the player can scroll back up to the question.
+        if (typeof ansReveal === 'function') ansReveal();
         beep(880, 0.18, 'triangle', 0.8);
         setTimeout(() => beep(1175, 0.3, 'triangle', 0.8), 150);
         burst(24);
