@@ -4,9 +4,13 @@
 // instrument that counted a sticky row's painted place as content, so it moved when the footer changed and said
 // nothing about what a player sees. What is measured now are two properties that cannot be gamed:
 //
-//   (b) THE CUE IS HONEST, both ways: the card carries the .qmore class and draws its ▾ iff real content sits below
-//       the visible area. On a card that fits the cue must be off, on a card that scrolls it must be on at rest, and
-//       at the end of the scroll it must be off again.
+//   (b) 1122: NO CUE IS DRAWN, ANYWHERE. Until 1122 the card drew a ▾ over a gradient plate whenever it had content
+//       below, and this test asserted the cue was honest in both directions. The plate painted over the question's own
+//       glyphs - measured 33.4px of a 37px line on c05-0276 at 320x568 - and the tab that replaced it was read by the
+//       playtester as a grab handle, so the affordance is gone rather than moved. The property that replaces it is the
+//       one that matters now: no card draws anything of its own over its content, at rest or at the end of the scroll.
+//       What a player loses is nothing they could act on - on an overflowing card the only thing below the pinned chrome
+//       is that chrome (options end 483.6, bar top 518 on c05-0276) and the answer sheet arrives by tapping its button.
 //   (c) EVERYTHING IS REACHABLE: at the end of the scroll the last piece of real content sits fully above the
 //       footer, so nothing is permanently under it. This is the property that caught the 6.1 px at 320x568 that a
 //       drawn band of 132 px against a 126 px flow reserve left under the answer row.
@@ -34,8 +38,8 @@
 //   FQ_T570_COUNT=24 node t570.js <index.html>             (how many of the longest questions to walk)
 //   FQ_T570_PLANT=noreserve  takes the reserve back off the card, which is what every scrolling card looked like
 //                             before 9.97 (1.2-1.9 px of air); the design-minimum assertion must fail, with a verdict
-//   FQ_T570_PLANT=nocue       takes the .qmore class off a card that scrolls, the way the page behaved before the cue
-//                             existed; the cue assertion must fail, with a verdict
+//   FQ_T570_PLANT=nocue       injects the old cue rule so a card draws its ▾ again; the no-cue assertion must fail,
+//                             with a verdict (the plant keeps its name so the gate's plant list still matches)
 //   FQ_T570_PLANT=overlap     pulls the answer row 70 px up over the card's content; the reach assertion must fail,
 //                             with a verdict. Raising the font is NOT a plant for these two properties: a taller card
 //                             still scrolls, still cues, and is still reachable, which is the app behaving correctly.
@@ -159,17 +163,15 @@ const READ = `(()=>{
         // the class comes off every card; what the guard must prove is that it came off, and separately (below) that
         // it came off at least one card that really scrolls - on a card that fits the cue is off anyway and a red from
         // it would be a false red, so a walk of only fitting cards is called out rather than counted as coverage
-        const nc = JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2');q.classList.remove('qmore');return JSON.stringify({qmore:q.classList.contains('qmore'),maxScroll:q.scrollHeight-q.clientHeight})})()"));
-        if (nc.maxScroll > 0) nocueScrolled++;
-        planted('nocue', nc.qmore === false, nc);
+        const nc = JSON.parse(await J("(()=>{const q=document.querySelector('.q.q2');const s=document.createElement('style');s.id='fq-plant-cue';s.textContent='.q.q2::after{content:\"\u25be\";position:absolute;bottom:0;inset-inline:0;height:36px;line-height:44px;text-align:center;color:rgb(227,168,87);background:rgba(31,27,24,0.85);pointer-events:none}';document.head.appendChild(s);const cs=getComputedStyle(q,'::after');return JSON.stringify({cue:cs.content,maxScroll:q.scrollHeight-q.clientHeight})})()"));
+        if (nc.maxScroll > 0 && nc.cue !== 'none') nocueScrolled++;
+        planted('nocue', nc.cue !== 'none', nc);
       }
       const rest = await J(READ);
       walked++;
-      // (b) at rest: a card that scrolls must show the cue, a card that fits must not
+      // (b) at rest: NO card draws a cue of its own over its content, whether it scrolls or fits
       st.cards++; st.maxScroll = Math.max(st.maxScroll, rest.maxScroll); if (rest.scrollable) st.scroll++;
-      if (rest.scrollable && !(rest.qmore && rest.cue !== 'none'))
-        bad.cueMissing.push(`${W}x${H} ${it.id} (scrolls ${rest.maxScroll}px, qmore ${rest.qmore}, cue ${rest.cue})`);
-      if (!rest.scrollable && rest.qmore) { cueOnFitting.push(`${W}x${H} ${it.id} (fits, cue on)`); st.cueFit++; }
+      if (rest.cue !== 'none') { cueOnFitting.push(`${W}x${H} ${it.id} (draws a cue: ${rest.cue})`); st.cueFit++; }
       // (c) at the end of the scroll: the last real content must sit at or above the footer's top
       if (PLANT === 'noreserve') {
         // the reserve is what fitCard writes as a margin on the card's children, so the plant has to show it found a
@@ -202,23 +204,23 @@ const READ = `(()=>{
         st.worstFit = Math.max(st.worstFit, over);
         if (over > -MIN_AIR) { st.stranded++; bad.stranded.push(`${W}x${H} ${it.id} (${-over}px of air, the design minimum is ${MIN_AIR}px)`); }
       } else if (over > st.tightestFit) st.tightestFit = over;
-      // (b) at the end: nothing is below, so the cue must be off
-      if (at.qmore) { st.stale++; bad.cueStale.push(`${W}x${H} ${it.id} (cue still on at the end)`); }
+      // (b) at the end of the scroll: still no cue drawn
+      if (at.cue !== 'none') { st.stale++; bad.cueStale.push(`${W}x${H} ${it.id} (cue drawn at the end: ${at.cue})`); }
     }
     for (const it of SHORT) {
       await build(it);
       const r = await J(READ);
-      if (r.qmore && !r.scrollable) cueOnFitting.push(`${W}x${H} ${it.id} (short question, cue on)`);
+      if (r.cue !== 'none') cueOnFitting.push(`${W}x${H} ${it.id} (short question, cue drawn)`);
     }
     if (st.cueMiss === 0) st.cueMiss = bad.cueMissing.length;
-    console.log(`MEASURED ${W}x${H}: ${st.cards} cards, ${st.scroll} of them scroll, max scroll ${st.maxScroll}px, worst content-under-footer at full scroll ${st.worstOver === -999 ? 'n/a' : st.worstOver + 'px'}, cue missing ${bad.cueMissing.length}, cue on a card that fits ${st.cueFit}, stranded ${st.stranded}, cue stale ${st.stale}; INFO tightest card that fits: ${st.tightestFit === -999 ? 'n/a' : (-st.tightestFit) + 'px of air'}`);
+    console.log(`MEASURED ${W}x${H}: ${st.cards} cards, ${st.scroll} of them scroll, max scroll ${st.maxScroll}px, worst content-under-footer at full scroll ${st.worstOver === -999 ? 'n/a' : st.worstOver + 'px'}, cards drawing a cue ${st.cueFit}, stranded ${st.stranded}, cue stale ${st.stale}; INFO tightest card that fits: ${st.tightestFit === -999 ? 'n/a' : (-st.tightestFit) + 'px of air'}`);
     console.log(`INFO ${W}x${H}: ${QS.length} longest questions + ${SHORT.length} short ones walked`);
     await b.close();
   }
   srv.close();
   if (PLANT === 'nocue') PG.assertApplied(nocueScrolled > 0, 'nocue-scrollable', { cardsItLandedOnThatScroll: nocueScrolled });
-  ok('every card that scrolls shows its ▾ cue at rest, and every card that fits does not' + (bad.cueMissing.length ? ': ' + bad.cueMissing.join('; ') : '') + (cueOnFitting.length ? '; cue on a card that fits: ' + cueOnFitting.join('; ') : ''), bad.cueMissing.length === 0 && cueOnFitting.length === 0);
-  ok('the cue is off at the end of the scroll, where nothing is below' + (bad.cueStale.length ? ': ' + bad.cueStale.join('; ') : ''), bad.cueStale.length === 0);
+  ok('no card draws a cue of its own over its content, at rest' + (cueOnFitting.length ? ': ' + cueOnFitting.join('; ') : ''), cueOnFitting.length === 0);
+  ok('no card draws a cue at the end of the scroll either' + (bad.cueStale.length ? ': ' + bad.cueStale.join('; ') : ''), bad.cueStale.length === 0);
   ok('at the end of the scroll a scrolling card keeps at least ' + MIN_AIR + 'px of air between its last line and the answer row (the design minimum)' + (bad.stranded.length ? ': ' + bad.stranded.join('; ') : ''), bad.stranded.length === 0);
   console.log('WALKED ' + walked + ' cards on ' + SIZES.length + ' sizes');
   console.log(fails ? 'CUE AND REACH FAILED ' + fails : 'CUE AND REACH ALL PASSED');

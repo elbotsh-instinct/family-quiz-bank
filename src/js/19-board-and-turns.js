@@ -713,6 +713,42 @@ function ansReveal() {
   if (!q) return;
   const sh = q.querySelector('.box.answer.rev');
   if (!sh) return;
+  // 1122: A SCROLL THAT LANDS MID-LINE READS AS A BROKEN RENDER. The reveal's scroll was arithmetic: bring the sheet's
+  // bottom above the action bar and stop wherever that lands. On a tall question it left the topmost visible line cut
+  // horizontally through the glyphs. Visible by the numbers and broken to the eye are both true, so after the scroll
+  // the position is snapped to a line boundary: if a text line straddles the top edge - the pinned header's bottom
+  // edge when there is one, the card's own top edge otherwise - the scroll moves by the smallest amount that leaves
+  // that line whole, preferring to push it under the header (which reveals more) and falling back to pulling it clear
+  // when there is no room to push.
+  const edgeOf = function () {
+    const head = q.querySelector('.qtop');
+    if (head && getComputedStyle(head).position === 'sticky') return head.getBoundingClientRect().bottom;
+    return q.getBoundingClientRect().top + (parseFloat(getComputedStyle(q).borderTopWidth) || 0);
+  };
+  const cutLine = function (edge) {
+    const els = [q.querySelector('.text.qtext, .text'), ...q.querySelectorAll('.ch > div')].filter(Boolean);
+    for (const el of els) {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      for (const b of r.getClientRects()) {
+        if (b.height < 6) continue;
+        if (b.top < edge - 0.5 && b.bottom > edge + 0.5) return b;
+      }
+    }
+    return null;
+  };
+  const snap = function () {
+    const edge = edgeOf();
+    const b = cutLine(edge);
+    if (!b) return;
+    const before = q.scrollTop;
+    const down = Math.round(b.bottom - edge);
+    if (down > 0) {
+      q.scrollTop = before + down;
+      if (Math.abs(q.scrollTop - (before + down)) < 1 && !cutLine(edgeOf())) return;
+    }
+    q.scrollTop = Math.max(0, before - Math.round(edge - b.top));
+  };
   const run = function () {
     const qb = q.getBoundingClientRect(),
       sb = sh.getBoundingClientRect(),
@@ -721,6 +757,7 @@ function ansReveal() {
     const bot = ab && ab.height && ab.top > qb.top + 40 ? ab.top - 6 : qb.bottom - 6;
     if (sb.bottom > bot) q.scrollTop += Math.round(sb.bottom - bot);
     else if (sb.top < qb.top + 4) q.scrollTop -= Math.round(qb.top + 4 - sb.top);
+    snap();
   };
   run();
   setTimeout(run, 60);

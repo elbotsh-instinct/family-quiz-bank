@@ -599,31 +599,15 @@ html[data-view='q'] .q.q2 .btns.act button {
   }
 }
 
-/* the cue: a fade and an arrow at the foot of the card while something is still below it */
-html.fq-lay[data-view='q'] .q.q2.qmore::after {
-  content: '▾';
-  /* absolute, not sticky: a sticky box adds its own 36px to the card's scrollHeight, so the cue made the card
-     read as overflowing because the cue was there, and the cue only shows when the card overflows. Out of flow it
-     costs the layout nothing and the measurement stays honest. */
-  position: absolute;
-  bottom: 0;
-  inset-inline: 0;
-  display: block;
-  height: 36px;
-  line-height: 44px;
-  text-align: center;
-  font-size: 22px;
-  color: var(--gold);
-  background: linear-gradient(to bottom, transparent, var(--card) 85%);
-  pointer-events: none;
-}
-/* 9.82: with the card scrolling, bottom:0 is the sticky act row's band, so the cue was painted under the buttons and
-   the player saw no sign that anything was below (t591 C: cue bottom 0px inside a 44 px row). On a scrolling card the
-   cue sits on the pinned lifeline row's top edge instead: --cueb is that edge, written by fitCard() from the drawn
-   bar and row, so the arrow and its fade land above the row at every size. */
-html.fq-lay[data-view='q'] .q.q2.cardscroll.qmore::after {
-  bottom: var(--cueb, 100px);
-}
+/* 1122: THE CUE IS GONE, NOT MOVED. It was a 36px plate at the foot of the card - the gold arrow over a gradient from
+   transparent to the card colour, its bottom edge written by fitCard() as --cueb - and on the tallest question at
+   320x568 that plate landed 378.0..414.0 while the last question line's box was 380.6..417.6, so the line read as cut
+   through the glyphs with the arrow sitting on the cut: measured "visible", looked broken, both true. It pre-dates 1121;
+   the reveal only uncovered it.
+   The first attempt at this moved it onto the pinned action row's top edge as a small gold tab. The playtester read it
+   as a GRAB HANDLE - it sits exactly where a sheet's grabber lives and wears the same gold as the chips' rings - so it
+   promised a drag it could not deliver, which is worse than no cue. Removed here; the boundary affordance and the fit
+   ladder's reserve are the same question asked from two sides and they ship together in their own build. */
 
 /* Landscape phone (short and wider than 600px): the header and the action bar took 197px of a 412px screen.
    They get smaller here only, so the question and the picture get the room. Tablets are not touched (taller than 520). */
