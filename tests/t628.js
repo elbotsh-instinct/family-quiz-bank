@@ -25,6 +25,7 @@ const ok = (n, c, extra) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (extra ?
 const BROKEN = { version: 't628', cats: [{ name: 'ملف مكسور', easy: [{ q: '', a: '', ch: [] }, { q: 'سؤال', a: 'ز', ch: ['أ', 'ب'] }, { q: 'سؤال تاني', a: 'أ', ch: ['أ'] }], medium: [], hard: [] }] };
 const GOOD = { version: 't628', cats: [{ name: 'ملف سليم', easy: [{ q: 'سؤال سليم؟', a: 'أ', ch: ['أ', 'ب', 'ج', 'د'] }], medium: [], hard: [] }] };
 const MOUNT = (bankVar) => `(() => {
+  document.querySelectorAll('#t628host').forEach((h) => h.remove());
   const host = document.createElement('div');
   host.id = 't628host';
   document.body.append(host);
@@ -111,6 +112,26 @@ const READ = `(() => {
       }
       ok('t628 the count for ' + band.n + ' row(s) reads «' + band.want + '»', String(got).indexOf(band.want) >= 0, got);
     }
+
+    // 1126: NO BANK AT ALL MUST NOT PRINT THE PREVIOUS BANK'S ARITHMETIC. roadBank() used to return before writing
+    // FQROAD.bankStats, so the empty card inherited whatever the last bank left there. The card that says there is
+    // nothing to play must never say how many questions were read from a bank that is not the one in hand.
+    const nullBank = await b.ev(`(() => {
+      document.querySelectorAll('#t628host').forEach((h) => h.remove());
+      BB.snap = null;
+      const b3 = roadBank();
+      const stats = (window.FQROAD && FQROAD.bankStats) || null;
+      const host = document.createElement('div');
+      host.id = 't628host';
+      document.body.append(host);
+      FQROAD.mount(host, { bank: b3, players: ['c1', 'c2'] });
+      return JSON.stringify({ stats: stats, cats: Object.keys(b3).length });
+    })()`);
+    await sleep(600);
+    const nullText = await b.ev("(() => { const h = document.getElementById('t628host'); const bx = h && h.querySelector('.fq-road-empty'); return bx ? (bx.innerText || '').split(String.fromCharCode(10)).join(' | ') : '(no message)'; })()");
+    const nullStats = JSON.parse(nullBank).stats || {};
+    ok('t628 with no bank at all the counts are cleared, not inherited', nullStats.kept === 0 && nullStats.dropped === 0, JSON.stringify(nullStats));
+    ok('t628 with no bank at all the card says there is no question, not how many were dropped', String(nullText).indexOf('مفيهوش ولا سؤال') >= 0 && String(nullText).indexOf('كان فيه') < 0, String(nullText));
 
     await b.ev("document.getElementById('t628host').remove();1");
     await b.ev(MOUNT('window.__t628good'));

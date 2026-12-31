@@ -214,6 +214,20 @@
 .fq-road-empty-t { font-size: 16px; color: var(--fq-road-ink); }
 .fq-road-empty-n { font-size: 13px; color: var(--fq-road-dim); }
 .fq-road-empty-h { font-size: 13px; color: var(--fq-road-dim); }
+/* 1126: THE EMPTY PANEL IS A BOX THE SIZE OF ITS MESSAGE, CENTRED IN THE CARD. The dial card centres its rows in the
+   full height, which is right for three tier buttons; the empty state drew three short lines on the card's own
+   background, so on a wide screen it read as one large empty box with the words floating in it. The panel now has its
+   own surface, sizes to its content and is centred in the space the card gives it - a change to a panel that has
+   exactly one state, not to the frame every road screen uses. */
+.fq-road-card.fq-road-card-empty { justify-content: center; }
+.fq-road-card-empty .fq-road-empty {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: min(560px, 100%);
+  margin: 0 auto;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
 
 /* the dial: the risk choice, three deliberate buttons, every single question */
 .fq-road-dial { display: flex; flex-direction: column; gap: 8px; }

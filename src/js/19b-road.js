@@ -434,6 +434,7 @@
     };
     function showEmpty() {
       card.textContent = '';
+      card.classList.add('fq-road-card-empty');
       if (over) return;
       roadResetView(root);
       const p = players[turn];
@@ -446,7 +447,7 @@
         dropped = st.dropped || 0;
       const total = kept + dropped;
       if (total > 0) {
-        box.append(el('div', 'fq-road-empty-n', STR('mini.road.empty.count', { total: roadSawal(total), kept: kept ? roadSawal(kept) : STR('mini.road.count.none_kept') })));
+        box.append(el('div', 'fq-road-empty-n', STR('mini.road.empty.count', { total: roadSawal(total) })));
       } else {
         box.append(el('div', 'fq-road-empty-n', STR('mini.road.empty.none')));
       }
@@ -458,6 +459,7 @@
     // ---- the dial, every question, for every player
     function showDial() {
       card.textContent = '';
+      card.classList.remove('fq-road-card-empty');
       if (over) return;
       if (!usableRows()) return showEmpty();
       roadResetView(root);
@@ -500,6 +502,7 @@
       FQROAD.lastAnswer = pick.a;
 
       card.textContent = '';
+      card.classList.remove('fq-road-card-empty');
       const p = players[turn];
       const who = el('div', 'fq-road-who');
       who.innerHTML = `دور <b>${p.name}</b>`;
@@ -692,7 +695,13 @@ function roadBank() {
   const out = {};
   let kept = 0,
     dropped = 0;
-  if (!src || !Array.isArray(src.cats)) return out;
+  // 1126: THE COUNTS ARE WRITTEN BEFORE ANY EARLY RETURN. With no bank at all this function used to return without
+  // touching FQROAD.bankStats, so the empty card printed the PREVIOUS bank's arithmetic - a card whose whole job is to
+  // say there is nothing to play must never say "5,544 questions, none of them worked".
+  if (!src || !Array.isArray(src.cats)) {
+    FQROAD.bankStats = { kept: 0, dropped: 0, cats: 0, version: (src && src.version ? src.version : '') + '' };
+    return out;
+  }
   src.cats.forEach((c, ci) => {
     const o = { easy: [], medium: [], hard: [] };
     ['easy', 'medium', 'hard'].forEach((t) => {

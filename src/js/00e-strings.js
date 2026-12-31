@@ -96,7 +96,10 @@
     // for 3-10 and سؤالًا from 11, and the common case is a file with several unusable rows - so the sentence is built
     // from the number's own band by roadSawal() in 19b-road.js rather than from one string with a noun stuck on it.
     'mini.road.empty.none': 'الملف مفيهوش ولا سؤال',
-    'mini.road.empty.count': 'كان فيه {total}، ونفع منهم {kept}',
+    // 1126: THE SECOND HALF WAS STRUCTURALLY DEAD. The card renders only when nothing is playable, so «ونفع منهم»
+    // could only ever say none - a sentence that cannot be false tells the reader nothing. The total stays, because
+    // the total is the informative number: it says the file was read and how big it was.
+    'mini.road.empty.count': 'كان فيه {total}',
     'mini.road.empty.help': 'جرّبوا ملف تاني، أو العبوا بالأسئلة الجاهزة',
     // 1124: THE COUNTED NOUN IS A STRING LIKE EVERY OTHER WORD THE FAMILY READS. Arabic inflects on the number, so
     // each band is its own entry and the count is filled into it - which also keeps the Arabic out of 19b-road.js, where
