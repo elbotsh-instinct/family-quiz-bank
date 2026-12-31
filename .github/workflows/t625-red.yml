@@ -10,13 +10,17 @@
 # It is the opposite of the gate: the gate wants green, this wants red, and it fails if it ever gets green, because a
 # check that cannot redden on the tree with the defect is not a check.
 #
-# Dispatch it on a branch that carries the test (the workflow file has to exist on the ref you dispatch). The two
-# inputs default to the case that matters: the page served as build 1120, and the test from whatever ref you run.
+# TWO WAYS IN, because the workflow_dispatch button only exists once this file is on the default branch, and the proof
+# is wanted before that. A push to a t625-red-* branch runs it too, on a throwaway branch that never lands; the
+# instrument it tests is byte-identical to the one that does land.
+#
+# AND THE SUBJECT PROVES ITSELF. The first version of this job passed the old commit through an input, and a push
+# trigger has no inputs, so `ref:` was empty, actions/checkout silently took the triggering commit, and the job
+# measured the FIXED page while calling it the old one - a green red-proof, which is the worst possible answer. So the
+# default lives in the script rather than in the input, the checkout is an explicit reset to the old commit, and the
+# built page's own build number is asserted before the sweep runs.
 name: t625-red-proof
 
-# TWO WAYS IN, because the workflow_dispatch button only exists once this file is on the default branch, and the
-# proof is wanted before that. A push to a t625-red-* branch runs it too, on a throwaway branch that never lands; the
-# instrument it tests is byte-identical to the one that does land.
 on:
   push:
     branches:
@@ -24,9 +28,9 @@ on:
   workflow_dispatch:
     inputs:
       old_sha:
-        description: 'The tree whose page has the defect (default: c5c8a03, the page served as build 1120)'
+        description: 'The tree whose page has the defect (blank = c5c8a03, the page served as build 1120)'
         type: string
-        default: 'c5c8a034bb973b1a47598f86667ec5e803352136'
+        default: ''
       test_ref:
         description: 'The commit that carries tests/t625.js (blank = the ref this run was dispatched on)'
         type: string
@@ -37,11 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: the old page
+      - name: checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.old_sha }}
-          path: old
           fetch-depth: 0
 
       - name: python
@@ -62,31 +64,44 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq google-chrome-stable
 
-      # The instrument comes from the new tree; the subject comes from the old one. Both files, because t625 now goes
+      # The instrument comes from the new tree; the subject comes from the old one. Both files, because t625 goes
       # through cdp.js and the old tree's copy may be older than the launcher the test was written against.
       - name: the test from the new tree, the page from the old one
-        working-directory: old
         env:
-          TEST_REF: ${{ inputs.test_ref }}
+          INPUT_OLD_SHA: ${{ inputs.old_sha }}
+          INPUT_TEST_REF: ${{ inputs.test_ref }}
           THIS_REF: ${{ github.sha }}
         run: |
           set -eu
-          REF="${TEST_REF:-$THIS_REF}"
-          git fetch --no-tags origin "$REF"
-          git show FETCH_HEAD:tests/t625.js > tests/t625.js
-          git show FETCH_HEAD:tests/cdp.js > tests/cdp.js
-          echo "instrument from $REF, subject from $(git rev-parse HEAD)"
-          git log -1 --format='page commit: %H %s'
+          OLD="${INPUT_OLD_SHA:-c5c8a034bb973b1a47598f86667ec5e803352136}"
+          TESTREF="${INPUT_TEST_REF:-$THIS_REF}"
+          git fetch --no-tags origin "$OLD" "$TESTREF"
+          git checkout -f --detach "$OLD"
+          git show "$TESTREF":tests/t625.js > tests/t625.js
+          git show "$TESTREF":tests/cdp.js > tests/cdp.js
+          echo "subject    $(git rev-parse HEAD) $(git log -1 --format=%s)"
+          echo "instrument $(git rev-parse "$TESTREF")"
+          grep -q "require('./cdp.js')" tests/t625.js && echo "instrument: t625 goes through cdp.js"
 
       - name: build the old page
-        working-directory: old
         run: python3 build.py --bank bank.json --out dist --keep-stage1
+
+      # A red proof of the wrong subject is worse than no proof, so the subject is read out of the built page before
+      # anything is measured: build 1120 is the page whose sheet is position: fixed against the footer band.
+      - name: the page under test must be the old one
+        run: |
+          set -eu
+          B=$(grep -oE 'const APP_BUILD=[0-9]+' dist/index.html | head -1 | cut -d= -f2)
+          echo "built page APP_BUILD=$B"
+          if [ "$B" != "1120" ]; then
+            echo "WRONG SUBJECT: the built page is build $B, not 1120 - this run would measure the wrong tree"
+            exit 1
+          fi
 
       # The assertion. Red is the expected answer: a non-zero exit AND the sweep's own verdict line saying it was
       # covered. An exit code alone is not enough - a test that crashes also exits non-zero, which is exactly the red
       # that started this - so the count has to be in the output.
       - name: the sweep must redden on this tree
-        working-directory: old
         run: |
           set +e
           node tests/t625.js "$PWD/dist/index.html" "$PWD/bank.json" 2>&1 | tee /tmp/t625-old.log
