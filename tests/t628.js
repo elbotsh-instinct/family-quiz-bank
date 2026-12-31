@@ -1,0 +1,85 @@
+// t628: A BANK WITH NOTHING PLAYABLE IN IT SAYS SO ON THE CARD.
+//
+// WHY. The import door accepts any file that parses and has a cats array; nothing checks the rows. roadBank() then
+// keeps a row only when q is non-empty, a is non-empty, there are at least two choices, the answer is among them and
+// any named pictures exist - and drops a category left with nothing. With every row dropped, deal() finds no row after
+// 24 tries and falls through to showDial(), so the card holds the turn header and the three tier buttons with no
+// question on it and no sentence saying why. A family that imported a file with the wrong field names saw a dial that
+// never produced a question. At a table that is the end of the evening.
+//
+// WHAT IT ASSERTS, on a bank built by roadBank() from deliberately broken rows:
+//   1. the card carries the empty-bank message and not the dial;
+//   2. the message names the file's own arithmetic - how many rows were read and how many were usable;
+//   3. the control: a bank with one playable row still gets the dial and no message, so the guard cannot pass by
+//      saying "empty" for every bank.
+//
+//   node t628.js <absolute path to index.html>
+const fs = require('fs');
+const path = require('path');
+const { launch } = require('./cdp.js');
+const PAGE = process.argv[2];
+if (!PAGE) { console.log('usage: node t628.js <absolute path to index.html>'); process.exit(2); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let fails = 0;
+const ok = (n, c, extra) => { console.log((c ? 'PASS ' : 'FAIL ') + n + (extra ? ' :: ' + extra : '')); if (!c) fails++; };
+const BROKEN = { version: 't628', cats: [{ name: 'ملف مكسور', easy: [{ q: '', a: '', ch: [] }, { q: 'سؤال', a: 'ز', ch: ['أ', 'ب'] }, { q: 'سؤال تاني', a: 'أ', ch: ['أ'] }], medium: [], hard: [] }] };
+const GOOD = { version: 't628', cats: [{ name: 'ملف سليم', easy: [{ q: 'سؤال سليم؟', a: 'أ', ch: ['أ', 'ب', 'ج', 'د'] }], medium: [], hard: [] }] };
+const MOUNT = (bankVar) => `(() => {
+  const host = document.createElement('div');
+  host.id = 't628host';
+  document.body.append(host);
+  const bank = ${bankVar};
+  FQROAD.mount(host, { bank: bank, players: ['c1', 'c2'] });
+  return 1;
+})()`;
+const READ = `(() => {
+  const host = document.getElementById('t628host');
+  if (!host) return { none: true };
+  const box = host.querySelector('.fq-road-empty');
+  return {
+    empty: !!box,
+    text: box ? (box.innerText || '').replace(/\\n+/g, ' | ').trim() : '',
+    tiers: host.querySelectorAll('.fq-road-tier').length,
+    question: !!host.querySelector('.fq-road-q'),
+    stats: (window.FQROAD && FQROAD.bankStats) || null,
+  };
+})()`;
+(async () => {
+  const b = await launch(320, 568, path.resolve(PAGE));
+  try {
+    await sleep(1400);
+    await b.ev("window.__skipCount=1;localStorage.clear();S.names=['أ','ب'];sample();start();0");
+    await sleep(500);
+    // the real filter, on a bank of deliberately broken rows: roadBank() is the door the import goes through
+    const built = await b.ev(`(() => {
+      BB.snap = ${JSON.stringify(BROKEN)};
+      window.__t628bad = roadBank();
+      BB.snap = ${JSON.stringify(GOOD)};
+      window.__t628good = roadBank();
+      BB.snap = ${JSON.stringify(BROKEN)};
+      roadBank();
+      return JSON.stringify({ bad: Object.keys(window.__t628bad).length, good: Object.keys(window.__t628good).length });
+    })()`);
+    const counts = JSON.parse(built);
+    ok('t628 the broken bank survives roadBank() with nothing playable in it', counts.bad === 0, 'categories kept: ' + counts.bad);
+    ok('t628 the control bank survives roadBank() with a playable row', counts.good === 1, 'categories kept: ' + counts.good);
+
+    await b.ev(MOUNT('window.__t628bad'));
+    await sleep(700);
+    const bad = await b.ev(READ);
+    ok('t628 a bank with nothing playable says so on the card', !!bad.empty, JSON.stringify(bad));
+    ok('t628 the empty card draws no tier buttons', bad.tiers === 0, 'tiers: ' + bad.tiers);
+    ok('t628 the message names the file\'s own arithmetic', /3/.test(bad.text || '') && /0/.test(bad.text || ''), bad.text || '');
+    ok('t628 the message is not an empty box', (bad.text || '').length > 10, bad.text || '');
+
+    await b.ev("document.getElementById('t628host').remove();1");
+    await b.ev(MOUNT('window.__t628good'));
+    await sleep(700);
+    const good = await b.ev(READ);
+    ok('t628 the control: a playable bank still gets the dial', good.tiers === 3 && !good.empty, JSON.stringify(good));
+  } finally {
+    try { await b.close(); } catch (e) {}
+  }
+  console.log(fails ? 'EMPTY BANK MESSAGE FAILED ' + fails : 'EMPTY BANK MESSAGE PASSED');
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.log('sweep error ' + (e && e.message ? e.message : e)); process.exit(1); });

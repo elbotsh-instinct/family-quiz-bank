@@ -86,6 +86,14 @@
     'mini.name.bus': 'أتوبيس كومبليت',
     'mini.name.road': 'الطريق',
     'mini.road.more': 'فيه إجابات تحت - اسحب',
+    // 1124: A BANK WITH NOTHING PLAYABLE IN IT SAYS SO. The import door accepts a file that parses and has a cats
+    // array; roadBank() then drops every row that cannot be played, and deal() falls through to the dial - so a family
+    // that imported a file with the wrong field names got a card with no question on it and no sentence saying why.
+    // The counts are the file's own arithmetic, said out loud rather than left in FQROAD.bankStats where only a
+    // developer reads it.
+    'mini.road.empty.title': 'الملف اتقري، بس مفيش سؤال فيه ينفع يتلعب',
+    'mini.road.empty.count': 'من {total} سؤال نفع منهم {kept}',
+    'mini.road.empty.help': 'جرّبوا ملف تاني، أو العبوا بالأسئلة الجاهزة',
     'mini.cat.emoji': 'إيموجي',
     'mini.desc.bid': 'اذكر كام ... ؟ زايدوا على بعض ومين يقدر ينفذ',
     'mini.desc.mara': 'حاجة حاجة بالدور، اللي يكرر أو يتأخر يخسر',

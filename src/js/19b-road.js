@@ -405,10 +405,45 @@
       });
     }
 
+    // ---- how many rows this bank can actually deal
+    const usableRows = function () {
+      let n = 0;
+      Object.keys(bank).forEach((c) => {
+        ORDER.forEach((t) => {
+          n += ((bank[c] && bank[c][t]) || []).length;
+        });
+      });
+      return n;
+    };
+
+    // ---- 1124: A BANK WITH NOTHING PLAYABLE IN IT SAYS SO, ON THE CARD
+    // The import door accepts any file that parses and has a cats array. roadBank() then drops every row it cannot
+    // play, and with nothing left deal() falls through to the dial - a card with no question on it and no sentence
+    // saying why. At a table that is the end of the evening, so the card says what happened, in the same surface it
+    // would have asked the question on, and it says the counts the file itself gives.
+    function showEmpty() {
+      card.textContent = '';
+      if (over) return;
+      roadResetView(root);
+      const p = players[turn];
+      const who = el('div', 'fq-road-who');
+      who.innerHTML = `دور <b>${p.name}</b>`;
+      const box = el('div', 'fq-road-empty');
+      box.append(el('div', 'fq-road-empty-t', STR('mini.road.empty.title')));
+      const st = FQROAD.bankStats || {};
+      const kept = st.kept || 0,
+        dropped = st.dropped || 0;
+      if (kept + dropped > 0) box.append(el('div', 'fq-road-empty-n', STR('mini.road.empty.count', { total: kept + dropped, kept: kept })));
+      box.append(el('div', 'fq-road-empty-h', STR('mini.road.empty.help')));
+      card.append(who, box);
+      paintTurn();
+    }
+
     // ---- the dial, every question, for every player
     function showDial() {
       card.textContent = '';
       if (over) return;
+      if (!usableRows()) return showEmpty();
       roadResetView(root);
       const p = players[turn];
       const who = el('div', 'fq-road-who');
