@@ -85,7 +85,12 @@ html.fq-lay[data-view='q'] .q.q2.cardscroll > .qtop {
      THE BAND IS NOT A LAYOUT NUMBER. It is a paint extent chosen to be larger than any padding the card can have, and
      the card's own scrollport clips it at the card's edge, so it covers a 2 px strip and an 8 px strip with the same
      declaration and cannot drift out of step with the padding at a breakpoint. */
-  box-shadow: 0 -120px 0 var(--bg), 0 8px 0 var(--bg);
+  /* 1122: THE BOUNDARY HAS TO BE VISIBLE. The strip is the colour behind it, which is right for hiding the padding
+     above the row, but the effect was that a question line passing under it did not read as "scrolled under a
+     header" - it read as a line that is missing, because the strip and the page are the same colour. A hairline at
+     the row's own bottom edge and a soft shadow under the paint band give the eye an edge to read. Both are inset
+     or below the box, so the row's height does not move and the fit ladder measures what it measured before. */
+  box-shadow: inset 0 -1px 0 var(--line), 0 -120px 0 var(--bg), 0 8px 0 var(--bg), 0 16px 12px -10px rgba(0, 0, 0, 0.55);
 }
 html.fq-lay[data-view='q'] .q.q2.cardscroll > .btns.act {
   position: sticky;

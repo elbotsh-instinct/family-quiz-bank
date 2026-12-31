@@ -599,30 +599,32 @@ html[data-view='q'] .q.q2 .btns.act button {
   }
 }
 
-/* the cue: a fade and an arrow at the foot of the card while something is still below it */
-html.fq-lay[data-view='q'] .q.q2.qmore::after {
-  content: '▾';
-  /* absolute, not sticky: a sticky box adds its own 36px to the card's scrollHeight, so the cue made the card
-     read as overflowing because the cue was there, and the cue only shows when the card overflows. Out of flow it
-     costs the layout nothing and the measurement stays honest. */
-  position: absolute;
-  bottom: 0;
-  inset-inline: 0;
-  display: block;
-  height: 36px;
-  line-height: 44px;
-  text-align: center;
-  font-size: 22px;
-  color: var(--gold);
-  background: linear-gradient(to bottom, transparent, var(--card) 85%);
-  pointer-events: none;
+/* 1122: THE CUE IS A TAB ON THE CHROME, NOT A PLATE OVER THE TEXT.
+   It used to be a 36 px absolutely positioned block at the foot of the card - the gold arrow over a background gradient
+   from transparent to the card colour, its bottom edge written by fitCard() as --cueb. On the tallest question at
+   320x568 that plate landed from y=378.0 to y=414.0 while the last question line's box was 380.6..417.6, so the line
+   read as cut through the glyphs with the arrow sitting on the cut: measured "visible", looked broken, and both were
+   true. It pre-dates 1121; the reveal only uncovered it.
+   A plate positioned at a computed y against live text will cross a glyph again the next time a row is taller, so the
+   affordance moves to the boundary it is actually about - the pinned action row's own top edge - where it can only ever
+   paint on chrome. The row's padding-top is 8 px and holds no button, so the tab costs the layout nothing. */
+/* the tab is positioned against the row, so the row has to be a containing block. On a scrolling card the row is
+   already sticky (a positioned box) and 64-stage-960.css keeps it that way; on a card that fits, relative is what makes
+   the tab land on the row's own edge instead of the card's. */
+html.fq-lay[data-view='q'] .q.q2.qmore > .btns.act {
+  position: relative;
 }
-/* 9.82: with the card scrolling, bottom:0 is the sticky act row's band, so the cue was painted under the buttons and
-   the player saw no sign that anything was below (t591 C: cue bottom 0px inside a 44 px row). On a scrolling card the
-   cue sits on the pinned lifeline row's top edge instead: --cueb is that edge, written by fitCard() from the drawn
-   bar and row, so the arrow and its fade land above the row at every size. */
-html.fq-lay[data-view='q'] .q.q2.cardscroll.qmore::after {
-  bottom: var(--cueb, 100px);
+html.fq-lay[data-view='q'] .q.q2.qmore > .btns.act::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 6px;
+  border-radius: 0 0 4px 4px;
+  background: var(--gold);
+  pointer-events: none;
 }
 
 /* Landscape phone (short and wider than 600px): the header and the action bar took 197px of a 412px screen.
