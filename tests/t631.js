@@ -25,6 +25,11 @@ const byId = new Map();
 for (const c of bank.cats) for (const l of ['easy', 'medium', 'hard']) for (const it of c[l] || []) if (it && it.id) byId.set(it.id, it);
 const A = byId.get(IDS[0]), B = byId.get(IDS[1]);
 if (!A || !B) { console.log('FAIL the bank does not carry ' + IDS.join(' and ')); process.exit(1); }
+// 1128: a row that exists ONLY in the served file, never planted in S.bank. This is the case the playtester found
+// broken: ?id=c17-0542 parsed and then looked in the dealt sample, which carries ids on 42 of its 294 slots, so almost
+// every real row was unreachable and the hook failed silently.
+const D = byId.get(process.env.FQ_FILE_ROW || 'c17-0542');
+if (!D) { console.log('FAIL the bank does not carry the file-only row'); process.exit(1); }
 process.env.KEEP_HOME = '1';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
@@ -32,12 +37,14 @@ const READ = `(() => { const t = document.querySelector('.q.q2 .text.qtext, .q.q
 (async () => {
   let fails = 0;
   const cases = [['', A.q, 'no parameter deals the slot\'s own row'], ['?id=' + B.id, B.q, 'the named row is dealt in the slot that holds another'],
-    ['?id=zzz-not-a-row', A.q, 'an id that is not in the bank behaves exactly as no id']];
+    ['?id=' + D.id, D.q, 'a row that exists only in the served file is dealt (it is not in the dealt sample)'],
+    ['?id=zzz-not-a-row', A.q, 'an id that is not in the bank behaves exactly as no id, and says so']];
   for (const [q, want, why] of cases) {
     const b = await launch(390, 844, PAGE + q);
     try {
       await b.ev("(() => { try { localStorage.clear(); } catch (e) {} return 1; })()");
       for (let i = 0; i < 60; i++) { if (await b.ev("typeof sample === 'function' && typeof pick === 'function' && !!window.S")) break; await sleep(200); }
+      await b.ev("(() => { window.__warns = []; const w = console.warn; console.warn = function () { try { window.__warns.push([].slice.call(arguments).join(' ')); } catch (e) {} return w.apply(console, arguments); }; return 1; })()");
       const built = await b.ev(`(() => { try {
         window.__skipCount = 1; window.__beat = 1;
         S.names = ['فريق النجوم', 'الصقور']; sample(); start();
@@ -53,6 +60,14 @@ const READ = `(() => { const t = document.querySelector('.q.q2 .text.qtext, .q.q
       const ok = norm(shown) === norm(want);
       if (!ok) fails++;
       console.log((ok ? '  ok   ' : '  FAIL ') + (q || '(no param)').padEnd(20) + ' ' + why + (ok ? '' : '  -> shown "' + norm(shown).slice(0, 44) + '"'));
+      // 1128: a missing id has to SAY it is missing. The hook is absent-safe by construction, which is what made the
+      // playtester's run measure a row it never asked for - so the not-found case asserts the console line too.
+      if (q === '?id=zzz-not-a-row') {
+        const warns = await b.ev("JSON.stringify(window.__warns || [])");
+        const said = String(warns || '').indexOf('zzz-not-a-row') >= 0;
+        if (!said) fails++;
+        console.log((said ? '  ok   ' : '  FAIL ') + 'a missing id says so on the console (' + String(warns).slice(0, 90) + ')');
+      }
     } catch (e) {
       console.log('FAIL ' + (q || '(no param)') + ' ' + String(e && e.message ? e.message : e).slice(0, 160)); fails++;
     } finally { try { await b.close(); } catch (e) {} }
