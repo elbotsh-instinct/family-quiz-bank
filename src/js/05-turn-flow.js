@@ -248,6 +248,28 @@ function fqNamedRow(id) {
       }
     }
   } catch (e) {}
+  // 1128: THEN THE SERVED FILE, WHICH IS WHERE ALMOST THE WHOLE BANK LIVES. S.bank is the board's dealt sample - two
+  // teams of 21 categories of 7 slots, and only the slots a game actually deals carry an id - so a lookup against it
+  // alone returns null for nearly every row of the bank. The playtester measured exactly that: ?id=c17-0542 parsed, set
+  // FQ_NAMED, found nothing, and the hook was absent-safe by construction, so the card showed an unrelated row and said
+  // nothing. BB.snap is the file the app loaded, which is where the row is.
+  try {
+    const cats = (typeof BB !== 'undefined' && BB && BB.snap && BB.snap.cats) || null;
+    if (cats) {
+      for (const c of cats) {
+        for (const lvl of ['easy', 'medium', 'hard']) {
+          for (const it of c[lvl] || []) {
+            if (it && it.id === id) return it;
+          }
+        }
+      }
+    }
+  } catch (e) {}
+  // AND SAY SO WHEN IT IS NOT THERE. A hook that silently deals something else is worse than no hook: the next
+  // instrument measures a row it never asked for and reports a fix that was never on screen.
+  try {
+    console.warn('[fq] ?id=' + id + ' is not a row in this bank - the deal is unchanged');
+  } catch (e) {}
   return null;
 }
 function pick(c, d) {
@@ -265,7 +287,10 @@ function pick(c, d) {
   }
   if (FQ_NAMED) {
     const named = fqNamedRow(FQ_NAMED);
-    if (named) S.bank[S.turn][c][d] = Object.assign({}, named, { alt: null });
+    if (named) {
+      const norm = typeof FQ !== 'undefined' && FQ.normQ ? FQ.normQ(named) : Object.assign({}, named);
+      S.bank[S.turn][c][d] = Object.assign({}, norm, { alt: null });
+    }
   }
   S.cur = {
     team: S.turn,
