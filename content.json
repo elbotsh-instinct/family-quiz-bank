@@ -1,8 +1,8 @@
 {
   "archive": {
-    "bytes": 11104123,
-    "sha256": "b798cfbe7b34d57927c5a26a424002133c074deebb206e794fa1c7d788179727",
-    "url": "https://github.com/elbotsh-instinct/family-quiz-bank/releases/download/bank-v642/content-v642.zip"
+    "bytes": 11104139,
+    "sha256": "c794a190c70ac0d3452f1813389d636f8392807bf431bf5048b9ba668c14dc6c",
+    "url": "https://github.com/elbotsh-instinct/family-quiz-bank/releases/download/bank-v643/content-v643.zip"
   },
-  "version": "v642"
+  "version": "v643"
 }
