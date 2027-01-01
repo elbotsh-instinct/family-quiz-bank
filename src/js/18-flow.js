@@ -574,7 +574,14 @@ function fitEnd() {
 // fades while there is more below it, and the fade goes when the reader reaches the end.
 function hintMore(e) {
   try {
-    if (e) e.classList.toggle('hmore', e.scrollHeight > e.clientHeight + 2 && e.scrollTop + e.clientHeight < e.scrollHeight - 2);
+    if (e) {
+      const more = e.scrollHeight > e.clientHeight + 2 && e.scrollTop + e.clientHeight < e.scrollHeight - 2;
+      e.classList.toggle('hmore', more);
+      // 1129: the overlay's cue is a sibling of the panel and follows the same test, so the two cannot disagree
+      const q = e.closest('.q.q2');
+      const cue = q && q.querySelector('.hintcue');
+      if (cue) cue.style.display = more && e.classList.contains('ov') ? 'block' : 'none';
+    }
   } catch (x) {}
 }
 document.addEventListener('scroll', (e) => { if (e.target && e.target.classList && e.target.classList.contains('hintbox')) hintMore(e.target); }, true);
@@ -588,6 +595,14 @@ function revealHint() {
     try {
       const q = document.querySelector("html[data-view='q'] .q.q2");
       const hb = q && q.querySelector('.hintbox');
+      // 10.5 (1129): AN OVERLAY IS NOT SCROLLED TO, IT IS ALREADY IN PLACE. When the panel does not fit the band it is
+      // taken out of the card's flow and pinned to that band with its own inner scroll, so the card has nothing to
+      // scroll for it: moving the card would carry the panel out of the window it was just pinned to, and the question
+      // under it is the thing the overlay chose to cover. The card is left at its top so the panel's band is the band.
+      if (hb && hb.classList.contains('ov')) {
+        if (q.scrollTop) q.scrollTop = 0;
+        return;
+      }
       if (!q || !hb || q.scrollHeight <= q.clientHeight + 1) return;
       const b = q.getBoundingClientRect(),
         h = hb.getBoundingClientRect();
@@ -754,8 +769,44 @@ function capHintPanel(q) {
     // room, c08-0191 at 191px, each failing the gate's rest assertions. With no cap the panel draws its full height, the
     // rows below it move down and the card scrolls, which is what a flow row is for. The room is kept and unused on
     // purpose: it is the number a future regression report will want, and the guard below reads the absence of a cap.
-    void room;
-    void content;
+    // 10.5 (1129): THE PANEL OVERLAYS THE CARD WHEN THE CARD CANNOT HOLD IT. Up to 1067 the panel was a flow row and
+    // nothing else, which is right while the band can hold it: the rows below move down, the card scrolls, and a row
+    // that cannot be overlapped cannot be placed wrongly. What it cannot do is hold both promises at once on a short
+    // card with a long hint - the question stays where it is and the panel's tail goes under the pinned footer, 70.6 px
+    // below the action bar's top at 320x568 and 230.4 px at 320x480 with a 193-character hint, so the hint is read by
+    // scrolling the card and the chips move with it. The one thing that must never lose is the chip: a lifeline the
+    // player cannot tap is a dead control.
+    // So the panel changes kind when it does not fit. It leaves the flow entirely (position:absolute against the card,
+    // which is position:relative - 64-stage-960.css), is pinned to the band between the header's bottom and the answer
+    // row's top, and scrolls INSIDE itself for the rest of its text. Being out of the flow is what makes it placeable:
+    // the old fixed panel was in the layout it was placed against, and no arithmetic on that can be right. The footer
+    // keeps its place and its pin, so the chips are where they were and still take a tap; the question is covered, which
+    // is the trade this version chooses, because the question is still readable by scrolling the panel off it.
+    const fits = content <= room;
+    if (!fits && room > 80) {
+      hbEl.classList.add('ov');
+      // THE OVERLAY TAKES THE GAP TOO. `room` stops 14 px short of the answer row because in the flow that gap is the
+      // panel's own breathing space; an overlay that stopped there left the question's last line showing between the
+      // panel's bottom edge and the answer row - text peeking out from under a box, which reads as a broken layout
+      // rather than as a panel over a card. The band an overlay wants is the whole distance to the row it must not
+      // cover, so it gets room + 14 and its own bottom edge meets the answer row's top.
+      hbEl.style.maxHeight = (room + 14) + 'px';
+      // layout values, not drawn geometry: the header's offsetTop and offsetHeight do not move when the card animates
+      const hbTop = headEl ? headEl.offsetTop + headEl.offsetHeight + 6 : 6;
+      hbEl.style.setProperty('--hintovtop', hbTop + 'px');
+      // the cue is a sibling, positioned on the panel's own bottom edge, because a sticky child inside the scroller does
+      // not paint here (see 22-question-fixes.css). Its top is the panel's top plus its height minus the cue's own 20 px.
+      let cue = q.querySelector('.hintcue');
+      if (!cue) { cue = document.createElement('i'); cue.className = 'hintcue'; q.appendChild(cue); }
+      cue.style.top = (hbTop + room + 14 - 20) + 'px';
+      cue.setAttribute('aria-hidden', 'true');
+    } else {
+      hbEl.classList.remove('ov');
+      hbEl.style.removeProperty('--hintovtop');
+      const c0 = q.querySelector('.hintcue');
+      if (c0) c0.remove();
+    }
+    void stack;
     if (typeof hintMore === 'function') hintMore(hbEl);
   } catch (e) {}
 }

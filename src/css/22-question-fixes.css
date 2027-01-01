@@ -184,3 +184,54 @@ html.fq-lay[data-view='q'] .q.q2 .box.hintbox.flow {
   z-index: auto;
   flex: 0 0 auto;
 }
+
+/* 10.5 (1129): AND IT OVERLAYS THE CARD WHEN THE CARD CANNOT HOLD IT. Same selector weight as the flow rule above and
+   after it, so `ov` wins by order when both classes are present (the panel keeps `flow` so the fit pass still finds it
+   and so a card that can hold it never changes kind). Absolute against the card, which is position:relative in
+   64-stage-960.css, so nothing about the viewport enters the placement. The band is written by capHintPanel as
+   --hintovtop and the height as an inline max-height, both in layout values; this rule only decides the kind.
+   z-index 3 is deliberate and is the whole safety argument: the question and its choices are static and paint below it,
+   the sticky header is 30 (41-board-question.css) and the pinned footer row is 6 (64-stage-960.css), so the panel can
+   cover the question but can never cover a control - the chips stay exactly where they were and still take a tap. */
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox.ov {
+  position: absolute;
+  top: var(--hintovtop, 0px);
+  left: 0;
+  right: 0;
+  bottom: auto;
+  margin: 0 auto;
+  max-width: calc(min(92vw, 760px) - 56px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 3;
+  flex: 0 0 auto;
+}
+/* 10.5 (1129): THE OVERLAY SAYS THERE IS MORE WITH A CUE OUTSIDE THE SCROLLER. The panel's own cue is an <i> that
+   sticks to the scrollport's bottom edge, and inside an inner-scrolling overlay it does not paint at all: measured on
+   the built 1129 page it is display:block with the right gradient and a 20.4 px computed height, and its rect comes back
+   0 px tall at the panel's bottom edge, so the last visible line was cut mid-glyph with nothing telling the player to
+   scroll - the defect class t583 exists for. A box-shadow cannot fix it either: an inset shadow paints behind the text,
+   so the cut line stays at full brightness (tried, and the frame shows it).
+   So the cue is a sibling of the panel, not a child: absolutely positioned on the panel's own bottom edge, 20 px tall,
+   pointer-events none, at z-index 4 - above the panel (3), below the pinned footer (6). An absolutely positioned box with
+   explicit geometry cannot fail to paint, and capHintPanel writes its top and height from the same numbers it gives the
+   panel. hintMore() shows and hides it with the same test it uses for hmore. */
+html.fq-lay[data-view='q'] .q.q2 .hintcue {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  max-width: calc(min(92vw, 760px) - 56px);
+  height: 20px;
+  display: none;
+  pointer-events: none;
+  z-index: 4;
+  border-radius: 0 0 var(--r2) var(--r2);
+  background: linear-gradient(to bottom, rgba(36, 56, 46, 0), var(--fq-hint-bg));
+}
+html.fq-lay[data-light] .q.q2 .hintcue {
+  background: linear-gradient(to bottom, rgba(226, 242, 232, 0), var(--fq-hint-ink));
+}
+html.fq-lay[data-view='q'] .q.q2 .box.hintbox.ov .hintfade {
+  display: none;
+}
