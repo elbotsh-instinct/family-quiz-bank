@@ -766,7 +766,7 @@ function ansReveal() {
 // less than 40% of its height. The card's line bands overlap (37px bands on a 32px line box), so a clean gap does not
 // exist at every scroll; the solver looks for a clean position first and settles for the floor second, nearest position
 // first in both directions, and never takes a position that breaks the bottom promise.
-window.fqSettleCard = function (q, keepEl) {
+window.fqSettleCard = function (q, keepEl, depth) {
   try {
     if (!q) return;
     const head = q.querySelector('.qtop');
@@ -860,13 +860,18 @@ window.fqSettleCard = function (q, keepEl) {
     // on c17-0542 at 320x568 with four options, where the question's first line ended up showing 5.8 of 37px after the
     // solver had accepted the position. So the solver re-checks itself twice, and only twice: a card that keeps moving
     // its own layout forever is a different defect, and a loop here would hide it.
+    // 1132: THE DEPTH TRAVELS WITH THE CALL. Until now the retry counter lived on the
+    // question element and the timer zeroed it one line before calling back in, so every
+    // pass started again at one and "n > 2" could never be true: the solver re-fired every
+    // 280ms for the life of the screen, fighting the player's own drag. Measured on c15-0021
+    // at 320x480, 29 calls in 3.7s alternating scrollTop 14 and 15. Now the depth is an
+    // argument, the timer passes n forward and never resets it, so an outside settle does
+    // three passes and stops, which is what the comment above has always claimed.
     const again = function () {
-      const n = (q.__fqSettleN || 0) + 1;
+      const n = (depth || 0) + 1;
       if (n > 2) return;
-      q.__fqSettleN = n;
       setTimeout(() => {
-        q.__fqSettleN = 0;
-        window.fqSettleCard(q, keepEl);
+        window.fqSettleCard(q, keepEl, n);
       }, 280);
     };
     if (ok(st)) {
