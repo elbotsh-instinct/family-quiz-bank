@@ -755,15 +755,24 @@ html.fq-lay[data-view='q'] .q.q2 #tz {
     line-height: 1.3;
     padding: 4px 2px 2px;
   }
+  /* 1133: THE STRIP'S ROOM COMES OUT OF ITS BOX, NOT ITS TYPE. Measured on the served 1132 build at 320x568 with the
+     choices bought, the four cells are 91.3 px each - five lines of 13 px text at 16.25 line-height plus 8 px of padding
+     - so two visual rows are 183.5 px and the strip's last row lands 59.06 px under the answer button on c09-0273.
+     Every earlier attempt took that room out of the question and cost the row a line. The cells are where it is: at
+     12 px type, line-height 1.1, padding 0 6 px and a 3 px gap, the cells come to 41.6 px and the same row clears the
+     button by 11.94 px with the question untouched (its first line 14.79 px below the header, exactly as before).
+     11.5 px type with the same box reads WORSE than 12 px - 11.31 against 11.94 on the same rows - because the glyph
+     size was never the lever. The floor stays at 12 px: 11 px bought 3.7 px more clearance and this is a family game
+     read by people who are not 22. */
   html.fq-lay[data-view='q'] .q.q2 .ch {
-    gap: 6px;
-    font-size: clamp(13px, 3.9vw, 16px);
+    gap: 3px;
+    font-size: clamp(12px, 3.6vw, 16px);
   }
   html.fq-lay[data-view='q'] .q.q2 .ch div {
-    padding: 4px 8px;
-    border-radius: 10px;
-    border-inline-start-width: 4px;
-    line-height: 1.25;
+    padding: 0 6px;
+    border-radius: 8px;
+    border-inline-start-width: 3px;
+    line-height: 1.1;
   }
   html.fq-lay[data-view='q'] .q.q2 .btns.ansrow .ans2 {
     min-height: 36px;
@@ -926,4 +935,37 @@ html.fq-lay[data-view='q'] .q.q2 .box.answer.rev {
    action bar keeps its pin - صح and غلط are the one control that cannot be hunted for - and everything above it scrolls. */
 html.fq-lay[data-view='q'] .q.q2.cardscroll:has(> .btns.ansrow > .box.answer.rev) > .btns.ansrow {
   position: static;
+}
+
+
+/* 1133 B: THE STRIP SAYS WHEN IT RUNS UNDER THE ANSWER ROW. At 320x480 the card cannot hold four long options and the
+   answer row - measured on c09-0273, the strip's last row bottom is 66.94 px under the button even with the density
+   change, and the card's range is what reaches it. A player who cannot see that there is a fourth option under the row
+   does not know to drag, so the last visible 12 px above the row fade out. 12 rather than 18 because at 18 the last
+   visible line was dimmed to the point where it read as a DISABLED option - a false statement in a game where tapping a
+   disabled option happens - while at 12 the line stays readable and only its last few pixels go. It is the same language the hint panel uses
+   for its own hidden lines (.hintfade), painted from the row that does the covering rather than as a new element, and it
+   only appears on a card that actually scrolls (.cardscroll, written by the fit pass from over()). Measured at
+   320x568 on c08-0191 in the state where the card carries 15 px of range, the class list is `q q2 t0 qmore cardscroll`,
+   so the cue and the overflow agree on the rows that matter. A card that fits keeps the class off and gets no cue. No
+   arrow, no badge, no count: the fade is the whole affordance.
+   ITS STRENGTH IS PROPORTIONAL TO WHAT IS HIDDEN, ON PURPOSE. At 320x480 on c09-0273, where 67 px sit under the row, the
+   cue is plainly there; on c08-0191 at 320x568, where 15 px do, it is barely visible. That is the cue working, not
+   failing: a player missing one line can see the cut line and drag, a player missing three needs telling. Do not make
+   the small case as loud as the large one, and do not read the 15 px case as a reason to go looking for a second
+   mechanism. */
+
+html.fq-lay[data-view='q'] .q.q2.cardscroll > .btns.ansrow {
+  position: relative;
+}
+html.fq-lay[data-view='q'] .q.q2.cardscroll > .btns.ansrow::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  height: 12px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--bg), transparent);
+  opacity: 0.92;
 }

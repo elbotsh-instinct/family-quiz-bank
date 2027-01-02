@@ -941,7 +941,13 @@ function fitCardPass(q) {
     // card that fits neither grows nor starts scrolling.
     // the test is the measured overflow, not the class: a card can take the scroll rung later in the ladder (or on a
     // later pass), and a reserve keyed on the class alone left those cards at 4 px of air while the rest got 13.
-    if (q.scrollHeight - q.clientHeight > 6) {
+    // 1133: THE STRIP KEEPS ITS AIR EVEN ON A CARD THAT FITS. The reserve below was written only on a card that
+    // already overflowed, which left a card whose choices fit with 2 px to spare with 2 px of air: measured at
+    // 320x568 on c18-0061, whose strip is 30.9 px tall and never overlapped anything, the gap to the answer button
+    // was 2.00 px while every overlapping row's reserve was 12. The reserve is about the strip reading as a block
+    // above the button, not about the card scrolling, so it is written whenever the choices are drawn. Labelled in
+    // the commit as its own fix: it is not the density change and it does not clear any overlapping row.
+    if (q.scrollHeight - q.clientHeight > 6 || q.querySelector('.ch')) {
       const foot2 = ['.btns.ansrow', '.lfp', '.btns.act', '.qspacer'];
       let lastEl = null;
       for (const el of q.children) {
@@ -1152,13 +1158,23 @@ function fitCardPass(q) {
         // buttons, unreadable and untouchable. The air is measured, then taken back by exactly as much as it pushed
         // the rows under the bar, so a card that fits keeps the centering it had (nothing under the bar, nothing
         // moves) and a card that does not fit keeps its room instead of its air.
+        // 1133: THE ANCHOR IS THE HIGHEST PINNED ROW, NOT THE ACT BAR. The footer is three rows and only the action
+        // row rides at the bottom: the answer row is pinned above it at --anspin and the lifeline row above that at
+        // --lfpin. Measuring the air against the act bar alone left the answer row outside the test, and the answer
+        // row is the row the strip actually collides with. Measured at 320x568 on c09-0273 with the choices bought:
+        // the strip's last row bottom is 473.1, the act bar's top is 518, so the old test read 0 px pushed and left
+        // the card's whole 119.4 px of centering air in place, while the answer row's top is 414 and the strip was
+        // 59.06 px past it. Against the answer row's top the same measurement is 59.06, the air is spent by exactly
+        // that much, and the card grows upward into page that was empty. The footer rows themselves are skipped, or
+        // the pinned rows would measure their own offset as overflow.
         const underAct = () => {
-          const bar = q.querySelector('.btns.act');
-          if (!bar) return 0;
-          const at = bar.getBoundingClientRect().top;
+          const footRows = ['.btns.ansrow', '.lfp', '.btns.act', '.qspacer'];
+          const anchor = q.querySelector('.btns.ansrow') || q.querySelector('.btns.act');
+          if (!anchor) return 0;
+          const at = anchor.getBoundingClientRect().top;
           let need = 0;
           for (const el of q.children) {
-            if (el === bar || !el.offsetHeight) continue;
+            if (!el.offsetHeight || footRows.some((s2) => el.matches(s2))) continue;
             const b = el.getBoundingClientRect().bottom - at;
             if (b > need) need = b;
           }
