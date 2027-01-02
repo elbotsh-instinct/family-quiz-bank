@@ -715,53 +715,6 @@ function revealHint() {
     setTimeout(settleLast, 900);
   } catch (e) {}
 }
-
-// 10.6 (1130): THE OPTIONS STRIP OPENS ABOVE THE ANSWER BUTTON, NOT UNDER IT. The strip the choices lifeline inserts is a
-// row of the card's flow, and on a short card the row it lands under is the pinned answer row: measured on the served
-// v647 at 320x568 through the real chip, the last option row's bottom sat 26.56 px below button.ans2's top, and the hit
-// tests at y=427 and y=439 returned button.ans2 - the row was there and the tap went to the button. The card can hold it:
-// the same row has 40 px of scroll range, so the smallest scroll that puts the last row's bottom 12 px above ans2's top
-// is 38.56 px and the range pays for it. This is the hint's reveal in the same shape - the card is the scroller, the
-// measurement is repeated on the next two frames because the fit pass rewrites the content height on the frame after the
-// render, and the pass is idempotent so a second measurement asks for nothing. Nothing is re-laid out and nothing is
-// overlaid: the strip stays a row of the flow and the card moves under it.
-// A row whose last option cannot clear ans2 by 12 px even at full scroll is a content problem, not a scroll problem, and
-// this function does not invent room it does not have: it takes the range there is and stops.
-function revealChoices() {
-  // 12 is the target; the request is 14 because the card's own fit pass takes a pixel or two back on the frame after
-  // the scroll and the smallest request that lands at 12 measured 14 (11.94 clear at a 12 request, 13.94 at 14).
-  const CLEAR = 14;
-  const go = () => {
-    try {
-      const q = document.querySelector("html[data-view='q'] .q.q2");
-      const ch = q && q.querySelector('.ch');
-      if (!ch) return;
-      const rows = ch.querySelectorAll(':scope > div');
-      if (!rows.length) return;
-      const last = rows[rows.length - 1].getBoundingClientRect();
-      const btn = q.querySelector('button.ans2') || q.querySelector('.btns.ansrow');
-      if (!btn) return;
-      const over = last.bottom - (btn.getBoundingClientRect().top - CLEAR);
-      if (over <= 0.5) return;
-      const max = Math.max(0, q.scrollHeight - q.clientHeight);
-      const want = Math.min(q.scrollTop + over, max);
-      if (want > q.scrollTop + 0.5) q.scrollTop = want;
-      // the strip is a row that must stay above the bar as well, so it goes through the one solver like any other move
-      // NO SETTLE CALL HERE, ON PURPOSE. fqSettleCard is the solver for a row that must stay above the bar, and it
-      // pulled this scroll back by about 3 px on every measured row (clear 11.94 with it out of the way, 8.94 with it
-      // in the same row's path), because the row it protects is the question and the strip is below it. The strip's own
-      // rule is above: the last option row clears the answer button, and the card's range is what pays for it.
-    } catch (e) {}
-  };
-  go();
-  try {
-    requestAnimationFrame(() => {
-      go();
-      requestAnimationFrame(go);
-    });
-  } catch (e) {}
-}
-
 // 9.89: THE LADDER RUNS TO A FIXED POINT. A pass writes three things that change what the next pass measures - the
 // air above the card, the card's min-height, and the hint box's cap - and they used to be cleared at three different
 // points inside the pass, so a second fit measured a box the first one had built and took a different rung. At

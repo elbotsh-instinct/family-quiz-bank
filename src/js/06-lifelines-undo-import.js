@@ -1,7 +1,7 @@
 // LIFELINES UNDO IMPORT
 // Lifelines, change question, undo, import and export of saved games
 
-const VER='10.06';
+const VER='10.07';
 const noHintCat = (c) => !!c && (c.cat === WHO || !!c.ty);
 // The item the team is looking at right now: the swapped-in alternate question when one was used.
 const curItem = () => {
@@ -105,9 +105,6 @@ function useCh() {
     // 81 px under, the panel entirely hidden. So the same fit runs here, from the same function the hint path calls,
     // because a second scroll formula in a second place is how this comes back the next time a control grows the card.
     if (typeof revealHint === 'function') revealHint();
-    // 1130: and the strip that was just inserted is scrolled into view above the answer button, from the same
-    // function the hint path calls, so a second scroll formula does not appear in a second place
-    if (typeof revealChoices === 'function') revealChoices();
   }
 }
 function useHint() {
